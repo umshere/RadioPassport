@@ -4,6 +4,8 @@
 
 A Remix app that plays a real station on the air in another city, at the hour it is there. Stay sixty seconds and the city is stamped in your passport. A dry pixel-art clerk, the Keeper, keeps the desk. Streams are always free.
 
+A [Mirai Seasons Group](https://miraiseasonsgroup.com/) project.
+
 > Live: [elsewheremusic.com](https://elsewheremusic.com) · Docs: [docs/README.md](docs/README.md) · Features: [docs/FEATURES.md](docs/FEATURES.md) · Agents: [AGENTS.md](AGENTS.md) · Deploy: [docs/DEPLOY.md](docs/DEPLOY.md)
 
 ## Run

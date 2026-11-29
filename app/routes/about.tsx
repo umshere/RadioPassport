@@ -140,6 +140,8 @@ export default function About() {
         <p className="ew-about-foot rp-telemetry text-dust">
           {BRAND.name} &middot; the Keeper &middot;{" "}
           <Link to="/legal" prefetch="intent">Terms, privacy, credits</Link>
+          {" "}&middot;{" "}
+          <a href="https://miraiseasonsgroup.com/" target="_blank" rel="noopener noreferrer">A Mirai Seasons Group project</a>
         </p>
       </article>
     </main>

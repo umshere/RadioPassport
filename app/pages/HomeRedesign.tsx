@@ -679,6 +679,9 @@ export function HomeRedesign() {
             <a href={INSTAGRAM_URL} target="_blank" rel="noopener noreferrer" aria-label={`Instagram ${INSTAGRAM_HANDLE}`}>
               <InstagramGlyph size={16} /> {INSTAGRAM_HANDLE}
             </a>
+            <a href="https://miraiseasonsgroup.com/" target="_blank" rel="noopener noreferrer">
+              A Mirai Seasons Group project
+            </a>
           </footer>
         </div>
       </div>
