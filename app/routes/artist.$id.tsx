@@ -1,4 +1,5 @@
 import { json, type LoaderFunctionArgs, type MetaFunction } from "@remix-run/node";
+import { useLoaderData } from "@remix-run/react";
 import { BRAND } from "~/constants/brand";
 import { ArtistPoster } from "~/components/artist/ArtistPoster";
 import { artistPath } from "~/components/artist/artistPage";
@@ -27,5 +28,7 @@ export const meta: MetaFunction<typeof loader> = ({ data }) => {
 };
 
 export default function ArtistRoute() {
-  return <ArtistPoster />;
+  const { route } = useLoaderData<typeof loader>();
+  // One artist to the next by a link: a fresh page, so nothing of the last one stays.
+  return <ArtistPoster key={route.id} />;
 }
