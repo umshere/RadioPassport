@@ -7,6 +7,9 @@ import {
   commonsThumbUrl,
   displayTags,
   hasArtistPage,
+  heroPhotoFallBack,
+  heroPhotoFor,
+  heroPhotoStart,
   notebookCards,
 } from "~/components/artist/artistPage";
 import { ARTIST_PHOTOS } from "~/components/home/artistPhotos";
@@ -112,5 +115,46 @@ describe("artist page: the build", () => {
     }
     expect(rule(".ew-artist-page-tint::after")).toContain("var(--ew-artist-stage)");
     expect(rule(".ew-artist-page-eyebrow")).toContain("text-shadow");
+  });
+});
+
+describe("artist page: moving from one artist to another", () => {
+  const jackson = { small: "/artists/michael-jackson.jpg", large: "https://upload.wikimedia.org/mj-1280.jpg" };
+  const zeppelin = { small: "/artists/led-zeppelin.jpg", large: "https://upload.wikimedia.org/lz-1280.jpg" };
+
+  it("shows the new artist's photo after a link from another artist's page", () => {
+    const onJackson = heroPhotoStart(jackson.small, jackson.large);
+    expect(onJackson.src).toBe(jackson.large);
+    const onZeppelin = heroPhotoFor(onJackson, zeppelin.small, zeppelin.large);
+    expect(onZeppelin.src).toBe(zeppelin.large);
+    expect(onZeppelin.failed).toBe(false);
+  });
+
+  it("does not carry the last artist's fallback or letter over", () => {
+    const smallCopy = heroPhotoFallBack(heroPhotoStart(jackson.small, jackson.large), jackson.small);
+    expect(smallCopy.src).toBe(jackson.small);
+    expect(heroPhotoFor(smallCopy, zeppelin.small, zeppelin.large).src).toBe(zeppelin.large);
+    const letter = heroPhotoFallBack(smallCopy, jackson.small);
+    expect(letter.failed).toBe(true);
+    const next = heroPhotoFor(letter, zeppelin.small, zeppelin.large);
+    expect(next).toEqual({ ...next, src: zeppelin.large, failed: false });
+  });
+
+  it("keeps its own fallback while staying on the same artist", () => {
+    const smallCopy = heroPhotoFallBack(heroPhotoStart(jackson.small, jackson.large), jackson.small);
+    expect(heroPhotoFor(smallCopy, jackson.small, jackson.large)).toBe(smallCopy);
+  });
+
+  it("an artist with no photo after one with a photo shows the letter, not the old photo", () => {
+    const onJackson = heroPhotoStart(jackson.small, jackson.large);
+    expect(heroPhotoFor(onJackson, null, null).src).toBeNull();
+  });
+
+  it("gives each artist a fresh page and a fresh hero", () => {
+    const route = readFileSync("app/routes/artist.$id.tsx", "utf8");
+    expect(route).toMatch(/<ArtistPoster key=\{route\.id\} \/>/);
+    const poster = readFileSync("app/components/artist/ArtistPoster.tsx", "utf8");
+    expect(poster).toMatch(/<Hero key=\{route\.id\}/);
+    expect(poster).toMatch(/heroPhotoFor\(stored, small, large\)/);
   });
 });
