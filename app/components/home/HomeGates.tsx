@@ -18,6 +18,7 @@ export function HomeGates({
   onAtlas,
   stamps,
   onPassport,
+  results,
 }: {
   hour: SolarHour | null;
   onHourTap: (item: SolarHour) => void;
@@ -25,6 +26,9 @@ export function HomeGates({
   /** The last few stamps: a quick way into the passport on wider screens. */
   stamps?: PassportStamp[];
   onPassport?: () => void;
+  /** While a search has rows: a way to move focus to them, so typing never
+      has to leave the field to see its answer. */
+  results?: { count: number; onShow: () => void } | null;
 }) {
   return (
     <section className="ew-gates" aria-label={VOICE.homeGates}>
@@ -38,6 +42,11 @@ export function HomeGates({
           <span aria-hidden="true">→</span>
         </Button>
       </div>
+      {results && results.count > 0 ? (
+        <Button variant="atlas" className="ew-gates-results" onClick={results.onShow}>
+          {VOICE.homeShowResults(results.count)} <span aria-hidden="true">→</span>
+        </Button>
+      ) : null}
       <div className="ew-gates-hours">
         <p className="ew-gates-hint">{VOICE.homeHourHint}</p>
         <HourRail hour={hour} onTap={onHourTap} />

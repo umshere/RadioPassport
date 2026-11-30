@@ -22,6 +22,7 @@ import {
 } from "./keeperRoamModel";
 import type { KeeperView } from "./useKeeper";
 import { VOICE } from "./keeperVoice";
+import { HALL_SPREAD_QUERY } from "~/utils/hallSpread";
 
 const WIDE_QUERY = `(min-width: ${ROAM_MIN_WIDTH}px) and (min-height: 700px)`;
 
@@ -29,10 +30,17 @@ function useWide(): boolean {
   const [wide, setWide] = useState(false);
   useEffect(() => {
     const query = window.matchMedia(WIDE_QUERY);
-    const update = () => setWide(query.matches);
+    // In the Book Spread the Keeper stays in the arrival sky; he roams only
+    // over the one-column Hall.
+    const spread = window.matchMedia(HALL_SPREAD_QUERY);
+    const update = () => setWide(query.matches && !spread.matches);
     update();
     query.addEventListener("change", update);
-    return () => query.removeEventListener("change", update);
+    spread.addEventListener("change", update);
+    return () => {
+      query.removeEventListener("change", update);
+      spread.removeEventListener("change", update);
+    };
   }, []);
   return wide;
 }

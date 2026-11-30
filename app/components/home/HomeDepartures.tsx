@@ -101,7 +101,7 @@ export function HomeDepartures({
         aria-labelledby="ew-home-board-title"
       >
         <header className="ew-home-board-head">
-          <h2 id="ew-home-board-title" className="ew-home-board-title">
+          <h2 id="ew-home-board-title" className="ew-home-board-title" tabIndex={-1}>
             {phase === "aboard" || phase === "seek" ? (
               <i className="ew-home-live" aria-hidden="true" />
             ) : null}
