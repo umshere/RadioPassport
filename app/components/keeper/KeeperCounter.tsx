@@ -8,7 +8,7 @@ import type { Station } from "~/types/radio";
 import { FlapText } from "./FlapText";
 import { foldName } from "./keeperAliases";
 import { KeeperAttachment, Provenance } from "./KeeperAttachment";
-import { keeperOpeningLine, spokenHour, type KeeperFacts } from "./keeperFacts";
+import { keeperMusicLine, keeperOpeningLine, spokenHour, type KeeperFacts } from "./keeperFacts";
 import { KEEPER_QUESTION_MAX } from "./keeperIntent";
 import { keeperMoves, type Last, type Move } from "./keeperMoves";
 import { planMurmurs } from "./keeperMurmur";
@@ -60,6 +60,7 @@ export function KeeperAskField({
   className = "ew-counter-field",
   autoFocus,
   onFocusChange,
+  arrow = false,
 }: {
   draft: string;
   onDraft: (value: string) => void;
@@ -70,6 +71,8 @@ export function KeeperAskField({
   className?: string;
   autoFocus?: boolean;
   onFocusChange?: (focused: boolean) => void;
+  /** A round send arrow in place of the word Ask (the sheet). */
+  arrow?: boolean;
 }) {
   return (
     <form
@@ -97,9 +100,22 @@ export function KeeperAskField({
         onFocus={() => onFocusChange?.(true)}
         onBlur={() => onFocusChange?.(false)}
       />
-      <Button type="submit" variant="mono" disabled={disabled || !draft.trim()}>
-        {VOICE.guideAskSend}
-      </Button>
+      {arrow ? (
+        <button
+          type="submit"
+          className="ew-counter-send"
+          aria-label={VOICE.askSendLabel}
+          disabled={disabled || !draft.trim()}
+        >
+          <svg viewBox="0 0 20 20" width="18" height="18" aria-hidden="true">
+            <path d="M10 15.5V4.5M5 9.5l5-5 5 5" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" />
+          </svg>
+        </button>
+      ) : (
+        <Button type="submit" variant="mono" disabled={disabled || !draft.trim()}>
+          {VOICE.guideAskSend}
+        </Button>
+      )}
     </form>
   );
 }
@@ -160,12 +176,14 @@ export function KeeperCounter({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [stationId, surface]);
 
+  // The sheet is about the music: only the sound's own topics (genres), never the place.
+  const music = surface === "sheet";
   const topics = useMemo(
     () =>
       planMurmurs(facts)
-        .flatMap((step) => (step.type === "fact" ? [step.name] : []))
+        .flatMap((step) => (step.type === "fact" && (!music || step.kind === "genre") ? [step.name] : []))
         .slice(0, 4),
-    [facts],
+    [facts, music],
   );
 
   const [draft, setDraft] = useState("");
@@ -231,6 +249,7 @@ export function KeeperCounter({
     canShare: Boolean(nowStation) && surface === "sheet",
     hushed,
     surface,
+    focus: music ? "music" : undefined,
     last: effectiveLast,
     asked: askedIds,
   });
@@ -314,7 +333,7 @@ export function KeeperCounter({
   };
 
   const thinking = Boolean(talk && !talk.answer);
-  const opening = paused ? VOICE.deskPaused : keeperOpeningLine(facts);
+  const opening = paused ? VOICE.deskPaused : music ? keeperMusicLine(facts) : keeperOpeningLine(facts);
   const tagKind: "notebook" | "station" | null =
     talk?.answer && talk.basis === "knowledge" ? "notebook" : talk?.answer && talk.attachment === "onair" && facts.track ? "station" : null;
   const lineId = surface === "sheet" ? "ew-keeper-line" : undefined;
@@ -381,7 +400,7 @@ export function KeeperCounter({
             <>
               <FlapText id={lineId} className="ew-counter-line" text={opening} />
               {hushed ? <p className="ew-counter-lead">{VOICE.hushedLine}</p> : null}
-              {lead && !hushed ? <p className="ew-counter-lead">{VOICE.askLead}</p> : null}
+              {lead && !hushed ? <p className="ew-counter-lead">{music ? VOICE.askMusicLead : VOICE.askLead}</p> : null}
             </>
           )}
         </div>
@@ -404,7 +423,8 @@ export function KeeperCounter({
           }}
           onSubmit={onSubmit}
           disabled={limited}
-          placeholder={limited ? VOICE.limitedPlaceholder : VOICE.askPlaceholder}
+          placeholder={limited ? VOICE.limitedPlaceholder : music ? VOICE.askMusicPlaceholder : VOICE.askPlaceholder}
+          arrow={music}
           inputId={`${idPrefix}-input`}
           onFocusChange={(focused) => {
             if (!focused) setTyping(false);

@@ -244,6 +244,10 @@ export const VOICE = {
   shelfGenreWhy: "Grouped by the stations’ own names and tags, not by this minute’s song.",
   shelfArtistsTitle: "Made for one artist",
   shelfArtistsWhy: "One stream given to each artist.",
+  homeGenresTitle: "By sound",
+  homeGenreCount: (count: number) => `${count} live`,
+  homeGenreTile: (name: string, count: number) =>
+    `${name}: ${count} ${count === 1 ? "station" : "stations"} live now. Open its sky`,
   artistPageGroup: {
     "rock-pop": "Rock and pop",
     "jazz-soul": "Jazz and soul",
@@ -343,6 +347,10 @@ export const VOICE = {
   headerPaused: "Paused",
   deskDoor: "The desk →",
   moveSimilar: "More like this",
+  moveSong: "What’s this song?",
+  askMusicPlaceholder: "Ask about the music…",
+  askMusicLead: "Ask me about the song, the artist or the sound. I’ll say when I don’t know.",
+  askSendLabel: "Ask the keeper",
   moveTicket: "Send a friend a ticket ↗",
   moveHush: "Quiet, please",
   moveSpeak: "Speak up again",

@@ -46,6 +46,20 @@ export function genreByFamily(family: string): Genre | null {
   return GENRES.find((g) => g.family === family) ?? null;
 }
 
+/** A sound with how many of its stations are live now, as the home strip and the sky's foot list them. */
+export type GenreTile = { slug: string; name: string; count: number };
+
+/**
+ * The sounds to offer, from live counts per family: only those with a station
+ * live now, the busiest first, ties kept in shelf order.
+ */
+export function genreTiles(counts: Readonly<Record<string, number>>, except: string | null = null): GenreTile[] {
+  return GENRES.filter((g) => g.slug !== except && (counts[g.family] ?? 0) > 0)
+    .map((g, index) => ({ slug: g.slug, name: g.name, count: counts[g.family]!, index }))
+    .sort((a, b) => b.count - a.count || a.index - b.index)
+    .map(({ slug, name, count }) => ({ slug, name, count }));
+}
+
 export function genrePath(slug: string): string {
   return `/genre/${encodeURIComponent(slug)}`;
 }

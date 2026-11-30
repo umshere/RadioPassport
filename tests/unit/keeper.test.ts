@@ -428,3 +428,36 @@ describe("keeper sheet snap", () => {
     expect(snapSheet(20, 0.1, "open")).toBe("open");
   });
 });
+
+describe("the sheet's first line is about the music", () => {
+  const base = {
+    station: { name: "Exclusively Led Zeppelin", country: "The United Arab Emirates", language: "english", bitrate: 128, codec: "mp3", tags: [] },
+    city: "",
+    hour: { clock: "02:28", localHour: 2, solar: "Night" as const },
+    dossier: null,
+  };
+  it("names the song when the stream sends it, and never the place", async () => {
+    const { keeperMusicLine } = await import("~/components/keeper/keeperFacts");
+    const line = keeperMusicLine({ ...base, titles: "sent", track: { artist: "Led Zeppelin", title: "Kashmir" } } as never);
+    expect(line).toBe("On air: “Kashmir” by Led Zeppelin.");
+    expect(line).not.toMatch(/Emirates|02:28|night/i);
+  });
+  it("says the station and how its titles stand when no song is named", async () => {
+    const { keeperMusicLine } = await import("~/components/keeper/keeperFacts");
+    expect(keeperMusicLine({ ...base, titles: "waiting", track: null } as never)).toBe(
+      "This is Exclusively Led Zeppelin. I’ll name each song as it comes.",
+    );
+    expect(keeperMusicLine({ ...base, titles: "none", track: null } as never)).not.toMatch(/Emirates/);
+  });
+  it("the sheet uses the music line, the music moves and a send arrow; the desk keeps its own", async () => {
+    const { readFileSync } = await import("node:fs");
+    const counter = readFileSync("app/components/keeper/KeeperCounter.tsx", "utf8");
+    expect(counter).toMatch(/music \? keeperMusicLine\(facts\) : keeperOpeningLine\(facts\)/);
+    expect(counter).toMatch(/focus: music \? "music" : undefined/);
+    expect(counter).toMatch(/step\.kind === "genre"/);
+    expect(counter).toMatch(/arrow=\{music\}/);
+    const sheet = readFileSync("app/components/keeper/KeeperSheet.tsx", "utf8");
+    expect(sheet).not.toMatch(/FlipBoard/);
+    expect(sheet).toMatch(/className="ew-keeper-where"/);
+  });
+});

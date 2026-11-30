@@ -14,7 +14,16 @@ import { useRoomStore } from "~/state/roomStore";
 import { createQueueSession } from "~/utils/playerQueue";
 import { genreByFamily, genrePath, soundTickets } from "~/components/genre/genrePage";
 import { SoundTicketLink } from "~/components/genre/SoundTicketLink";
-import { artistInitial, artistPath, displayTags, GROUP_FAMILIES, SOUND_MIN } from "./artistPage";
+import {
+  artistInitial,
+  artistPath,
+  displayTags,
+  GROUP_FAMILIES,
+  heroPhotoFallBack,
+  heroPhotoFor,
+  heroPhotoStart,
+  SOUND_MIN,
+} from "./artistPage";
 
 const HOURS: readonly SolarHour[] = ["Dawn", "Midday", "Dusk", "Night"];
 
@@ -31,13 +40,15 @@ function useMinute(enabled: boolean): Date {
 }
 
 function Hero({ small, large, label }: { small: string | null; large: string | null; label: string }) {
-  const [src, setSrc] = useState(large ?? small);
-  const [failed, setFailed] = useState(false);
+  const [stored, setStored] = useState(() => heroPhotoStart(small, large));
+  // Another artist reached by a link keeps this component: start its photo fresh.
+  const shown = heroPhotoFor(stored, small, large);
+  if (shown !== stored) setStored(shown);
+  const { src, failed } = shown;
   const ref = useRef<HTMLImageElement>(null);
   const fallBack = () => {
     // The large Commons thumb can fail for small originals; the local copy is always there.
-    if (small && src !== small) setSrc(small);
-    else setFailed(true);
+    setStored((current) => heroPhotoFallBack(heroPhotoFor(current, small, large), small));
   };
   // An image that failed before hydration fired its error with no one listening.
   useEffect(() => {
@@ -55,6 +66,7 @@ function Hero({ small, large, label }: { small: string | null; large: string | n
   return (
     <img
       className="ew-artist-page-photo"
+      key={src}
       src={src}
       alt=""
       decoding="async"
@@ -140,7 +152,7 @@ export function ArtistPoster() {
   return (
     <main className="rp-home ew-artist-page">
       <header className="ew-artist-page-hero">
-        <Hero small={photo?.small ?? null} large={photo?.large ?? null} label={route.label} />
+        <Hero key={route.id} small={photo?.small ?? null} large={photo?.large ?? null} label={route.label} />
         <div className="ew-artist-page-tint" aria-hidden="true" />
         <div className="ew-artist-page-head">
           {group ? <p className="ew-artist-page-eyebrow">{VOICE.artistPageEyebrow(group)}</p> : null}

@@ -90,3 +90,51 @@ describe("keeperMoves", () => {
     expect(moves).toEqual(["topic:kerala", "similar", "hop"]);
   });
 });
+
+describe("keeperMoves: the sheet keeps to the music", () => {
+  const zeppelin = facts({
+    station: { name: "Exclusively Led Zeppelin", country: "The United Arab Emirates", language: "english", bitrate: 128, codec: "mp3", tags: ["classic rock"] },
+    city: "",
+    titles: "sent",
+    track: { artist: "Led Zeppelin", title: "Kashmir" },
+  });
+  const music = (over: Partial<MoveContext> = {}) =>
+    ctx({ facts: zeppelin, subject: "Led Zeppelin", topics: ["classic rock"], focus: "music", ...over });
+  const placeIds = ["language", "city", "hop"];
+
+  it("opens on the song, the artist and more like this", () => {
+    const moves = keeperMoves(music());
+    expect(moves.map((m) => m.id)).toEqual(["playing", "artist", "similar"]);
+    expect(moves.map((m) => m.label)).toEqual(["What’s this song?", "Who is this artist?", "More like this"]);
+  });
+
+  it("never offers the place, its hour or its language, whatever was just said", () => {
+    const lasts: Array<MoveContext["last"]> = [
+      null,
+      { role: "artist" },
+      { role: "playing" },
+      { role: "similar" },
+      { role: "station" },
+      { role: "deadend" },
+      { role: "subject", topic: "Led Zeppelin" },
+      { role: "typed" },
+    ];
+    for (const last of lasts) {
+      for (const asked of [new Set<string>(), new Set(["playing", "artist", "similar", "subject"])]) {
+        const moves = keeperMoves(music({ last, asked }));
+        expect(moves.map((m) => m.id).filter((id) => placeIds.includes(id))).toEqual([]);
+        expect(moves.some((m) => /United Arab Emirates|hour|language/i.test(m.label))).toBe(false);
+      }
+    }
+  });
+
+  it("with no song names, leads with the artist the station is for and the sound", () => {
+    const quiet = music({ facts: { ...zeppelin, titles: "none", track: null } });
+    expect(ids(quiet)).toEqual(["similar", "subject", "topic:classicrock"]);
+  });
+
+  it("leaves the desk as it was: the place is still the desk's to tell", () => {
+    expect(ids(ctx())).toContain("topic:kerala");
+    expect(keeperMoves(ctx({ subject: null })).some((m) => m.id === "language" || m.id === "topic:kerala")).toBe(true);
+  });
+});

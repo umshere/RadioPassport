@@ -92,3 +92,30 @@ export function commonsThumbUrl(fileName: string, md5Hex: string, width = POSTER
 export function artistInitial(label: string): string {
   return (label.replace(/^the\s+/i, "").match(/[\p{L}\p{N}]/u)?.[0] ?? "·").toUpperCase();
 }
+
+/** The hero photo as shown: which pair of copies it is for, the copy showing, and whether both failed. */
+export type HeroPhotoState = { for: string; src: string | null; failed: boolean };
+
+function heroPhotoKey(small: string | null, large: string | null): string {
+  return `${large ?? ""}|${small ?? ""}`;
+}
+
+/** A fresh hero: the large copy first, the local small one behind it. */
+export function heroPhotoStart(small: string | null, large: string | null): HeroPhotoState {
+  return { for: heroPhotoKey(small, large), src: large ?? small, failed: false };
+}
+
+/**
+ * The hero to show for these copies. Moving to another artist inside the app
+ * keeps the page mounted, so the last artist's photo (or its fallback) must
+ * not carry over: a different pair of copies always starts fresh.
+ */
+export function heroPhotoFor(state: HeroPhotoState, small: string | null, large: string | null): HeroPhotoState {
+  return state.for === heroPhotoKey(small, large) ? state : heroPhotoStart(small, large);
+}
+
+/** The large copy failed: try the small one, then give up for the letter. */
+export function heroPhotoFallBack(state: HeroPhotoState, small: string | null): HeroPhotoState {
+  if (small && state.src !== small) return { ...state, src: small };
+  return { ...state, failed: true };
+}
