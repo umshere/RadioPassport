@@ -119,15 +119,15 @@
    artist page and the desk. The body holds the word; a dashed perforation
    and two bitten notches part it from the stub with the arrow. Square
    corners, tokens only. */
-.ew-ticket { --stub: 30px; position: relative; display: inline-flex; align-items: stretch; min-height: 44px; border: 1px solid var(--ew-foil-line); background: var(--ew-ink); color: var(--ew-bone); text-decoration: none;
+.ew-sound-ticket { --stub: 30px; position: relative; display: inline-flex; align-items: stretch; min-height: 44px; border: 1px solid var(--ew-foil-line); background: var(--ew-ink); color: var(--ew-bone); text-decoration: none;
   -webkit-mask: radial-gradient(circle 5px at calc(100% - var(--stub)) 0, transparent 96%, rgb(0 0 0)) top / 100% 51% no-repeat, radial-gradient(circle 5px at calc(100% - var(--stub)) 100%, transparent 96%, rgb(0 0 0)) bottom / 100% 51% no-repeat;
   mask: radial-gradient(circle 5px at calc(100% - var(--stub)) 0, transparent 96%, rgb(0 0 0)) top / 100% 51% no-repeat, radial-gradient(circle 5px at calc(100% - var(--stub)) 100%, transparent 96%, rgb(0 0 0)) bottom / 100% 51% no-repeat; }
-.ew-ticket-name { display: flex; align-items: center; padding: 8px 14px 8px 16px; font: italic 400 17px/1.1 "Newsreader", serif; white-space: nowrap; }
-.ew-ticket-stub { display: grid; place-items: center; flex: none; width: var(--stub); border-left: 1px dashed var(--ew-foil-line); color: var(--ew-foil); font: 500 13px/1 "Azeret Mono", ui-monospace, monospace; }
-.ew-ticket:hover, .ew-ticket:focus-visible { border-color: var(--ew-foil); outline: none; }
-.ew-ticket:hover .ew-ticket-stub, .ew-ticket:focus-visible .ew-ticket-stub { border-left-color: var(--ew-foil); background: var(--ew-foil); color: var(--ew-ink); }
-.ew-ticket:focus-visible .ew-ticket-name { text-decoration: underline; text-underline-offset: 4px; }
-.ew-ticket.is-plain { border-color: var(--ew-rule); background: transparent; color: var(--ew-dust); -webkit-mask: none; mask: none; }
+.ew-sound-ticket-name { display: flex; align-items: center; padding: 8px 14px 8px 16px; font: italic 400 17px/1.1 "Newsreader", serif; white-space: nowrap; }
+.ew-sound-ticket-stub { display: grid; place-items: center; flex: none; width: var(--stub); border-left: 1px dashed var(--ew-foil-line); color: var(--ew-foil); font: 500 13px/1 "Azeret Mono", ui-monospace, monospace; }
+.ew-sound-ticket:hover, .ew-sound-ticket:focus-visible { border-color: var(--ew-foil); outline: none; }
+.ew-sound-ticket:hover .ew-sound-ticket-stub, .ew-sound-ticket:focus-visible .ew-sound-ticket-stub { border-left-color: var(--ew-foil); background: var(--ew-foil); color: var(--ew-ink); }
+.ew-sound-ticket:focus-visible .ew-sound-ticket-name { text-decoration: underline; text-underline-offset: 4px; }
+.ew-sound-ticket.is-plain { border-color: var(--ew-rule); background: transparent; color: var(--ew-dust); -webkit-mask: none; mask: none; }
 @media (prefers-reduced-motion: no-preference) {
-  .ew-ticket, .ew-ticket-stub { transition: border-color 160ms ease, background-color 160ms ease, color 160ms ease; }
+  .ew-sound-ticket, .ew-sound-ticket-stub { transition: border-color 160ms ease, background-color 160ms ease, color 160ms ease; }
 }
