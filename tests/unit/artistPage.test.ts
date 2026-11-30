@@ -99,4 +99,18 @@ describe("artist page: the build", () => {
     expect(still).not.toContain("@keyframes");
     expect(still).not.toContain("animation:");
   });
+
+  it("keeps the words over the photo light on a dark scrim in both atmospheres", () => {
+    const page = read("app/styles/16-artist.css");
+    const rule = (selector: string) => {
+      const start = page.indexOf(`${selector} {`);
+      return page.slice(start, page.indexOf("}", start));
+    };
+    // On day paper --ew-ink turns cream and --ew-bone turns dark: neither may colour the hero.
+    for (const selector of [".ew-artist-page-eyebrow", ".ew-artist-page-name", ".ew-artist-page-telemetry", ".ew-artist-page-station", ".ew-artist-page-onair"]) {
+      expect(rule(selector)).not.toMatch(/var\(--ew-(bone|dust|foil|ink)\)/);
+    }
+    expect(rule(".ew-artist-page-tint::after")).toContain("var(--ew-artist-stage)");
+    expect(rule(".ew-artist-page-eyebrow")).toContain("text-shadow");
+  });
 });

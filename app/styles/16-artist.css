@@ -3,31 +3,36 @@
    notebook and how much of their sound is live now. Tokens only. */
 .ew-artist-page { padding: 0 0 72px; overflow-x: clip; }
 
-.ew-artist-page-hero { position: relative; isolation: isolate; min-height: min(78svh, 720px); display: flex; align-items: flex-end; background: var(--ew-ink); }
+/* The hero is a dark stage in both atmospheres: on the day paper the ink
+   tokens turn cream and the words over the photo washed out. Its own fixed
+   stage and cream, so the name, kicker and clock always read over the photo. */
+.ew-artist-page-hero { --ew-artist-stage: rgb(14 11 9); --ew-artist-cream: var(--ew-on-ink); --ew-artist-gold: rgb(226 196 140); --ew-artist-legible: 0 1px 2px rgb(0 0 0 / .7), 0 0 14px rgb(0 0 0 / .45);
+  position: relative; isolation: isolate; min-height: min(78svh, 720px); display: flex; align-items: flex-end; background: var(--ew-artist-stage); color: var(--ew-artist-cream); }
 .ew-artist-page-photo { position: absolute; inset: 0; z-index: -2; width: 100%; height: 100%; object-fit: cover; object-position: center 25%; filter: grayscale(1) contrast(1.08); }
 .ew-artist-page-letter { position: absolute; inset: 0; z-index: -2; display: grid; place-items: center; font: italic 300 clamp(180px, 40vw, 420px)/1 "Newsreader", serif; color: var(--ew-foil-line-strong); }
 /* The duotone: lacquer in the light, leather in the shadows, ink at the foot for the name. */
 .ew-artist-page-tint { position: absolute; inset: 0; z-index: -1; pointer-events: none;
   background:
-    linear-gradient(180deg, transparent 30%, var(--ew-ink) 96%),
+    linear-gradient(180deg, transparent 30%, var(--ew-artist-stage) 96%),
     linear-gradient(135deg, var(--ew-lacquer) 0%, var(--ew-leather) 70%);
   mix-blend-mode: multiply; }
-.ew-artist-page-tint::after { content: ""; position: absolute; inset: 0; background: linear-gradient(180deg, transparent 45%, var(--ew-ink) 100%); }
+/* The scrim: the bottom of the photo goes dark under the words. */
+.ew-artist-page-tint::after { content: ""; position: absolute; inset: 0; background: linear-gradient(180deg, transparent 24%, rgb(14 11 9 / .62) 46%, rgb(14 11 9 / .9) 68%, var(--ew-artist-stage) 100%); }
 .ew-artist-page-head { position: relative; width: 100%; max-width: 1180px; margin-inline: auto; padding: 120px 20px 32px; }
-.ew-artist-page-eyebrow { margin: 0; font-size: 12px; letter-spacing: 0.16em; text-transform: uppercase; color: var(--ew-foil); }
-.ew-artist-page-name { margin: 8px 0 0; font: italic 400 clamp(56px, 13vw, 168px)/0.88 "Newsreader", serif; letter-spacing: -0.02em; color: var(--ew-bone); overflow-wrap: anywhere; text-wrap: balance; }
-.ew-artist-page-telemetry { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; margin: 18px 0 0; font-size: 14px; color: var(--ew-dust); font-variant-numeric: tabular-nums; }
-.ew-artist-page-telemetry .ew-hour-icon { width: 18px; height: 18px; opacity: 1; color: var(--ew-foil); }
-.ew-artist-page-station { color: var(--ew-bone); }
+.ew-artist-page-eyebrow { margin: 0; font-size: 12px; font-weight: 500; letter-spacing: 0.16em; text-transform: uppercase; color: var(--ew-artist-gold); text-shadow: var(--ew-artist-legible); }
+.ew-artist-page-name { margin: 8px 0 0; font: italic 400 clamp(56px, 13vw, 168px)/0.88 "Newsreader", serif; letter-spacing: -0.02em; color: var(--ew-artist-cream); text-shadow: var(--ew-artist-legible); overflow-wrap: anywhere; text-wrap: balance; }
+.ew-artist-page-telemetry { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; margin: 18px 0 0; font-size: 14px; color: var(--ew-artist-cream); text-shadow: var(--ew-artist-legible); font-variant-numeric: tabular-nums; }
+.ew-artist-page-telemetry .ew-hour-icon { width: 18px; height: 18px; opacity: 1; color: var(--ew-artist-gold); }
+.ew-artist-page-station { color: var(--ew-artist-cream); font-weight: 500; }
 .ew-artist-page-actions { display: flex; flex-wrap: wrap; gap: 10px; margin: 22px 0 0; }
 .ew-artist-page-play, .ew-artist-page-keep { display: inline-flex; align-items: center; gap: 10px; min-height: 48px; padding: 0 22px; border-radius: 2px; font-size: 15px; font-weight: 500; cursor: pointer; }
 .ew-artist-page-play { border: 1px solid var(--ew-lacquer); background: var(--ew-lacquer); color: var(--ew-on-lacquer); }
 .ew-artist-page-play:hover { filter: brightness(1.08); }
 .ew-artist-page-play > span { font-size: 12px; }
-.ew-artist-page-keep { border: 1px solid var(--ew-foil-line-strong); background: transparent; color: var(--ew-bone); }
-.ew-artist-page-keep[aria-pressed="true"] { border-color: var(--ew-foil); color: var(--ew-foil); }
-.ew-artist-page-onair { margin: 18px 0 0; font: italic 18px/1.35 "Newsreader", serif; color: var(--ew-bone); }
-.ew-artist-page-onair-label { margin-right: 6px; font: 500 11px/1 system-ui, sans-serif; font-style: normal; letter-spacing: 0.14em; text-transform: uppercase; color: var(--ew-lacquer-text); }
+.ew-artist-page-keep { border: 1px solid rgb(226 196 140 / .6); background: rgb(14 11 9 / .35); color: var(--ew-artist-cream); }
+.ew-artist-page-keep[aria-pressed="true"] { border-color: var(--ew-artist-gold); color: var(--ew-artist-gold); }
+.ew-artist-page-onair { margin: 18px 0 0; font: italic 18px/1.35 "Newsreader", serif; color: var(--ew-artist-cream); text-shadow: var(--ew-artist-legible); }
+.ew-artist-page-onair-label { margin-right: 6px; font: 500 11px/1 system-ui, sans-serif; font-style: normal; letter-spacing: 0.14em; text-transform: uppercase; color: rgb(240 128 122); }
 
 /* The station's own tags, running past like a ticker. */
 .ew-artist-page-ticker { overflow: hidden; border-block: 1px solid var(--ew-foil-line); background: var(--ew-dock); }
@@ -87,6 +92,12 @@
 .ew-artist-page-credits { display: flex; flex-wrap: wrap; gap: 8px 20px; margin-top: 64px; padding-top: 20px; border-top: 1px solid var(--ew-foil-line); font-size: 12px; color: var(--ew-dust); }
 .ew-artist-page-credits a { color: inherit; }
 .ew-artist-page-credits a:hover { color: var(--ew-bone); }
+
+/* Phones: the kicker and the clock line a touch larger and heavier over the photo. */
+@media (max-width: 759px) {
+  .ew-artist-page-eyebrow { font-size: 12.5px; font-weight: 600; }
+  .ew-artist-page-telemetry { font-size: 15px; font-weight: 500; }
+}
 
 @media (min-width: 760px) {
   .ew-artist-page-head { padding: 160px 32px 44px; }
