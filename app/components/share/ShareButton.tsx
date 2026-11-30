@@ -19,7 +19,7 @@ export function ShareButton({
       aria-haspopup="dialog"
       onClick={() => void shareStation(station, clock)}
     >
-      {VOICE.share} <span aria-hidden="true">↗</span>
+      {VOICE.share} <span aria-hidden="true">{"\u2197\uFE0E"}</span>
     </Button>
   );
 }

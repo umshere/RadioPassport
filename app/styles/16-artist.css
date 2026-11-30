@@ -28,7 +28,7 @@
 .ew-artist-page-play, .ew-artist-page-keep { display: inline-flex; align-items: center; gap: 10px; min-height: 48px; padding: 0 22px; border-radius: 2px; font-size: 15px; font-weight: 500; cursor: pointer; }
 .ew-artist-page-play { border: 1px solid var(--ew-lacquer); background: var(--ew-lacquer); color: var(--ew-on-lacquer); }
 .ew-artist-page-play:hover { filter: brightness(1.08); }
-.ew-artist-page-play > span { font-size: 12px; }
+.ew-artist-page-play > .ew-play-glyph { flex: none; width: 12px; height: 12px; }
 .ew-artist-page-keep { border: 1px solid rgb(226 196 140 / .6); background: rgb(14 11 9 / .35); color: var(--ew-artist-cream); }
 .ew-artist-page-keep[aria-pressed="true"] { border-color: var(--ew-artist-gold); color: var(--ew-artist-gold); }
 .ew-artist-page-onair { margin: 18px 0 0; font: italic 18px/1.35 "Newsreader", serif; color: var(--ew-artist-cream); text-shadow: var(--ew-artist-legible); }

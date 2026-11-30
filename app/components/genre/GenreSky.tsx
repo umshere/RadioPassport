@@ -1,3 +1,4 @@
+import { PlayGlyph } from "~/components/PlayGlyph";
 import { useEffect, useMemo, useState, type CSSProperties } from "react";
 import { Link, useLoaderData } from "@remix-run/react";
 import type { loader } from "~/routes/genre.$slug";
@@ -203,7 +204,7 @@ export function GenreSky() {
 
           <div className="ew-genre-actions">
             <button type="button" className="ew-genre-play" disabled={pool.length === 0} onClick={playFirst}>
-              <span aria-hidden="true">▶</span>
+              <PlayGlyph className="ew-play-glyph" />
               {VOICE.genrePagePlay}
             </button>
             <button type="button" className="ew-genre-surprise" disabled={pool.length === 0} onClick={surprise}>

@@ -175,7 +175,7 @@ export function StationRow({
             favorite ? "from" : "to"
           } favorites`}
         >
-          {favorite ? "♥" : "♡"}
+          {favorite ? "\u2665\uFE0E" : "\u2661"}
         </button>
       ) : null}
     </Row>

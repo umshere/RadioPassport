@@ -57,7 +57,7 @@
 .ew-genre-actions { display: flex; flex-wrap: wrap; gap: 10px; max-width: 1180px; margin: 22px auto 0; padding-inline: 20px; }
 .ew-genre-play, .ew-genre-surprise { display: inline-flex; align-items: center; gap: 10px; min-height: 48px; padding: 0 22px; border-radius: 2px; font-size: 15px; font-weight: 500; cursor: pointer; }
 .ew-genre-play { border: 1px solid var(--ew-lacquer); background: var(--ew-lacquer); color: var(--ew-on-lacquer); }
-.ew-genre-play > span { font-size: 12px; }
+.ew-genre-play > .ew-play-glyph { flex: none; width: 12px; height: 12px; }
 .ew-genre-play:hover { filter: brightness(1.08); }
 .ew-genre-surprise { border: 1px solid var(--ew-foil-line-strong); background: transparent; color: var(--ew-bone); }
 .ew-genre-play:disabled, .ew-genre-surprise:disabled { opacity: 0.45; cursor: default; }
