@@ -495,16 +495,7 @@ export function HomeRedesign() {
     onTrip: (station, from) => setTripFor((open) => (open?.station.uuid === station.uuid ? null : { station, from })),
   };
 
-  const homeVars = {
-    "--home-floor": `${pageBox.floor}px`,
-    "--home-h": pageBox.height ? `${pageBox.height}px` : undefined,
-  } as CSSProperties;
   return (
-    // The sheets (Atlas, a country, the Passport) sit beside the Hall, not in
-    // it: the Hall is a size container, and a container is the containing
-    // block for fixed children, so a sheet inside it scrolled with the Hall
-    // and the Hall's own layers could paint over it. The wrapper adds no box.
-    <div className="ew-home-layer" style={homeVars}>
     <main
       ref={pageRef}
       className={`ew-home is-redesign${headRoom ? " has-head-room" : ""}${nowPlaying ? " is-landed" : ""}`}
@@ -736,7 +727,6 @@ export function HomeRedesign() {
         </div>
       </div>
       {tripFor ? <TripPicker station={tripFor.station} from={tripFor.from} onClose={closeTrip} /> : null}
-    </main>
       <HomeOverlays
         overlays={overlays}
         countries={countries}
@@ -754,6 +744,6 @@ export function HomeRedesign() {
         toggleFavorite={toggleFavorite}
         spread={spread}
       />
-    </div>
+    </main>
   );
 }
