@@ -332,6 +332,10 @@
   .ew-home .ew-home-main { --desk-pad-l: 0px; --desk-pad-r: 0px; flex: 1 1 0%; margin-left: var(--spread-gap); padding: 0 max(var(--spread-inset), env(safe-area-inset-right, 0px)) calc(var(--home-floor, 0px) + 24px) var(--spread-inset); }
   .ew-home .ew-home-landing > *, .ew-home .ew-home-main > * { flex: none; min-width: 0; }
   .ew-home .ew-home-landing:focus-visible, .ew-home .ew-home-main:focus-visible { outline: 1px solid var(--ew-foil); outline-offset: -2px; }
+  .ew-home .ew-home-landing, .ew-home .ew-home-main { scrollbar-width: thin; scrollbar-color: var(--ew-rule) transparent; }
+  /* A page is about half the screen: rows keep the station name and drop the
+     Board label (the live row keeps On air). */
+  .ew-home .ew-home-main .ew-home-dep:not([data-live]) .ew-board-go { display: none; }
   /* Left page: the sky keeps the Keeper in the arrival scene; the gates stick
      to the top of the page so tuning stays in reach. */
   .ew-home .ew-home-sky-col { display: flex; flex-direction: column; }
