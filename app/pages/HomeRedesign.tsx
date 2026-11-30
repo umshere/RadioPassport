@@ -42,6 +42,7 @@ import { useFriendStore } from "~/state/friendStore";
 import { HomeGates } from "~/components/home/HomeGates";
 import { HomeDepartures } from "~/components/home/HomeDepartures";
 import { HomeArtistChips, artistChips } from "~/components/home/HomeArtistChips";
+import { HomeGenreStrip } from "~/components/home/HomeGenreStrip";
 import { KEEPER_ROUTES } from "~/components/home/keeperRoute";
 import {
   arrivalSky,
@@ -108,6 +109,7 @@ export function HomeRedesign() {
     shelves: shelfSpecs = [],
     labels = {},
     boardSeed = 0,
+    genres = [],
   } = useLoaderData<typeof loader>();
   const [searchParams] = useSearchParams();
   const location = useLocation();
@@ -600,6 +602,7 @@ export function HomeRedesign() {
               keeperAt={roamShown ? roamAt : null}
             />
           ) : null}
+          {browsing ? <HomeGenreStrip genres={genres} /> : null}
           <div className="ew-home-all" {...keeperAnchor(GUIDE_BOARD)}>
             <HomeDepartures
               phase={phase}
