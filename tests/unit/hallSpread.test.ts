@@ -22,7 +22,8 @@ function box(top: number, scrollTop = 0, kids: object[] = []) {
 describe("Book Spread: the Hall opened on an unfolded display", () => {
   it("uses one query in code and in the stylesheet", () => {
     expect(homeCss()).toContain(`@media ${HALL_SPREAD_QUERY} {`);
-    expect(HALL_SPREAD_QUERY).toContain("(min-width: 700px) and (max-width: 1099px) and (min-height: 640px)");
+    expect(HALL_SPREAD_QUERY).toContain("(min-width: 700px) and (max-width: 1099px) and (min-height: 480px)");
+    expect(HALL_SPREAD_QUERY).toContain("(min-width: 1100px) and (max-width: 1399px) and (min-height: 480px) and (pointer: coarse)");
     expect(HALL_SPREAD_QUERY).toContain("(horizontal-viewport-segments: 2)");
   });
 

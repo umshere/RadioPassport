@@ -2,16 +2,18 @@
  * The Book Spread: on an unfolded display the Departures Hall opens like a
  * passport, a tuning page on the left and a departures page on the right,
  * each with its own vertical scroll. It turns on when each page gets at least
- * 340px and the screen is at least 640px tall, or when the browser reports two
- * side-by-side display segments. The narrow cover screen, short landscape and
- * desktop (1100px and up) keep the one-column Hall.
+ * 340px and the screen is at least 480px tall (an unfolded phone in landscape
+ * under Safari's bars is about 960×540), on touch screens up to 1399px wide,
+ * or when the browser reports two side-by-side display segments. The narrow
+ * cover screen, phones on their side and mouse desktops from 1100px keep the
+ * one-column Hall.
  *
  * The same query lives in app/styles/14-home.css (a test keeps them equal):
  * CSS lays the spread out from the first paint, and this copy tells the page
  * which element owns the scroll.
  */
 export const HALL_SPREAD_QUERY =
-  "(min-width: 700px) and (max-width: 1099px) and (min-height: 640px), (horizontal-viewport-segments: 2)";
+  "(min-width: 700px) and (max-width: 1099px) and (min-height: 480px), (min-width: 1100px) and (max-width: 1399px) and (min-height: 480px) and (pointer: coarse), (horizontal-viewport-segments: 2)";
 
 export type HallScrollers = {
   page: HTMLElement | null;
