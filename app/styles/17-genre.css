@@ -1,0 +1,105 @@
+/* ---- genre page, "Sky": every live station of one sound is a light placed
+   at its own local hour. The sky is a dark stage in both atmospheres, with
+   its own fixed hour colours, so the lights read on day paper too; below it
+   the page follows the room's tokens. */
+.ew-genre-page { --ew-genre: var(--ew-foil); padding: 0 0 72px; overflow-x: clip; }
+.ew-genre-page[data-family="pop"], .ew-genre-page[data-family="rock"] { --ew-genre: var(--ew-lacquer-text); }
+.ew-genre-page[data-family="electronic_dance"] { --ew-genre: var(--ew-ether); }
+.ew-genre-page[data-family="jazz"] { --ew-genre: var(--ew-hour-dawn); }
+.ew-genre-page[data-family="hiphop_rnb"], .ew-genre-page[data-family="film_soundtrack"] { --ew-genre: var(--ew-hour-dusk); }
+.ew-genre-page[data-family="classical"], .ew-genre-page[data-family="eclectic"] { --ew-genre: var(--ew-bone); }
+.ew-genre-page[data-family="folk_traditional"], .ew-genre-page[data-family="oldies_hits"] { --ew-genre: var(--ew-foil); }
+
+/* The sky. */
+.ew-genre-sky { --sky-stage: rgb(14 11 9); --sky-dawn: rgb(227 183 107); --sky-midday: rgb(239 227 206); --sky-dusk: rgb(224 120 64); --sky-night: rgb(167 155 236); --sky-grid: rgb(126 184 180 / .09); --sky-text: rgb(232 223 208 / .72);
+  position: relative; isolation: isolate; height: clamp(300px, 64vw, 620px); margin: 0; overflow: hidden; background: var(--sky-stage); border-bottom: 1px solid var(--ew-foil-line); }
+.ew-genre-band { position: absolute; top: 0; bottom: 0; z-index: -2; background: linear-gradient(180deg, color-mix(in srgb, var(--band) 16%, transparent), color-mix(in srgb, var(--band) 3%, transparent) 85%); }
+.ew-genre-band[data-hour="dawn"] { --band: var(--sky-dawn); }
+.ew-genre-band[data-hour="midday"] { --band: var(--sky-midday); }
+.ew-genre-band[data-hour="dusk"] { --band: var(--sky-dusk); }
+.ew-genre-band[data-hour="night"] { --band: var(--sky-night); }
+.ew-genre-grid { position: absolute; inset: 0; z-index: -1; pointer-events: none;
+  background-image: linear-gradient(to right, var(--sky-grid) 1px, transparent 1px), linear-gradient(to bottom, var(--sky-grid) 1px, transparent 1px);
+  background-size: calc(100% / 24) 100%, 100% 12.5%; }
+.ew-genre-light { --light: var(--sky-midday); position: absolute; width: 32px; height: 32px; margin: -16px 0 0 -16px; padding: 0; border: 0; border-radius: 0; background: transparent; display: grid; place-items: center; cursor: pointer; }
+.ew-genre-light[data-hour="dawn"] { --light: var(--sky-dawn); }
+.ew-genre-light[data-hour="dusk"] { --light: var(--sky-dusk); }
+.ew-genre-light[data-hour="night"] { --light: var(--sky-night); }
+.ew-genre-light > span { width: 8px; height: 8px; border-radius: 2px; background: var(--light); transform: rotate(45deg); filter: drop-shadow(0 0 5px var(--light)); }
+.ew-genre-light:hover > span, .ew-genre-light:focus-visible > span { width: 12px; height: 12px; }
+.ew-genre-light:focus-visible { outline: 1px solid var(--light); outline-offset: -4px; }
+.ew-genre-light[aria-pressed="true"] > span { width: 13px; height: 13px; outline: 1px solid var(--light); outline-offset: 4px; }
+.ew-genre-light[data-dim] { opacity: 0.18; }
+.ew-genre-axis { position: absolute; left: 0; right: 0; bottom: 30px; height: 14px; pointer-events: none; }
+.ew-genre-axis > span { position: absolute; padding-left: 4px; font: 500 11px/14px system-ui, sans-serif; letter-spacing: 0.1em; color: var(--sky-text); font-variant-numeric: tabular-nums; }
+.ew-genre-note { position: absolute; left: 16px; right: 16px; bottom: 8px; margin: 0; font: italic 13px/1.2 "Newsreader", serif; color: var(--sky-text); }
+
+/* The header and the hour counts. */
+.ew-genre-head { max-width: 1180px; margin-inline: auto; padding: 28px 20px 0; }
+.ew-genre-eyebrow { margin: 0; font-size: 12px; font-weight: 500; letter-spacing: 0.16em; text-transform: uppercase; color: var(--ew-dust); }
+.ew-genre-name { margin: 8px 0 0; font: italic 400 clamp(48px, 11vw, 136px)/0.92 "Newsreader", serif; letter-spacing: -0.02em; color: var(--ew-genre); text-wrap: balance; }
+.ew-genre-summary { margin: 14px 0 0; max-width: 40ch; font: italic 20px/1.35 "Newsreader", serif; color: var(--ew-bone); }
+.ew-genre-hours { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; max-width: 1180px; margin: 28px auto 0; padding-inline: 20px; }
+.ew-genre-hour { --hour: var(--ew-hour-midday); display: flex; flex-direction: column; align-items: flex-start; gap: 6px; min-height: 92px; padding: 12px 14px; border: 1px solid var(--ew-foil-line); border-top: 3px solid var(--hour); border-radius: 2px; background: var(--ew-leather); color: var(--ew-bone); text-align: left; cursor: pointer; }
+.ew-genre-hour[data-hour="dawn"] { --hour: var(--ew-hour-dawn); }
+.ew-genre-hour[data-hour="dusk"] { --hour: var(--ew-hour-dusk); }
+.ew-genre-hour[data-hour="night"] { --hour: var(--ew-hour-night); }
+.ew-genre-hour b { font: italic 400 40px/1 "Newsreader", serif; color: var(--hour); font-variant-numeric: tabular-nums; }
+.ew-genre-hour span { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; letter-spacing: 0.08em; text-transform: uppercase; color: var(--ew-dust); }
+.ew-genre-hour .ew-hour-icon { width: 16px; height: 16px; color: var(--hour); }
+.ew-genre-hour[aria-pressed="true"] { background: color-mix(in srgb, var(--hour) 14%, var(--ew-leather)); border-color: var(--hour); }
+.ew-genre-hour[aria-pressed="true"] span { color: var(--ew-bone); }
+.ew-genre-hour:disabled { opacity: 0.45; cursor: default; }
+
+/* Play now, surprise me. */
+.ew-genre-actions { display: flex; flex-wrap: wrap; gap: 10px; max-width: 1180px; margin: 22px auto 0; padding-inline: 20px; }
+.ew-genre-play, .ew-genre-surprise { display: inline-flex; align-items: center; gap: 10px; min-height: 48px; padding: 0 22px; border-radius: 2px; font-size: 15px; font-weight: 500; cursor: pointer; }
+.ew-genre-play { border: 1px solid var(--ew-lacquer); background: var(--ew-lacquer); color: var(--ew-on-lacquer); }
+.ew-genre-play > span { font-size: 12px; }
+.ew-genre-play:hover { filter: brightness(1.08); }
+.ew-genre-surprise { border: 1px solid var(--ew-foil-line-strong); background: transparent; color: var(--ew-bone); }
+.ew-genre-play:disabled, .ew-genre-surprise:disabled { opacity: 0.45; cursor: default; }
+
+/* Inside the sound, the live list, other skies. */
+.ew-genre-inside, .ew-genre-list, .ew-genre-others { max-width: 1180px; margin: 44px auto 0; padding-inline: 20px; }
+.ew-genre-page h2 { margin: 0 0 14px; font-size: 12px; font-weight: 500; letter-spacing: 0.16em; text-transform: uppercase; color: var(--ew-dust); }
+.ew-genre-chips { display: flex; flex-wrap: wrap; gap: 8px; }
+.ew-genre-chip { display: inline-flex; align-items: center; gap: 8px; min-height: 40px; padding: 0 14px; border: 1px solid var(--ew-foil-line); border-radius: 2px; background: transparent; color: var(--ew-bone); font-size: 14px; cursor: pointer; }
+.ew-genre-chip b { font-weight: 500; color: var(--ew-dust); font-variant-numeric: tabular-nums; }
+.ew-genre-chip[aria-pressed="true"] { border-color: var(--ew-genre); background: color-mix(in srgb, var(--ew-genre) 12%, transparent); }
+.ew-genre-chip[aria-pressed="true"] b { color: var(--ew-genre); }
+.ew-genre-list ul, .ew-genre-others ul { margin: 0; padding: 0; list-style: none; }
+.ew-genre-list li + li { border-top: 1px solid var(--ew-rule); }
+.ew-genre-row { --hour: var(--ew-dust); display: grid; grid-template-columns: 76px minmax(0, 1fr) auto; align-items: center; gap: 12px; width: 100%; min-height: 52px; padding: 8px 4px; border: 0; border-radius: 0; background: transparent; color: var(--ew-bone); text-align: left; cursor: pointer; }
+.ew-genre-row[data-hour="dawn"] { --hour: var(--ew-hour-dawn); }
+.ew-genre-row[data-hour="midday"] { --hour: var(--ew-hour-midday); }
+.ew-genre-row[data-hour="dusk"] { --hour: var(--ew-hour-dusk); }
+.ew-genre-row[data-hour="night"] { --hour: var(--ew-hour-night); }
+.ew-genre-row:hover { background: var(--ew-row-hover); }
+.ew-genre-row[aria-pressed="true"] .ew-genre-station { color: var(--ew-lacquer-text); }
+.ew-genre-clock { display: inline-flex; align-items: center; gap: 6px; font-size: 14px; color: var(--hour); font-variant-numeric: tabular-nums; }
+.ew-genre-clock .ew-hour-icon { width: 16px; height: 16px; }
+.ew-genre-station { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 15px; }
+.ew-genre-country { font-size: 13px; color: var(--ew-dust); }
+.ew-genre-others ul { display: flex; flex-wrap: wrap; gap: 8px; }
+.ew-genre-others a { display: inline-flex; align-items: baseline; gap: 8px; min-height: 40px; padding: 8px 14px; border: 1px solid var(--ew-foil-line); border-radius: 2px; color: var(--ew-bone); text-decoration: none; font: italic 17px/1.2 "Newsreader", serif; }
+.ew-genre-others a b { font: 500 12px/1 system-ui, sans-serif; color: var(--ew-dust); }
+.ew-genre-others a:hover { border-color: var(--ew-foil); }
+.ew-genre-foot { max-width: 1180px; margin: 56px auto 0; padding: 20px 20px 0; border-top: 1px solid var(--ew-foil-line); font-size: 13px; }
+.ew-genre-foot a { color: var(--ew-dust); }
+
+/* From the artist page: the sound's own skies. */
+.ew-artist-page-skies { display: flex; flex-wrap: wrap; gap: 8px 16px; margin: 14px 0 0; font: italic 16px/1.3 "Newsreader", serif; }
+.ew-artist-page-skies a { color: var(--ew-bone); }
+
+@media (min-width: 760px) {
+  .ew-genre-head, .ew-genre-hours, .ew-genre-actions, .ew-genre-inside, .ew-genre-list, .ew-genre-others, .ew-genre-foot { padding-inline: 32px; }
+  .ew-genre-hours { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  .ew-genre-note { left: 32px; }
+}
+
+/* The lights breathe, for those who want motion. */
+@media (prefers-reduced-motion: no-preference) {
+  .ew-genre-light > span { animation: ew-genre-pulse 4.8s ease-in-out infinite; animation-delay: calc(var(--delay, 0) * -1s); transition: width 120ms ease, height 120ms ease; }
+  @keyframes ew-genre-pulse { 50% { opacity: 0.55; } }
+}

@@ -12,7 +12,8 @@ import { usePlayerStore } from "~/state/playerStore";
 import { useJourneyStore } from "~/state/journeyStore";
 import { useRoomStore } from "~/state/roomStore";
 import { createQueueSession } from "~/utils/playerQueue";
-import { artistInitial, artistPath, displayTags, SOUND_MIN } from "./artistPage";
+import { genreByFamily, genrePath } from "~/components/genre/genrePage";
+import { artistInitial, artistPath, displayTags, GROUP_FAMILIES, SOUND_MIN } from "./artistPage";
 
 const HOURS: readonly SolarHour[] = ["Dawn", "Midday", "Dusk", "Night"];
 
@@ -98,6 +99,7 @@ export function ArtistPoster() {
   const soundRows = useMemo(() => (hydrated ? homeDepartures(sound as unknown as Station[], now) : []), [hydrated, sound, now]);
   const counts = useMemo(() => (hydrated ? hourCounts(sound as unknown as Station[], now) : null), [hydrated, sound, now]);
   const soundName = group || route.label;
+  const skies = (GROUP_FAMILIES[route.group] ?? []).flatMap((family) => genreByFamily(family) ?? []);
 
   const play = () => {
     if (ours) {
@@ -196,6 +198,15 @@ export function ArtistPoster() {
         <section className="ew-artist-page-sound" aria-label={VOICE.artistPageSoundTitle(soundName, sound.length)}>
           <h2>{VOICE.artistPageSoundTitle(soundName, sound.length)}</h2>
           <p className="ew-artist-page-hint">{VOICE.artistPageSoundHint}</p>
+          {skies.length > 0 ? (
+            <p className="ew-artist-page-skies">
+              {skies.map((sky) => (
+                <Link key={sky.slug} to={genrePath(sky.slug)} prefetch="intent">
+                  {VOICE.artistPageSoundLink(sky.name)} →
+                </Link>
+              ))}
+            </p>
+          ) : null}
           <div className="ew-artist-page-hours">
             {HOURS.map((hour) => {
               const count = counts?.[hour] ?? null;
