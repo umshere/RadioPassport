@@ -48,24 +48,32 @@ export function genreByFamily(family: string): Genre | null {
 
 /** A sound with how many of its stations are live now, as the home strip and the sky's foot list them. */
 /**
- * Each sound's Keeper, from the house pixel art in /public/keeper: the pose
- * that reads closest to the sound. Shown on the home row's tickets.
+ * Each sound's sleeve, from the Sleeves design: every sound has a face, like
+ * records on a shelf. The kind names the cover drawn in 14-home.css.
  */
-const GENRE_ART: Readonly<Record<string, string>> = {
-  pop: "found",
-  rock: "speaking",
-  electronic: "control",
-  jazz: "chill",
-  "hiphop-rnb": "nextstop",
-  oldies: "passport",
-  classical: "listening",
-  folk: "travel",
-  film: "explore",
-  eclectic: "atlas",
+export type SleeveKind = "pulse" | "smoke" | "halftone" | "bloom" | "grooves" | "weave" | "marquee" | "staves" | "bars" | "mosaic";
+
+const GENRE_SLEEVE: Readonly<Record<string, SleeveKind>> = {
+  pop: "bloom",
+  rock: "halftone",
+  electronic: "pulse",
+  jazz: "smoke",
+  "hiphop-rnb": "bars",
+  oldies: "grooves",
+  classical: "staves",
+  folk: "weave",
+  film: "marquee",
+  eclectic: "mosaic",
 };
 
-export function genreArt(slug: string): string {
-  return `/keeper/${GENRE_ART[slug] ?? "idle"}.webp`;
+export function genreSleeve(slug: string): SleeveKind {
+  return GENRE_SLEEVE[slug] ?? "mosaic";
+}
+
+/** One tick on the sleeve's edge per live station, up to a full edge. */
+export const SLEEVE_TICKS_MAX = 24;
+export function sleeveTicks(count: number): number {
+  return Math.max(0, Math.min(SLEEVE_TICKS_MAX, Math.floor(count)));
 }
 
 export type GenreTile = { slug: string; name: string; count: number };

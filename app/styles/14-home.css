@@ -341,18 +341,40 @@
 .ew-genres-row { display: flex; gap: 10px; min-width: 0; margin: 0; padding: 2px 0 6px; list-style: none; overflow-x: auto; scroll-snap-type: x proximity; scrollbar-width: none; }
 .ew-genres-row::-webkit-scrollbar { display: none; }
 .ew-genres-row li { flex: none; scroll-snap-align: start; }
-/* Each sound is a ticket with its Keeper from the house pixel art: the art,
-   name and count on the body, a dashed perforation with two bitten notches,
-   and a stub with the arrow. One slim row, square corners. */
-.ew-genre-tile { --stub: 24px; display: flex; align-items: stretch; min-height: 52px; border: 1px solid var(--ew-foil-line); border-radius: 0; background: var(--ew-ink); color: var(--ew-bone); text-decoration: none;
-  -webkit-mask: radial-gradient(circle 4px at calc(100% - var(--stub)) 0, transparent 96%, rgb(0 0 0)) top / 100% 51% no-repeat, radial-gradient(circle 4px at calc(100% - var(--stub)) 100%, transparent 96%, rgb(0 0 0)) bottom / 100% 51% no-repeat;
-  mask: radial-gradient(circle 4px at calc(100% - var(--stub)) 0, transparent 96%, rgb(0 0 0)) top / 100% 51% no-repeat, radial-gradient(circle 4px at calc(100% - var(--stub)) 100%, transparent 96%, rgb(0 0 0)) bottom / 100% 51% no-repeat; }
-.ew-genre-tile-art { flex: none; align-self: center; width: 44px; height: 44px; margin-left: 4px; object-fit: cover; }
-.ew-genre-tile-body { display: flex; flex: 1; flex-direction: column; justify-content: center; gap: 4px; padding: 6px 12px 6px 8px; }
-.ew-genre-tile-name { font: italic 400 15px/1.1 "Newsreader", "Iowan Old Style", serif; white-space: nowrap; }
-.ew-genre-tile-count { color: var(--ew-dust); font: 400 10px/1 "Azeret Mono", ui-monospace, monospace; letter-spacing: .08em; text-transform: uppercase; }
-.ew-genre-tile-stub { display: grid; place-items: center; flex: none; width: var(--stub); border-left: 1px dashed var(--ew-foil-line); color: var(--ew-foil); font: 500 12px/1 "Azeret Mono", ui-monospace, monospace; }
-.ew-genre-tile:hover, .ew-genre-tile:focus-visible { border-color: var(--ew-foil); outline: none; }
-.ew-genre-tile:hover .ew-genre-tile-count, .ew-genre-tile:focus-visible .ew-genre-tile-count { color: var(--ew-foil); }
-.ew-genre-tile:hover .ew-genre-tile-stub, .ew-genre-tile:focus-visible .ew-genre-tile-stub { border-left-color: var(--ew-foil); background: var(--ew-foil); color: var(--ew-ink); }
-.ew-genre-tile:focus-visible .ew-genre-tile-name { text-decoration: underline; text-underline-offset: 4px; }
+/* Each sound is a sleeve, like records on a shelf (the Sleeves design): a
+   cover drawn for that sound, one tick on its lower edge per station live
+   now, the name and count under it. Square covers, colours as rgb(). */
+.ew-genres-row { gap: 12px; }
+.ew-sleeve { display: flex; flex-direction: column; gap: 6px; width: 88px; color: var(--ew-bone); text-decoration: none; }
+.ew-sleeve-cover { --sl-ink: rgb(12 11 9); --sl-bone: rgb(232 223 208); --sl-gold: rgb(198 165 106); --sl-teal: rgb(126 184 180); --sl-ember: rgb(224 120 64); --sl-red: rgb(199 58 58); --sl-honey: rgb(227 183 107); --sl-violet: rgb(167 155 236); --sl-wine: rgb(120 63 56); --sl-moss: rgb(55 83 69); --sl-sand: rgb(230 216 185); --sl-plum: rgb(27 21 48); --sl-umber: rgb(36 28 22);
+  position: relative; display: block; width: 88px; height: 88px; overflow: hidden; background: var(--sl-ink); outline: 1px solid var(--ew-foil-line); outline-offset: -1px; }
+.ew-sleeve-art { position: absolute; inset: 0; }
+.ew-sleeve-ticks { position: absolute; left: 6px; bottom: 6px; width: calc(var(--ticks, 0) * 3px); height: 5px; background: repeating-linear-gradient(90deg, var(--sl-bone) 0 2px, rgb(12 11 9 / .6) 2px 3px); }
+.ew-sleeve-name { display: -webkit-box; overflow: hidden; -webkit-box-orient: vertical; -webkit-line-clamp: 2; font: italic 400 14px/1.15 "Newsreader", "Iowan Old Style", serif; }
+.ew-sleeve-count { color: var(--ew-dust); font: 400 10px/1 "Azeret Mono", ui-monospace, monospace; letter-spacing: .08em; text-transform: uppercase; }
+.ew-sleeve:hover .ew-sleeve-cover, .ew-sleeve:focus-visible .ew-sleeve-cover { outline: 2px solid var(--ew-foil); outline-offset: -2px; }
+.ew-sleeve:hover .ew-sleeve-count, .ew-sleeve:focus-visible .ew-sleeve-count { color: var(--ew-foil); }
+.ew-sleeve:focus-visible { outline: none; }
+.ew-sleeve:focus-visible .ew-sleeve-name { text-decoration: underline; text-underline-offset: 3px; }
+/* The covers. */
+[data-sleeve="pulse"] { background: repeating-linear-gradient(90deg, rgb(126 184 180 / .14) 0 1px, transparent 1px 9px), var(--sl-ink); }
+[data-sleeve="pulse"] .ew-sleeve-art { background: radial-gradient(circle at 50% 50%, var(--sl-ember) 0 5px, rgb(224 120 64 / .35) 6px 9px, transparent 10px), repeating-radial-gradient(circle at 50% 50%, transparent 0 11px, var(--sl-teal) 11px 12.5px, transparent 12.5px 16px); }
+[data-sleeve="smoke"] { background: radial-gradient(circle at 35% 40%, rgb(198 165 106 / .6), transparent 48%), radial-gradient(circle at 65% 65%, rgb(120 63 56 / .75), transparent 52%), rgb(18 14 10); }
+[data-sleeve="smoke"] .ew-sleeve-art { inset: 12px; background: radial-gradient(circle, rgb(232 223 208 / .3), transparent 62%); filter: blur(8px); }
+[data-sleeve="halftone"] { background: radial-gradient(var(--sl-ink) 30%, transparent 33%) 0 0 / 8px 8px, var(--sl-red); }
+[data-sleeve="halftone"] .ew-sleeve-art { inset: auto; left: -20%; top: 48%; width: 140%; height: 22px; background: var(--sl-bone); transform: rotate(-12deg); }
+[data-sleeve="bloom"] { background: var(--sl-umber); }
+[data-sleeve="bloom"] .ew-sleeve-art { background: radial-gradient(circle at 28% 30%, rgb(199 58 58 / .9) 0 22px, transparent 23px), radial-gradient(circle at 62% 42%, rgb(227 183 107 / .85) 0 24px, transparent 25px), radial-gradient(circle at 40% 68%, rgb(167 155 236 / .85) 0 20px, transparent 21px), radial-gradient(circle at 76% 18%, rgb(126 184 180 / .85) 0 14px, transparent 15px); background-blend-mode: screen; }
+[data-sleeve="grooves"] { background: repeating-radial-gradient(circle at 50% 50%, rgb(26 20 16) 0 2px, var(--sl-umber) 2px 4px); }
+[data-sleeve="grooves"] .ew-sleeve-art { background: radial-gradient(circle at 50% 50%, var(--sl-ink) 0 2px, var(--sl-gold) 2.5px 17px, transparent 17.5px); }
+[data-sleeve="weave"] { background: repeating-linear-gradient(45deg, var(--sl-moss) 0 7px, var(--sl-sand) 7px 9px, var(--sl-wine) 9px 16px, var(--sl-sand) 16px 18px); }
+[data-sleeve="weave"] .ew-sleeve-art { background: repeating-linear-gradient(-45deg, rgb(12 11 9 / .35) 0 4px, transparent 4px 14px); }
+[data-sleeve="marquee"] { background: radial-gradient(circle, var(--sl-honey) 0 2px, rgb(227 183 107 / .3) 3px, transparent 4.5px) 2px 4px / 12px 12px repeat-x, radial-gradient(circle, var(--sl-honey) 0 2px, rgb(227 183 107 / .3) 3px, transparent 4.5px) 2px calc(100% - 16px) / 12px 12px repeat-x, var(--sl-plum); }
+[data-sleeve="marquee"] .ew-sleeve-art { display: grid; place-items: center; }
+[data-sleeve="marquee"] .ew-sleeve-art::after { content: "Filmi"; color: var(--sl-violet); font: italic 400 26px/1 "Newsreader", "Iowan Old Style", serif; }
+[data-sleeve="staves"] { background: var(--sl-ink); }
+[data-sleeve="staves"] .ew-sleeve-art { inset: 26px 10px auto; height: 33px; background: radial-gradient(ellipse 4px 3px at 10% 50%, var(--sl-bone) 98%, transparent), radial-gradient(ellipse 4px 3px at 26% 25%, var(--sl-bone) 98%, transparent), radial-gradient(ellipse 4px 3px at 42% 75%, var(--sl-bone) 98%, transparent), radial-gradient(ellipse 4px 3px at 58% 0%, var(--sl-bone) 98%, transparent), radial-gradient(ellipse 4px 3px at 74% 50%, var(--sl-bone) 98%, transparent), radial-gradient(ellipse 4px 3px at 90% 100%, var(--sl-bone) 98%, transparent), repeating-linear-gradient(to bottom, rgb(232 223 208 / .6) 0 1px, transparent 1px 8px); }
+[data-sleeve="bars"] { background: var(--sl-ink); }
+[data-sleeve="bars"] .ew-sleeve-art { inset: 14px 12px 18px; background: linear-gradient(var(--sl-violet), var(--sl-ember)) 0 100% / 6px 40% no-repeat, linear-gradient(var(--sl-violet), var(--sl-ember)) 9px 100% / 6px 72% no-repeat, linear-gradient(var(--sl-violet), var(--sl-ember)) 18px 100% / 6px 55% no-repeat, linear-gradient(var(--sl-violet), var(--sl-ember)) 27px 100% / 6px 95% no-repeat, linear-gradient(var(--sl-violet), var(--sl-ember)) 36px 100% / 6px 62% no-repeat, linear-gradient(var(--sl-violet), var(--sl-ember)) 45px 100% / 6px 84% no-repeat, linear-gradient(var(--sl-violet), var(--sl-ember)) 54px 100% / 6px 35% no-repeat; }
+[data-sleeve="mosaic"] { background: conic-gradient(var(--sl-red) 25%, var(--sl-teal) 0 50%, var(--sl-honey) 0 75%, var(--sl-violet) 0) 0 0 / 22px 22px; }
+[data-sleeve="mosaic"] .ew-sleeve-art { background: conic-gradient(var(--sl-ink) 25%, transparent 0 50%, var(--sl-ink) 0 75%, transparent 0) 11px 11px / 44px 44px; opacity: .55; }

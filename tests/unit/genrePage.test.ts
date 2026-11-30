@@ -19,7 +19,9 @@ import {
   skyX,
   skyY,
   genreTiles,
-  genreArt,
+  genreSleeve,
+  sleeveTicks,
+  SLEEVE_TICKS_MAX,
 } from "~/components/genre/genrePage";
 import { GROUP_FAMILIES } from "~/components/artist/artistPage";
 import { VOICE } from "~/components/keeper/keeperVoice";
@@ -176,36 +178,34 @@ describe("home: the genre strip under the artists", () => {
   });
 });
 
-describe("home: each sound is a ticket", () => {
-  it("draws a stub beside the name and count", async () => {
-    const { readFileSync } = await import("node:fs");
-    const strip = readFileSync(new URL("../../app/components/home/HomeGenreStrip.tsx", import.meta.url), "utf8");
-    expect(strip).toContain('className="ew-genre-tile-stub"');
-    const css = readFileSync(new URL("../../app/styles/14-home.css", import.meta.url), "utf8");
-    expect(css).toMatch(/\.ew-genre-tile-stub \{[^}]*border-left: 1px dashed/);
-  });
-});
-
-describe("home: each sound ticket carries Elsewhere's own art", () => {
-  it("gives every sound a Keeper pose that exists in /public/keeper", () => {
-    for (const genre of GENRES) {
-      const src = genreArt(genre.slug);
-      expect(src).toMatch(/^\/keeper\/[a-z]+\.webp$/);
-      expect(() => readFileSync(resolve(process.cwd(), "public" + src))).not.toThrow();
-    }
-    expect(new Set(GENRES.map((g) => genreArt(g.slug))).size).toBe(GENRES.length);
+describe("home: every sound has a face (the Sleeves design)", () => {
+  it("gives every sound its own cover, each drawn in the home styles", () => {
+    const css = read("app/styles/14-home.css");
+    const kinds = GENRES.map((g) => genreSleeve(g.slug));
+    expect(new Set(kinds).size).toBe(GENRES.length);
+    for (const kind of kinds) expect(css).toContain(`[data-sleeve="${kind}"]`);
   });
 
-  it("draws the art on each home ticket, decorative only", () => {
+  it("ticks the sleeve's edge once per live station, up to a full edge", () => {
+    expect(sleeveTicks(0)).toBe(0);
+    expect(sleeveTicks(7)).toBe(7);
+    expect(sleeveTicks(99)).toBe(SLEEVE_TICKS_MAX);
+  });
+
+  it("draws each home sound as a sleeve with its name and count under it", () => {
     const html = renderToStaticMarkup(
       createElement(StaticRouter, { location: "/" }, createElement(HomeGenreStrip, { genres: [{ slug: "jazz", name: "Jazz and blues", count: 3 }] })),
     );
-    expect(html).toContain('class="ew-genre-tile-art" src="/keeper/chill.webp" alt=""');
+    expect(html).toContain('class="ew-sleeve-cover" data-sleeve="smoke" aria-hidden="true"');
+    expect(html).toContain("--ticks:3");
+    expect(html).toContain('<span class="ew-sleeve-name">Jazz and blues</span>');
+    expect(html).toContain('href="/genre/jazz"');
   });
 
-  it("keeps the tickets slim: one row, no taller than the old stub", () => {
+  it("keeps the shelf compact: small square covers in one sideways row", () => {
     const home = read("app/styles/14-home.css");
-    expect(home).toMatch(/\.ew-genre-tile \{[^}]*min-height: 52px/);
+    expect(home).toMatch(/\.ew-sleeve-cover \{[^}]*width: 88px; height: 88px/);
+    expect(home).not.toMatch(/#[0-9a-fA-F]{3,6}\b/);
     const artist = read("app/styles/16-artist.css");
     expect(artist).toMatch(/\.ew-sound-ticket \{[^}]*flex-direction: row;[^}]*min-height: 34px/);
   });
