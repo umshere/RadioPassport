@@ -3,6 +3,9 @@ export type HallReturnContext = {
   country: string | null;
   language: string | null;
   scrollTop: number;
+  /** The Book Spread's two pages, each with its own scroll. */
+  leftScrollTop?: number;
+  rightScrollTop?: number;
   overlayScrollTop: number;
 };
 
@@ -13,11 +16,15 @@ export function captureHallReturnContext(): HallReturnContext {
   }
   const page = document.querySelector<HTMLElement>(".ew-home");
   const overlay = document.querySelector<HTMLElement>(".rp-overlay");
+  const left = document.querySelector<HTMLElement>(".ew-home-landing");
+  const right = document.querySelector<HTMLElement>(".ew-home-main");
   const context: HallReturnContext = {
     search: window.location.search,
     country: overlay?.dataset.hallCountry ?? null,
     language: overlay?.dataset.hallLanguage ?? null,
     scrollTop: page?.scrollTop ?? window.scrollY,
+    leftScrollTop: left?.scrollTop ?? 0,
+    rightScrollTop: right?.scrollTop ?? 0,
     overlayScrollTop: overlay?.scrollTop ?? 0,
   };
   const historyState = window.history.state as { usr?: Record<string, unknown> } | null;

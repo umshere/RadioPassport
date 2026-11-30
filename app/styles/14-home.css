@@ -95,14 +95,26 @@
 .ew-gates-seek .ew-theater-rail .rp-intent { width: 100%; max-width: none; }
 .ew-gates-seek .ew-seek .rp-intent { gap: 2px; }
 .ew-gates-seek .ew-seek .rp-intent .rp-surprise { padding-inline: 6px; letter-spacing: .08em; }
-.ew-gates .ew-hours { display: flex; flex: 1 1 auto; min-width: 0; max-width: none; min-height: 48px; padding: 0; border: 1px solid var(--ew-rule); border-radius: 0; background: var(--ew-ink); }
-.ew-gates .ew-hours::after, .ew-gates .ew-hours-cursor, .ew-gates .ew-hour-dot { display: none; }
-.ew-gates .ew-hour { flex: 1 1 0%; justify-content: center; gap: 4px; min-width: 0; min-height: 46px; padding: 4px 2px; border-right: 1px solid var(--ew-rule); letter-spacing: .1em; }
-.ew-gates .ew-hour:last-of-type { border-right: 0; }
-.ew-gates .ew-hour-icon { width: 16px; height: 16px; }
-.ew-gates .ew-hour.on { background: color-mix(in srgb, var(--hour-hue) 14%, var(--ew-ink)); }
-.ew-gates .ew-hour.on::before { content: ""; position: absolute; right: 0; bottom: 0; left: 0; height: 2px; background: var(--hour-hue); }
-.ew-gates .ew-hour:focus-visible { outline-offset: -2px; }
+/* The compact hour rail: the four hours on one fine line, each with a small
+   square marker in its own ember, labels always visible, 48px stops. The
+   chosen hour fills its marker; tapping it again clears it. No frame, no
+   boxes, no glow. The listener's own hour keeps its dotted underline. */
+.ew-gates .ew-hours { display: flex; position: relative; flex: 1 1 auto; min-width: 0; max-width: none; min-height: 48px; padding: 0; border: 0; border-radius: 0; background: none; }
+.ew-gates .ew-hours::after { content: ""; position: absolute; top: 13px; right: 12.5%; bottom: auto; left: 12.5%; display: block; height: 1px; background: var(--ew-foil-line); opacity: 1; pointer-events: none; }
+.ew-gates .ew-hours-cursor, .ew-gates .ew-hour-icon, .ew-gates .ew-hour-dot { display: none; }
+.ew-gates .ew-hour { --stop-hue: var(--ew-dust); position: relative; z-index: 1; flex: 1 1 0%; flex-direction: column; align-items: center; justify-content: flex-start; gap: 8px; min-width: 0; min-height: 48px; padding: 10px 2px 0; border: 0; background: none; font-size: 10px; letter-spacing: .14em; }
+.ew-gates .ew-hour[data-hour="dawn"] { --stop-hue: var(--ew-hour-dawn); }
+.ew-gates .ew-hour[data-hour="midday"] { --stop-hue: var(--ew-hour-midday); }
+.ew-gates .ew-hour[data-hour="dusk"] { --stop-hue: var(--ew-hour-dusk); }
+.ew-gates .ew-hour[data-hour="night"] { --stop-hue: var(--ew-hour-night); }
+/* The marker is the stop's own ::before, so the standalone rail's glowing dot never shows here. */
+.ew-gates .ew-hour::before { content: ""; flex: none; width: 7px; height: 7px; border: 1px solid var(--stop-hue); background: var(--ew-ink); }
+.ew-gates .ew-hour.on { color: var(--stop-hue); background: none; }
+.ew-gates .ew-hour.on::before { width: 9px; height: 9px; margin: -1px 0; background: var(--stop-hue); }
+.ew-gates .ew-hour:focus-visible { outline: 1px solid var(--ew-foil); outline-offset: -2px; }
+.ew-gates-results { align-self: flex-start; min-height: 44px; margin: 0; padding: 0 12px; border: 1px solid var(--ew-foil-line); font: 500 10px/1.2 "Azeret Mono", ui-monospace, monospace; letter-spacing: .12em; text-transform: uppercase; }
+.ew-gates-results:focus-visible { outline: 1px solid var(--ew-foil); outline-offset: 2px; }
+.ew-home-board-title:focus-visible { outline: 1px solid var(--ew-foil); outline-offset: 4px; }
 .ew-gates-atlas { flex: none; justify-content: center; min-width: 44px; min-height: 48px; margin: 0; padding: 0 10px; border: 1px solid var(--ew-foil-line); font: 500 10px/1.2 "Azeret Mono", ui-monospace, monospace; letter-spacing: .08em; text-transform: uppercase; }
 .ew-gates-atlas:focus-visible { outline: 1px solid var(--ew-foil); outline-offset: -2px; }
 .ew-gates-passport { display: none; }
@@ -300,6 +312,49 @@
   .ew-home-sky .ew-sky-ground { display: none; }
   .ew-yours, .ew-shelf { padding-top: 64px; }
   .ew-home-all { padding-top: 40px; }
+}
+
+/* ---- The Book Spread (unfolded displays): the Hall opens like a passport.
+   The landing band is the tuning page (sky, gates) and the main column the
+   departures page (board, artists, sleeves, shelves); each scrolls on its
+   own, under one site bar and over one dock. Layout only: nothing remounts,
+   so the stream, the search and any open sheet carry through a fold. The
+   query is HALL_SPREAD_QUERY in app/utils/hallSpread.ts (a test keeps them
+   equal). Flex, never grid, on the scrollers (iOS WebKit). */
+@media (min-width: 700px) and (max-width: 1099px) and (min-height: 640px), (horizontal-viewport-segments: 2) {
+  .ew-home { --spread-inset: 24px; --spread-left: 50%; --spread-gap: 0px; overflow: hidden; padding-bottom: 0; }
+  .ew-home .ew-home-inner,
+  .ew-home.is-redesign .ew-home-inner,
+  .ew-home.is-redesign.has-head-room .ew-home-inner { flex: 1 1 auto; flex-direction: row; width: 100%; max-width: none; min-height: 0; margin: 0; padding: 0; }
+  .ew-home .ew-home-landing,
+  .ew-home .ew-home-main { display: flex; flex-direction: column; min-width: 0; min-height: 0; overflow-x: hidden; overflow-y: auto; overscroll-behavior-y: contain; -webkit-overflow-scrolling: touch; }
+  .ew-home .ew-home-landing { flex: 0 0 var(--spread-left); gap: 12px; padding: 16px var(--spread-inset) calc(var(--home-floor, 0px) + 24px) max(var(--spread-inset), env(safe-area-inset-left, 0px)); border-right: 1px solid var(--ew-rule); }
+  .ew-home .ew-home-main { --desk-pad-l: 0px; --desk-pad-r: 0px; flex: 1 1 0%; margin-left: var(--spread-gap); padding: 0 max(var(--spread-inset), env(safe-area-inset-right, 0px)) calc(var(--home-floor, 0px) + 24px) var(--spread-inset); }
+  .ew-home .ew-home-landing > *, .ew-home .ew-home-main > * { flex: none; min-width: 0; }
+  .ew-home .ew-home-landing:focus-visible, .ew-home .ew-home-main:focus-visible { outline: 1px solid var(--ew-foil); outline-offset: -2px; }
+  .ew-home .ew-home-landing, .ew-home .ew-home-main { scrollbar-width: thin; scrollbar-color: var(--ew-rule) transparent; }
+  /* A page is about half the screen: rows keep the station name and drop the
+     Board label (the live row keeps On air). */
+  .ew-home .ew-home-main .ew-home-dep:not([data-live]) .ew-board-go { display: none; }
+  /* Left page: the sky keeps the Keeper in the arrival scene; the gates stick
+     to the top of the page so tuning stays in reach. */
+  .ew-home .ew-home-sky-col { display: flex; flex-direction: column; }
+  .ew-home .ew-home-sky, .ew-home .ew-home-sky[data-compact] { flex: none; min-height: 280px; }
+  .ew-home .ew-home-sky[data-compact] { min-height: 140px; }
+  .ew-home .ew-home-sky .ew-sky-ground { display: flex; }
+  .ew-home .ew-home-landing .ew-gates { position: sticky; top: 0; z-index: 5; flex-direction: column; gap: 10px; padding: 14px 16px; border: 1px solid var(--ew-rule); background: var(--ew-ink); }
+  /* Right page: shelves keep their sideways swipe; the page owns vertical. */
+  .ew-home .ew-home-main .ew-artists, .ew-home .ew-home-main .ew-genres { padding-top: 16px; }
+  .ew-home .ew-yours, .ew-home .ew-shelf { padding-top: 28px; }
+  .ew-home .ew-home-all { padding-top: 8px; }
+}
+/* Where the browser reports two display segments, the gutter is the hinge. */
+@media (horizontal-viewport-segments: 2) {
+  .ew-home { --spread-left: env(viewport-segment-width 0 0, 50%); --spread-gap: calc(env(viewport-segment-left 1 0, 0px) - env(viewport-segment-right 0 0, 0px)); }
+  .ew-home .ew-home-landing { border-right: 0; }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .ew-home-landing, .ew-home-main { scroll-behavior: smooth; }
 }
 
 /* ---- Motion: stepped, like the character. Reduced motion stills it all. */

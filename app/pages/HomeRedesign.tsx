@@ -2,6 +2,8 @@ import type { loader } from "~/routes/_index";
 import { json, type LoaderFunctionArgs } from "@remix-run/node";
 import { Link, useLoaderData, useLocation, useSearchParams } from "@remix-run/react";
 import { hallReturnFromState } from "~/utils/hallReturn";
+import { hallScrollerFor, scrollTopToShow } from "~/utils/hallSpread";
+import { useHallSpread } from "~/hooks/home/useHallSpread";
 import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
 import { usePlayerStore } from "~/state/playerStore";
 import { useEnvStore } from "~/state/envStore";
@@ -132,12 +134,19 @@ export function HomeRedesign() {
   const now = useMinuteClock();
   const setEnvHour = useEnvStore((state) => state.setHomeHour);
   const pageRef = useRef<HTMLElement>(null);
+  // On an unfolded display the Hall is a Book Spread: the landing band is the
+  // tuning page and the main column the departures page, each its own scroller.
+  const leftRef = useRef<HTMLDivElement>(null);
+  const rightRef = useRef<HTMLDivElement>(null);
+  const spread = useHallSpread({ page: pageRef, left: leftRef, right: rightRef });
   useEffect(() => {
     const saved = returnContext;
     if (!saved) return;
     const frame = window.requestAnimationFrame(() => {
       const page = pageRef.current;
       if (page) page.scrollTop = saved.scrollTop;
+      if (leftRef.current) leftRef.current.scrollTop = saved.leftScrollTop ?? 0;
+      if (rightRef.current) rightRef.current.scrollTop = saved.rightScrollTop ?? 0;
     });
     return () => window.cancelAnimationFrame(frame);
   }, [returnContext]);
@@ -161,21 +170,37 @@ export function HomeRedesign() {
 
   // Bring the board into view below the sticky gates, only when it is not
   // already on screen: no jump for a board you can already see.
+  // In the Book Spread the board has its own page: only that page moves, and
+  // the tuning page stays where the listener left it.
+  const spreadRef = useRef(spread);
+  spreadRef.current = spread;
   const scrollToBoard = useCallback(() => {
     window.requestAnimationFrame(() => {
       const page = pageRef.current;
       const board = document.getElementById("live-board");
       if (!page || !board) return;
-      const gates = page.querySelector<HTMLElement>(".ew-gates");
-      const pageTop = page.getBoundingClientRect().top;
-      const gatesBottom = gates ? gates.getBoundingClientRect().bottom : pageTop;
+      const scroller = hallScrollerFor(board, spreadRef.current, {
+        page,
+        left: leftRef.current,
+        right: rightRef.current,
+      });
+      if (!scroller) return;
+      const gates = spreadRef.current ? null : page.querySelector<HTMLElement>(".ew-gates");
+      const scrollerTop = scroller.getBoundingClientRect().top;
+      const gatesBottom = gates ? gates.getBoundingClientRect().bottom : scrollerTop;
       const boardTop = board.getBoundingClientRect().top;
-      const visibleFloor = pageTop + page.clientHeight - 160;
+      const visibleFloor = scrollerTop + scroller.clientHeight - 160;
       if (boardTop >= gatesBottom - 1 && boardTop <= visibleFloor) return;
-      const target = page.scrollTop + boardTop - gatesBottom - 8;
-      page.scrollTo({ top: Math.max(0, target), behavior: scrollBehavior() });
+      scroller.scrollTo({ top: scrollTopToShow(scroller, board, gatesBottom), behavior: scrollBehavior() });
     });
   }, []);
+  // "Show results": focus moves to the board's heading, on whichever page.
+  const focusResults = useCallback(() => {
+    scrollToBoard();
+    window.requestAnimationFrame(() => {
+      document.getElementById("ew-home-board-title")?.focus({ preventScroll: true });
+    });
+  }, [scrollToBoard]);
 
   const {
     featured,
@@ -514,7 +539,13 @@ export function HomeRedesign() {
         </SeekShell>
       </SiteSeekPortal>
       <div className="ew-home-inner">
-        <div className="ew-home-landing">
+        <div
+          ref={leftRef}
+          className="ew-home-landing"
+          role={spread ? "region" : undefined}
+          aria-label={spread ? VOICE.hallSpreadLeft : undefined}
+          tabIndex={spread ? 0 : undefined}
+        >
         <div className="ew-home-sky-col">
           <HomeSky
             phase={phase}
@@ -589,9 +620,16 @@ export function HomeRedesign() {
               if (next.query !== query) setQuery(next.query);
             }}
             onAtlas={() => setAtlas(true)}
+            results={isSeeking && !catalogLoading ? { count: liveFiltered.length, onShow: focusResults } : null}
           />
         </div>
-        <div className="ew-home-main">
+        <div
+          ref={rightRef}
+          className="ew-home-main"
+          role={spread ? "region" : undefined}
+          aria-label={spread ? VOICE.hallSpreadRight : undefined}
+          tabIndex={spread ? 0 : undefined}
+        >
           {browsing ? (
             <HomeArtistChips
               routes={KEEPER_ROUTES}
