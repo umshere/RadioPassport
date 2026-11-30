@@ -283,3 +283,64 @@
 @media (prefers-reduced-motion: reduce) {
   .ew-roam, .ew-roam[data-walking], .ew-roam-sprite { transition: none; }
 }
+
+/* ---- The sheet, quiet like a chat ----------------------------------------------
+   The listener opens the keeper over the music, so the sheet keeps to it: the
+   name and one small line for the place and hour, the keeper's serif line, soft
+   rounded moves about the song, and one rounded field with a send arrow. Fewer
+   rules and capitals, more room. The rounding is the sheet's alone; the rest of
+   the app stays square. */
+.ew-keeper-sheet .ew-keeper-top,
+.ew-keeper-sheet .ew-keeper-top[data-hour] { min-height: 64px; padding-bottom: 6px; border-bottom: 0; background: transparent; }
+.ew-keeper-sheet .ew-keeper-eyebrow { gap: 2px; color: var(--ew-bone); font: 400 14px/1.25 "Schibsted Grotesk", sans-serif; letter-spacing: 0; text-transform: none; }
+.ew-keeper-name { color: var(--ew-bone); font: italic 400 18px/1.15 "Newsreader", "Iowan Old Style", serif; letter-spacing: -.005em; }
+.ew-keeper-where { overflow: hidden; color: var(--ew-dust); font: 400 12.5px/1.3 "Schibsted Grotesk", sans-serif; letter-spacing: 0; text-overflow: ellipsis; text-transform: none; white-space: nowrap; }
+.ew-keeper-sheet .ew-keeper-door { color: var(--ew-dust); font: 400 13px/1 "Schibsted Grotesk", sans-serif; letter-spacing: 0; text-transform: none; }
+.ew-keeper-sheet .ew-keeper-door:hover, .ew-keeper-sheet .ew-keeper-door:focus-visible { color: var(--ew-bone); }
+
+.ew-counter[data-surface="sheet"] .ew-counter-scroll { gap: 18px; padding: 8px 20px 16px; }
+.ew-counter[data-surface="sheet"] .ew-counter-talk { gap: 10px; }
+.ew-counter[data-surface="sheet"] .ew-counter-line { font-size: 22px; line-height: 1.32; }
+.ew-counter[data-surface="sheet"] .ew-counter-line.is-long { font-size: 18px; line-height: 1.45; }
+.ew-counter[data-surface="sheet"] .ew-counter-moves { gap: 8px; }
+.ew-counter[data-surface="sheet"] .ew-counter-moves > * {
+  min-height: 40px;
+  padding: 0 16px;
+  border: 1px solid var(--ew-rule);
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--ew-bone) 5%, transparent);
+  color: var(--ew-bone);
+  font: 400 14px/1.2 "Schibsted Grotesk", sans-serif;
+  letter-spacing: 0;
+  text-transform: none;
+}
+.ew-counter[data-surface="sheet"] .ew-counter-moves > *:hover,
+.ew-counter[data-surface="sheet"] .ew-counter-moves > *:focus-visible { border-color: var(--ew-foil-line); background: color-mix(in srgb, var(--ew-bone) 10%, transparent); color: var(--ew-bone); }
+
+.ew-counter[data-surface="sheet"] .ew-counter-field {
+  align-items: center;
+  margin: 0 16px 14px;
+  padding: 4px 4px 4px 18px;
+  border: 1px solid var(--ew-rule);
+  border-radius: 26px;
+  background: var(--ew-ink);
+}
+.ew-counter[data-surface="sheet"] .ew-counter-field:focus-within { border-color: var(--ew-foil-line); }
+.ew-counter[data-surface="sheet"] .ew-counter-field input { min-height: 40px; padding: 0; border: 0; background: transparent; }
+.ew-counter[data-surface="sheet"] .ew-counter-field input:focus-visible { outline: none; }
+.ew-counter-send {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: var(--ew-foil);
+  color: var(--ew-ink);
+  cursor: pointer;
+}
+.ew-counter-send:disabled { background: var(--ew-rule); color: var(--ew-dust); cursor: default; }
+.ew-counter-send:focus-visible { outline: 2px solid var(--ew-foil); outline-offset: 2px; }
+.ew-counter[data-surface="sheet"] .ew-counter-closed { margin: 0 16px 14px; padding: 12px 18px; border: 1px solid var(--ew-rule); border-radius: 26px; }

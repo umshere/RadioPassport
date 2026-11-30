@@ -1,7 +1,7 @@
 import { Link, useRouteLoaderData } from "@remix-run/react";
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { snapRest } from "./sheetSnap";
-import { FlipBoard } from "~/components/radio-passport/FlipBoard";
+import { shortCountry } from "~/components/radio-passport/StationRow";
 import { Button } from "~/components/ui/Button";
 import { useKeeperStore } from "~/state/keeperStore";
 import { usePlayerStore } from "~/state/playerStore";
@@ -123,7 +123,8 @@ export function KeeperSheet({ view }: { view: KeeperView & { facts: KeeperFacts 
     };
   }, [close]);
 
-  const place = facts.city || facts.station.country;
+  // One quiet line under the name: where the station is and its hour, never the headline.
+  const place = facts.city || shortCountry(facts.station.country);
   const when = paused ? VOICE.headerPaused : facts.hour ? facts.hour.clock : VOICE.hourUnknownShort;
   const where = [place, when].filter(Boolean).join(" · ");
   const title = `${VOICE.keeperTitle} · ${where}`;
@@ -185,8 +186,12 @@ export function KeeperSheet({ view }: { view: KeeperView & { facts: KeeperFacts 
           <Keeper state={view.state} mood={view.mood} size="sheet" />
           <h2 id="ew-keeper-title" className="ew-keeper-eyebrow">
             <span className="sr-only">{title}</span>
-            <span aria-hidden="true">{VOICE.keeperTitle}</span>
-            {where ? <FlipBoard text={where} className="is-meta" /> : null}
+            <span className="ew-keeper-name" aria-hidden="true">{VOICE.keeperTitle}</span>
+            {where ? (
+              <span className="ew-keeper-where" aria-hidden="true">
+                {where}
+              </span>
+            ) : null}
           </h2>
           {/* SPA link: the audio bridge in root keeps playing. */}
           <Link to="/listen" className="ew-keeper-door" onClick={(event) => {
