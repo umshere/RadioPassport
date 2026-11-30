@@ -3,7 +3,7 @@ import { solarHourFromDate, type SolarHour } from "~/utils/localTime";
 
 const HOURS: SolarHour[] = ["Dawn", "Midday", "Dusk", "Night"];
 
-function HourIcon({ hour }: { hour: SolarHour }) {
+export function HourIcon({ hour }: { hour: SolarHour }) {
   const common = {
     viewBox: "0 0 24 24",
     fill: "none",
