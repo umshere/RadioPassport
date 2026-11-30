@@ -1,0 +1,108 @@
+/* ---- artist page, "Poster": one page per artist chip. A full-bleed photo with
+   the name large over it, then the station's own words, the Keeper's labelled
+   notebook and how much of their sound is live now. Tokens only. */
+.ew-artist-page { padding: 0 0 72px; overflow-x: clip; }
+
+.ew-artist-page-hero { position: relative; isolation: isolate; min-height: min(78svh, 720px); display: flex; align-items: flex-end; background: var(--ew-ink); }
+.ew-artist-page-photo { position: absolute; inset: 0; z-index: -2; width: 100%; height: 100%; object-fit: cover; object-position: center 25%; filter: grayscale(1) contrast(1.08); }
+.ew-artist-page-letter { position: absolute; inset: 0; z-index: -2; display: grid; place-items: center; font: italic 300 clamp(180px, 40vw, 420px)/1 "Newsreader", serif; color: var(--ew-foil-line-strong); }
+/* The duotone: lacquer in the light, leather in the shadows, ink at the foot for the name. */
+.ew-artist-page-tint { position: absolute; inset: 0; z-index: -1; pointer-events: none;
+  background:
+    linear-gradient(180deg, transparent 30%, var(--ew-ink) 96%),
+    linear-gradient(135deg, var(--ew-lacquer) 0%, var(--ew-leather) 70%);
+  mix-blend-mode: multiply; }
+.ew-artist-page-tint::after { content: ""; position: absolute; inset: 0; background: linear-gradient(180deg, transparent 45%, var(--ew-ink) 100%); }
+.ew-artist-page-head { position: relative; width: 100%; max-width: 1180px; margin-inline: auto; padding: 120px 20px 32px; }
+.ew-artist-page-eyebrow { margin: 0; font-size: 12px; letter-spacing: 0.16em; text-transform: uppercase; color: var(--ew-foil); }
+.ew-artist-page-name { margin: 8px 0 0; font: italic 400 clamp(56px, 13vw, 168px)/0.88 "Newsreader", serif; letter-spacing: -0.02em; color: var(--ew-bone); overflow-wrap: anywhere; text-wrap: balance; }
+.ew-artist-page-telemetry { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; margin: 18px 0 0; font-size: 14px; color: var(--ew-dust); font-variant-numeric: tabular-nums; }
+.ew-artist-page-telemetry .ew-hour-icon { width: 18px; height: 18px; opacity: 1; color: var(--ew-foil); }
+.ew-artist-page-station { color: var(--ew-bone); }
+.ew-artist-page-actions { display: flex; flex-wrap: wrap; gap: 10px; margin: 22px 0 0; }
+.ew-artist-page-play, .ew-artist-page-keep { display: inline-flex; align-items: center; gap: 10px; min-height: 48px; padding: 0 22px; border-radius: 2px; font-size: 15px; font-weight: 500; cursor: pointer; }
+.ew-artist-page-play { border: 1px solid var(--ew-lacquer); background: var(--ew-lacquer); color: var(--ew-on-lacquer); }
+.ew-artist-page-play:hover { filter: brightness(1.08); }
+.ew-artist-page-play > span { font-size: 12px; }
+.ew-artist-page-keep { border: 1px solid var(--ew-foil-line-strong); background: transparent; color: var(--ew-bone); }
+.ew-artist-page-keep[aria-pressed="true"] { border-color: var(--ew-foil); color: var(--ew-foil); }
+.ew-artist-page-onair { margin: 18px 0 0; font: italic 18px/1.35 "Newsreader", serif; color: var(--ew-bone); }
+.ew-artist-page-onair-label { margin-right: 6px; font: 500 11px/1 system-ui, sans-serif; font-style: normal; letter-spacing: 0.14em; text-transform: uppercase; color: var(--ew-lacquer-text); }
+
+/* The station's own tags, running past like a ticker. */
+.ew-artist-page-ticker { overflow: hidden; border-block: 1px solid var(--ew-foil-line); background: var(--ew-dock); }
+.ew-artist-page-ticker-track { display: flex; flex-wrap: wrap; }
+.ew-artist-page-ticker-track > span { display: flex; flex-wrap: wrap; }
+.ew-artist-page-ticker-track > span[aria-hidden] { display: none; }
+.ew-artist-page-tag { padding: 12px 22px; font: italic 20px/1 "Newsreader", serif; color: var(--ew-dust); white-space: nowrap; }
+.ew-artist-page-tag::after { content: "·"; margin-left: 22px; color: var(--ew-foil); font-style: normal; }
+
+.ew-artist-page-keeper, .ew-artist-page-sound, .ew-artist-page-notebook, .ew-artist-page-faces, .ew-artist-page-credits { max-width: 1180px; margin-inline: auto; padding-inline: 20px; }
+.ew-artist-page h2 { margin: 0; font: italic 400 clamp(26px, 4vw, 40px)/1.1 "Newsreader", serif; color: var(--ew-bone); }
+
+.ew-artist-page-keeper { display: flex; align-items: flex-end; gap: 14px; margin-top: 48px; }
+.ew-artist-page-keeper > img { flex: none; width: 84px; height: 84px; object-fit: contain; }
+.ew-artist-page-keeper > p { position: relative; margin: 0 0 12px; max-width: 52ch; padding: 12px 16px; border: 1px solid var(--ew-foil-line); background: var(--ew-dock); font: italic 17px/1.45 "Newsreader", serif; color: var(--ew-bone); }
+
+.ew-artist-page-sound { margin-top: 64px; }
+.ew-artist-page-hint { margin: 8px 0 0; max-width: 56ch; font-size: 14px; color: var(--ew-dust); }
+.ew-artist-page-hours { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1px; margin-top: 20px; border: 1px solid var(--ew-foil-line); background: var(--ew-foil-line); }
+.ew-artist-page-hour { position: relative; display: grid; grid-template-columns: auto 1fr; grid-template-rows: auto auto; align-items: end; gap: 2px 12px; padding: 20px 18px; border: 0; border-radius: 0; background: var(--ew-ink); color: var(--ew-bone); text-align: left; cursor: pointer; }
+.ew-artist-page-hour::before { content: ""; position: absolute; left: 0; right: 0; top: 0; height: 3px; background: var(--ew-hour, var(--ew-foil)); }
+.ew-artist-page-hour[data-hour="dawn"] { --ew-hour: var(--ew-hour-dawn); }
+.ew-artist-page-hour[data-hour="midday"] { --ew-hour: var(--ew-hour-midday); }
+.ew-artist-page-hour[data-hour="dusk"] { --ew-hour: var(--ew-hour-dusk); }
+.ew-artist-page-hour[data-hour="night"] { --ew-hour: var(--ew-hour-night); }
+.ew-artist-page-hour .ew-hour-icon { grid-row: 1 / span 2; width: 28px; height: 28px; opacity: 1; color: var(--ew-hour, var(--ew-foil)); align-self: center; }
+.ew-artist-page-hour > b { font: 300 clamp(40px, 7vw, 64px)/1 "Newsreader", serif; font-variant-numeric: tabular-nums; }
+.ew-artist-page-hour > span { font-size: 12px; letter-spacing: 0.14em; text-transform: uppercase; color: var(--ew-dust); }
+.ew-artist-page-hour:hover:not(:disabled) { background: var(--ew-row-hover); }
+.ew-artist-page-hour:disabled { cursor: default; color: var(--ew-ghost); }
+.ew-artist-page-hour:disabled .ew-hour-icon { opacity: 0.4; }
+
+/* The notebook: passport-paper postcards, a little askew. */
+.ew-artist-page-notebook { margin-top: 72px; }
+.ew-artist-page-cards { display: grid; gap: 18px; margin-top: 24px; }
+.ew-artist-page-card { margin: 0; padding: 22px 22px 26px; border: 1px solid var(--ew-passport-paper-edge); border-radius: 2px; background: var(--ew-passport-paper); color: var(--ew-passport-ink-0); }
+.ew-artist-page-card > p { margin: 0; font: italic 18px/1.5 "Newsreader", serif; }
+.ew-artist-page-card[data-tilt="0"] { transform: rotate(-1.2deg); }
+.ew-artist-page-card[data-tilt="1"] { transform: rotate(0.8deg); }
+.ew-artist-page-card[data-tilt="2"] { transform: rotate(-0.4deg); }
+.ew-artist-page-source { display: inline-block; margin-top: 18px; font-size: 13px; color: var(--ew-dust); }
+.ew-artist-page-source:hover { color: var(--ew-bone); }
+
+/* Other faces: an overlapping, tilted collage. */
+.ew-artist-page-faces { margin-top: 72px; }
+.ew-artist-page-collage { list-style: none; display: flex; flex-wrap: wrap; margin: 24px 0 0; padding: 0 0 0 14px; }
+.ew-artist-page-collage > li { margin: 0 0 18px -14px; }
+.ew-artist-page-collage > li[data-tilt="0"] { transform: rotate(-3deg); }
+.ew-artist-page-collage > li[data-tilt="1"] { transform: rotate(2deg) translateY(8px); }
+.ew-artist-page-collage > li[data-tilt="2"] { transform: rotate(-1deg) translateY(-4px); }
+.ew-artist-page-collage > li[data-tilt="3"] { transform: rotate(3deg) translateY(6px); }
+.ew-artist-page-collage > li:hover, .ew-artist-page-collage > li:focus-within { transform: none; z-index: 1; position: relative; }
+.ew-artist-page-collage a { display: block; width: 128px; padding: 6px 6px 10px; border: 1px solid var(--ew-postcard-edge); border-radius: 2px; background: var(--ew-postcard); color: var(--ew-postcard-ink); text-decoration: none; }
+.ew-artist-page-collage img, .ew-artist-page-collage b { display: grid; place-items: center; width: 100%; aspect-ratio: 1; object-fit: cover; border-radius: 2px; filter: grayscale(1); font: italic 48px/1 "Newsreader", serif; background: var(--ew-hide); color: var(--ew-bone); }
+.ew-artist-page-collage span { display: block; margin-top: 8px; font-size: 13px; line-height: 1.2; }
+
+.ew-artist-page-credits { display: flex; flex-wrap: wrap; gap: 8px 20px; margin-top: 64px; padding-top: 20px; border-top: 1px solid var(--ew-foil-line); font-size: 12px; color: var(--ew-dust); }
+.ew-artist-page-credits a { color: inherit; }
+.ew-artist-page-credits a:hover { color: var(--ew-bone); }
+
+@media (min-width: 760px) {
+  .ew-artist-page-head { padding: 160px 32px 44px; }
+  .ew-artist-page-keeper, .ew-artist-page-sound, .ew-artist-page-notebook, .ew-artist-page-faces, .ew-artist-page-credits { padding-inline: 32px; }
+  .ew-artist-page-keeper > img { width: 120px; height: 120px; }
+  .ew-artist-page-hours { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  .ew-artist-page-cards { grid-template-columns: repeat(3, minmax(0, 1fr)); align-items: start; }
+  .ew-artist-page-collage a { width: 156px; }
+}
+
+/* Motion only for those who want it: still, the ticker is a wrapped line of tags. */
+@media (prefers-reduced-motion: no-preference) {
+  .ew-artist-page-ticker-track { flex-wrap: nowrap; width: max-content; animation: ew-artist-ticker 40s linear infinite; }
+  .ew-artist-page-ticker-track > span { flex-wrap: nowrap; }
+  .ew-artist-page-ticker-track > span[aria-hidden] { display: flex; }
+  .ew-artist-page-ticker:hover .ew-artist-page-ticker-track { animation-play-state: paused; }
+  .ew-artist-page-collage > li { transition: transform 160ms ease; }
+  @keyframes ew-artist-ticker { to { transform: translateX(-50%); } }
+}

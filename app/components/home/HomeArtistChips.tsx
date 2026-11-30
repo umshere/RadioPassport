@@ -1,7 +1,9 @@
 import { useState } from "react";
+import { useNavigate } from "@remix-run/react";
 import type { Station } from "~/types/radio";
 import { VOICE } from "~/components/keeper/keeperVoice";
 import { keeperAnchor } from "~/components/keeper/keeperRoamModel";
+import { artistPath, hasArtistPage } from "~/components/artist/artistPage";
 import { ARTIST_PHOTOS } from "./artistPhotos";
 import { KEEPER_GROUPS, type KeeperRoute } from "./keeperRoute";
 
@@ -55,7 +57,8 @@ function Face({ id, label }: { id: string; label: string }) {
 
 /**
  * Artists as square photo chips in one sideways row, like playlists: tap a face
- * to tune the stream given to them. No paragraph, just faces and names.
+ * to tune the stream given to them and open the page made for them. No
+ * paragraph, just faces and names.
  */
 export function HomeArtistChips({
   routes,
@@ -74,6 +77,7 @@ export function HomeArtistChips({
   keeperAt?: string | null;
 }) {
   const chips = artistChips(routes);
+  const navigate = useNavigate();
   if (chips.length === 0) return null;
   return (
     <section className="ew-artists" aria-label={VOICE.shelfArtistsTitle}>
@@ -93,7 +97,11 @@ export function HomeArtistChips({
               data-pick={isPick && keeperAt === pickAnchorName ? "" : undefined}
               {...(isPick && pickAnchorName ? keeperAnchor(pickAnchorName) : {})}
               aria-label={VOICE.homeKeeperRouteTune(route.label)}
-              onClick={() => onPlay(station)}
+              onClick={() => {
+                // The stream starts, then the page made for them opens; the dock keeps playing.
+                onPlay(station);
+                if (hasArtistPage(route)) navigate(artistPath(route.id));
+              }}
             >
               <span className="ew-artist-face" data-playing={playing || undefined}>
                 <Face id={route.id} label={route.label} />
