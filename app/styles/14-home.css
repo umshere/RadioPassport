@@ -259,6 +259,10 @@
 .ew-site-help { display: inline-grid; place-items: center; flex: none; width: 44px; height: 44px; border: 1px solid var(--ew-foil-line); border-radius: 0; color: var(--ew-foil); font: 500 16px/1 "Azeret Mono", ui-monospace, monospace; text-decoration: none; }
 .ew-site-help:hover, .ew-site-help:focus-visible { border-color: var(--ew-foil); color: var(--ew-bone); }
 .ew-site-help:focus-visible { outline: 2px solid var(--ew-foil); outline-offset: 2px; }
+/* Back: one quiet arrow left of the wordmark on every page but Home. No row of its own. */
+.ew-site-back { display: inline-flex; align-items: center; justify-content: center; flex: none; width: 32px; height: 44px; margin-right: -4px; color: var(--ew-dust); text-decoration: none; }
+.ew-site-back:hover, .ew-site-back:focus-visible { color: var(--ew-foil); }
+.ew-site-back:focus-visible { outline: 2px solid var(--ew-foil); outline-offset: 2px; }
 @media (min-width: 561px), (max-width: 349px) { .ew-site-help { display: none; } }
 @media (min-width: 561px) {
   .ew-site-bar .ew-site-room { display: inline-flex; align-items: center; min-height: 44px; padding: 0 8px; text-decoration: none; }

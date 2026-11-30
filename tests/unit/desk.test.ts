@@ -210,8 +210,11 @@ describe("desk wiring", () => {
   it("puts an explicit station recommendation in the on-air panel and returns See all to its shelf", () => {
     const listen = read("app/pages/ListenRedesign.tsx");
     const onAir = read("app/components/desk/DeskOnAir.tsx");
-    expect(listen).toContain("hallReturnLink(location.state)");
-    expect(listen).toContain("hallReturnLabel(location.state)");
+    // Back to the hall is the site bar's small arrow now, the same on every page.
+    expect(listen).not.toContain("ew-desk-return");
+    const siteBar = read("app/components/SiteBar.tsx");
+    expect(siteBar).toContain("hallReturnLink(location.state)");
+    expect(siteBar).toContain("hallReturnLabel(location.state)");
     expect(listen).toContain("pick={pick}");
     expect(listen).toContain("reason={picks?.label ?? null}");
     expect(listen).toContain("trackTune(pick.uuid, () => startStation(pick, { preserveQueue: true, autoPlay: true }))");

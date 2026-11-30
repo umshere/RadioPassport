@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type CSSProperties } from "react";
-import { Link, useLoaderData, useLocation } from "@remix-run/react";
+import { useLoaderData } from "@remix-run/react";
 import type { loader } from "~/routes/listen";
 import { logUsage } from "~/utils/usage";
 import { useHydrated } from "~/hooks/useHydrated";
@@ -41,7 +41,6 @@ import { useDeskKeeper } from "~/components/desk/useDeskKeeper";
 import { deskDepartures, deskOnAir, deskShelf, postmarkDate } from "~/components/desk/deskModel";
 import type { NowPlayingTrack } from "~/types/nowPlaying";
 import { useFloorClearance, useMinuteClock } from "~/components/desk/deskHooks";
-import { hallReturnLabel, hallReturnLink } from "~/utils/hallReturn";
 import { useDeskRecommendationMetrics } from "~/hooks/useDeskRecommendationMetrics";
 
 /**
@@ -56,7 +55,6 @@ import { useDeskRecommendationMetrics } from "~/hooks/useDeskRecommendationMetri
  */
 export function ListenRedesign() {
   const { shelfLabels } = useLoaderData<typeof loader>();
-  const location = useLocation();
   const hydrated = useHydrated();
   const storedNowPlaying = usePlayerStore((state) => state.nowPlaying);
   const storedIsPlaying = usePlayerStore((state) => state.isPlaying);
@@ -257,12 +255,7 @@ export function ListenRedesign() {
     >
       <div className="ew-desk-inner" key={nowPlaying.uuid}>
         <div className="ew-desk-leading">
-          <nav className="ew-desk-return" aria-label="Hall navigation">
-            <Link to={hallReturnLink(location.state)} state={location.state} preventScrollReset>
-              <span aria-hidden="true">←</span>
-              {hallReturnLabel(location.state)}
-            </Link>
-          </nav>
+          {/* Back to the hall is the small arrow in the site bar now, the same on every page. */}
           <div className="ew-desk-top">
             <div className="ew-desk-mid">
               <DeskOnAir

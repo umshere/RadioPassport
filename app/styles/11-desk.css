@@ -23,8 +23,6 @@
 .ew-desk-inner > * { flex: none; }
 .ew-desk-leading { display: flex; flex-direction: column; gap: 8px; min-width: 0; }
 .ew-desk-leading > * { flex: none; min-width: 0; }
-.ew-desk-return a { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; color: var(--ew-dust); font: 500 11px/1.2 "Azeret Mono", ui-monospace, monospace; letter-spacing: .08em; text-transform: uppercase; text-decoration: none; }
-.ew-desk-return a:hover, .ew-desk-return a:focus-visible { color: var(--ew-foil); }
 .ew-desk-top, .ew-desk-mid, .ew-desk-more { display: flex; flex-direction: column; gap: 16px; min-width: 0; }
 :is(.ew-desk-top, .ew-desk-mid, .ew-desk-more) > * { flex: none; min-width: 0; }
 
@@ -362,6 +360,9 @@
 .ew-plays-link::after { content: ""; position: absolute; inset: -6px; }
 .ew-plays-link:hover, .ew-plays-link:focus-visible { color: var(--ew-foil); }
 .ew-plays-labels li:has(.ew-plays-link):hover, .ew-plays-raw li:has(.ew-plays-link):hover { border-color: var(--ew-foil); }
+/* A chip with a sky of its own is a sound ticket (16-artist.css); its li steps aside. */
+.ew-plays-labels li.has-ticket, .ew-plays-raw li.has-ticket { padding: 0; border: 0; background: none; }
+.ew-plays-labels .ew-ticket-name, .ew-plays-raw .ew-ticket-name { font-size: 16px; }
 .ew-plays-none { margin: 0; font: italic 400 15px/1.4 "Newsreader", serif; color: var(--ew-dust); }
 
 /* ---- One note at a time, and the next on this shelf. */

@@ -269,7 +269,14 @@ export default function PlayerDock() {
       <Link to="/listen" onClick={openDesk} prefetch="intent" viewTransition aria-label="Open the desk">
         <img className="rp-dock-art" src="/elsewhere-mark.webp" alt="" width={44} height={44} />
       </Link>
-      <div className="min-w-0 flex-1">
+      <Link
+        to="/listen"
+        onClick={openDesk}
+        prefetch="intent"
+        viewTransition
+        className="rp-dock-title min-w-0 flex-1"
+        aria-label={`${nowPlaying.name}: open the desk`}
+      >
         <strong className="block truncate">{nowPlaying.name}</strong>
         <span className="ew-dock-sub rp-telemetry mt-0.5 block truncate">
           LIVE · {city}
@@ -279,7 +286,7 @@ export default function PlayerDock() {
             room.caption?.localLabel ||
             `Live from ${city}. No track title from this station.`}
         </span>
-      </div>
+      </Link>
       <button
         type="button"
         onClick={() =>

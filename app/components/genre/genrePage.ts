@@ -147,3 +147,50 @@ export function leadingHour(counts: Record<SolarHour, number>): SolarHour | null
   if (!top || top[1] === 0 || (next && next[1] === top[1])) return null;
   return top[0];
 }
+
+/**
+ * Which sky a station's style word belongs to: "70s" to Oldies, "Album rock"
+ * and "Blues rock" to Rock, "British blues" to Jazz and blues, "Bollywood" to
+ * Film songs. Checked in order, so the most telling word wins ("Blues rock" is
+ * rock, "Dance pop" is dance). Words that name no sound ("News", "Talk") give
+ * null, and the caller decides where they go.
+ */
+const TAG_SOUNDS: ReadonlyArray<readonly [GenreFamily, RegExp]> = [
+  ["film_soundtrack", /\b(soundtracks?|films?|filmi|movies?|cinema|bollywood|tollywood|kollywood|scores?)\b/],
+  ["classical", /\b(classical|baroque|opera|symphon\w*|orchestra\w*|chamber|choral)\b/],
+  ["hiphop_rnb", /\b(hip ?hop|hiphop|rap|r ?& ?b|rnb|rhythm and blues|new jack( swing)?|trap|urban|neo ?soul|grime|drill)\b/],
+  ["rock", /\b(rock|rocks|metal|punk|grunge|alternative|indie|progressive|prog|emo|shoegaze|britpop)\b/],
+  ["oldies_hits", /\b((19)?[5-9]0s|2000s|00s|oldies|oldie|classic hits|retro|golden|disco|decades|evergreens?|nostalgi\w*)\b/],
+  ["electronic_dance", /\b(electronic\w*|electro|edm|dance|house|techno|trance|dubstep|drum (and|&|n) bass|dnb|ambient|chill\w*|lounge|downtempo|club|synth\w*|breakbeat)\b/],
+  ["jazz", /\b(jazz\w*|blues|soul|motown|swing|bebop|funk\w*)\b/],
+  ["folk_traditional", /\b(folk|country|traditional|world|celtic|latin\w*|reggae\w*|salsa|bluegrass|americana|cumbia|flamenco|afro\w*|african|regional|carnatic|hindustani|bossa|samba|tango)\b/],
+  ["pop", /\b(pop|top ?40|charts?|hits|adult contemporary|easy listening)\b/],
+];
+
+export function tagGenre(tag: string): Genre | null {
+  const text = tag
+    .toLowerCase()
+    .replace(/[’'`]/g, "")
+    .replace(/[-_/]+/g, " ")
+    .replace(/\s+/g, " ")
+    .trim();
+  if (!text) return null;
+  for (const [family, pattern] of TAG_SOUNDS) {
+    if (pattern.test(text)) return genreByFamily(family);
+  }
+  return null;
+}
+
+/**
+ * A style word as a ticket: where it lands. A word with a sky of its own goes
+ * there; any other word goes to the fallback sky (the artist's own sound on an
+ * artist page), or nowhere when there is none.
+ */
+export type SoundTicket = { text: string; genre: Genre | null; own: boolean };
+
+export function soundTickets(tags: readonly string[], fallback: Genre | null = null): SoundTicket[] {
+  return tags.map((text) => {
+    const genre = tagGenre(text);
+    return genre ? { text, genre, own: true } : { text, genre: fallback, own: false };
+  });
+}

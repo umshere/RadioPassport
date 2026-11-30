@@ -4,6 +4,8 @@ import { keeperAnchor } from "~/components/keeper/keeperRoamModel";
 import { VOICE } from "~/components/keeper/keeperVoice";
 import { DESK_ANCHORS } from "./deskKeeper";
 import { deskPlays, playsSearchTerm } from "./deskModel";
+import { tagGenre } from "~/components/genre/genrePage";
+import { SoundTicketLink } from "~/components/genre/SoundTicketLink";
 
 /**
  * What this station plays: up to three readable labels, worked out once,
@@ -11,8 +13,20 @@ import { deskPlays, playsSearchTerm } from "./deskModel";
  * now), with the station's own raw tags one tap away. A station without
  * confident labels shows its raw tags as they are.
  */
-/** One chip: a link to Home searching for it, or plain text when there is nothing to search. */
+/**
+ * One chip: a ticket to its sound's sky, else a link to Home searching for it,
+ * or plain text when there is nothing to search.
+ */
 function PlaysChip({ text, kind = "label" }: { text: string; kind?: "label" | "tag" }) {
+  // A word with a sky of its own is a ticket there, as on the artist page.
+  const genre = tagGenre(text);
+  if (genre) {
+    return (
+      <li className="has-ticket">
+        <SoundTicketLink ticket={{ text, genre, own: true }} />
+      </li>
+    );
+  }
   const term = playsSearchTerm(text, kind);
   if (!term) return <li>{text}</li>;
   return (

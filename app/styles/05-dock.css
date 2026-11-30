@@ -116,4 +116,7 @@
     overflow: hidden;
     transition: background-color .28s ease, color .28s ease;
   }
+  /* The station's name opens the desk, like the mark beside it. */
+  .rp-dock-title { display: block; color: inherit; text-decoration: none; }
+  .rp-dock-title:hover strong, .rp-dock-title:focus-visible strong { color: var(--ew-foil); }
 }
