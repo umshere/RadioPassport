@@ -50,3 +50,18 @@ export function hallReturnLabel(state: unknown) {
   const place = context?.language || context?.country;
   return place ? `Back to ${place} stations` : "Back to the Hall";
 }
+
+/**
+ * The small back arrow in the site bar, on every page but Home. The desk goes
+ * back to the hall it came from (with that hall's search). Any other page
+ * steps back one page when it was reached inside Elsewhere, and goes Home
+ * when it was opened straight from a link (Remix gives that first entry the
+ * key "default").
+ */
+export type SiteBack = "none" | "hall" | "history" | "home";
+
+export function siteBackFor(pathname: string, locationKey: string | null | undefined): SiteBack {
+  if (pathname === "/" || pathname === "") return "none";
+  if (pathname === "/listen") return "hall";
+  return locationKey && locationKey !== "default" ? "history" : "home";
+}

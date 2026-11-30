@@ -259,6 +259,7 @@ export const VOICE = {
   artistPageKept: "Kept",
   artistPageThere: (hour: string, clock: string) => `${hour} there · ${clock}`,
   artistPageTags: "How the station describes itself",
+  soundTicket: (text: string, sky: string) => `${text}: open the ${sky} sky`,
   artistPageOnAir: "On air now",
   artistPageKeeperTitle: "The Keeper",
   artistPageKeeper: (artist: string) =>

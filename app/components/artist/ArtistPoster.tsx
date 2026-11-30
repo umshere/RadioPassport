@@ -12,7 +12,8 @@ import { usePlayerStore } from "~/state/playerStore";
 import { useJourneyStore } from "~/state/journeyStore";
 import { useRoomStore } from "~/state/roomStore";
 import { createQueueSession } from "~/utils/playerQueue";
-import { genreByFamily, genrePath } from "~/components/genre/genrePage";
+import { genreByFamily, genrePath, soundTickets } from "~/components/genre/genrePage";
+import { SoundTicketLink } from "~/components/genre/SoundTicketLink";
 import { artistInitial, artistPath, displayTags, GROUP_FAMILIES, SOUND_MIN } from "./artistPage";
 
 const HOURS: readonly SolarHour[] = ["Dawn", "Midday", "Dusk", "Night"];
@@ -100,6 +101,9 @@ export function ArtistPoster() {
   const counts = useMemo(() => (hydrated ? hourCounts(sound as unknown as Station[], now) : null), [hydrated, sound, now]);
   const soundName = group || route.label;
   const skies = (GROUP_FAMILIES[route.group] ?? []).flatMap((family) => genreByFamily(family) ?? []);
+  // Each style word is a ticket to its sky; a word with no sky of its own
+  // goes to this artist's own sound.
+  const tickets = soundTickets(tags, skies[0] ?? null);
 
   const play = () => {
     if (ours) {
@@ -173,20 +177,16 @@ export function ArtistPoster() {
         </div>
       </header>
 
-      {tags.length > 0 ? (
-        <div className="ew-artist-page-ticker" aria-label={VOICE.artistPageTags}>
-          <div className="ew-artist-page-ticker-track">
-            {[0, 1].map((copy) => (
-              <span key={copy} aria-hidden={copy === 1 || undefined}>
-                {tags.map((tag) => (
-                  <span key={tag} className="ew-artist-page-tag">
-                    {tag}
-                  </span>
-                ))}
-              </span>
+      {tickets.length > 0 ? (
+        <nav className="ew-artist-page-tickets" aria-label={VOICE.artistPageTags}>
+          <ul>
+            {tickets.map((ticket) => (
+              <li key={ticket.text}>
+                <SoundTicketLink ticket={ticket} />
+              </li>
             ))}
-          </div>
-        </div>
+          </ul>
+        </nav>
       ) : null}
 
       <section className="ew-artist-page-keeper" aria-label={VOICE.artistPageKeeperTitle}>

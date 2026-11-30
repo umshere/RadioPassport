@@ -34,13 +34,15 @@
 .ew-artist-page-onair { margin: 18px 0 0; font: italic 18px/1.35 "Newsreader", serif; color: var(--ew-artist-cream); text-shadow: var(--ew-artist-legible); }
 .ew-artist-page-onair-label { margin-right: 6px; font: 500 11px/1 system-ui, sans-serif; font-style: normal; letter-spacing: 0.14em; text-transform: uppercase; color: rgb(240 128 122); }
 
-/* The station's own tags, running past like a ticker. */
-.ew-artist-page-ticker { overflow: hidden; border-block: 1px solid var(--ew-foil-line); background: var(--ew-dock); }
-.ew-artist-page-ticker-track { display: flex; flex-wrap: wrap; }
-.ew-artist-page-ticker-track > span { display: flex; flex-wrap: wrap; }
-.ew-artist-page-ticker-track > span[aria-hidden] { display: none; }
-.ew-artist-page-tag { padding: 12px 22px; font: italic 20px/1 "Newsreader", serif; color: var(--ew-dust); white-space: nowrap; }
-.ew-artist-page-tag::after { content: "·"; margin-left: 22px; color: var(--ew-foil); font-style: normal; }
+/* The station's own style words, as a row of tickets you swipe along. Still,
+   so a finger can catch one; each lands on its sound's sky. */
+.ew-artist-page-tickets { overflow-x: auto; border-block: 1px solid var(--ew-foil-line); background: var(--ew-dock); scrollbar-width: none; scroll-snap-type: x proximity; }
+.ew-artist-page-tickets::-webkit-scrollbar { display: none; }
+.ew-artist-page-tickets ul { display: flex; gap: 10px; width: max-content; margin: 0; padding: 14px 20px; list-style: none; }
+.ew-artist-page-tickets li { flex: none; scroll-snap-align: start; scroll-margin-left: 20px; }
+@media (min-width: 961px) {
+  .ew-artist-page-tickets ul { flex-wrap: wrap; width: auto; max-width: 1360px; margin: 0 auto; }
+}
 
 .ew-artist-page-keeper, .ew-artist-page-sound, .ew-artist-page-notebook, .ew-artist-page-faces, .ew-artist-page-credits { max-width: 1180px; margin-inline: auto; padding-inline: 20px; }
 .ew-artist-page h2 { margin: 0; font: italic 400 clamp(26px, 4vw, 40px)/1.1 "Newsreader", serif; color: var(--ew-bone); }
@@ -108,12 +110,24 @@
   .ew-artist-page-collage a { width: 156px; }
 }
 
-/* Motion only for those who want it: still, the ticker is a wrapped line of tags. */
+/* Motion only for those who want it. */
 @media (prefers-reduced-motion: no-preference) {
-  .ew-artist-page-ticker-track { flex-wrap: nowrap; width: max-content; animation: ew-artist-ticker 40s linear infinite; }
-  .ew-artist-page-ticker-track > span { flex-wrap: nowrap; }
-  .ew-artist-page-ticker-track > span[aria-hidden] { display: flex; }
-  .ew-artist-page-ticker:hover .ew-artist-page-ticker-track { animation-play-state: paused; }
   .ew-artist-page-collage > li { transition: transform 160ms ease; }
-  @keyframes ew-artist-ticker { to { transform: translateX(-50%); } }
+}
+
+/* ---- Sound tickets: a style word as a ticket to its sky. Shared by the
+   artist page and the desk. The body holds the word; a dashed perforation
+   and two bitten notches part it from the stub with the arrow. Square
+   corners, tokens only. */
+.ew-ticket { --stub: 30px; position: relative; display: inline-flex; align-items: stretch; min-height: 44px; border: 1px solid var(--ew-foil-line); background: var(--ew-ink); color: var(--ew-bone); text-decoration: none;
+  -webkit-mask: radial-gradient(circle 5px at calc(100% - var(--stub)) 0, transparent 96%, rgb(0 0 0)) top / 100% 51% no-repeat, radial-gradient(circle 5px at calc(100% - var(--stub)) 100%, transparent 96%, rgb(0 0 0)) bottom / 100% 51% no-repeat;
+  mask: radial-gradient(circle 5px at calc(100% - var(--stub)) 0, transparent 96%, rgb(0 0 0)) top / 100% 51% no-repeat, radial-gradient(circle 5px at calc(100% - var(--stub)) 100%, transparent 96%, rgb(0 0 0)) bottom / 100% 51% no-repeat; }
+.ew-ticket-name { display: flex; align-items: center; padding: 8px 14px 8px 16px; font: italic 400 17px/1.1 "Newsreader", serif; white-space: nowrap; }
+.ew-ticket-stub { display: grid; place-items: center; flex: none; width: var(--stub); border-left: 1px dashed var(--ew-foil-line); color: var(--ew-foil); font: 500 13px/1 "Azeret Mono", ui-monospace, monospace; }
+.ew-ticket:hover, .ew-ticket:focus-visible { border-color: var(--ew-foil); outline: none; }
+.ew-ticket:hover .ew-ticket-stub, .ew-ticket:focus-visible .ew-ticket-stub { border-left-color: var(--ew-foil); background: var(--ew-foil); color: var(--ew-ink); }
+.ew-ticket:focus-visible .ew-ticket-name { text-decoration: underline; text-underline-offset: 4px; }
+.ew-ticket.is-plain { border-color: var(--ew-rule); background: transparent; color: var(--ew-dust); -webkit-mask: none; mask: none; }
+@media (prefers-reduced-motion: no-preference) {
+  .ew-ticket, .ew-ticket-stub { transition: border-color 160ms ease, background-color 160ms ease, color 160ms ease; }
 }
