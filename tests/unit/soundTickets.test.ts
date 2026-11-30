@@ -61,12 +61,12 @@ describe("style words as tickets to their sky", () => {
       );
     const ticket = render("Blues rock");
     expect(ticket).toContain('href="/genre/rock"');
-    expect(ticket).toContain('class="ew-ticket"');
-    expect(ticket).toContain("ew-ticket-stub");
+    expect(ticket).toContain('class="ew-sound-ticket"');
+    expect(ticket).toContain("ew-sound-ticket-stub");
     expect(ticket).toContain('aria-label="Blues rock: open the Rock sky"');
     const plain = render("Merseybeat", null);
     expect(plain).not.toContain("href");
-    expect(plain).toContain("ew-ticket is-plain");
+    expect(plain).toContain("ew-sound-ticket is-plain");
   });
 
   it("puts tickets on the artist page and the desk, in place of the moving ticker", () => {
@@ -78,8 +78,10 @@ describe("style words as tickets to their sky", () => {
     expect(plays).toContain("tagGenre(text)");
     expect(plays).toContain("<SoundTicketLink");
     const css = readAppCss();
-    expect(css).toContain(".ew-ticket-stub");
+    expect(css).toContain(".ew-sound-ticket-stub");
     expect(css).not.toContain("ew-artist-ticker");
+    // .ew-ticket is the share sheet's ticket; sound tickets keep their own name.
+    expect(read("app/components/genre/SoundTicketLink.tsx")).not.toMatch(/"ew-ticket[ "-]/);
   });
 });
 

@@ -10,15 +10,15 @@ import { genrePath, type SoundTicket } from "./genrePage";
 export function SoundTicketLink({ ticket, tabIndex }: { ticket: SoundTicket; tabIndex?: number }) {
   if (!ticket.genre) {
     return (
-      <span className="ew-ticket is-plain">
-        <span className="ew-ticket-name">{ticket.text}</span>
+      <span className="ew-sound-ticket is-plain">
+        <span className="ew-sound-ticket-name">{ticket.text}</span>
       </span>
     );
   }
   const label = VOICE.soundTicket(ticket.text, ticket.genre.name);
   return (
     <Link
-      className="ew-ticket"
+      className="ew-sound-ticket"
       to={genrePath(ticket.genre.slug)}
       prefetch="intent"
       aria-label={label}
@@ -26,8 +26,8 @@ export function SoundTicketLink({ ticket, tabIndex }: { ticket: SoundTicket; tab
       tabIndex={tabIndex}
       data-sound={ticket.genre.slug}
     >
-      <span className="ew-ticket-name">{ticket.text}</span>
-      <span className="ew-ticket-stub" aria-hidden="true">
+      <span className="ew-sound-ticket-name">{ticket.text}</span>
+      <span className="ew-sound-ticket-stub" aria-hidden="true">
         →
       </span>
     </Link>

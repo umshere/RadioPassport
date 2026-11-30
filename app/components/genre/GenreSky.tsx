@@ -23,6 +23,7 @@ import {
   SKY_BANDS,
   skyX,
   skyY,
+  spreadLights,
 } from "./genrePage";
 
 const HOURS: readonly SolarHour[] = ["Dawn", "Midday", "Dusk", "Night"];
@@ -75,7 +76,6 @@ export function GenreSky() {
   const listed = rows
     .filter(matches)
     .sort((a, b) => (clockMinutes(a.clock) ?? 9999) - (clockMinutes(b.clock) ?? 9999));
-  const lights = rows.filter((row) => row.clock);
 
   const play = (pick: Station, pool: Station[]) => {
     startStation(pick, {
@@ -97,54 +97,65 @@ export function GenreSky() {
     play(pool[Math.floor(Math.random() * pool.length)]!, pool);
   };
 
+  const placedLights = useMemo(() => {
+    const spotted = rows.flatMap((row) => {
+      const x = skyX(row.clock);
+      return x === null ? [] : [{ row, x, y: skyY(row.station.uuid) }];
+    });
+    const spots = spreadLights(spotted);
+    return spotted.map((r, i) => ({ row: r.row, x: spots[i]!.x, y: spots[i]!.y }));
+  }, [rows]);
+
   const playingUuid = hydrated && isPlaying ? nowPlaying?.uuid ?? null : null;
 
   return (
     <main className="rp-home ew-genre-page" data-family={genre.family}>
       <section className="ew-genre-sky" aria-label={VOICE.genrePageSkyLabel(genre.name, stations.length)}>
-        {SKY_BANDS.map((band, index) => (
-          <span
-            key={index}
-            className="ew-genre-band"
-            data-hour={band.hour.toLowerCase()}
-            style={{ left: `${band.from}%`, width: `${band.to - band.from}%` }}
-            aria-hidden="true"
-          />
-        ))}
-        <span className="ew-genre-grid" aria-hidden="true" />
-        {lights.map((row) => {
-          const x = skyX(row.clock);
-          if (x === null) return null;
-          const name = stationName(row.station);
-          return (
-            <button
-              type="button"
-              key={row.station.uuid}
-              className="ew-genre-light"
-              data-hour={row.solar?.toLowerCase()}
-              data-dim={matches(row) ? undefined : "true"}
-              aria-pressed={playingUuid === row.station.uuid}
-              aria-label={VOICE.genrePageLight(name, row.clock ?? "", shortCountry(row.station.country ?? ""))}
-              title={VOICE.genrePageLight(name, row.clock ?? "", shortCountry(row.station.country ?? ""))}
-              style={
-                {
-                  left: `${x}%`,
-                  top: `${skyY(row.station.uuid)}%`,
-                  "--delay": (Math.round(skyY(row.station.uuid) * 7) % 48) / 10,
-                } as CSSProperties
-              }
-              onClick={() => play(row.station, listed.map((r) => r.station))}
-            >
-              <span aria-hidden="true" />
-            </button>
-          );
-        })}
-        <div className="ew-genre-axis" aria-hidden="true">
-          {AXIS.map((tick) => (
-            <span key={tick} style={{ left: `${(Number(tick) / 24) * 100}%` }}>
-              {tick}
-            </span>
+        <div className="ew-genre-field">
+          {SKY_BANDS.map((band, index) => (
+            <span
+              key={index}
+              className="ew-genre-band"
+              data-hour={band.hour.toLowerCase()}
+              style={{ left: `${band.from}%`, width: `${band.to - band.from}%` }}
+              aria-hidden="true"
+            />
           ))}
+          <span className="ew-genre-grid" aria-hidden="true" />
+          <div className="ew-genre-lights">
+            {placedLights.map(({ row, x, y }) => {
+              const name = stationName(row.station);
+              return (
+                <button
+                  type="button"
+                  key={row.station.uuid}
+                  className="ew-genre-light"
+                  data-hour={row.solar?.toLowerCase()}
+                  data-dim={matches(row) ? undefined : "true"}
+                  aria-pressed={playingUuid === row.station.uuid}
+                  aria-label={VOICE.genrePageLight(name, row.clock ?? "", shortCountry(row.station.country ?? ""))}
+                  title={VOICE.genrePageLight(name, row.clock ?? "", shortCountry(row.station.country ?? ""))}
+                  style={
+                    {
+                      left: `${x}%`,
+                      top: `${y}%`,
+                      "--delay": (Math.round(skyY(row.station.uuid) * 7) % 48) / 10,
+                    } as CSSProperties
+                  }
+                  onClick={() => play(row.station, listed.map((r) => r.station))}
+                >
+                  <span aria-hidden="true" />
+                </button>
+              );
+            })}
+          </div>
+          <div className="ew-genre-axis" aria-hidden="true">
+            {AXIS.map((tick) => (
+              <span key={tick} style={{ left: `${(Number(tick) / 24) * 100}%` }}>
+                {tick}
+              </span>
+            ))}
+          </div>
         </div>
         <p className="ew-genre-note">{VOICE.genrePageSkyNote}</p>
       </section>

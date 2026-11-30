@@ -1,11 +1,12 @@
 import { Link } from "@remix-run/react";
 import { VOICE } from "~/components/keeper/keeperVoice";
-import { genrePath, type GenreTile } from "~/components/genre/genrePage";
+import { genrePath, genreSleeve, sleeveTicks, type GenreTile } from "~/components/genre/genrePage";
 
 /**
- * The sounds live right now, as one sideways row of tickets under the
- * artists: each ticket opens that sound's sky. Only sounds with a station live are shown, the
- * busiest first; the counts come from the same board as the departures.
+ * The sounds live right now, as one sideways shelf of sleeves under the
+ * artists. Every sound has a face: a cover drawn for that sound, with one
+ * tick on its edge per station live now. Each sleeve opens that sound's sky.
+ * Only sounds with a station live are shown, the busiest first.
  */
 export function HomeGenreStrip({ genres }: { genres: readonly GenreTile[] }) {
   if (genres.length === 0) return null;
@@ -18,16 +19,15 @@ export function HomeGenreStrip({ genres }: { genres: readonly GenreTile[] }) {
             <Link
               to={genrePath(genre.slug)}
               prefetch="intent"
-              className="ew-genre-tile"
+              className="ew-sleeve"
               aria-label={VOICE.homeGenreTile(genre.name, genre.count)}
             >
-              <span className="ew-genre-tile-body">
-                <span className="ew-genre-tile-name">{genre.name}</span>
-                <span className="ew-genre-tile-count">{VOICE.homeGenreCount(genre.count)}</span>
+              <span className="ew-sleeve-cover" data-sleeve={genreSleeve(genre.slug)} aria-hidden="true">
+                <span className="ew-sleeve-art" />
+                <span className="ew-sleeve-ticks" style={{ ["--ticks" as string]: sleeveTicks(genre.count) }} />
               </span>
-              <span className="ew-genre-tile-stub" aria-hidden="true">
-                →
-              </span>
+              <span className="ew-sleeve-name">{genre.name}</span>
+              <span className="ew-sleeve-count">{VOICE.homeGenreCount(genre.count)}</span>
             </Link>
           </li>
         ))}

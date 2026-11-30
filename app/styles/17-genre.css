@@ -12,7 +12,9 @@
 
 /* The sky. */
 .ew-genre-sky { --sky-stage: rgb(14 11 9); --sky-dawn: rgb(227 183 107); --sky-midday: rgb(239 227 206); --sky-dusk: rgb(224 120 64); --sky-night: rgb(167 155 236); --sky-grid: rgb(126 184 180 / .09); --sky-text: rgb(232 223 208 / .72);
-  position: relative; isolation: isolate; height: clamp(300px, 64vw, 620px); margin: 0; overflow: hidden; background: var(--sky-stage); border-bottom: 1px solid var(--ew-foil-line); }
+  position: relative; isolation: isolate; height: clamp(200px, 48vw, 440px); margin: 0; overflow: hidden; background: var(--sky-stage); border-bottom: 1px solid var(--ew-foil-line); }
+.ew-genre-field { position: absolute; inset: 0 22px 28px; }
+.ew-genre-lights { position: absolute; inset: 22px 0 36px; }
 .ew-genre-band { position: absolute; top: 0; bottom: 0; z-index: -2; background: linear-gradient(180deg, color-mix(in srgb, var(--band) 16%, transparent), color-mix(in srgb, var(--band) 3%, transparent) 85%); }
 .ew-genre-band[data-hour="dawn"] { --band: var(--sky-dawn); }
 .ew-genre-band[data-hour="midday"] { --band: var(--sky-midday); }
@@ -21,7 +23,7 @@
 .ew-genre-grid { position: absolute; inset: 0; z-index: -1; pointer-events: none;
   background-image: linear-gradient(to right, var(--sky-grid) 1px, transparent 1px), linear-gradient(to bottom, var(--sky-grid) 1px, transparent 1px);
   background-size: calc(100% / 24) 100%, 100% 12.5%; }
-.ew-genre-light { --light: var(--sky-midday); position: absolute; width: 32px; height: 32px; margin: -16px 0 0 -16px; padding: 0; border: 0; border-radius: 0; background: transparent; display: grid; place-items: center; cursor: pointer; }
+.ew-genre-light { --light: var(--sky-midday); position: absolute; width: 44px; height: 44px; margin: -22px 0 0 -22px; padding: 0; border: 0; border-radius: 0; background: transparent; display: grid; place-items: center; cursor: pointer; }
 .ew-genre-light[data-hour="dawn"] { --light: var(--sky-dawn); }
 .ew-genre-light[data-hour="dusk"] { --light: var(--sky-dusk); }
 .ew-genre-light[data-hour="night"] { --light: var(--sky-night); }
@@ -30,9 +32,9 @@
 .ew-genre-light:focus-visible { outline: 1px solid var(--light); outline-offset: -4px; }
 .ew-genre-light[aria-pressed="true"] > span { width: 13px; height: 13px; outline: 1px solid var(--light); outline-offset: 4px; }
 .ew-genre-light[data-dim] { opacity: 0.18; }
-.ew-genre-axis { position: absolute; left: 0; right: 0; bottom: 30px; height: 14px; pointer-events: none; }
-.ew-genre-axis > span { position: absolute; padding-left: 4px; font: 500 11px/14px system-ui, sans-serif; letter-spacing: 0.1em; color: var(--sky-text); font-variant-numeric: tabular-nums; }
-.ew-genre-note { position: absolute; left: 16px; right: 16px; bottom: 8px; margin: 0; font: italic 13px/1.2 "Newsreader", serif; color: var(--sky-text); }
+.ew-genre-axis { position: absolute; left: 0; right: 0; bottom: 6px; height: 14px; pointer-events: none; }
+.ew-genre-axis > span { position: absolute; transform: translateX(-50%); font: 500 11px/14px system-ui, sans-serif; letter-spacing: 0.1em; color: var(--sky-text); font-variant-numeric: tabular-nums; }
+.ew-genre-note { position: absolute; left: 22px; right: 22px; bottom: 8px; margin: 0; font: italic 13px/1.2 "Newsreader", serif; color: var(--sky-text); }
 
 /* The header and the hour counts. */
 .ew-genre-head { max-width: 1180px; margin-inline: auto; padding: 28px 20px 0; }
