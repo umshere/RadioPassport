@@ -53,12 +53,19 @@ export type MoveContext = {
   canShare: boolean;
   hushed: boolean;
   surface: "sheet" | "desk";
+  /**
+   * "music": the sheet a listener opens over the music. Only moves about what
+   * is playing (the song, the artist, the sound, more like it); no place,
+   * hour or language. Pass sound topics only (genres), not places.
+   */
+  focus?: "music";
   last: Last | null;
   asked: ReadonlySet<string>;
 };
 
 function catalog(ctx: MoveContext) {
   const { facts } = ctx;
+  const music = ctx.focus === "music";
   const notebook = ctx.askEnabled && !ctx.offline;
   const sent = Boolean(facts.track) || facts.titles === "waiting";
   const subject: Move | null =
@@ -79,15 +86,16 @@ function catalog(ctx: MoveContext) {
     : [];
   const artist: Move | null = facts.track?.artist ? { id: "artist", role: "artist", label: "Who is this artist?", intent: "artist" } : null;
   const playing: Move | null =
-    ctx.surface === "desk" || !sent ? null : { id: "playing", role: "playing", label: "What’s playing?", intent: "track" };
-  const language: Move | null = facts.station.language
-    ? { id: "language", role: "language", label: "What language is this?", intent: "language" }
-    : null;
-  const city: Move | null = facts.hour ? { id: "city", role: "city", label: "What’s the hour there?", intent: "city" } : null;
+    ctx.surface === "desk" || !sent
+      ? null
+      : { id: "playing", role: "playing", label: music ? VOICE.moveSong : "What’s playing?", intent: "track" };
+  const language: Move | null =
+    !music && facts.station.language ? { id: "language", role: "language", label: "What language is this?", intent: "language" } : null;
+  const city: Move | null = !music && facts.hour ? { id: "city", role: "city", label: "What’s the hour there?", intent: "city" } : null;
   const station: Move | null =
     ctx.surface === "desk" ? null : { id: "station", role: "station", label: "Who’s this station?", intent: "station" };
   const hour = hopHour(facts);
-  const hop: Move = { id: "hop", role: "hop", label: HOP_LABEL[hour], intent: "hour_hop", hour };
+  const hop: Move | null = music ? null : { id: "hop", role: "hop", label: HOP_LABEL[hour], intent: "hour_hop", hour };
   const similar: Move | null =
     ctx.surface === "desk" || !ctx.hasSimilar ? null : { id: "similar", role: "similar", label: VOICE.moveSimilar };
   const ticket: Move | null = ctx.canShare ? { id: "ticket", role: "ticket", label: VOICE.moveTicket } : null;
@@ -98,25 +106,29 @@ function catalog(ctx: MoveContext) {
   };
   const factsMove = (topic: string): Move | null =>
     notebook ? { id: `facts:${foldName(topic)}`, role: "facts", label: VOICE.moreFacts(topic), question: VOICE.askFacts(topic), topic } : null;
-  return { subject, topics, artist, playing, language, city, station, hop, similar, ticket, hush, factsMove };
+  return { subject, topics, artist, playing, language, city, station, hop, similar, ticket, hush, factsMove, music };
+}
+
+/** The first moves, in order: about the music on the sheet, about the place on the desk. */
+function openingList(c: ReturnType<typeof catalog>): Array<Move | null> {
+  if (c.music) return [c.playing, c.artist, c.similar, c.subject, c.topics[0] ?? null, c.station];
+  return [c.subject, c.artist ?? c.playing, c.topics[0] ?? null, c.language, c.hop, c.station, c.city];
 }
 
 /** Every move the opening could offer, in priority order (the counter shows the first three). */
 export function keeperOpeningMoves(ctx: MoveContext): Move[] {
   const c = catalog(ctx);
-  return [c.subject, c.artist ?? c.playing, c.topics[0] ?? null, c.language, c.hop, c.station, c.city].filter(
-    (move): move is Move => move !== null && !ctx.asked.has(move.id),
-  );
+  return openingList(c).filter((move): move is Move => move !== null && !ctx.asked.has(move.id));
 }
 
 /** At most three moves for this moment, never one already used. */
 export function keeperMoves(ctx: MoveContext): Move[] {
   const c = catalog(ctx);
-  const [place, nextPlace] = [c.topics[0] ?? null, c.topics[1] ?? null];
+  const nextPlace = c.topics[1] ?? null;
   const free = (move: Move | null): move is Move => move !== null && !ctx.asked.has(move.id);
   const nextTopic = c.topics.find((move) => !ctx.asked.has(move.id)) ?? null;
 
-  const opening = [c.subject, c.artist ?? c.playing, place, c.language, c.hop, c.station, c.city];
+  const opening = openingList(c);
   const last = ctx.last;
   let lists: Array<Move | null>;
   if (!last || last.role === "opening" || last.role === "hush") {

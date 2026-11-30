@@ -266,6 +266,21 @@ export function keeperOpeningLine(facts: KeeperFacts): string {
   return `This is ${facts.station.name}, live now.`;
 }
 
+/**
+ * The sheet's first line, about the music, not the place: the song if the
+ * stream named it, otherwise the station and how its titles stand. The place
+ * and the hour stay in the sheet's one quiet header line.
+ */
+export function keeperMusicLine(facts: KeeperFacts): string {
+  const title = facts.track?.title?.trim() || null;
+  const artist = facts.track?.artist?.trim() || null;
+  if (title && artist) return `On air: “${title}” by ${artist}.`;
+  if (title) return `On air: “${title}”.`;
+  if (artist) return `On air: ${artist}.`;
+  if (facts.titles === "waiting") return `This is ${facts.station.name}. I’ll name each song as it comes.`;
+  return `This is ${facts.station.name}. It doesn’t name its songs, so just listen.`;
+}
+
 /** The plain line about titles: what the stream sent, or that it sends none. */
 export function keeperTrackLine(facts: KeeperFacts): string {
   if (facts.track) {
