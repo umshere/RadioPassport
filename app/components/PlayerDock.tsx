@@ -1,3 +1,4 @@
+import { PlayGlyph } from "~/components/PlayGlyph";
 import { useEffect, useRef, useState } from "react";
 import { Link, useLocation, useNavigate } from "@remix-run/react";
 import {
@@ -298,7 +299,7 @@ export default function PlayerDock() {
           }`}
         aria-label="Toggle favorite"
       >
-        {favorites.includes(nowPlaying.uuid) ? "♥" : "♡"}
+        {favorites.includes(nowPlaying.uuid) ? "\u2665\uFE0E" : "\u2661"}
       </button>
       <button
         type="button"
@@ -325,7 +326,7 @@ export default function PlayerDock() {
       >
         <i className="ew-stamp-heart" aria-hidden="true" />
         <span className="ew-stamp-glyph" aria-hidden="true">
-          {isPlaying ? "Ⅱ" : "▶"}
+          <PlayGlyph paused={isPlaying} />
         </span>
       </button>
       <span id="ew-dock-stamp-state" className="sr-only">

@@ -1,3 +1,4 @@
+import { PlayGlyph } from "~/components/PlayGlyph";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Link, useLoaderData } from "@remix-run/react";
 import type { loader } from "~/routes/artist.$id";
@@ -169,7 +170,7 @@ export function ArtistPoster() {
               aria-pressed={playing}
               onClick={play}
             >
-              <span aria-hidden="true">{playing ? "❚❚" : "▶"}</span>
+              <PlayGlyph className="ew-play-glyph" paused={playing} />
               {playing ? VOICE.artistPagePlaying : VOICE.artistPagePlay}
             </button>
             <button
@@ -253,7 +254,7 @@ export function ArtistPoster() {
             ))}
           </div>
           <a className="ew-artist-page-source" href={notebook.pageUrl} target="_blank" rel="noreferrer">
-            {VOICE.artistPageNotebookSource} ↗
+            {VOICE.artistPageNotebookSource} {"\u2197\uFE0E"}
           </a>
         </section>
       ) : null}

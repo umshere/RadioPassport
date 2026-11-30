@@ -109,7 +109,7 @@ html, body {
 }
 /* Unstamped at rest the dot sits under the glyph's centre; the glyph rides
    above the heart. */
-.ew-stamp-disc .ew-stamp-glyph { position: relative; z-index: 2; line-height: 1; }
+.ew-stamp-disc .ew-stamp-glyph { position: relative; z-index: 2; display: grid; place-items: center; line-height: 1; }
 .rp-dock-play.ew-stamp-disc::before { z-index: 1; } /* the live needle tours above the heart */
 .ew-stamp-disc[data-stamped] .ew-stamp-heart { width: 100%; height: 100%; }
 @media (prefers-reduced-motion: no-preference) {
