@@ -12,8 +12,8 @@ Use the available width and height. A narrow cover screen and an unfolded displa
 | Screen | Hall layout |
 |---|---|
 | Under 700px wide (cover screens, 320×720, 390×844) | One column, one scroller (`.ew-home`), gates sticky under the header, compact hour rail. |
-| Under 640px tall (short landscape, 844×390, 1024×600) | One column, as above, whatever the width. |
-| 700 to 1099px wide and 640px tall or more (700×720, 768×720, tablets in portrait), or two side-by-side display segments | **Book Spread**: `.ew-home` stops scrolling; `.ew-home-landing` (Tuning desk) and `.ew-home-main` (Departures) each scroll. Gutter is 24px, or the hinge gap from `env(viewport-segment-*)`. |
+| Under 480px tall (phones on their side, 844×390) | One column, as above, whatever the width. |
+| 700 to 1099px wide and 480px tall or more (an unfolded phone, about 960×540 in landscape under Safari's bars; 768×720; tablets), touch screens 1100 to 1399px wide, or two side-by-side display segments | **Book Spread**: `.ew-home` stops scrolling; `.ew-home-landing` (Tuning desk) and `.ew-home-main` (Departures) each scroll. Gutter is 24px, or the hinge gap from `env(viewport-segment-*)`. |
 | 1100px and up (1280×800 desktop) | The desktop Hall: arrival card beside the gates in one scroller; the Keeper roams when 700px tall or more. |
 
 The query is `HALL_SPREAD_QUERY` (`app/utils/hallSpread.ts`), mirrored in `14-home.css`; `useHallSpread` keeps the row being read at the top through a fold or unfold, and restores the tuning page's offset when the spread opens again. Physical checks on iPhone Safari, the installed app and a real foldable are still owed (focus, keyboard dismissal, safe areas, rotation, hinge).
