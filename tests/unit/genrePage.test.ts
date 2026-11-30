@@ -1,6 +1,10 @@
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
+import { createElement } from "react";
+import { renderToStaticMarkup } from "react-dom/server";
+import { StaticRouter } from "react-router-dom/server";
 import { describe, expect, it } from "vitest";
+import { HomeGenreStrip } from "~/components/home/HomeGenreStrip";
 import {
   clockMinutes,
   countryCount,
@@ -14,6 +18,7 @@ import {
   SKY_BANDS,
   skyX,
   skyY,
+  genreTiles,
 } from "~/components/genre/genrePage";
 import { GROUP_FAMILIES } from "~/components/artist/artistPage";
 import { VOICE } from "~/components/keeper/keeperVoice";
@@ -116,5 +121,56 @@ describe("genre page markup and styles", () => {
     const app = read("app/tailwind.css");
     expect(app.indexOf("17-genre.css")).toBeGreaterThan(-1);
     expect(app.indexOf("17-genre.css")).toBeLessThan(app.indexOf("15-env.css"));
+  });
+});
+
+describe("home: the genre strip under the artists", () => {
+  const counts = { rock: 7, pop: 11, electronic_dance: 12, jazz: 2, classical: 2, talk: 40 };
+
+  it("offers only sounds live now, busiest first, ties in shelf order", () => {
+    expect(genreTiles(counts)).toEqual([
+      { slug: "electronic", name: "Electronic and dance", count: 12 },
+      { slug: "pop", name: "Pop", count: 11 },
+      { slug: "rock", name: "Rock", count: 7 },
+      { slug: "jazz", name: "Jazz and blues", count: 2 },
+      { slug: "classical", name: "Classical", count: 2 },
+    ]);
+  });
+
+  it("leaves out the sound you are on, and a family that is not a sound", () => {
+    const slugs = genreTiles(counts, "electronic").map((tile) => tile.slug);
+    expect(slugs).not.toContain("electronic");
+    expect(slugs).toHaveLength(4);
+    expect(genreTiles({})).toEqual([]);
+  });
+
+  const render = (genres: Parameters<typeof HomeGenreStrip>[0]["genres"]) =>
+    renderToStaticMarkup(createElement(StaticRouter, { location: "/" }, createElement(HomeGenreStrip, { genres })));
+
+  it("links each tile to its sky with a count that reads aloud", () => {
+    const html = render([
+      { slug: "electronic", name: "Electronic and dance", count: 12 },
+      { slug: "jazz", name: "Jazz and blues", count: 1 },
+    ]);
+    expect(html).toContain('href="/genre/electronic"');
+    expect(html).toContain('href="/genre/jazz"');
+    expect(html).toContain("12 live");
+    expect(html).toContain('aria-label="Electronic and dance: 12 stations live now. Open its sky"');
+    expect(html).toContain('aria-label="Jazz and blues: 1 station live now. Open its sky"');
+    expect(html).toContain(">By sound<");
+  });
+
+  it("shows nothing when no sound is live", () => {
+    expect(render([])).toBe("");
+  });
+
+  it("sits under the artists on the home page, fed by the home loader", () => {
+    const home = readFileSync(resolve("app/pages/HomeRedesign.tsx"), "utf8");
+    const artists = home.indexOf("<HomeArtistChips");
+    const strip = home.indexOf("<HomeGenreStrip genres={genres} />");
+    expect(artists).toBeGreaterThan(-1);
+    expect(strip).toBeGreaterThan(artists);
+    expect(strip).toBeLessThan(home.indexOf("<HomeDepartures"));
+    expect(readFileSync(resolve("app/routes/_index.tsx"), "utf8")).toMatch(/genres = homeGenreTiles\(board\.stations\)/);
   });
 });

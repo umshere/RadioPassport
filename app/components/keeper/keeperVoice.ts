@@ -244,6 +244,10 @@ export const VOICE = {
   shelfGenreWhy: "Grouped by the stations’ own names and tags, not by this minute’s song.",
   shelfArtistsTitle: "Made for one artist",
   shelfArtistsWhy: "One stream given to each artist.",
+  homeGenresTitle: "By sound",
+  homeGenreCount: (count: number) => `${count} live`,
+  homeGenreTile: (name: string, count: number) =>
+    `${name}: ${count} ${count === 1 ? "station" : "stations"} live now. Open its sky`,
   artistPageGroup: {
     "rock-pop": "Rock and pop",
     "jazz-soul": "Jazz and soul",

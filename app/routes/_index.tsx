@@ -2,6 +2,7 @@ import { json, type LoaderFunctionArgs } from "@remix-run/node";
 import { BRAND } from "~/constants/brand";
 import { HOME_NO_STORE, loadHomeBoard } from "~/services/home/homeBoard.server";
 import { homeShelfData } from "~/services/home/homeShelves.server";
+import { homeGenreTiles } from "~/services/genre/genrePage.server";
 import { HomeRedesign } from "~/pages/HomeRedesign";
 
 const LD = {
@@ -72,7 +73,9 @@ export async function loader(_args: LoaderFunctionArgs) {
   // The label shelves join the offline station labels to the live pool here,
   // on the server: no model call per visitor, and the labels never ship whole.
   const { shelves, labels } = homeShelfData(board.stations);
-  return json({ ...board, boardSeed, shelves, labels }, { headers: HOME_NO_STORE });
+  // The sounds live now, for the strip under the artists that opens each sky.
+  const genres = homeGenreTiles(board.stations);
+  return json({ ...board, boardSeed, shelves, labels, genres }, { headers: HOME_NO_STORE });
 }
 
 export default function IndexRoute() {
