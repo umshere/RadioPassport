@@ -18,3 +18,4 @@ Use the available width and height. A narrow cover screen and an unfolded displa
 
 The query is `HALL_SPREAD_QUERY` (`app/utils/hallSpread.ts`), mirrored in `14-home.css`; `useHallSpread` keeps the row being read at the top through a fold or unfold, and restores the tuning page's offset when the spread opens again. Physical checks on iPhone Safari, the installed app and a real foldable are still owed (focus, keyboard dismissal, safe areas, rotation, hinge).
 
+The Atlas (countries left, the chosen country's stations right) and the Desk (station page left, postcards and shelf right) open as the same Book Spread at the same sizes.

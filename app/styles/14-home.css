@@ -433,3 +433,39 @@
 [data-sleeve="bars"] .ew-sleeve-art { inset: 14px 12px 18px; background: linear-gradient(var(--sl-violet), var(--sl-ember)) 0 100% / 6px 40% no-repeat, linear-gradient(var(--sl-violet), var(--sl-ember)) 9px 100% / 6px 72% no-repeat, linear-gradient(var(--sl-violet), var(--sl-ember)) 18px 100% / 6px 55% no-repeat, linear-gradient(var(--sl-violet), var(--sl-ember)) 27px 100% / 6px 95% no-repeat, linear-gradient(var(--sl-violet), var(--sl-ember)) 36px 100% / 6px 62% no-repeat, linear-gradient(var(--sl-violet), var(--sl-ember)) 45px 100% / 6px 84% no-repeat, linear-gradient(var(--sl-violet), var(--sl-ember)) 54px 100% / 6px 35% no-repeat; }
 [data-sleeve="mosaic"] { background: conic-gradient(var(--sl-red) 25%, var(--sl-teal) 0 50%, var(--sl-honey) 0 75%, var(--sl-violet) 0) 0 0 / 22px 22px; }
 [data-sleeve="mosaic"] .ew-sleeve-art { background: conic-gradient(var(--sl-ink) 25%, transparent 0 50%, var(--sl-ink) 0 75%, transparent 0) 11px 11px / 44px 44px; opacity: .55; }
+
+/* ---- Sheets above the Hall (Atlas, a country, the Passport) start under the
+   site bar instead of sliding beneath it, so the search field is never cut
+   off by the header, and they are opaque ink: a 97% veil let the Hall's
+   words ghost through on bright screens. */
+.rp-overlay { top: calc(52px + env(safe-area-inset-top, 0px)); background: var(--ew-ink); }
+.rp-overlay .ew-atlas-tabs { background: var(--ew-ink); }
+.rp-close { top: calc(64px + env(safe-area-inset-top, 0px)); }
+@media (max-width: 760px) {
+  .rp-overlay { padding-top: 16px; }
+  .rp-overlay .ew-atlas-tabs { top: -16px; }
+  .rp-close { top: calc(60px + env(safe-area-inset-top, 0px)); }
+}
+
+/* ---- The Atlas as a Book Spread: countries on the left page, the chosen
+   country's stations on the right, each scrolling on its own under one site
+   bar and over one dock. Same query as the Hall's spread (HALL_SPREAD_QUERY).
+   Flex, never grid, on the scrollers (iOS WebKit). */
+@media (min-width: 700px) and (max-width: 1099px) and (min-height: 480px), (min-width: 1100px) and (max-width: 1399px) and (min-height: 480px) and (pointer: coarse), (horizontal-viewport-segments: 2) {
+  .rp-overlay.ew-atlas-spread { overflow: hidden; padding: 0; }
+  .ew-atlas-spread .rp-overlay-inner { display: flex; flex-direction: row; width: 100%; max-width: none; height: 100%; margin: 0; }
+  .ew-atlas-page { display: flex; flex-direction: column; min-width: 0; min-height: 0; overflow-x: hidden; overflow-y: auto; overscroll-behavior-y: contain; -webkit-overflow-scrolling: touch; padding: 16px 24px calc(var(--home-floor, 0px) + 24px); scrollbar-width: thin; scrollbar-color: var(--ew-rule) transparent; }
+  .ew-atlas-page > * { flex: none; min-width: 0; }
+  .ew-atlas-page:focus-visible { outline: 1px solid var(--ew-foil); outline-offset: -2px; }
+  .ew-atlas-page-left { flex: 0 0 44%; padding-left: max(24px, env(safe-area-inset-left, 0px)); border-right: 1px solid var(--ew-rule); }
+  .ew-atlas-page-right { flex: 1 1 0%; padding-right: max(24px, env(safe-area-inset-right, 0px)); }
+  .ew-atlas-spread .rp-overlay-head { flex-direction: column; align-items: stretch; gap: 12px; margin-bottom: 14px; }
+  .ew-atlas-spread .rp-overlay-head input { width: 100%; max-width: 100%; }
+  .ew-atlas-spread .ew-atlas-tabs { top: -16px; flex-wrap: nowrap; overflow-x: auto; margin: 0 -24px 12px; padding: 8px 24px; scrollbar-width: none; overscroll-behavior-x: contain; }
+  .ew-atlas-spread .ew-atlas-tabs::-webkit-scrollbar { display: none; }
+  .ew-atlas-spread .rp-country-grid { grid-template-columns: minmax(0, 1fr); gap: 6px; }
+  .ew-atlas-spread .rp-country.is-selected { border-color: var(--ew-foil); background: var(--ew-hide); }
+  .ew-atlas-pick { justify-content: center; gap: 10px; }
+  .ew-atlas-pick-line { margin: 0; font-family: "Newsreader", serif; font-size: 22px; font-style: italic; color: var(--ew-bone); }
+  .ew-atlas-pick-sub { margin: 0; color: var(--ew-dust); font-size: 13px; }
+}

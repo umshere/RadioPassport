@@ -476,3 +476,22 @@
 .ew-keeper-know-item .rp-eyebrow { color: var(--ew-postmark); }
 .ew-keeper-know-item p { color: var(--ew-postcard-ink); }
 
+
+/* ---- The desk as a Book Spread (unfolded displays, same query as the Hall's,
+   HALL_SPREAD_QUERY): the station page on the left (on air, what it plays,
+   the place, the Keeper), the reading page on the right (postcards, the
+   shelf, the file), each scrolling on its own under one site bar and over
+   one dock. Outside the spread the right page adds no box (display:
+   contents). Flex, never grid, on the scrollers (iOS WebKit). */
+.ew-desk-side { display: contents; }
+@media (min-width: 700px) and (max-width: 1099px) and (min-height: 480px), (min-width: 1100px) and (max-width: 1399px) and (min-height: 480px) and (pointer: coarse), (horizontal-viewport-segments: 2) {
+  .ew-desk { display: flex; flex-direction: column; overflow: hidden; padding-bottom: 0; }
+  .ew-desk .ew-desk-inner { --desk-head-room: 0px; flex: 1 1 auto; flex-direction: row; gap: 0; width: 100%; max-width: none; min-height: 0; margin: 0; padding: 0; }
+  .ew-desk .ew-desk-leading,
+  .ew-desk .ew-desk-side { display: flex; flex-direction: column; gap: 16px; min-width: 0; min-height: 0; overflow-x: hidden; overflow-y: auto; overscroll-behavior-y: contain; -webkit-overflow-scrolling: touch; padding: 16px 24px calc(var(--desk-floor, 0px) + 24px); scrollbar-width: thin; scrollbar-color: var(--ew-rule) transparent; }
+  .ew-desk .ew-desk-leading { flex: 0 0 50%; padding-left: max(24px, env(safe-area-inset-left, 0px)); border-right: 1px solid var(--ew-rule); }
+  .ew-desk .ew-desk-side { flex: 1 1 0%; padding-right: max(24px, env(safe-area-inset-right, 0px)); }
+  .ew-desk .ew-desk-leading > *, .ew-desk .ew-desk-side > * { flex: none; min-width: 0; }
+  .ew-desk .ew-desk-top, .ew-desk .ew-desk-more { display: flex; flex-direction: column; gap: 16px; }
+  .ew-desk .ew-desk-top > .ew-ask { grid-column: auto; }
+}

@@ -286,6 +286,8 @@ export function ListenRedesign() {
           </div>
         </div>
 
+        {/* The right page of a Book Spread; elsewhere it adds no box of its own. */}
+        <div className="ew-desk-side">
         <div className="ew-desk-more">
           <DeskNote
             place={place}
@@ -322,6 +324,7 @@ export function ListenRedesign() {
             />
           </section>
         ) : null}
+        </div>
       </div>
     </main>
   );
