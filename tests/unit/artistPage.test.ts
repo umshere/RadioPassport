@@ -90,8 +90,8 @@ describe("artist page: the build", () => {
   });
 
   it("stays square and token-coloured, with motion only on request", () => {
-    const css = readAppCss();
-    const page = css.slice(css.indexOf("/* ---- artist page"));
+    expect(readAppCss()).toContain("/* ---- artist page");
+    const page = read("app/styles/16-artist.css");
     expect(page).not.toMatch(/box-shadow/);
     expect(page).not.toMatch(/#[0-9a-fA-F]{3,6}\b/);
     expect(page).not.toMatch(/border-radius:(?!\s*(0|2px);)/);
