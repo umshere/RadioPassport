@@ -1,0 +1,274 @@
+import { useEffect, useMemo, useState, type CSSProperties } from "react";
+import { Link, useLoaderData } from "@remix-run/react";
+import type { loader } from "~/routes/genre.$slug";
+import type { Station } from "~/types/radio";
+import type { SolarHour } from "~/utils/localTime";
+import { VOICE } from "~/components/keeper/keeperVoice";
+import { tidyStationName } from "~/components/keeper/keeperFacts";
+import { HourIcon } from "~/components/radio-passport/HourRail";
+import { shortCountry } from "~/components/radio-passport/StationRow";
+import { homeDepartures, type HomeDeparture } from "~/components/home/homeModel";
+import { hourCounts } from "~/components/home/homeShelves";
+import { useHydrated } from "~/hooks/useHydrated";
+import { usePlayerStore } from "~/state/playerStore";
+import { useJourneyStore } from "~/state/journeyStore";
+import { createQueueSession } from "~/utils/playerQueue";
+import {
+  clockMinutes,
+  countryCount,
+  genrePath,
+  insideTheSound,
+  leadingCountry,
+  leadingHour,
+  SKY_BANDS,
+  skyX,
+  skyY,
+} from "./genrePage";
+
+const HOURS: readonly SolarHour[] = ["Dawn", "Midday", "Dusk", "Night"];
+const AXIS = ["00", "06", "12", "18"];
+
+/** A minute clock, so the lights move along the sky while the page is open. */
+function useMinute(enabled: boolean): Date {
+  const [now, setNow] = useState(() => new Date());
+  useEffect(() => {
+    if (!enabled) return;
+    setNow(new Date());
+    const id = window.setInterval(() => setNow(new Date()), 60_000);
+    return () => window.clearInterval(id);
+  }, [enabled]);
+  return now;
+}
+
+function stationName(station: Station): string {
+  return tidyStationName(station.name ?? "") || station.name || "";
+}
+
+/**
+ * The genre page, "Sky": every live station of one sound is a light, placed
+ * across the sky at its own local hour. The four hour counts filter the sky
+ * and the list; the labels inside the sound filter them too. Clock-based
+ * parts appear once the page knows the visitor's time.
+ */
+export function GenreSky() {
+  const { genre, stations: raw, labels, others } = useLoaderData<typeof loader>();
+  const stations = raw as unknown as Station[];
+  const hydrated = useHydrated();
+  const now = useMinute(hydrated);
+  const [hour, setHour] = useState<SolarHour | null>(null);
+  const [label, setLabel] = useState<string | null>(null);
+
+  const startStation = usePlayerStore((s) => s.startStation);
+  const nowPlaying = usePlayerStore((s) => s.nowPlaying);
+  const isPlaying = usePlayerStore((s) => s.isPlaying);
+  const recordPlayed = useJourneyStore((s) => s.recordPlayed);
+
+  const rows = useMemo(() => (hydrated ? homeDepartures(stations, now) : []), [hydrated, stations, now]);
+  const counts = useMemo(() => (hydrated ? hourCounts(stations, now) : null), [hydrated, stations, now]);
+  const inside = useMemo(() => insideTheSound(labels, stations.map((s) => s.uuid)), [labels, stations]);
+  const countries = stations.map((s) => s.country ?? "");
+  const lead = counts ? leadingHour(counts) : null;
+  const leadCountry = leadingCountry(countries);
+
+  const matches = (row: HomeDeparture) =>
+    (!hour || row.solar === hour) && (!label || labels[row.station.uuid] === label);
+  const listed = rows
+    .filter(matches)
+    .sort((a, b) => (clockMinutes(a.clock) ?? 9999) - (clockMinutes(b.clock) ?? 9999));
+  const lights = rows.filter((row) => row.clock);
+
+  const play = (pick: Station, pool: Station[]) => {
+    startStation(pick, {
+      autoPlay: true,
+      queueSession: createQueueSession({
+        sourceType: "direct",
+        sourceLabel: hour ? `${genre.name} · ${hour}` : genre.name,
+        stations: [pick, ...pool.filter((s) => s.uuid !== pick.uuid)],
+      }),
+    });
+    recordPlayed(pick.uuid);
+  };
+  const pool = (hydrated ? listed.map((row) => row.station) : stations).filter(
+    (s) => !label || labels[s.uuid] === label,
+  );
+  const playFirst = () => pool[0] && play(pool[0], pool);
+  const surprise = () => {
+    if (pool.length === 0) return;
+    play(pool[Math.floor(Math.random() * pool.length)]!, pool);
+  };
+
+  const playingUuid = hydrated && isPlaying ? nowPlaying?.uuid ?? null : null;
+
+  return (
+    <main className="rp-home ew-genre-page" data-family={genre.family}>
+      <section className="ew-genre-sky" aria-label={VOICE.genrePageSkyLabel(genre.name, stations.length)}>
+        {SKY_BANDS.map((band, index) => (
+          <span
+            key={index}
+            className="ew-genre-band"
+            data-hour={band.hour.toLowerCase()}
+            style={{ left: `${band.from}%`, width: `${band.to - band.from}%` }}
+            aria-hidden="true"
+          />
+        ))}
+        <span className="ew-genre-grid" aria-hidden="true" />
+        {lights.map((row) => {
+          const x = skyX(row.clock);
+          if (x === null) return null;
+          const name = stationName(row.station);
+          return (
+            <button
+              type="button"
+              key={row.station.uuid}
+              className="ew-genre-light"
+              data-hour={row.solar?.toLowerCase()}
+              data-dim={matches(row) ? undefined : "true"}
+              aria-pressed={playingUuid === row.station.uuid}
+              aria-label={VOICE.genrePageLight(name, row.clock ?? "", shortCountry(row.station.country ?? ""))}
+              title={VOICE.genrePageLight(name, row.clock ?? "", shortCountry(row.station.country ?? ""))}
+              style={
+                {
+                  left: `${x}%`,
+                  top: `${skyY(row.station.uuid)}%`,
+                  "--delay": (Math.round(skyY(row.station.uuid) * 7) % 48) / 10,
+                } as CSSProperties
+              }
+              onClick={() => play(row.station, listed.map((r) => r.station))}
+            >
+              <span aria-hidden="true" />
+            </button>
+          );
+        })}
+        <div className="ew-genre-axis" aria-hidden="true">
+          {AXIS.map((tick) => (
+            <span key={tick} style={{ left: `${(Number(tick) / 24) * 100}%` }}>
+              {tick}
+            </span>
+          ))}
+        </div>
+        <p className="ew-genre-note">{VOICE.genrePageSkyNote}</p>
+      </section>
+
+      <header className="ew-genre-head">
+        <p className="ew-genre-eyebrow">{VOICE.genrePageEyebrow(stations.length, countryCount(countries))}</p>
+        <h1 className="ew-genre-name">{genre.name}</h1>
+        {stations.length === 0 ? (
+          <p className="ew-genre-summary">{VOICE.genrePageQuiet}</p>
+        ) : lead && counts ? (
+          <p className="ew-genre-summary">
+            {VOICE.genrePageLead(lead, counts[lead], stations.length)}
+            {leadCountry ? ` ${VOICE.genrePageCountry(shortCountry(leadCountry.country), leadCountry.count)}` : null}
+          </p>
+        ) : leadCountry ? (
+          <p className="ew-genre-summary">{VOICE.genrePageCountry(shortCountry(leadCountry.country), leadCountry.count)}</p>
+        ) : null}
+      </header>
+
+      {stations.length > 0 ? (
+        <>
+          <div className="ew-genre-hours" role="group" aria-label={VOICE.genrePageHours}>
+            {HOURS.map((h) => {
+              const count = counts?.[h] ?? null;
+              return (
+                <button
+                  type="button"
+                  key={h}
+                  className="ew-genre-hour"
+                  data-hour={h.toLowerCase()}
+                  aria-pressed={hour === h}
+                  disabled={count === 0}
+                  aria-label={count === null ? h : VOICE.genrePageHour(h, count)}
+                  onClick={() => setHour(hour === h ? null : h)}
+                >
+                  <b>{count ?? "·"}</b>
+                  <span>
+                    <HourIcon hour={h} />
+                    {h}
+                  </span>
+                </button>
+              );
+            })}
+          </div>
+
+          <div className="ew-genre-actions">
+            <button type="button" className="ew-genre-play" disabled={pool.length === 0} onClick={playFirst}>
+              <span aria-hidden="true">▶</span>
+              {VOICE.genrePagePlay}
+            </button>
+            <button type="button" className="ew-genre-surprise" disabled={pool.length === 0} onClick={surprise}>
+              {VOICE.genrePageSurprise}
+            </button>
+          </div>
+
+          {inside.length > 1 ? (
+            <section className="ew-genre-inside" aria-label={VOICE.genrePageInside}>
+              <h2>{VOICE.genrePageInside}</h2>
+              <div className="ew-genre-chips">
+                <button type="button" className="ew-genre-chip" aria-pressed={label === null} onClick={() => setLabel(null)}>
+                  {VOICE.genrePageAll}
+                  <b>{stations.length}</b>
+                </button>
+                {inside.map((item) => (
+                  <button
+                    type="button"
+                    key={item.label}
+                    className="ew-genre-chip"
+                    aria-pressed={label === item.label}
+                    onClick={() => setLabel(label === item.label ? null : item.label)}
+                  >
+                    {item.label}
+                    <b>{item.count}</b>
+                  </button>
+                ))}
+              </div>
+            </section>
+          ) : null}
+
+          <section className="ew-genre-list" aria-label={VOICE.genrePageList}>
+            <h2>{VOICE.genrePageList}</h2>
+            <ul>
+              {(hydrated ? listed : stations.map((station) => ({ station, clock: null, solar: null }))).map((row) => (
+                <li key={row.station.uuid}>
+                  <button
+                    type="button"
+                    className="ew-genre-row"
+                    data-hour={row.solar?.toLowerCase()}
+                    aria-pressed={playingUuid === row.station.uuid}
+                    onClick={() => play(row.station, pool)}
+                  >
+                    <span className="ew-genre-clock">
+                      {row.solar ? <HourIcon hour={row.solar} /> : null}
+                      {row.clock ?? "··:··"}
+                    </span>
+                    <span className="ew-genre-station">{stationName(row.station)}</span>
+                    <span className="ew-genre-country">{shortCountry(row.station.country ?? "")}</span>
+                  </button>
+                </li>
+              ))}
+            </ul>
+          </section>
+        </>
+      ) : null}
+
+      {others.length > 0 ? (
+        <nav className="ew-genre-others" aria-label={VOICE.genrePageOthers}>
+          <h2>{VOICE.genrePageOthers}</h2>
+          <ul>
+            {others.map((other) => (
+              <li key={other.slug}>
+                <Link to={genrePath(other.slug)} prefetch="intent" aria-label={VOICE.genrePageOther(other.name, other.count)}>
+                  <span>{other.name}</span>
+                  <b>{other.count}</b>
+                </Link>
+              </li>
+            ))}
+          </ul>
+        </nav>
+      ) : null}
+
+      <footer className="ew-genre-foot">
+        <Link to="/">{VOICE.artistPageBack} →</Link>
+      </footer>
+    </main>
+  );
+}
