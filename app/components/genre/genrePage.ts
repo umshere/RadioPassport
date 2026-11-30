@@ -109,14 +109,46 @@ export function skyX(clock: string | null | undefined): number | null {
   return minutes === null ? null : Math.round((minutes / 1440) * 10000) / 100;
 }
 
-/** A steady height for a light, from its id, so it doesn't jump between visits. 14 to 78. */
+/** A steady height for a light, from its id, so it doesn't jump between visits. 6 to 94. */
 export function skyY(uuid: string): number {
   let hash = 2166136261;
   for (let i = 0; i < uuid.length; i++) {
     hash ^= uuid.charCodeAt(i);
     hash = Math.imul(hash, 16777619);
   }
-  return 14 + ((hash >>> 0) % 6400) / 100;
+  return 6 + ((hash >>> 0) % 8800) / 100;
+}
+
+/**
+ * Spread lights that bunch up, so each keeps a fair tap area. A light keeps its
+ * hour (x) where it can and moves up or down first; only when its hour is full
+ * does it step a little sideways. Distances are judged on a phone-sized sky
+ * (360 by 130), in percent of the sky. Order in, order out.
+ */
+export type SkyPoint = { x: number; y: number };
+export function spreadLights(points: readonly SkyPoint[], minGap = 28, width = 360, height = 130): SkyPoint[] {
+  const placed: SkyPoint[] = [];
+  const free = (x: number, y: number) =>
+    placed.every((p) => Math.hypot(((p.x - x) / 100) * width, ((p.y - y) / 100) * height) >= minGap);
+  const ys = (want: number) => {
+    const steps: number[] = [];
+    for (let y = 0; y <= 100; y += 5) steps.push(y);
+    return steps.sort((a, b) => Math.abs(a - want) - Math.abs(b - want));
+  };
+  const xs = [0, 2, -2, 4, -4, 6, -6, 8, -8];
+  for (const point of points) {
+    const want = Math.max(0, Math.min(100, point.y));
+    let spot: SkyPoint | null = free(point.x, want) ? { x: point.x, y: want } : null;
+    for (const dx of xs) {
+      if (spot) break;
+      const x = Math.max(0, Math.min(100, point.x + dx));
+      const y = ys(want).find((candidate) => free(x, candidate));
+      if (y !== undefined) spot = { x, y };
+    }
+    spot ??= { x: point.x, y: want };
+    placed.push(spot);
+  }
+  return placed;
 }
 
 /** The hour bands of the sky, as the solar hours are cut (see localTime). Percent of the day. */

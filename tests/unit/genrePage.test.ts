@@ -18,6 +18,7 @@ import {
   SKY_BANDS,
   skyX,
   skyY,
+  spreadLights,
   genreTiles,
   genreSleeve,
   sleeveTicks,
@@ -58,8 +59,8 @@ describe("genre page helpers", () => {
     for (const uuid of ["a", "station-1", "9f0c-11e9", "zzzz"]) {
       const y = skyY(uuid);
       expect(y).toBe(skyY(uuid));
-      expect(y).toBeGreaterThanOrEqual(14);
-      expect(y).toBeLessThan(78);
+      expect(y).toBeGreaterThanOrEqual(6);
+      expect(y).toBeLessThan(94);
     }
   });
 
@@ -208,5 +209,36 @@ describe("home: every sound has a face (the Sleeves design)", () => {
     expect(home).not.toMatch(/#[0-9a-fA-F]{3,6}\b/);
     const artist = read("app/styles/16-artist.css");
     expect(artist).toMatch(/\.ew-sound-ticket \{[^}]*flex-direction: row;[^}]*min-height: 34px/);
+  });
+});
+
+describe("sky: lights fit a phone and are easy to tap", () => {
+  const gap = (a: { x: number; y: number }, b: { x: number; y: number }) =>
+    Math.hypot(((a.x - b.x) / 100) * 360, ((a.y - b.y) / 100) * 130);
+
+  it("leaves lone lights where they are", () => {
+    expect(spreadLights([{ x: 10, y: 40 }, { x: 80, y: 60 }])).toEqual([{ x: 10, y: 40 }, { x: 80, y: 60 }]);
+  });
+
+  it("spreads lights that bunch at one hour so each keeps a fair tap area", () => {
+    const bunch = Array.from({ length: 7 }, () => ({ x: 0.5, y: 50 }));
+    const spread = spreadLights(bunch);
+    for (let i = 0; i < spread.length; i++)
+      for (let j = i + 1; j < spread.length; j++) expect(gap(spread[i]!, spread[j]!)).toBeGreaterThanOrEqual(28);
+    for (const p of spread) {
+      expect(p.x).toBeGreaterThanOrEqual(0);
+      expect(p.x).toBeLessThanOrEqual(100);
+      expect(p.y).toBeGreaterThanOrEqual(0);
+      expect(p.y).toBeLessThanOrEqual(100);
+    }
+  });
+
+  it("keeps the sky short on phones, every light inside the edges, with a 44px tap area", () => {
+    const css = read("app/styles/17-genre.css");
+    expect(css).toMatch(/\.ew-genre-sky \{[^}]*height: clamp\(200px, 48vw, 440px\)/);
+    expect(css).toMatch(/\.ew-genre-field \{ position: absolute; inset: 0 22px 28px; \}/);
+    expect(css).toMatch(/\.ew-genre-light \{[^}]*width: 44px; height: 44px; margin: -22px 0 0 -22px/);
+    const sky = read("app/components/genre/GenreSky.tsx");
+    expect(sky).toContain("spreadLights(spotted)");
   });
 });
