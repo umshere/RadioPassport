@@ -174,3 +174,13 @@ describe("home: the genre strip under the artists", () => {
     expect(readFileSync(resolve("app/routes/_index.tsx"), "utf8")).toMatch(/genres = homeGenreTiles\(board\.stations\)/);
   });
 });
+
+describe("home: each sound is a ticket", () => {
+  it("draws a stub beside the name and count", async () => {
+    const { readFileSync } = await import("node:fs");
+    const strip = readFileSync(new URL("../../app/components/home/HomeGenreStrip.tsx", import.meta.url), "utf8");
+    expect(strip).toContain('className="ew-genre-tile-stub"');
+    const css = readFileSync(new URL("../../app/styles/14-home.css", import.meta.url), "utf8");
+    expect(css).toMatch(/\.ew-genre-tile-stub \{[^}]*border-left: 1px dashed/);
+  });
+});
