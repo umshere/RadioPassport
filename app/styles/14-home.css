@@ -341,15 +341,17 @@
 .ew-genres-row { display: flex; gap: 10px; min-width: 0; margin: 0; padding: 2px 0 6px; list-style: none; overflow-x: auto; scroll-snap-type: x proximity; scrollbar-width: none; }
 .ew-genres-row::-webkit-scrollbar { display: none; }
 .ew-genres-row li { flex: none; scroll-snap-align: start; }
-/* Each sound is a ticket: name and count on the body, a dashed perforation
-   with two bitten notches, and a stub with the arrow. Square corners. */
-.ew-genre-tile { --stub: 30px; display: flex; align-items: stretch; min-width: 150px; min-height: 64px; border: 1px solid var(--ew-foil-line); border-radius: 0; background: var(--ew-ink); color: var(--ew-bone); text-decoration: none;
-  -webkit-mask: radial-gradient(circle 5px at calc(100% - var(--stub)) 0, transparent 96%, rgb(0 0 0)) top / 100% 51% no-repeat, radial-gradient(circle 5px at calc(100% - var(--stub)) 100%, transparent 96%, rgb(0 0 0)) bottom / 100% 51% no-repeat;
-  mask: radial-gradient(circle 5px at calc(100% - var(--stub)) 0, transparent 96%, rgb(0 0 0)) top / 100% 51% no-repeat, radial-gradient(circle 5px at calc(100% - var(--stub)) 100%, transparent 96%, rgb(0 0 0)) bottom / 100% 51% no-repeat; }
-.ew-genre-tile-body { display: flex; flex: 1; flex-direction: column; justify-content: space-between; gap: 8px; padding: 10px 14px 10px 14px; }
-.ew-genre-tile-name { font: italic 400 17px/1.15 "Newsreader", "Iowan Old Style", serif; white-space: nowrap; }
-.ew-genre-tile-count { color: var(--ew-dust); font: 400 11px/1 "Azeret Mono", ui-monospace, monospace; letter-spacing: .08em; text-transform: uppercase; }
-.ew-genre-tile-stub { display: grid; place-items: center; flex: none; width: var(--stub); border-left: 1px dashed var(--ew-foil-line); color: var(--ew-foil); font: 500 13px/1 "Azeret Mono", ui-monospace, monospace; }
+/* Each sound is a ticket with its Keeper from the house pixel art: the art,
+   name and count on the body, a dashed perforation with two bitten notches,
+   and a stub with the arrow. One slim row, square corners. */
+.ew-genre-tile { --stub: 24px; display: flex; align-items: stretch; min-height: 52px; border: 1px solid var(--ew-foil-line); border-radius: 0; background: var(--ew-ink); color: var(--ew-bone); text-decoration: none;
+  -webkit-mask: radial-gradient(circle 4px at calc(100% - var(--stub)) 0, transparent 96%, rgb(0 0 0)) top / 100% 51% no-repeat, radial-gradient(circle 4px at calc(100% - var(--stub)) 100%, transparent 96%, rgb(0 0 0)) bottom / 100% 51% no-repeat;
+  mask: radial-gradient(circle 4px at calc(100% - var(--stub)) 0, transparent 96%, rgb(0 0 0)) top / 100% 51% no-repeat, radial-gradient(circle 4px at calc(100% - var(--stub)) 100%, transparent 96%, rgb(0 0 0)) bottom / 100% 51% no-repeat; }
+.ew-genre-tile-art { flex: none; align-self: center; width: 44px; height: 44px; margin-left: 4px; object-fit: cover; }
+.ew-genre-tile-body { display: flex; flex: 1; flex-direction: column; justify-content: center; gap: 4px; padding: 6px 12px 6px 8px; }
+.ew-genre-tile-name { font: italic 400 15px/1.1 "Newsreader", "Iowan Old Style", serif; white-space: nowrap; }
+.ew-genre-tile-count { color: var(--ew-dust); font: 400 10px/1 "Azeret Mono", ui-monospace, monospace; letter-spacing: .08em; text-transform: uppercase; }
+.ew-genre-tile-stub { display: grid; place-items: center; flex: none; width: var(--stub); border-left: 1px dashed var(--ew-foil-line); color: var(--ew-foil); font: 500 12px/1 "Azeret Mono", ui-monospace, monospace; }
 .ew-genre-tile:hover, .ew-genre-tile:focus-visible { border-color: var(--ew-foil); outline: none; }
 .ew-genre-tile:hover .ew-genre-tile-count, .ew-genre-tile:focus-visible .ew-genre-tile-count { color: var(--ew-foil); }
 .ew-genre-tile:hover .ew-genre-tile-stub, .ew-genre-tile:focus-visible .ew-genre-tile-stub { border-left-color: var(--ew-foil); background: var(--ew-foil); color: var(--ew-ink); }

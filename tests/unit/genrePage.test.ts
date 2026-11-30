@@ -19,6 +19,7 @@ import {
   skyX,
   skyY,
   genreTiles,
+  genreArt,
 } from "~/components/genre/genrePage";
 import { GROUP_FAMILIES } from "~/components/artist/artistPage";
 import { VOICE } from "~/components/keeper/keeperVoice";
@@ -182,5 +183,30 @@ describe("home: each sound is a ticket", () => {
     expect(strip).toContain('className="ew-genre-tile-stub"');
     const css = readFileSync(new URL("../../app/styles/14-home.css", import.meta.url), "utf8");
     expect(css).toMatch(/\.ew-genre-tile-stub \{[^}]*border-left: 1px dashed/);
+  });
+});
+
+describe("home: each sound ticket carries Elsewhere's own art", () => {
+  it("gives every sound a Keeper pose that exists in /public/keeper", () => {
+    for (const genre of GENRES) {
+      const src = genreArt(genre.slug);
+      expect(src).toMatch(/^\/keeper\/[a-z]+\.webp$/);
+      expect(() => readFileSync(resolve(process.cwd(), "public" + src))).not.toThrow();
+    }
+    expect(new Set(GENRES.map((g) => genreArt(g.slug))).size).toBe(GENRES.length);
+  });
+
+  it("draws the art on each home ticket, decorative only", () => {
+    const html = renderToStaticMarkup(
+      createElement(StaticRouter, { location: "/" }, createElement(HomeGenreStrip, { genres: [{ slug: "jazz", name: "Jazz and blues", count: 3 }] })),
+    );
+    expect(html).toContain('class="ew-genre-tile-art" src="/keeper/chill.webp" alt=""');
+  });
+
+  it("keeps the tickets slim: one row, no taller than the old stub", () => {
+    const home = read("app/styles/14-home.css");
+    expect(home).toMatch(/\.ew-genre-tile \{[^}]*min-height: 52px/);
+    const artist = read("app/styles/16-artist.css");
+    expect(artist).toMatch(/\.ew-sound-ticket \{[^}]*flex-direction: row;[^}]*min-height: 34px/);
   });
 });

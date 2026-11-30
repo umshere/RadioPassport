@@ -1,10 +1,11 @@
 import { Link } from "@remix-run/react";
 import { VOICE } from "~/components/keeper/keeperVoice";
-import { genrePath, type GenreTile } from "~/components/genre/genrePage";
+import { genreArt, genrePath, type GenreTile } from "~/components/genre/genrePage";
 
 /**
  * The sounds live right now, as one sideways row of tickets under the
- * artists: each ticket opens that sound's sky. Only sounds with a station live are shown, the
+ * artists, each with its Keeper from the house pixel art: each ticket opens
+ * that sound's sky. Only sounds with a station live are shown, the
  * busiest first; the counts come from the same board as the departures.
  */
 export function HomeGenreStrip({ genres }: { genres: readonly GenreTile[] }) {
@@ -21,6 +22,7 @@ export function HomeGenreStrip({ genres }: { genres: readonly GenreTile[] }) {
               className="ew-genre-tile"
               aria-label={VOICE.homeGenreTile(genre.name, genre.count)}
             >
+              <img className="ew-genre-tile-art" src={genreArt(genre.slug)} alt="" width={44} height={44} loading="lazy" decoding="async" />
               <span className="ew-genre-tile-body">
                 <span className="ew-genre-tile-name">{genre.name}</span>
                 <span className="ew-genre-tile-count">{VOICE.homeGenreCount(genre.count)}</span>

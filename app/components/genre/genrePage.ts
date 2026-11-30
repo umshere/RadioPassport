@@ -47,6 +47,27 @@ export function genreByFamily(family: string): Genre | null {
 }
 
 /** A sound with how many of its stations are live now, as the home strip and the sky's foot list them. */
+/**
+ * Each sound's Keeper, from the house pixel art in /public/keeper: the pose
+ * that reads closest to the sound. Shown on the home row's tickets.
+ */
+const GENRE_ART: Readonly<Record<string, string>> = {
+  pop: "found",
+  rock: "speaking",
+  electronic: "control",
+  jazz: "chill",
+  "hiphop-rnb": "nextstop",
+  oldies: "passport",
+  classical: "listening",
+  folk: "travel",
+  film: "explore",
+  eclectic: "atlas",
+};
+
+export function genreArt(slug: string): string {
+  return `/keeper/${GENRE_ART[slug] ?? "idle"}.webp`;
+}
+
 export type GenreTile = { slug: string; name: string; count: number };
 
 /**

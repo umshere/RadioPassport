@@ -362,7 +362,6 @@
 .ew-plays-labels li:has(.ew-plays-link):hover, .ew-plays-raw li:has(.ew-plays-link):hover { border-color: var(--ew-foil); }
 /* A chip with a sky of its own is a sound ticket (16-artist.css); its li steps aside. */
 .ew-plays-labels li.has-ticket, .ew-plays-raw li.has-ticket { padding: 0; border: 0; background: none; }
-.ew-plays-labels .ew-sound-ticket-name, .ew-plays-raw .ew-sound-ticket-name { font-size: 16px; }
 .ew-plays-none { margin: 0; font: italic 400 15px/1.4 "Newsreader", serif; color: var(--ew-dust); }
 
 /* ---- One note at a time, and the next on this shelf. */
