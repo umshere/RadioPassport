@@ -11,6 +11,7 @@ import { shortCountry } from "~/components/radio-passport/StationRow";
 import { homeDepartures, type HomeDeparture } from "~/components/home/homeModel";
 import { hourCounts } from "~/components/home/homeShelves";
 import { HomeGenreStrip } from "~/components/home/HomeGenreStrip";
+import { StationMark } from "~/components/home/HomeDepartures";
 import { useHydrated } from "~/hooks/useHydrated";
 import { usePlayerStore } from "~/state/playerStore";
 import { useJourneyStore } from "~/state/journeyStore";
@@ -262,6 +263,7 @@ export function GenreSky() {
                       {row.solar ? <HourIcon hour={row.solar} /> : null}
                       {row.clock ?? "··:··"}
                     </span>
+                    <StationMark station={row.station} name={stationName(row.station)} />
                     <span className="ew-genre-station">{stationName(row.station)}</span>
                     <span className="ew-genre-country">{shortCountry(row.station.country ?? "")}</span>
                   </button>

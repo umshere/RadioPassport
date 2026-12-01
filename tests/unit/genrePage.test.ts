@@ -274,6 +274,16 @@ describe("sky: a compact page, Play on the sky and one row of other skies", () =
     expect(VOICE.genrePageMostly("Night")).toBe("mostly night");
   });
 
+  it("gives every station in the list its logo, or its first letter when it has none", () => {
+    const sky = read("app/components/genre/GenreSky.tsx");
+    const listAt = sky.indexOf('className="ew-genre-list"');
+    const markAt = sky.indexOf("<StationMark station={row.station} name={stationName(row.station)} />");
+    expect(markAt).toBeGreaterThan(listAt);
+    expect(markAt).toBeLessThan(sky.indexOf('className="ew-genre-station"'));
+    const css = read("app/styles/17-genre.css");
+    expect(css).toMatch(/\.ew-genre-row \{[^}]*grid-template-columns: 70px 36px minmax\(0, 1fr\) auto/);
+  });
+
   it("shows the other skies as the same one-row shelf of sound covers as home", () => {
     const sky = read("app/components/genre/GenreSky.tsx");
     expect(sky).toContain("<HomeGenreStrip genres={others} title={VOICE.genrePageOthers} />");
