@@ -113,16 +113,34 @@ export function GenreSky() {
     <main className="rp-home ew-genre-page" data-family={genre.family}>
       <section className="ew-genre-sky" aria-label={VOICE.genrePageSkyLabel(genre.name, stations.length)}>
         <div className="ew-genre-field">
-          {SKY_BANDS.map((band, index) => (
-            <span
-              key={index}
-              className="ew-genre-band"
-              data-hour={band.hour.toLowerCase()}
-              style={{ left: `${band.from}%`, width: `${band.to - band.from}%` }}
-              aria-hidden="true"
-            />
-          ))}
+          {SKY_BANDS.map((band, index) => {
+            // Night wraps the sky's two ends; its count sits on the first.
+            const first = SKY_BANDS.findIndex((b) => b.hour === band.hour) === index;
+            const count = counts?.[band.hour] ?? null;
+            return (
+              <span
+                key={index}
+                className="ew-genre-band"
+                data-hour={band.hour.toLowerCase()}
+                data-empty={count === 0 ? "true" : undefined}
+                style={{ left: `${band.from}%`, width: `${band.to - band.from}%` }}
+                aria-hidden="true"
+              >
+                <span className="ew-genre-band-label">
+                  <HourIcon hour={band.hour} />
+                  <span className="ew-genre-band-name">{band.hour}</span>
+                  {first && count !== null ? <b>{count}</b> : null}
+                </span>
+              </span>
+            );
+          })}
           <span className="ew-genre-grid" aria-hidden="true" />
+          <header className="ew-genre-title">
+            <p className="ew-genre-eyebrow">{VOICE.genrePageEyebrow(stations.length, countryCount(countries))}</p>
+            <h1 className="ew-genre-name" data-long={genre.name.length > 12 ? "true" : undefined}>
+              {genre.name}
+            </h1>
+          </header>
           <div className="ew-genre-lights">
             {placedLights.map(({ row, x, y }) => {
               const name = stationName(row.station);
@@ -161,9 +179,7 @@ export function GenreSky() {
         <p className="ew-genre-note">{VOICE.genrePageSkyNote}</p>
       </section>
 
-      <header className="ew-genre-head">
-        <p className="ew-genre-eyebrow">{VOICE.genrePageEyebrow(stations.length, countryCount(countries))}</p>
-        <h1 className="ew-genre-name">{genre.name}</h1>
+      <div className="ew-genre-head">
         {stations.length === 0 ? (
           <p className="ew-genre-summary">{VOICE.genrePageQuiet}</p>
         ) : lead && counts ? (
@@ -174,7 +190,7 @@ export function GenreSky() {
         ) : leadCountry ? (
           <p className="ew-genre-summary">{VOICE.genrePageCountry(shortCountry(leadCountry.country), leadCountry.count)}</p>
         ) : null}
-      </header>
+      </div>
 
       {stations.length > 0 ? (
         <>
