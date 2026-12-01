@@ -279,4 +279,15 @@ describe("sky: the name is its backdrop and each band names its hour", () => {
     const hours = SKY_BANDS.map((b) => b.hour);
     expect(new Set(hours)).toEqual(new Set(["Night", "Dawn", "Midday", "Dusk"]));
   });
+
+  it("makes the band labels the hour filter, with no second set of hour tiles below the sky", () => {
+    const sky = read("app/components/genre/GenreSky.tsx");
+    expect(sky).not.toContain("ew-genre-hours");
+    expect(sky).not.toContain('className="ew-genre-hour"');
+    expect(sky).toMatch(/<button\s+type="button"\s+key=\{`key-\$\{index\}`\}\s+className="ew-genre-band-label"/);
+    expect(sky).toContain("onClick={() => setHour(hour === band.hour ? null : band.hour)}");
+    const css = read("app/styles/17-genre.css");
+    expect(css).not.toMatch(/\.ew-genre-hours? /);
+    expect(css).toMatch(/\.ew-genre-keys \{[^}]*z-index: 1/);
+  });
 });
