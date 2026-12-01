@@ -130,6 +130,6 @@
    and its first stations show without scrolling. */
 
 /* A narrow sky foot gives its room to Play and Surprise; the lights say the rest. */
-@container genre-deck (max-width: 420px) {
+@container genre-deck (max-width: 640px) {
   .ew-genre-note { display: none; }
 }
