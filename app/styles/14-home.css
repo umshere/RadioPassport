@@ -411,6 +411,13 @@
 .ew-sleeve:hover .ew-sleeve-count, .ew-sleeve:focus-visible .ew-sleeve-count { color: var(--ew-foil); }
 .ew-sleeve:focus-visible { outline: none; }
 .ew-sleeve:focus-visible .ew-sleeve-name { text-decoration: underline; text-underline-offset: 3px; }
+/* Each sound's instrument on top of its cover (the Instruments set): a dark
+   veil over the pattern so the bone line drawing reads on every cover, the
+   ticks still on top. */
+.ew-sleeve-icon { position: absolute; inset: 0; display: grid; place-items: center; background: rgb(12 11 9 / .58); }
+.ew-sound-icon { width: 46px; height: 46px; fill: none; stroke: var(--sl-bone); stroke-width: 2.25; stroke-linecap: round; stroke-linejoin: round; }
+.ew-sleeve-ticks { z-index: 1; }
+.ew-sleeve:hover .ew-sound-icon, .ew-sleeve:focus-visible .ew-sound-icon { stroke: var(--ew-foil); }
 /* The covers. */
 [data-sleeve="pulse"] { background: repeating-linear-gradient(90deg, rgb(126 184 180 / .14) 0 1px, transparent 1px 9px), var(--sl-ink); }
 [data-sleeve="pulse"] .ew-sleeve-art { background: radial-gradient(circle at 50% 50%, var(--sl-ember) 0 5px, rgb(224 120 64 / .35) 6px 9px, transparent 10px), repeating-radial-gradient(circle at 50% 50%, transparent 0 11px, var(--sl-teal) 11px 12.5px, transparent 12.5px 16px); }
@@ -426,7 +433,7 @@
 [data-sleeve="weave"] .ew-sleeve-art { background: repeating-linear-gradient(-45deg, rgb(12 11 9 / .35) 0 4px, transparent 4px 14px); }
 [data-sleeve="marquee"] { background: radial-gradient(circle, var(--sl-honey) 0 2px, rgb(227 183 107 / .3) 3px, transparent 4.5px) 2px 4px / 12px 12px repeat-x, radial-gradient(circle, var(--sl-honey) 0 2px, rgb(227 183 107 / .3) 3px, transparent 4.5px) 2px calc(100% - 16px) / 12px 12px repeat-x, var(--sl-plum); }
 [data-sleeve="marquee"] .ew-sleeve-art { display: grid; place-items: center; }
-[data-sleeve="marquee"] .ew-sleeve-art::after { content: "Filmi"; color: var(--sl-violet); font: italic 400 26px/1 "Newsreader", "Iowan Old Style", serif; }
+[data-sleeve="marquee"] .ew-sleeve-art::after { content: none; color: var(--sl-violet); font: italic 400 26px/1 "Newsreader", "Iowan Old Style", serif; }
 [data-sleeve="staves"] { background: var(--sl-ink); }
 [data-sleeve="staves"] .ew-sleeve-art { inset: 26px 10px auto; height: 33px; background: radial-gradient(ellipse 4px 3px at 10% 50%, var(--sl-bone) 98%, transparent), radial-gradient(ellipse 4px 3px at 26% 25%, var(--sl-bone) 98%, transparent), radial-gradient(ellipse 4px 3px at 42% 75%, var(--sl-bone) 98%, transparent), radial-gradient(ellipse 4px 3px at 58% 0%, var(--sl-bone) 98%, transparent), radial-gradient(ellipse 4px 3px at 74% 50%, var(--sl-bone) 98%, transparent), radial-gradient(ellipse 4px 3px at 90% 100%, var(--sl-bone) 98%, transparent), repeating-linear-gradient(to bottom, rgb(232 223 208 / .6) 0 1px, transparent 1px 8px); }
 [data-sleeve="bars"] { background: var(--sl-ink); }
