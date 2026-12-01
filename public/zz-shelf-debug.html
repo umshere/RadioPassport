@@ -1,0 +1,12 @@
+<!doctype html><meta charset="utf-8"><title>shelf debug</title>
+<pre id="out">waiting</pre>
+<iframe id="f" src="/" style="width:960px;height:600px;border:0"></iframe>
+<script>
+const f=document.getElementById('f'),out=document.getElementById('out');
+function run(){try{const d=f.contentDocument;const rows=[...d.querySelectorAll('.ew-home-main .ew-card-row')];
+let s='rows '+rows.length+'\n';rows.slice(0,3).forEach((r,i)=>{const cs=getComputedStyle(r);const rr=r.getBoundingClientRect();
+s+=`row${i} ${r.getAttribute('aria-label')} dir=${cs.flexDirection} wrap=${cs.flexWrap} disp=${cs.display} h=${rr.height} ch=${r.clientHeight} bs=${cs.boxSizing} pad=${cs.paddingTop}/${cs.paddingBottom} gap=${cs.rowGap}\n`;
+[...r.children].slice(0,3).forEach((c,j)=>{const c2=getComputedStyle(c);const b=c.getBoundingClientRect();s+=`  li${j} x=${Math.round(b.left)} y=${Math.round(b.top-rr.top)} w=${b.width} h=${b.height} flex=${c2.flex} mt=${c2.marginTop} mb=${c2.marginBottom} minh=${c2.minHeight} disp=${c2.display}\n`;});});
+out.textContent=s;}catch(e){out.textContent='err '+e}}
+f.onload=()=>setTimeout(run,4000);
+</script>
