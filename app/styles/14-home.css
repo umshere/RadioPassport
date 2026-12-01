@@ -478,7 +478,8 @@
   .ew-home .ew-home-main .ew-yours, .ew-home .ew-home-main .ew-shelf { gap: 8px; padding-top: 22px; }
   .ew-home .ew-home-main .ew-shelf-title { font-size: 20px; }
   .ew-home .ew-home-main .ew-shelf-why { font-size: 12px; }
-  .ew-home .ew-home-main .ew-card-row { flex-flow: column wrap; align-content: flex-start; gap: 8px; height: calc(2 * 60px + 8px + 16px); padding: 2px 2px 10px; }
+  /* The height counts the sideways scrollbar too: a desktop scrollbar eats ~15px of the row, which dropped the second row of tickets. */
+  .ew-home .ew-home-main .ew-card-row { flex-flow: column wrap; align-content: flex-start; gap: 8px; height: calc(2 * 60px + 8px + 12px + 16px); padding: 2px 2px 10px; scrollbar-width: thin; }
   .ew-home .ew-home-main .ew-card { box-sizing: border-box; flex: none; width: min(300px, 84%); height: 60px; }
   .ew-home .ew-home-main .ew-card-board { display: grid; grid-template-columns: 36px minmax(0, 1fr) auto; grid-template-rows: auto auto; align-items: center; column-gap: 10px; row-gap: 3px; padding: 0 92px 0 10px; }
   .ew-home .ew-home-main .ew-card-top { display: contents; }
