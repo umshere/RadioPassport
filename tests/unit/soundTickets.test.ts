@@ -18,7 +18,7 @@ describe("style words as tickets to their sky", () => {
     expect(slug("Arena rock")).toBe("rock");
     expect(slug("Blues rock")).toBe("rock");
     expect(slug("British blues")).toBe("jazz");
-    expect(slug("British metal")).toBe("rock");
+    expect(slug("British metal")).toBe("metal");
     expect(slug("Classic rock")).toBe("rock");
     expect(slug("Hard rock")).toBe("rock");
   });
@@ -33,7 +33,15 @@ describe("style words as tickets to their sky", () => {
     expect(slug("’80s")).toBe("oldies");
     expect(slug("Top 40")).toBe("pop");
     expect(slug("K-pop")).toBe("pop");
-    expect(slug("Country")).toBe("folk");
+    expect(slug("Country")).toBe("country");
+    expect(slug("Bluegrass")).toBe("country");
+    expect(slug("Reggaeton")).toBe("latin");
+    expect(slug("Salsa")).toBe("latin");
+    expect(slug("Pop punk")).toBe("punk");
+    expect(slug("Heavy metal")).toBe("metal");
+    expect(slug("Christian rock")).toBe("christian");
+    expect(slug("Gospel")).toBe("christian");
+    expect(slug("Celtic")).toBe("folk");
     expect(slug("Baroque")).toBe("classical");
     expect(slug("Smooth jazz")).toBe("jazz");
   });

@@ -8,6 +8,7 @@ import {
   countryCacheKey,
   fetchStationsByCountryLanguage,
   languageChipsFromStations,
+  languageCounts,
   mergeStationLists,
   stationSpeaksLanguage,
 } from "./countryData";
@@ -310,6 +311,10 @@ export function CountryOverlay({
     catalogLive,
     `${country}:${languageFilter ?? "all"}`
   );
+  // Each language ticket's count: its live stations among those loaded, and
+  // for the language picked, the full list the sheet now shows.
+  const languageCount = languageCounts(applyLiveCatalog(stations), languages);
+  if (languageFilter && languageStatus !== "loading") languageCount[languageFilter] = liveStations.length;
   const grouped = new Map<string, Station[]>();
   const maxGroups = languageFilter ? Number.POSITIVE_INFINITY : 16;
   const maxPerGroup = languageFilter ? Number.POSITIVE_INFINITY : 8;
@@ -355,8 +360,7 @@ export function CountryOverlay({
           {drilldown?.status === "loading" || languageStatus === "loading"
             ? "LOADING LIVE STATIONS"
             : `${liveStations.length.toLocaleString()} LIVE`}
-          {languageFilter ? ` · ${languageFilter.toUpperCase()}` : ""}{" "}
-          · {languages.join(" · ") || "LANGUAGE UNAVAILABLE"}
+          {languageFilter ? ` · ${languageFilter.toUpperCase()}` : ""}
         </Eyebrow>
       </header>
       {!drilldown || drilldown.status === "loading" ? (
@@ -377,11 +381,12 @@ export function CountryOverlay({
       ) : (
         <>
           {(languages.length > 1 || languageFilter) && (
-            <div className="mt-6 flex flex-wrap gap-2">
-              <Eyebrow as="span" className="self-center">LANGUAGE</Eyebrow>
+            <div className="ew-lang-row" role="group" aria-label="Language">
               {(languageFilter && !languages.includes(languageFilter) ? [...languages, languageFilter] : languages).map((language) => (
-                <Chip
-                  selected={languageFilter === language}
+                <button
+                  type="button"
+                  className="ew-lang-ticket"
+                  aria-pressed={languageFilter === language}
                   onClick={() =>
                     setLanguageFilter((current) =>
                       current === language ? null : language
@@ -390,7 +395,8 @@ export function CountryOverlay({
                   key={language}
                 >
                   {language}
-                </Chip>
+                  {languageCount[language] ? <b>{languageCount[language]}</b> : null}
+                </button>
               ))}
             </div>
           )}

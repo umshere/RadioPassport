@@ -20,7 +20,12 @@ export type GenreFamily =
   | "folk_traditional"
   | "film_soundtrack"
   | "oldies_hits"
-  | "eclectic";
+  | "eclectic"
+  | "country"
+  | "metal"
+  | "latin"
+  | "punk"
+  | "christian";
 
 export type Genre = { slug: string; family: GenreFamily; name: string };
 
@@ -36,6 +41,11 @@ export const GENRES: readonly Genre[] = [
   { slug: "folk", family: "folk_traditional", name: "Folk and regional" },
   { slug: "film", family: "film_soundtrack", name: "Film songs and soundtracks" },
   { slug: "eclectic", family: "eclectic", name: "A bit of everything" },
+  { slug: "country", family: "country", name: "Country" },
+  { slug: "metal", family: "metal", name: "Metal" },
+  { slug: "latin", family: "latin", name: "Latin" },
+  { slug: "punk", family: "punk", name: "Punk" },
+  { slug: "christian", family: "christian", name: "Christian and gospel" },
 ];
 
 export function genreBySlug(slug: string): Genre | null {
@@ -51,7 +61,9 @@ export function genreByFamily(family: string): Genre | null {
  * Each sound's sleeve, from the Sleeves design: every sound has a face, like
  * records on a shelf. The kind names the cover drawn in 14-home.css.
  */
-export type SleeveKind = "pulse" | "smoke" | "halftone" | "bloom" | "grooves" | "weave" | "marquee" | "staves" | "bars" | "mosaic";
+export type SleeveKind =
+  | "pulse" | "smoke" | "halftone" | "bloom" | "grooves" | "weave" | "marquee" | "staves" | "bars" | "mosaic"
+  | "horizon" | "shard" | "papel" | "ransom" | "halo";
 
 const GENRE_SLEEVE: Readonly<Record<string, SleeveKind>> = {
   pop: "bloom",
@@ -64,6 +76,11 @@ const GENRE_SLEEVE: Readonly<Record<string, SleeveKind>> = {
   folk: "weave",
   film: "marquee",
   eclectic: "mosaic",
+  country: "horizon",
+  metal: "shard",
+  latin: "papel",
+  punk: "ransom",
+  christian: "halo",
 };
 
 export function genreSleeve(slug: string): SleeveKind {
@@ -220,11 +237,16 @@ const TAG_SOUNDS: ReadonlyArray<readonly [GenreFamily, RegExp]> = [
   ["film_soundtrack", /\b(soundtracks?|films?|filmi|movies?|cinema|bollywood|tollywood|kollywood|scores?)\b/],
   ["classical", /\b(classical|baroque|opera|symphon\w*|orchestra\w*|chamber|choral)\b/],
   ["hiphop_rnb", /\b(hip ?hop|hiphop|rap|r ?& ?b|rnb|rhythm and blues|new jack( swing)?|trap|urban|neo ?soul|grime|drill)\b/],
-  ["rock", /\b(rock|rocks|metal|punk|grunge|alternative|indie|progressive|prog|emo|shoegaze|britpop)\b/],
+  ["christian", /\b(christian|gospel|worship|praise|ccm|religious|catholic|church|hymns?)\b/],
+  ["metal", /\b(metal|metalcore|thrash|deathcore|grindcore|doom|nwobhm)\b/],
+  ["punk", /\b(punk|ska punk|crust|riot grrrl)\b/],
+  ["rock", /\b(rock|rocks|grunge|alternative|indie|progressive|prog|emo|shoegaze|britpop)\b/],
   ["oldies_hits", /\b((19)?[5-9]0s|2000s|00s|oldies|oldie|classic hits|retro|golden|disco|decades|evergreens?|nostalgi\w*)\b/],
   ["electronic_dance", /\b(electronic\w*|electro|edm|dance|house|techno|trance|dubstep|drum (and|&|n) bass|dnb|ambient|chill\w*|lounge|downtempo|club|synth\w*|breakbeat)\b/],
   ["jazz", /\b(jazz\w*|blues|soul|motown|swing|bebop|funk\w*)\b/],
-  ["folk_traditional", /\b(folk|country|traditional|world|celtic|latin\w*|reggae\w*|salsa|bluegrass|americana|cumbia|flamenco|afro\w*|african|regional|carnatic|hindustani|bossa|samba|tango)\b/],
+  ["country", /\b(country|bluegrass|americana|honky ?tonk|western|outlaw)\b/],
+  ["latin", /\b(latin\w*|salsa|cumbia|reggaeton|bachata|merengue|ranchera|banda|norte(n|ñ)o|tropical|vallenato|tango)\b/],
+  ["folk_traditional", /\b(folk|traditional|world|celtic|reggae\w*|flamenco|afro\w*|african|regional|carnatic|hindustani|bossa|samba)\b/],
   ["pop", /\b(pop|top ?40|charts?|hits|adult contemporary|easy listening)\b/],
 ];
 

@@ -433,6 +433,21 @@
 [data-sleeve="bars"] .ew-sleeve-art { inset: 14px 12px 18px; background: linear-gradient(var(--sl-violet), var(--sl-ember)) 0 100% / 6px 40% no-repeat, linear-gradient(var(--sl-violet), var(--sl-ember)) 9px 100% / 6px 72% no-repeat, linear-gradient(var(--sl-violet), var(--sl-ember)) 18px 100% / 6px 55% no-repeat, linear-gradient(var(--sl-violet), var(--sl-ember)) 27px 100% / 6px 95% no-repeat, linear-gradient(var(--sl-violet), var(--sl-ember)) 36px 100% / 6px 62% no-repeat, linear-gradient(var(--sl-violet), var(--sl-ember)) 45px 100% / 6px 84% no-repeat, linear-gradient(var(--sl-violet), var(--sl-ember)) 54px 100% / 6px 35% no-repeat; }
 [data-sleeve="mosaic"] { background: conic-gradient(var(--sl-red) 25%, var(--sl-teal) 0 50%, var(--sl-honey) 0 75%, var(--sl-violet) 0) 0 0 / 22px 22px; }
 [data-sleeve="mosaic"] .ew-sleeve-art { background: conic-gradient(var(--sl-ink) 25%, transparent 0 50%, var(--sl-ink) 0 75%, transparent 0) 11px 11px / 44px 44px; opacity: .55; }
+/* Country: a low sun on the plains, a fence line across the field. */
+[data-sleeve="horizon"] { background: linear-gradient(180deg, var(--sl-honey) 0 58%, var(--sl-moss) 58%); }
+[data-sleeve="horizon"] .ew-sleeve-art { background: radial-gradient(circle at 50% 58%, var(--sl-ember) 0 17px, transparent 17.5px) 0 0 / 100% 58% no-repeat, repeating-linear-gradient(90deg, var(--sl-umber) 0 2px, transparent 2px 14px) 0 61% / 100% 12px no-repeat, linear-gradient(var(--sl-umber), var(--sl-umber)) 0 64% / 100% 2px no-repeat; }
+/* Metal: cold chrome shards struck across the black. */
+[data-sleeve="shard"] { background: linear-gradient(135deg, rgb(12 11 9) 0 40%, rgb(40 40 44) 40% 44%, rgb(12 11 9) 44%); }
+[data-sleeve="shard"] .ew-sleeve-art { background: linear-gradient(160deg, transparent 0 46%, var(--sl-bone) 46% 49%, transparent 49%), linear-gradient(115deg, transparent 0 58%, rgb(232 223 208 / .55) 58% 60%, transparent 60%), linear-gradient(200deg, transparent 0 66%, var(--sl-red) 66% 68%, transparent 68%); }
+/* Latin: papel picado, cut flags strung over a warm night. */
+[data-sleeve="papel"] { background: var(--sl-wine); }
+[data-sleeve="papel"] .ew-sleeve-art { background: conic-gradient(from -45deg at 50% 100%, var(--sl-ember) 0 90deg, transparent 0) 0 8px / 22px 18px repeat-x, conic-gradient(from -45deg at 50% 100%, var(--sl-teal) 0 90deg, transparent 0) 11px 34px / 22px 18px repeat-x, conic-gradient(from -45deg at 50% 100%, var(--sl-honey) 0 90deg, transparent 0) 0 60px / 22px 18px repeat-x; }
+/* Punk: torn hot-pink paper and black tape, stuck on crooked. */
+[data-sleeve="ransom"] { background: rgb(232 76 140); }
+[data-sleeve="ransom"] .ew-sleeve-art { background: linear-gradient(var(--sl-ink), var(--sl-ink)) 8px 18px / 52px 12px no-repeat, linear-gradient(var(--sl-bone), var(--sl-bone)) 26px 44px / 44px 14px no-repeat, linear-gradient(var(--sl-ink), var(--sl-ink)) 14px 66px / 30px 8px no-repeat; transform: rotate(-7deg); }
+/* Christian and gospel: a gold halo glowing on deep plum. */
+[data-sleeve="halo"] { background: radial-gradient(circle at 50% 46%, rgb(227 183 107 / .35), transparent 60%), var(--sl-plum); }
+[data-sleeve="halo"] .ew-sleeve-art { background: radial-gradient(circle at 50% 46%, transparent 0 18px, var(--sl-gold) 18.5px 21px, transparent 21.5px), linear-gradient(var(--sl-bone), var(--sl-bone)) 50% 0 / 1px 100% no-repeat; opacity: .9; }
 
 /* ---- Sheets above the Hall (Atlas, a country, the Passport) start under the
    site bar instead of sliding beneath it, so the search field is never cut

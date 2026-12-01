@@ -9,6 +9,10 @@
 .ew-genre-page[data-family="hiphop_rnb"], .ew-genre-page[data-family="film_soundtrack"] { --ew-genre: var(--ew-hour-dusk); }
 .ew-genre-page[data-family="classical"], .ew-genre-page[data-family="eclectic"] { --ew-genre: var(--ew-bone); }
 .ew-genre-page[data-family="folk_traditional"], .ew-genre-page[data-family="oldies_hits"] { --ew-genre: var(--ew-foil); }
+.ew-genre-page[data-family="country"], .ew-genre-page[data-family="christian"] { --ew-genre: var(--ew-hour-dawn); }
+.ew-genre-page[data-family="metal"] { --ew-genre: var(--ew-bone); }
+.ew-genre-page[data-family="latin"] { --ew-genre: var(--ew-hour-dusk); }
+.ew-genre-page[data-family="punk"] { --ew-genre: var(--ew-lacquer-text); }
 
 /* The sky. */
 .ew-genre-sky { --sky-stage: rgb(14 11 9); --sky-dawn: rgb(227 183 107); --sky-midday: rgb(239 227 206); --sky-dusk: rgb(224 120 64); --sky-night: rgb(167 155 236); --sky-grid: rgb(126 184 180 / .09); --sky-text: rgb(232 223 208 / .72);

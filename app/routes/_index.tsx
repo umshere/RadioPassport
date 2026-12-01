@@ -1,6 +1,7 @@
 import { json, type LoaderFunctionArgs } from "@remix-run/node";
 import { BRAND } from "~/constants/brand";
 import { HOME_NO_STORE, loadHomeBoard } from "~/services/home/homeBoard.server";
+import { loadCuratedStations } from "~/services/genre/curatedSounds.server";
 import { homeShelfData } from "~/services/home/homeShelves.server";
 import { homeGenreTiles } from "~/services/genre/genrePage.server";
 import { HomeRedesign } from "~/pages/HomeRedesign";
@@ -69,12 +70,12 @@ export async function loader(_args: LoaderFunctionArgs) {
   // boardSeed is per request, so the board deals a fresh window on every load
   // while the catalog itself comes from the short server-side cache.
   const boardSeed = Date.now();
-  const board = await loadHomeBoard();
+  const [board, curated] = await Promise.all([loadHomeBoard(), loadCuratedStations()]);
   // The label shelves join the offline station labels to the live pool here,
   // on the server: no model call per visitor, and the labels never ship whole.
   const { shelves, labels } = homeShelfData(board.stations);
   // The sounds live now, for the strip under the artists that opens each sky.
-  const genres = homeGenreTiles(board.stations);
+  const genres = homeGenreTiles(board.stations, curated);
   return json({ ...board, boardSeed, shelves, labels, genres }, { headers: HOME_NO_STORE });
 }
 

@@ -278,4 +278,21 @@
     line-height: 1.45;
   }
 
+
+  /* A country's languages: slim tickets, each with how many of its stations
+     speak it. One swipeable row on a phone; on a wide sheet, two rows that
+     fill down then across and swipe for the rest, never a third row (68px: two 28px tickets, the gap and the row's own
+     padding, under border-box). The header line above keeps
+     only the live count, so nothing is said twice. */
+  .ew-lang-row { display: flex; flex-wrap: nowrap; gap: 6px; margin-top: 14px; padding: 2px 0 4px; overflow-x: auto; scroll-snap-type: x proximity; scrollbar-width: none; overscroll-behavior-x: contain; }
+  .ew-lang-row::-webkit-scrollbar { display: none; }
+  .ew-lang-ticket { display: inline-flex; flex: none; align-items: stretch; height: 28px; padding: 0; border: 1px solid var(--ew-foil-line); border-radius: 0; background: transparent; color: var(--ew-bone); font: italic 400 14px/26px "Newsreader", "Iowan Old Style", serif; white-space: nowrap; cursor: pointer; scroll-snap-align: start; transition: border-color .15s ease, background-color .15s ease, color .15s ease; }
+  .ew-lang-ticket { padding-inline: 10px; }
+  .ew-lang-ticket b { display: inline-grid; place-items: center; min-width: 26px; margin: -1px -10px -1px 9px; padding: 0 6px; border-left: 1px dashed var(--ew-foil-line); color: var(--ew-foil); font: 500 11px/1 "Azeret Mono", ui-monospace, monospace; font-style: normal; font-variant-numeric: tabular-nums; }
+  .ew-lang-ticket:hover, .ew-lang-ticket:focus-visible { border-color: var(--ew-foil); outline: none; }
+  .ew-lang-ticket[aria-pressed="true"] { border-color: var(--ew-foil); background: var(--ew-foil); color: var(--ew-ink); }
+  .ew-lang-ticket[aria-pressed="true"] b { border-left-color: rgb(12 11 9 / .35); color: var(--ew-ink); }
+  @media (min-width: 720px) {
+    .ew-lang-row { flex-flow: column wrap; align-items: flex-start; align-content: flex-start; height: 68px; }
+  }
 }
