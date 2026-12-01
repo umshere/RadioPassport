@@ -174,5 +174,13 @@ describe("Keeper's Route", () => {
         expect(photo.license).not.toMatch(/fair use|non-?free/i);
       }
     });
+
+    it("every artist chip has a photo; only the Malayalam listening routes keep a tile", () => {
+      const missing = artistChips(KEEPER_ROUTES)
+        .map((chip) => chip.id)
+        .filter((id) => !ARTIST_PHOTOS[id]);
+      expect(missing).toEqual([]);
+      expect(ARTIST_PHOTOS["pink-floyd"]?.license).toBe("CC BY 3.0");
+    });
   });
 });
