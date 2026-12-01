@@ -86,7 +86,7 @@ describe("a country's languages: said once, as slim tickets", () => {
     expect(overlays).toContain("aria-pressed={languageFilter === language}");
     const css = read("app/styles/03-hours-atlas.css");
     expect(css).toMatch(/\.ew-lang-row \{[^}]*flex-wrap: nowrap;[^}]*overflow-x: auto;/);
-    expect(css).toMatch(/@media \(min-width: 720px\) \{\s*\.ew-lang-row \{ flex-flow: column wrap;[^}]*height: 66px;/);
+    expect(css).toMatch(/@media \(min-width: 720px\) \{\s*\.ew-lang-row \{ flex-flow: column wrap;[^}]*height: 68px;/);
     expect(css).not.toMatch(/\.ew-lang-row \{[^}]*display: grid/);
   });
 });

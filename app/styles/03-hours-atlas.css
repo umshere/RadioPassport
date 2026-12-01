@@ -281,7 +281,8 @@
 
   /* A country's languages: slim tickets, each with how many of its stations
      speak it. One swipeable row on a phone; on a wide sheet, two rows that
-     fill down then across and swipe for the rest, never a third row. The header line above keeps
+     fill down then across and swipe for the rest, never a third row (68px: two 28px tickets, the gap and the row's own
+     padding, under border-box). The header line above keeps
      only the live count, so nothing is said twice. */
   .ew-lang-row { display: flex; flex-wrap: nowrap; gap: 6px; margin-top: 14px; padding: 2px 0 4px; overflow-x: auto; scroll-snap-type: x proximity; scrollbar-width: none; overscroll-behavior-x: contain; }
   .ew-lang-row::-webkit-scrollbar { display: none; }
@@ -292,6 +293,6 @@
   .ew-lang-ticket[aria-pressed="true"] { border-color: var(--ew-foil); background: var(--ew-foil); color: var(--ew-ink); }
   .ew-lang-ticket[aria-pressed="true"] b { border-left-color: rgb(12 11 9 / .35); color: var(--ew-ink); }
   @media (min-width: 720px) {
-    .ew-lang-row { flex-flow: column wrap; align-items: flex-start; align-content: flex-start; height: 66px; }
+    .ew-lang-row { flex-flow: column wrap; align-items: flex-start; align-content: flex-start; height: 68px; }
   }
 }
