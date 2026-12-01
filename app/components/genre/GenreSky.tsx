@@ -137,7 +137,9 @@ export function GenreSky() {
           <span className="ew-genre-grid" aria-hidden="true" />
           <header className="ew-genre-title">
             <p className="ew-genre-eyebrow">{VOICE.genrePageEyebrow(stations.length, countryCount(countries))}</p>
-            <h1 className="ew-genre-name">{genre.name}</h1>
+            <h1 className="ew-genre-name" data-long={genre.name.length > 12 ? "true" : undefined}>
+              {genre.name}
+            </h1>
           </header>
           <div className="ew-genre-lights">
             {placedLights.map(({ row, x, y }) => {
