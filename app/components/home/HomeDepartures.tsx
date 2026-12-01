@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useCallback, useState } from "react";
 import { FlipBoard } from "~/components/radio-passport/FlipBoard";
 import { shortCountry, stationLocation } from "~/components/radio-passport/StationRow";
 import type {
@@ -22,10 +22,18 @@ export function StationMark({ station, name }: { station: Station; name: string 
   const [failed, setFailed] = useState(false);
   const src = station.favicon?.trim().replace(/^http:\/\//i, "https://");
   const letter = (name.match(/[\p{L}\p{N}]/u)?.[0] ?? "·").toUpperCase();
+  // A logo that failed before the page came alive (server-rendered, then the
+  // error fired before hydration) never calls onError, so ask the image itself
+  // once it mounts: decode() settles when it loads and rejects when it's broken.
+  const checkLoaded = useCallback((img: HTMLImageElement | null) => {
+    img?.decode?.().catch(() => {
+      if (img.isConnected && img.naturalWidth === 0) setFailed(true);
+    });
+  }, []);
   return (
     <span className="ew-board-mark" data-logo={src && !failed ? "" : undefined} aria-hidden="true">
       {src && !failed ? (
-        <img src={src} alt="" loading="lazy" decoding="async" referrerPolicy="no-referrer" onError={() => setFailed(true)} />
+        <img ref={checkLoaded} src={src} alt="" loading="lazy" decoding="async" referrerPolicy="no-referrer" onError={() => setFailed(true)} />
       ) : (
         <b>{letter}</b>
       )}

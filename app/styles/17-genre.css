@@ -93,7 +93,7 @@
 .ew-genre-chip[aria-pressed="true"] b { color: var(--ew-genre); }
 .ew-genre-list ul { margin: 0; padding: 0; list-style: none; }
 .ew-genre-list li + li { border-top: 1px solid var(--ew-rule); }
-.ew-genre-row { --hour: var(--ew-dust); display: grid; grid-template-columns: 76px minmax(0, 1fr) auto; align-items: center; gap: 12px; width: 100%; min-height: 52px; padding: 8px 4px; border: 0; border-radius: 0; background: transparent; color: var(--ew-bone); text-align: left; cursor: pointer; }
+.ew-genre-row { --hour: var(--ew-dust); display: grid; grid-template-columns: 70px 36px minmax(0, 1fr) auto; align-items: center; gap: 12px; width: 100%; min-height: 52px; padding: 8px 4px; border: 0; border-radius: 0; background: transparent; color: var(--ew-bone); text-align: left; cursor: pointer; }
 .ew-genre-row[data-hour="dawn"] { --hour: var(--ew-hour-dawn); }
 .ew-genre-row[data-hour="midday"] { --hour: var(--ew-hour-midday); }
 .ew-genre-row[data-hour="dusk"] { --hour: var(--ew-hour-dusk); }
@@ -104,6 +104,9 @@
 .ew-genre-clock .ew-hour-icon { width: 16px; height: 16px; }
 .ew-genre-station { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 15px; }
 .ew-genre-country { font-size: 13px; color: var(--ew-dust); }
+/* Each station's own logo, like a tracklist's art; its first letter on the hour's tint when it has none. */
+.ew-genre-row .ew-board-mark { --sky-tint: var(--hour); width: 36px; height: 36px; }
+.ew-genre-row .ew-board-mark b { font-size: 17px; }
 .ew-genre-foot { max-width: 1180px; margin: 56px auto 0; padding: 20px 20px 0; border-top: 1px solid var(--ew-foil-line); font-size: 13px; }
 .ew-genre-foot a { color: var(--ew-dust); }
 
