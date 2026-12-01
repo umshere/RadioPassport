@@ -49,6 +49,13 @@ export function languageChipsFromStations(stations: Station[], limit = 12) {
   ).slice(0, limit);
 }
 
+/** How many of the loaded stations speak each language, for the counts on the language tickets. */
+export function languageCounts(stations: Station[], languages: readonly string[]): Record<string, number> {
+  return Object.fromEntries(
+    languages.map((language) => [language, stations.filter((station) => stationSpeaksLanguage(station, language)).length]),
+  );
+}
+
 export function mergeStationLists(...lists: Station[][]) {
   const seen = new Set<string>();
   const merged: Station[] = [];

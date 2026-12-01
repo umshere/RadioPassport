@@ -175,7 +175,7 @@ describe("home: the genre strip under the artists", () => {
     expect(artists).toBeGreaterThan(-1);
     expect(strip).toBeGreaterThan(artists);
     expect(strip).toBeLessThan(home.indexOf("<HomeDepartures"));
-    expect(readFileSync(resolve("app/routes/_index.tsx"), "utf8")).toMatch(/genres = homeGenreTiles\(board\.stations\)/);
+    expect(readFileSync(resolve("app/routes/_index.tsx"), "utf8")).toMatch(/genres = homeGenreTiles\(board\.stations, curated\)/);
   });
 });
 
