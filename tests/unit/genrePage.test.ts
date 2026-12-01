@@ -242,3 +242,26 @@ describe("sky: lights fit a phone and are easy to tap", () => {
     expect(sky).toContain("spreadLights(spotted)");
   });
 });
+
+describe("sky: the name is its backdrop and each band names its hour", () => {
+  it("puts the eyebrow and the name inside the sky, behind the lights", () => {
+    const sky = read("app/components/genre/GenreSky.tsx");
+    const skyAt = sky.indexOf('className="ew-genre-sky"');
+    const titleAt = sky.indexOf('className="ew-genre-title"');
+    const lightsAt = sky.indexOf('className="ew-genre-lights"');
+    expect(skyAt).toBeGreaterThan(-1);
+    expect(titleAt).toBeGreaterThan(skyAt);
+    expect(lightsAt).toBeGreaterThan(titleAt);
+    expect(sky.match(/<h1 /g)?.length).toBe(1);
+    const css = read("app/styles/17-genre.css");
+    expect(css).toMatch(/\.ew-genre-title \{[^}]*z-index: -1;[^}]*pointer-events: none/);
+  });
+
+  it("labels Dawn, Midday, Dusk and Night on the bands, with the count on each hour once", () => {
+    const sky = read("app/components/genre/GenreSky.tsx");
+    expect(sky).toContain('className="ew-genre-band-label"');
+    expect(sky).toContain("findIndex((b) => b.hour === band.hour) === index");
+    const hours = SKY_BANDS.map((b) => b.hour);
+    expect(new Set(hours)).toEqual(new Set(["Night", "Dawn", "Midday", "Dusk"]));
+  });
+});
