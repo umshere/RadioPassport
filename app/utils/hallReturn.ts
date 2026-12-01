@@ -15,7 +15,11 @@ export function captureHallReturnContext(): HallReturnContext {
     return { search: "", country: null, language: null, scrollTop: 0, overlayScrollTop: 0 };
   }
   const page = document.querySelector<HTMLElement>(".ew-home");
-  const overlay = document.querySelector<HTMLElement>(".rp-overlay");
+  // A country sheet carries the country itself; on a Book Spread the right
+  // page does, and that page is what scrolls.
+  const overlay =
+    document.querySelector<HTMLElement>("[data-hall-country]") ??
+    document.querySelector<HTMLElement>(".rp-overlay");
   const left = document.querySelector<HTMLElement>(".ew-home-landing");
   const right = document.querySelector<HTMLElement>(".ew-home-main");
   const context: HallReturnContext = {

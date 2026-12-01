@@ -22,6 +22,7 @@ import { Row, RowText } from "~/components/ui/Row";
 import { Sheet } from "~/components/ui/Sheet";
 import { usePlayerStore } from "~/state/playerStore";
 import { useStationAvailabilityStore } from "~/state/stationAvailabilityStore";
+import { VOICE } from "~/components/keeper/keeperVoice";
 
 export function AtlasOverlay({
   countries,
@@ -31,6 +32,8 @@ export function AtlasOverlay({
   close,
   openCountry,
   trailFootnote,
+  page = false,
+  selectedCountry = null,
 }: {
   countries: Country[];
   stations: Station[];
@@ -39,6 +42,10 @@ export function AtlasOverlay({
   close: () => void;
   openCountry: (country: string) => void;
   trailFootnote?: React.ReactNode;
+  /** On a Book Spread the Atlas is the left page, not a sheet of its own. */
+  page?: boolean;
+  /** The country open on the right page, marked in the list. */
+  selectedCountry?: string | null;
 }) {
   const normalized = query.trim();
   const [tab, setTab] = useState(POPULAR);
@@ -62,8 +69,8 @@ export function AtlasOverlay({
     setTab(id);
     setShowAll(false);
   };
-  return (
-    <Sheet close={close} label="Atlas" hideClose focusContainerOnOpen>
+  const body = (
+    <>
       <header className="rp-overlay-head">
         <div>
           <h2>
@@ -120,6 +127,8 @@ export function AtlasOverlay({
                 variant="tile"
                 key={country.name}
                 onClick={() => openCountry(country.name)}
+                className={country.name === selectedCountry ? "is-selected" : undefined}
+                aria-current={country.name === selectedCountry ? "true" : undefined}
                 unavailable={!country.stationcount}
                 disabled={!country.stationcount}
               >
@@ -159,6 +168,18 @@ export function AtlasOverlay({
         ) : null}
       </div>
       {trailFootnote}
+    </>
+  );
+  if (page) {
+    return (
+      <div className="ew-atlas-page ew-atlas-page-left" role="region" aria-label={VOICE.atlasSpreadLeft} tabIndex={0}>
+        {body}
+      </div>
+    );
+  }
+  return (
+    <Sheet close={close} label="Atlas" hideClose focusContainerOnOpen>
+      {body}
     </Sheet>
   );
 }
@@ -175,7 +196,10 @@ export function CountryOverlay({
   onFavorite,
   drilldown,
   onRetry,
+  page = false,
 }: {
+  /** On a Book Spread the country is the right page beside the Atlas. */
+  page?: boolean;
   country: string;
   initialLanguageFilter?: string | null;
   returnScrollTop?: number;
@@ -228,7 +252,7 @@ export function CountryOverlay({
     if (!returnScrollTop || scrollRestored.current || drilldown?.status !== "ready" ||
       (languageFilter && languageStatus !== "ready")) return;
     const frame = window.requestAnimationFrame(() => {
-      const overlay = document.querySelector<HTMLElement>(".rp-overlay[data-hall-country]");
+      const overlay = document.querySelector<HTMLElement>("[data-hall-country]");
       if (!overlay) return;
       overlay.scrollTop = returnScrollTop;
       scrollRestored.current = true;
@@ -311,10 +335,10 @@ export function CountryOverlay({
   const failedAttemptId = attempt && (failuresById[attempt.id]?.lastFailedAt ?? 0) > attempt.previousFailureAt
     ? attempt.id
     : null;
-  return (
-    <Sheet close={close} label={`${country} stations`} hideClose dataHallCountry={country} dataHallLanguage={languageFilter}>
-      <Button onClick={onBack}>← Atlas</Button>
-      <header className="mt-6">
+  const body = (
+    <>
+      {page ? null : <Button onClick={onBack}>← Atlas</Button>}
+      <header className={page ? undefined : "mt-6"}>
         <h2>
           {countryFlagIso ? (
             <CountryFlag
@@ -417,6 +441,25 @@ export function CountryOverlay({
           </div>
         </>
       )}
+    </>
+  );
+  if (page) {
+    return (
+      <div
+        className="ew-atlas-page ew-atlas-page-right"
+        role="region"
+        aria-label={`${country} stations`}
+        tabIndex={0}
+        data-hall-country={country}
+        data-hall-language={languageFilter ?? undefined}
+      >
+        {body}
+      </div>
+    );
+  }
+  return (
+    <Sheet close={close} label={`${country} stations`} hideClose dataHallCountry={country} dataHallLanguage={languageFilter}>
+      {body}
     </Sheet>
   );
 }

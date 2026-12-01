@@ -1,4 +1,5 @@
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import type { ReactNode } from "react";
 
 const FOCUSABLE =
@@ -31,6 +32,13 @@ export function Sheet({
   focusContainerOnOpen?: boolean;
 }) {
   const dialogRef = useRef<HTMLDivElement>(null);
+  // The sheet lives on <body>, beside the dock and the band. Inside the page
+  // it took the page's (animated, so transformed) wrapper as its containing
+  // block: it opened one header too low, scrolled with the Hall, and the
+  // room's light layer drew over it. The first render stays in place for the
+  // server; the portal takes over on the client.
+  const [host, setHost] = useState<HTMLElement | null>(null);
+  useEffect(() => setHost(document.body), []);
   const triggerRef = useRef<HTMLElement | null>(null);
   const closeRef = useRef(close);
   closeRef.current = close;
@@ -88,7 +96,7 @@ export function Sheet({
       first.focus();
     }
   };
-  return (
+  const sheet = (
     <div
       className={`rp-overlay ${className}`}
       data-hall-country={dataHallCountry}
@@ -117,4 +125,5 @@ export function Sheet({
       </div>
     </div>
   );
+  return host ? createPortal(sheet, host) : sheet;
 }

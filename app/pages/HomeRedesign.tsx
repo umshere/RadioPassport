@@ -742,6 +742,7 @@ export function HomeRedesign() {
         play={play}
         playAtlas={playAtlas}
         toggleFavorite={toggleFavorite}
+        spread={spread}
       />
     </main>
   );

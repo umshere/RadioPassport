@@ -433,3 +433,63 @@
 [data-sleeve="bars"] .ew-sleeve-art { inset: 14px 12px 18px; background: linear-gradient(var(--sl-violet), var(--sl-ember)) 0 100% / 6px 40% no-repeat, linear-gradient(var(--sl-violet), var(--sl-ember)) 9px 100% / 6px 72% no-repeat, linear-gradient(var(--sl-violet), var(--sl-ember)) 18px 100% / 6px 55% no-repeat, linear-gradient(var(--sl-violet), var(--sl-ember)) 27px 100% / 6px 95% no-repeat, linear-gradient(var(--sl-violet), var(--sl-ember)) 36px 100% / 6px 62% no-repeat, linear-gradient(var(--sl-violet), var(--sl-ember)) 45px 100% / 6px 84% no-repeat, linear-gradient(var(--sl-violet), var(--sl-ember)) 54px 100% / 6px 35% no-repeat; }
 [data-sleeve="mosaic"] { background: conic-gradient(var(--sl-red) 25%, var(--sl-teal) 0 50%, var(--sl-honey) 0 75%, var(--sl-violet) 0) 0 0 / 22px 22px; }
 [data-sleeve="mosaic"] .ew-sleeve-art { background: conic-gradient(var(--sl-ink) 25%, transparent 0 50%, var(--sl-ink) 0 75%, transparent 0) 11px 11px / 44px 44px; opacity: .55; }
+
+/* ---- Sheets above the Hall (Atlas, a country, the Passport) start under the
+   site bar instead of sliding beneath it, so the search field is never cut
+   off by the header, and they are opaque ink: a 97% veil let the Hall's
+   words ghost through on bright screens. */
+.rp-overlay { top: calc(52px + env(safe-area-inset-top, 0px)); background: var(--ew-ink); }
+.rp-overlay .ew-atlas-tabs { background: var(--ew-ink); }
+.rp-close { top: calc(64px + env(safe-area-inset-top, 0px)); }
+@media (max-width: 760px) {
+  .rp-overlay { padding-top: 16px; }
+  .rp-overlay .ew-atlas-tabs { top: -16px; }
+  .rp-close { top: calc(60px + env(safe-area-inset-top, 0px)); }
+}
+
+/* ---- The Atlas as a Book Spread: countries on the left page, the chosen
+   country's stations on the right, each scrolling on its own under one site
+   bar and over one dock. Same query as the Hall's spread (HALL_SPREAD_QUERY).
+   Flex, never grid, on the scrollers (iOS WebKit). */
+@media (min-width: 700px) and (max-width: 1099px) and (min-height: 480px), (min-width: 1100px) and (max-width: 1399px) and (min-height: 480px) and (pointer: coarse), (horizontal-viewport-segments: 2) {
+  .rp-overlay.ew-atlas-spread { overflow: hidden; padding: 0; }
+  .ew-atlas-spread .rp-overlay-inner { display: flex; flex-direction: row; width: 100%; max-width: none; height: 100%; margin: 0; }
+  .ew-atlas-page { display: flex; flex-direction: column; min-width: 0; min-height: 0; overflow-x: hidden; overflow-y: auto; overscroll-behavior-y: contain; -webkit-overflow-scrolling: touch; padding: 16px 24px calc(var(--player-dock-clearance, 0px) + 24px); scrollbar-width: thin; scrollbar-color: var(--ew-rule) transparent; }
+  .ew-atlas-page > * { flex: none; min-width: 0; }
+  .ew-atlas-page:focus-visible { outline: 1px solid var(--ew-foil); outline-offset: -2px; }
+  .ew-atlas-page-left { flex: 0 0 44%; padding-left: max(24px, env(safe-area-inset-left, 0px)); border-right: 1px solid var(--ew-rule); }
+  .ew-atlas-page-right { flex: 1 1 0%; padding-right: max(24px, env(safe-area-inset-right, 0px)); }
+  .ew-atlas-spread .rp-overlay-head { flex-direction: column; align-items: stretch; gap: 12px; margin-bottom: 14px; }
+  .ew-atlas-spread .rp-overlay-head input { width: 100%; max-width: 100%; }
+  .ew-atlas-spread .ew-atlas-tabs { top: -16px; flex-wrap: nowrap; overflow-x: auto; margin: 0 -24px 12px; padding: 8px 24px; scrollbar-width: none; overscroll-behavior-x: contain; }
+  .ew-atlas-spread .ew-atlas-tabs::-webkit-scrollbar { display: none; }
+  .ew-atlas-spread .rp-country-grid { grid-template-columns: minmax(0, 1fr); gap: 6px; }
+  .ew-atlas-spread .rp-country.is-selected { border-color: var(--ew-foil); background: var(--ew-hide); }
+  .ew-atlas-pick { justify-content: center; gap: 10px; }
+  .ew-atlas-pick-line { margin: 0; font-family: "Newsreader", serif; font-size: 22px; font-style: italic; color: var(--ew-bone); }
+  .ew-atlas-pick-sub { margin: 0; color: var(--ew-dust); font-size: 13px; }
+}
+
+/* ---- Shelves on the Departures page of a Book Spread. A page is half the
+   screen, so the 208px cards become compact tickets in two swipeable rows:
+   mark, name over place, the local time at the end, the heart and the +.
+   The rows are flex (column wrap), never grid, on the sideways scroller. */
+@media (min-width: 700px) and (max-width: 1099px) and (min-height: 480px), (min-width: 1100px) and (max-width: 1399px) and (min-height: 480px) and (pointer: coarse), (horizontal-viewport-segments: 2) {
+  .ew-home .ew-home-main .ew-yours, .ew-home .ew-home-main .ew-shelf { gap: 8px; padding-top: 22px; }
+  .ew-home .ew-home-main .ew-shelf-title { font-size: 20px; }
+  .ew-home .ew-home-main .ew-shelf-why { font-size: 12px; }
+  /* The height counts the sideways scrollbar too: a desktop scrollbar eats ~15px of the row, which dropped the second row of tickets. */
+  .ew-home .ew-home-main .ew-card-row { flex-flow: column wrap; align-content: flex-start; gap: 8px; height: calc(2 * 60px + 8px + 12px + 16px); padding: 2px 2px 10px; scrollbar-width: thin; }
+  .ew-home .ew-home-main .ew-card { box-sizing: border-box; flex: none; width: min(300px, 84%); height: 60px; }
+  .ew-home .ew-home-main .ew-card-board { display: grid; grid-template-columns: 36px minmax(0, 1fr) auto; grid-template-rows: auto auto; align-items: center; column-gap: 10px; row-gap: 3px; padding: 0 92px 0 10px; }
+  .ew-home .ew-home-main .ew-card-top { display: contents; }
+  .ew-home .ew-home-main .ew-card .ew-board-mark { grid-column: 1; grid-row: 1 / span 2; width: 36px; height: 36px; }
+  .ew-home .ew-home-main .ew-card .ew-board-mark b { font-size: 17px; }
+  .ew-home .ew-home-main .ew-card-name { grid-column: 2 / span 2; grid-row: 1; font-size: 14px; -webkit-line-clamp: 1; }
+  .ew-home .ew-home-main .ew-card-place { grid-column: 2; grid-row: 2; overflow: hidden; font-size: 11px; white-space: nowrap; text-overflow: ellipsis; }
+  .ew-home .ew-home-main .ew-card-time { grid-column: 3; grid-row: 2; flex-direction: row; align-items: baseline; gap: 5px; }
+  .ew-home .ew-home-main .ew-card-time b { font-size: 11px; }
+  .ew-home .ew-home-main .ew-card-time i { font-size: 8px; }
+  .ew-home .ew-home-main .ew-card-label, .ew-home .ew-home-main .ew-card-go { display: none; }
+  .ew-home .ew-home-main .ew-card-tools { top: 8px; bottom: auto; }
+}
