@@ -12,6 +12,7 @@ export const ARTIST_PHOTOS: Record<string, ArtistPhoto> = {
   "kalabhavan-mani": { src: "/artists/kalabhavan-mani.jpg", page: "https://commons.wikimedia.org/wiki/File:KalabhavanManiMay2010.JPG", license: "CC BY-SA 3.0", author: "ShajiA" },
   "beatles": { src: "/artists/beatles.jpg", page: "https://commons.wikimedia.org/wiki/File:The_Beatles_1963_Dezo_Hoffman_Capitol_Records_press_photo_2.jpg", license: "Public domain", author: "Dezo Hoffmann, Distributed by Capitol Records" },
   "coldplay": { src: "/artists/coldplay.jpg", page: "https://commons.wikimedia.org/wiki/File:ColdplayWembley120925_(cropped).jpg", license: "CC BY 4.0", author: "Raph_PH" },
+  "pink-floyd": { src: "/artists/pink-floyd.jpg", page: "https://commons.wikimedia.org/wiki/File:PinkFloyd1973.jpg", license: "CC BY 3.0", author: "TimDuncan" },
   "queen": { src: "/artists/queen.jpg", page: "https://commons.wikimedia.org/wiki/File:Queen_A_Night_At_The_Opera_(1975_Elektra_publicity_photo_02).jpg", license: "Public domain", author: "Koh Hasebe; Distributed by Elektra Records" },
   "led-zeppelin": { src: "/artists/led-zeppelin.jpg", page: "https://commons.wikimedia.org/wiki/File:Led_Zeppelin_-_promotional_image_(1971).jpg", license: "Public domain", author: "Atlantic Records" },
   "elvis": { src: "/artists/elvis.jpg", page: "https://commons.wikimedia.org/wiki/File:Elvis_Presley_promoting_Jailhouse_Rock.jpg", license: "Public domain", author: "Metro-Goldwyn-Mayer, Inc. Reproduction Number: LC-USZ6-2067 Location: " },
