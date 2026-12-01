@@ -414,8 +414,8 @@
 /* Each sound's instrument on top of its cover (the Instruments set): a dark
    veil over the pattern so the bone line drawing reads on every cover, the
    ticks still on top. */
-.ew-sleeve-icon { position: absolute; inset: 0; display: grid; place-items: center; background: rgb(12 11 9 / .42); }
-.ew-sound-icon { width: 46px; height: 46px; fill: none; stroke: var(--sl-bone); stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.ew-sleeve-icon { position: absolute; inset: 0; display: grid; place-items: center; background: rgb(12 11 9 / .58); }
+.ew-sound-icon { width: 46px; height: 46px; fill: none; stroke: var(--sl-bone); stroke-width: 2.25; stroke-linecap: round; stroke-linejoin: round; }
 .ew-sleeve-ticks { z-index: 1; }
 .ew-sleeve:hover .ew-sound-icon, .ew-sleeve:focus-visible .ew-sound-icon { stroke: var(--ew-foil); }
 /* The covers. */
