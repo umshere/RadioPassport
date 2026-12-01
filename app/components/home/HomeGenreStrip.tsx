@@ -9,11 +9,18 @@ import { genrePath, genreSleeve, sleeveTicks, type GenreTile } from "~/component
  * tick on its edge per station live now. Each sleeve opens that sound's sky.
  * Only sounds with a station live are shown, the busiest first.
  */
-export function HomeGenreStrip({ genres }: { genres: readonly GenreTile[] }) {
+export function HomeGenreStrip({
+  genres,
+  title = VOICE.homeGenresTitle,
+}: {
+  genres: readonly GenreTile[];
+  /** The shelf's heading: "By sound" on home, "Other skies" on a sound's own page. */
+  title?: string;
+}) {
   if (genres.length === 0) return null;
   return (
-    <nav className="ew-genres" aria-label={VOICE.homeGenresTitle}>
-      <h2 className="ew-genres-title">{VOICE.homeGenresTitle}</h2>
+    <nav className="ew-genres" aria-label={title}>
+      <h2 className="ew-genres-title">{title}</h2>
       <ul className="ew-genres-row">
         {genres.map((genre) => (
           <li key={genre.slug}>

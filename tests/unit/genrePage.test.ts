@@ -250,11 +250,38 @@ describe("sky: lights fit a phone and are easy to tap", () => {
 
   it("keeps the sky short on phones, every light inside the edges, with a 44px tap area", () => {
     const css = read("app/styles/17-genre.css");
-    expect(css).toMatch(/\.ew-genre-sky \{[^}]*height: clamp\(200px, 48vw, 440px\)/);
-    expect(css).toMatch(/\.ew-genre-field \{ position: absolute; inset: 0 22px 28px; \}/);
+    expect(css).toMatch(/\.ew-genre-sky \{[^}]*height: calc\(clamp\(200px, 48vw, 440px\) \+ 28px\)/);
+    expect(css).toMatch(/\.ew-genre-field \{ position: absolute; inset: 0 22px 56px; \}/);
     expect(css).toMatch(/\.ew-genre-light \{[^}]*width: 44px; height: 44px; margin: -22px 0 0 -22px/);
     const sky = read("app/components/genre/GenreSky.tsx");
     expect(sky).toContain("spreadLights(spotted)");
+  });
+});
+
+describe("sky: a compact page, Play on the sky and one row of other skies", () => {
+  it("puts Play and Surprise in the sky's foot and the leading hour in its top line", () => {
+    const sky = read("app/components/genre/GenreSky.tsx");
+    const skyStart = sky.indexOf('className="ew-genre-sky"');
+    const skyEnd = sky.indexOf("</section>", skyStart);
+    const deck = sky.indexOf('className="ew-genre-deck"');
+    expect(deck).toBeGreaterThan(skyStart);
+    expect(deck).toBeLessThan(skyEnd);
+    expect(sky.indexOf('className="ew-genre-play"')).toBeGreaterThan(deck);
+    expect(sky.indexOf('className="ew-genre-play"')).toBeLessThan(skyEnd);
+    expect(sky).not.toContain("ew-genre-actions");
+    expect(sky).not.toContain("VOICE.genrePageLead(");
+    expect(sky).toContain("VOICE.genrePageMostly(lead)");
+    expect(VOICE.genrePageMostly("Night")).toBe("mostly night");
+  });
+
+  it("shows the other skies as the same one-row shelf of sound covers as home", () => {
+    const sky = read("app/components/genre/GenreSky.tsx");
+    expect(sky).toContain("<HomeGenreStrip genres={others} title={VOICE.genrePageOthers} />");
+    const html = renderToStaticMarkup(
+      createElement(StaticRouter, { location: "/" }, createElement(HomeGenreStrip, { genres: [{ slug: "jazz", name: "Jazz and blues", count: 3 }], title: "Other skies" })),
+    );
+    expect(html).toContain('aria-label="Other skies"');
+    expect(html).toContain("ew-sleeve-icon");
   });
 });
 
@@ -278,5 +305,16 @@ describe("sky: the name is its backdrop and each band names its hour", () => {
     expect(sky).toContain("findIndex((b) => b.hour === band.hour) === index");
     const hours = SKY_BANDS.map((b) => b.hour);
     expect(new Set(hours)).toEqual(new Set(["Night", "Dawn", "Midday", "Dusk"]));
+  });
+
+  it("makes the band labels the hour filter, with no second set of hour tiles below the sky", () => {
+    const sky = read("app/components/genre/GenreSky.tsx");
+    expect(sky).not.toContain("ew-genre-hours");
+    expect(sky).not.toContain('className="ew-genre-hour"');
+    expect(sky).toMatch(/<button\s+type="button"\s+key=\{`key-\$\{index\}`\}\s+className="ew-genre-band-label"/);
+    expect(sky).toContain("onClick={() => setHour(hour === band.hour ? null : band.hour)}");
+    const css = read("app/styles/17-genre.css");
+    expect(css).not.toMatch(/\.ew-genre-hours? /);
+    expect(css).toMatch(/\.ew-genre-keys \{[^}]*z-index: 1/);
   });
 });
