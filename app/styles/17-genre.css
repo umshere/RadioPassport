@@ -12,7 +12,7 @@
 
 /* The sky. */
 .ew-genre-sky { --sky-stage: rgb(14 11 9); --sky-dawn: rgb(227 183 107); --sky-midday: rgb(239 227 206); --sky-dusk: rgb(224 120 64); --sky-night: rgb(167 155 236); --sky-grid: rgb(126 184 180 / .09); --sky-text: rgb(232 223 208 / .72);
-  position: relative; isolation: isolate; height: clamp(200px, 48vw, 440px); margin: 0; overflow: hidden; background: var(--sky-stage); border-bottom: 1px solid var(--ew-foil-line); }
+  position: relative; isolation: isolate; height: clamp(200px, 48vw, 440px); max-height: max(180px, 42svh); margin: 0; overflow: hidden; background: var(--sky-stage); border-bottom: 1px solid var(--ew-foil-line); }
 .ew-genre-field { position: absolute; inset: 0 22px 28px; }
 .ew-genre-lights { position: absolute; inset: 22px 0 36px; }
 .ew-genre-band { position: absolute; top: 0; bottom: 0; z-index: -2; background: linear-gradient(180deg, color-mix(in srgb, var(--band) 16%, transparent), color-mix(in srgb, var(--band) 3%, transparent) 85%); }
@@ -105,3 +105,6 @@
   .ew-genre-light > span { animation: ew-genre-pulse 4.8s ease-in-out infinite; animation-delay: calc(var(--delay, 0) * -1s); transition: width 120ms ease, height 120ms ease; }
   @keyframes ew-genre-pulse { 50% { opacity: 0.55; } }
 }
+/* Wide and short (an unfolded phone on its side, about 960×540 under the
+   browser's bars): the sky takes under half the screen so the genre's name
+   and its first stations show without scrolling. */
