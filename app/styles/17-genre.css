@@ -26,9 +26,9 @@
 .ew-genre-band-label b { font-weight: 600; letter-spacing: 0.04em; color: var(--sky-text); font-variant-numeric: tabular-nums; }
 .ew-genre-band[data-empty] .ew-genre-band-label { opacity: 0.5; }
 /* The sound's name is the sky's backdrop: large and soft behind the lights. */
-.ew-genre-title { position: absolute; inset: 26px 0 0; z-index: -1; display: flex; flex-direction: column; justify-content: center; align-items: center; gap: 4px; pointer-events: none; text-align: center; }
+.ew-genre-title { position: absolute; inset: 26px 0 0; z-index: -1; display: flex; flex-direction: column; justify-content: center; align-items: center; gap: 10px; pointer-events: none; text-align: center; }
 .ew-genre-title .ew-genre-eyebrow { color: var(--sky-text); }
-.ew-genre-title .ew-genre-name { margin: 0; max-width: 100%; font-size: clamp(56px, min(15cqw, 38cqh), 200px); line-height: 0.9; color: color-mix(in srgb, var(--ew-genre) 34%, transparent); }
+.ew-genre-title .ew-genre-name { margin: 0; max-width: 100%; font-size: clamp(56px, min(18cqw, 46cqh), 220px); line-height: 0.86; color: color-mix(in srgb, var(--ew-genre) 34%, transparent); }
 .ew-genre-grid { position: absolute; inset: 0; z-index: -1; pointer-events: none;
   background-image: linear-gradient(to right, var(--sky-grid) 1px, transparent 1px), linear-gradient(to bottom, var(--sky-grid) 1px, transparent 1px);
   background-size: calc(100% / 24) 100%, 100% 12.5%; }
