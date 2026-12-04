@@ -120,3 +120,20 @@
   .rp-dock-title { display: block; color: inherit; text-decoration: none; }
   .rp-dock-title:hover strong, .rp-dock-title:focus-visible strong { color: var(--ew-foil); }
 }
+
+/* Under the deck's transport: the sleep timer, one quiet line. */
+.ew-dock-extras { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; border-bottom: 1px solid var(--ew-rule); padding: 8px max(20px, calc((100vw - 1360px) / 2)); }
+.ew-dock-sleep { display: flex; align-items: center; gap: 6px; min-width: 0; }
+.ew-dock-sleep .rp-dock-clabel { margin-right: 4px; white-space: nowrap; }
+.ew-dock-chip { min-width: 40px; height: 36px; border: 1px solid var(--ew-rule); border-radius: 0; background: transparent; padding: 0 8px; color: var(--ew-dust); font: 500 11px/1 "Azeret Mono", ui-monospace, monospace; letter-spacing: .06em; cursor: pointer; }
+.ew-dock-chip[aria-pressed="true"] { border-color: var(--ew-foil); color: var(--ew-foil); }
+.ew-dock-chip:disabled { opacity: .45; cursor: default; }
+@media (max-width: 960px) {
+  .ew-dock-extras { padding: 6px max(10px, env(safe-area-inset-right, 0px)) 6px max(10px, env(safe-area-inset-left, 0px)); }
+}
+
+/* The AirPlay speaker button: only when Safari sees a speaker; quiet dust
+   like its neighbours, foil while a speaker has the sound. Same shape as Cast's. */
+.rp-dock-airplay { display: grid; flex: none; width: 44px; height: 44px; place-items: center; border: 0; background: transparent; padding: 0; color: var(--ew-dust); cursor: pointer; }
+.rp-dock-airplay:hover, .rp-dock-airplay:focus-visible { color: var(--ew-bone); }
+.rp-dock-airplay.is-on { color: var(--ew-foil); }
