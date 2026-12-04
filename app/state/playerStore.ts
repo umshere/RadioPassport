@@ -1,5 +1,6 @@
 import { create, persist } from "~/utils/zustand-lite";
 import { destroyHlsFor, isHlsPending } from "~/utils/hlsPlayback";
+import { isCasting } from "~/state/castStore";
 import type { SceneDescriptor } from "~/scenes/types";
 import { logUsage } from "~/utils/usage";
 import type { NowPlayingTrack } from "~/types/nowPlaying";
@@ -401,6 +402,11 @@ export const usePlayerStore = create<PlayerState>(
         }
       },
       togglePlay: () => {
+        // A speaker has the room: the intent drives it, the page stays silent.
+        if (isCasting()) {
+          set({ isPlaying: !get().isPlaying });
+          return;
+        }
         const audio = get().audioElement;
         if (!audio) return;
 
@@ -421,6 +427,11 @@ export const usePlayerStore = create<PlayerState>(
         }
       },
       playPause: () => {
+        // A speaker has the room: the intent drives it, the page stays silent.
+        if (isCasting()) {
+          set({ isPlaying: !get().isPlaying });
+          return;
+        }
         const audio = get().audioElement;
         if (!audio) return;
 

@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { isCasting } from "~/state/castStore";
 import { usePlayerStore } from "~/state/playerStore";
 import {
   sleepMinutesLeft,
@@ -36,7 +37,9 @@ export function useSleepTimer() {
       const { audioElement, volume, playPause } = usePlayerStore.getState();
       const remaining = endsAt - at;
       if (remaining <= 0) {
-        if (audioElement && !audioElement.paused) playPause();
+        // On a speaker the page is silent: the pause goes to the speaker.
+        if (isCasting()) usePlayerStore.getState().setIsPlaying(false);
+        else if (audioElement && !audioElement.paused) playPause();
         restore();
         cancel();
         return;

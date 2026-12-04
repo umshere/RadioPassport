@@ -121,6 +121,17 @@
   .rp-dock-title:hover strong, .rp-dock-title:focus-visible strong { color: var(--ew-foil); }
 }
 
+/* The speaker button (Google Cast). Present only when a speaker is in reach;
+   quiet dust like its neighbours, foil while a speaker has the room. */
+.rp-dock-cast { display: grid; flex: none; width: 44px; height: 44px; place-items: center; border: 0; background: transparent; padding: 0; color: var(--ew-dust); cursor: pointer; }
+.rp-dock-cast:hover, .rp-dock-cast:focus-visible { color: var(--ew-bone); }
+.rp-dock-cast.is-on { color: var(--ew-foil); }
+.rp-dock-cast.is-connecting svg { animation: ew-cast-wait 1.2s ease-in-out infinite; }
+@keyframes ew-cast-wait { 50% { opacity: .35; } }
+@media (prefers-reduced-motion: reduce) {
+  .rp-dock-cast.is-connecting svg { animation: none; }
+}
+
 /* Under the deck's transport: the sleep timer, one quiet line. */
 .ew-dock-extras { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; border-bottom: 1px solid var(--ew-rule); padding: 8px max(20px, calc((100vw - 1360px) / 2)); }
 .ew-dock-sleep { display: flex; align-items: center; gap: 6px; min-width: 0; }

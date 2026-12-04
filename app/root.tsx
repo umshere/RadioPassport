@@ -72,6 +72,8 @@ import { usePlayerNoticeStore } from "~/state/playerNoticeStore";
 import type { Station } from "~/types/radio";
 import { JourneyBridge } from "~/components/radio-passport/JourneyBridge";
 import { ToastChannel } from "~/components/radio-passport/ToastChannel";
+import { CastBridge } from "~/components/CastBridge";
+import { isCasting, useCastStore } from "~/state/castStore";
 import { useAtmosphereStore } from "~/state/atmosphereStore";
 import { ATMOSPHERE_BOOT_SCRIPT, ATMOSPHERE_THEME_COLOR } from "~/utils/atmosphere";
 import { Button, ButtonLink, Chip } from "~/components/ui/Button";
@@ -333,6 +335,7 @@ function Shell({ children, title }: { children: ReactNode; title?: string }) {
         <ToastChannel />
         <AtmosphereBridge />
         <GlobalAudioBridge />
+        <CastBridge />
       </>
     </Document>
   );
@@ -482,6 +485,8 @@ function GlobalAudioBridge() {
   const setAudioLevel = usePlayerStore((state) => state.setAudioLevel);
   const isPlaying = usePlayerStore((state) => state.isPlaying);
   const nowPlaying = usePlayerStore((state) => state.nowPlaying);
+  /** A speaker has the room (Google Cast): this element stays empty. */
+  const casting = useCastStore((state) => state.status === "connected");
   const queue = usePlayerStore((state) => state.queue);
   const currentStationIndex = usePlayerStore(
     (state) => state.currentStationIndex
@@ -642,7 +647,7 @@ function GlobalAudioBridge() {
   const restartSource = useCallback(
     (station: Station, token: string): boolean => {
       const audio = audioRef.current;
-      if (!audio) return false;
+      if (!audio || isCasting()) return false;
       const streamUrl = normalizeStreamUrl(
         station.streamUrl ?? station.url ?? ""
       );
@@ -710,7 +715,7 @@ function GlobalAudioBridge() {
         const current = nowPlayingRef.current;
         if (!current || current.uuid !== station.uuid) return;
         const audio = audioRef.current;
-        if (!audio) return;
+        if (!audio || isCasting()) return;
 
         if (!restartSource(station, `${Date.now()}-${retryAttempt}`)) return;
         void audio.play().catch(() => {
@@ -790,6 +795,7 @@ function GlobalAudioBridge() {
       });
     };
     const handleError = () => {
+      if (isCasting()) return;
       // hls.js owns the media element while it is attached; it reports its own
       // fatal errors after its recovery attempts.
       if (hlsFor(audio)) return;
@@ -858,7 +864,8 @@ function GlobalAudioBridge() {
       previousPlaybackIntent = nextPlaybackIntent;
     });
     const handlePause = () => {
-      if (audio.ended) return;
+      // Emptying the element for a speaker is not the listener pausing.
+      if (audio.ended || isCasting()) return;
       if (expectedSourceChangeRef.current) {
         expectedSourceChangeRef.current = false;
         return;
@@ -910,7 +917,7 @@ function GlobalAudioBridge() {
     const stallCheck = window.setInterval(() => {
       const current = nowPlayingRef.current;
       const stateNow = usePlayerStore.getState();
-      if (!current || !stateNow.isPlaying || audio.paused || isHlsPending(audio)) {
+      if (!current || !stateNow.isPlaying || audio.paused || isHlsPending(audio) || isCasting()) {
         mediaClock.advanceAt = 0;
         return;
       }
@@ -959,6 +966,7 @@ function GlobalAudioBridge() {
 
     // Coming back onto a network: give the station a fresh retry budget.
     const handleOnline = () => {
+      if (isCasting()) return;
       const current = nowPlayingRef.current;
       const stateNow = usePlayerStore.getState();
       if (!current || !stateNow.isPlaying) return;
@@ -977,7 +985,7 @@ function GlobalAudioBridge() {
     // without waiting out the full stall window.
     let returnCheck: number | undefined;
     const handleReturn = () => {
-      if (document.hidden) return;
+      if (document.hidden || isCasting()) return;
       lastProgressAtRef.current = Date.now();
       mediaClock.advanceAt = 0;
       const current = nowPlayingRef.current;
@@ -1014,7 +1022,7 @@ function GlobalAudioBridge() {
     // our playback intent still says playing. Nudge it once; a blocked gesture
     // is left to the dock's Play button.
     const handlePageShow = (event: PageTransitionEvent) => {
-      if (!event.persisted) return;
+      if (!event.persisted || isCasting()) return;
       lastProgressAtRef.current = Date.now();
       const stateNow = usePlayerStore.getState();
       if (!nowPlayingRef.current || !stateNow.isPlaying) return;
@@ -1176,6 +1184,16 @@ function GlobalAudioBridge() {
       return;
     }
 
+    // A speaker plays the station; the page holds no stream of its own, so
+    // two copies never run and the phone's data stays with the speaker.
+    if (casting) {
+      playedCurrentSourceRef.current = false;
+      audio.pause();
+      audio.removeAttribute("src");
+      audio.load();
+      return;
+    }
+
     const streamUrl = normalizeStreamUrl(
       nowPlaying.streamUrl ?? nowPlaying.url ?? ""
     );
@@ -1300,7 +1318,7 @@ function GlobalAudioBridge() {
       playedCurrentSourceRef.current = false;
       audio.src = streamUrl;
     }
-  }, [nowPlaying, normalizeStreamUrl]);
+  }, [nowPlaying, normalizeStreamUrl, casting]);
 
   useEffect(() => {
     if (!nowPlaying || !isPlaying || !queue.length) return;
@@ -1346,7 +1364,7 @@ function GlobalAudioBridge() {
     const audio = audioRef.current;
     if (!audio) return;
 
-    if (!nowPlaying) {
+    if (!nowPlaying || casting) {
       audio.pause();
       return;
     }
@@ -1394,6 +1412,7 @@ function GlobalAudioBridge() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [
     autoSkipToNext,
+    casting,
     isPlaying,
     markFailed,
     noteHttpOnlyStream,
