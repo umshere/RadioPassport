@@ -302,25 +302,6 @@ export default function PlayerDock() {
                 </button>
               ))}
             </div>
-            {/* Speakers: AirPlay shows only when Safari sees one on the network.
-                A Cast button belongs in this same group. */}
-            <div className="ew-dock-speakers" role="group" aria-label="Play on a speaker">
-              {airplay.available ? (
-                <button
-                  type="button"
-                  className={`ew-dock-speaker${airplay.active ? " is-on" : ""}`}
-                  onClick={airplay.choose}
-                  aria-label={airplay.active ? "Playing on AirPlay: choose a speaker" : "Play on an AirPlay speaker"}
-                  tabIndex={deckOpen ? undefined : -1}
-                >
-                  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" aria-hidden="true">
-                    <path d="M7 17H5.5A1.5 1.5 0 0 1 4 15.5v-9A1.5 1.5 0 0 1 5.5 5h13A1.5 1.5 0 0 1 20 6.5v9a1.5 1.5 0 0 1-1.5 1.5H17" strokeLinecap="round" />
-                    <path d="M12 14.5 16.5 20h-9L12 14.5Z" fill="currentColor" stroke="none" />
-                  </svg>
-                  <span className="rp-dock-clabel">AirPlay</span>
-                </button>
-              ) : null}
-            </div>
           </div>
         </div>
       </div>
@@ -360,6 +341,22 @@ export default function PlayerDock() {
       >
         {favorites.includes(nowPlaying.uuid) ? "\u2665\uFE0E" : "\u2661"}
       </button>
+      {/* AirPlay: only when Safari sees a speaker on the network. Sits with
+          the Cast button, the same quiet 44px icon. */}
+      {airplay.available ? (
+        <button
+          type="button"
+          className={`rp-dock-airplay${airplay.active ? " is-on" : ""}`}
+          onClick={airplay.choose}
+          aria-label={airplay.active ? "Playing on AirPlay: choose a speaker" : "Play on an AirPlay speaker"}
+          title="AirPlay"
+        >
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" aria-hidden="true">
+            <path d="M7 17H5.5A1.5 1.5 0 0 1 4 15.5v-9A1.5 1.5 0 0 1 5.5 5h13A1.5 1.5 0 0 1 20 6.5v9a1.5 1.5 0 0 1-1.5 1.5H17" strokeLinecap="round" />
+            <path d="M12 14.5 16.5 20h-9L12 14.5Z" fill="currentColor" stroke="none" />
+          </svg>
+        </button>
+      ) : null}
       <button
         type="button"
         className="rp-dock-control rp-dock-prev"

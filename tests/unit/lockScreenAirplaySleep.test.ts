@@ -106,12 +106,12 @@ describe("AirPlay", () => {
   it("shows the button only when Safari reports a speaker", () => {
     const dock = read("app/components/PlayerDock.tsx");
     expect(dock).toMatch(/airplay\.available \?/);
-    expect(dock).toContain('aria-label="Play on a speaker"');
+    expect(dock).toContain('className={`rp-dock-airplay');
   });
 
-  it("styles the sleep and speaker row with square corners and tokens", () => {
+  it("styles the sleep chips square and AirPlay as a 44px icon", () => {
     const css = readAppCss();
     expect(css).toMatch(/\.ew-dock-chip \{[^}]*border-radius: 0/);
-    expect(css).toMatch(/\.ew-dock-speaker \{[^}]*border-radius: 0/);
+    expect(css).toMatch(/\.rp-dock-airplay \{[^}]*width: 44px; height: 44px/);
   });
 });
