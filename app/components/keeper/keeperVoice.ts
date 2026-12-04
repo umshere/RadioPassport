@@ -274,7 +274,8 @@ export const VOICE = {
   artistPageKeeperTitle: "The Keeper",
   artistPageKeeper: (artist: string) =>
     `A whole station given to ${artist}. Whatever it sends, I’ll tell you as it comes. Anything else is from my notebook, and I’ll say so.`,
-  artistPageSoundTitle: (sound: string, count: number) => `${sound} live right now · ${count} stations`,
+  artistPageSoundTitle: (sound: string, count: number) => `${sound} live right now · ${count} station${count === 1 ? "" : "s"}`,
+  artistPageRelatedStations: "Related stations",
   artistPageNotebook: "From the Keeper’s notebook",
   artistPageNotebookSource: "Wikipedia",
   artistPageFaces: "Same sound, other faces",

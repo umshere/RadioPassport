@@ -5,6 +5,9 @@ import type { loader } from "~/routes/artist.$id";
 import type { Station } from "~/types/radio";
 import { VOICE } from "~/components/keeper/keeperVoice";
 import { HourIcon } from "~/components/radio-passport/HourRail";
+import { StationMark } from "~/components/home/HomeDepartures";
+import { tidyStationName } from "~/components/keeper/keeperFacts";
+import { shortCountry } from "~/components/radio-passport/StationRow";
 import { homeDepartures } from "~/components/home/homeModel";
 import { useHydrated } from "~/hooks/useHydrated";
 import { usePlayerStore } from "~/state/playerStore";
@@ -21,7 +24,6 @@ import {
   heroPhotoFallBack,
   heroPhotoFor,
   heroPhotoStart,
-  SOUND_MIN,
 } from "./artistPage";
 
 /** A minute clock for the station’s local time. */
@@ -111,7 +113,8 @@ export function ArtistPoster() {
   // Each style word is a ticket to its sky; a word with no sky of its own
   // goes to this artist's own sound.
   const tickets = soundTickets(tags, skies[0] ?? null);
-  const hasSound = sound.length >= SOUND_MIN;
+  const related: Station[] = sound;
+  const hasSound = related.length > 0;
   const hasListening = tickets.length > 0 || hasSound;
 
   const play = () => {
@@ -129,6 +132,22 @@ export function ArtistPoster() {
       }),
     });
     recordPlayed(station.uuid);
+  };
+
+  const playRelated = (pick: Station) => {
+    if (pick.uuid === nowPlaying?.uuid) {
+      togglePlay();
+      return;
+    }
+    startStation(pick, {
+      autoPlay: true,
+      queueSession: createQueueSession({
+        sourceType: "direct",
+        sourceLabel: soundName,
+        stations: [pick, ...related.filter((item) => item.uuid !== pick.uuid)],
+      }),
+    });
+    recordPlayed(pick.uuid);
   };
 
   return (
@@ -201,6 +220,28 @@ export function ArtistPoster() {
                     ))}
                   </p>
                 ) : null}
+                <ul className="ew-artist-station-list" tabIndex={0} aria-label={VOICE.artistPageRelatedStations}>
+                  {related.map((item) => {
+                    const name = tidyStationName(item.name) || item.name;
+                    const active = hydrated && isPlaying && nowPlaying?.uuid === item.uuid;
+                    return (
+                      <li key={item.uuid}>
+                        <button
+                          type="button"
+                          className="ew-artist-station-row"
+                          aria-label={active ? `Pause ${name}` : `Play ${name}`}
+                          aria-pressed={active}
+                          onClick={() => playRelated(item)}
+                        >
+                          <span className="ew-artist-station-play" aria-hidden="true"><PlayGlyph paused={active} /></span>
+                          <StationMark station={item} name={name} />
+                          <span className="ew-artist-station-name">{name}</span>
+                          {item.country ? <span className="ew-artist-station-place">{shortCountry(item.country)}</span> : null}
+                        </button>
+                      </li>
+                    );
+                  })}
+                </ul>
               </section>
             ) : null}
           </div>

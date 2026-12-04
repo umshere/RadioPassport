@@ -29,9 +29,6 @@ export const GROUP_FAMILIES: Record<KeeperGroup, readonly string[]> = {
   malayalam: ["film_soundtrack"],
 };
 
-/** Fewer live stations than this and the "their sound" band is left out. */
-export const SOUND_MIN = 4;
-
 /** Station tags worth showing: not the artist's own name, not "exclusive", spelled right, deduped. */
 export function displayTags(tags: readonly string[], artist: string, max = 8): string[] {
   const fold = (value: string) => value.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, " ").trim();

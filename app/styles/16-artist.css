@@ -53,6 +53,20 @@
 .ew-artist-page-keeper > img { flex: none; width: 56px; height: 56px; object-fit: contain; }
 .ew-artist-page-keeper > p { position: relative; margin: 0; max-width: 52ch; padding: 12px 16px; border: 1px solid var(--ew-foil-line); background: var(--ew-dock); font: italic 17px/1.45 "Newsreader", serif; color: var(--ew-bone); }
 
+/* Related stations are a short browser, styled like the genre station list. */
+.ew-artist-station-list { list-style: none; margin: 12px 0 0; padding: 0; border-top: 1px solid var(--ew-rule); max-height: clamp(220px, 45svh, 420px); overflow-y: auto; scrollbar-width: thin; }
+.ew-artist-station-list li + li { border-top: 1px solid var(--ew-rule); }
+.ew-artist-station-row { display: grid; grid-template-columns: 26px 32px minmax(0, 1fr) fit-content(26%); align-items: center; gap: 8px; min-height: 46px; width: 100%; padding: 4px; border: 0; background: transparent; color: var(--ew-bone); text-align: left; cursor: pointer; }
+.ew-artist-station-row:hover, .ew-artist-station-row[aria-pressed="true"] { background: var(--ew-row-hover); }
+.ew-artist-station-row:focus-visible { outline-offset: -2px; }
+.ew-artist-station-row .ew-board-mark { width: 32px; height: 32px; }
+.ew-artist-station-play { display: grid; width: 24px; height: 24px; place-items: center; border: 1px solid var(--ew-foil-line); color: var(--ew-foil); }
+.ew-artist-station-play svg { width: 11px; height: 11px; }
+.ew-artist-station-row[aria-pressed="true"] .ew-artist-station-play { background: var(--ew-lacquer); color: var(--ew-on-lacquer); }
+.ew-artist-station-name, .ew-artist-station-place { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ew-artist-station-name { font-size: 14px; }
+.ew-artist-station-place { color: var(--ew-dust); font-size: 12px; text-align: end; }
+
 /* The notebook: passport-paper postcards, a little askew. */
 .ew-artist-page-cards { display: grid; gap: 10px; margin-top: 12px; }
 .ew-artist-page-card { margin: 0; padding: 14px 16px; border: 1px solid var(--ew-passport-paper-edge); border-radius: 2px; background: var(--ew-passport-paper); color: var(--ew-passport-ink-0); }
