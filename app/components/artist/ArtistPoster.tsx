@@ -1,13 +1,11 @@
 import { PlayGlyph } from "~/components/PlayGlyph";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Link, useLoaderData } from "@remix-run/react";
 import type { loader } from "~/routes/artist.$id";
 import type { Station } from "~/types/radio";
-import type { SolarHour } from "~/utils/localTime";
 import { VOICE } from "~/components/keeper/keeperVoice";
 import { HourIcon } from "~/components/radio-passport/HourRail";
 import { homeDepartures } from "~/components/home/homeModel";
-import { hourCounts } from "~/components/home/homeShelves";
 import { useHydrated } from "~/hooks/useHydrated";
 import { usePlayerStore } from "~/state/playerStore";
 import { useJourneyStore } from "~/state/journeyStore";
@@ -26,9 +24,7 @@ import {
   SOUND_MIN,
 } from "./artistPage";
 
-const HOURS: readonly SolarHour[] = ["Dawn", "Midday", "Dusk", "Night"];
-
-/** A minute clock, so the hour band and the telemetry stay true while the page is open. */
+/** A minute clock for the station’s local time. */
 function useMinute(enabled: boolean): Date {
   const [now, setNow] = useState(() => new Date());
   useEffect(() => {
@@ -78,8 +74,8 @@ function Hero({ small, large, label }: { small: string | null; large: string | n
 }
 
 /**
- * The artist page, "Poster": a full-bleed photo with the name large over it,
- * the stream given to them one tap away, and around it only what is true:
+ * The artist page pairs a portrait with the dedicated stream and the
+ * listening controls. Around it, only what is true:
  * the station's own clock, tags and title, the Keeper's labelled notebook,
  * and how much of their sound is live right now.
  */
@@ -110,13 +106,13 @@ export function ArtistPoster() {
   const there = hydrated ? homeDepartures([station], now)[0] : null;
   const tags = displayTags(station.tagList ?? (station.tags ? station.tags.split(",") : []), route.label);
 
-  const soundRows = useMemo(() => (hydrated ? homeDepartures(sound as unknown as Station[], now) : []), [hydrated, sound, now]);
-  const counts = useMemo(() => (hydrated ? hourCounts(sound as unknown as Station[], now) : null), [hydrated, sound, now]);
   const soundName = group || route.label;
   const skies = (GROUP_FAMILIES[route.group] ?? []).flatMap((family) => genreByFamily(family) ?? []);
   // Each style word is a ticket to its sky; a word with no sky of its own
   // goes to this artist's own sound.
   const tickets = soundTickets(tags, skies[0] ?? null);
+  const hasSound = sound.length >= SOUND_MIN;
+  const hasListening = tickets.length > 0 || hasSound;
 
   const play = () => {
     if (ours) {
@@ -135,30 +131,14 @@ export function ArtistPoster() {
     recordPlayed(station.uuid);
   };
 
-  const playHour = (hour: SolarHour) => {
-    const pool = soundRows.filter((row) => row.solar === hour).map((row) => row.station);
-    if (pool.length === 0) return;
-    const pick = pool[Math.floor(Math.random() * pool.length)]!;
-    startStation(pick, {
-      autoPlay: true,
-      queueSession: createQueueSession({
-        sourceType: "direct",
-        sourceLabel: `${soundName} · ${hour}`,
-        stations: [pick, ...pool.filter((s) => s.uuid !== pick.uuid)],
-      }),
-    });
-    recordPlayed(pick.uuid);
-  };
-
   return (
     <main className="rp-home ew-artist-page">
       <header className="ew-artist-page-hero">
-        <Hero key={route.id} small={photo?.small ?? null} large={photo?.large ?? null} label={route.label} />
-        <div className="ew-artist-page-tint" aria-hidden="true" />
         <div className="ew-artist-page-head">
           {group ? <p className="ew-artist-page-eyebrow">{VOICE.artistPageEyebrow(group)}</p> : null}
           <h1 className="ew-artist-page-name">{route.label}</h1>
           <p className="ew-artist-page-telemetry">
+            {playing ? <span className="ew-artist-page-signal" aria-hidden="true"><i /><i /><i /><i /><i /></span> : null}
             {there?.solar ? <HourIcon hour={there.solar} /> : null}
             {there?.solar && there.clock ? <span>{VOICE.artistPageThere(there.solar, there.clock)}</span> : null}
             <span className="ew-artist-page-station">{stationName}</span>
@@ -188,83 +168,73 @@ export function ArtistPoster() {
             </p>
           ) : null}
         </div>
+        <div className="ew-artist-page-portrait">
+          <Hero key={route.id} small={photo?.small ?? null} large={photo?.large ?? null} label={route.label} />
+          <div className="ew-artist-page-tint" aria-hidden="true" />
+        </div>
       </header>
 
-      {tickets.length > 0 ? (
-        <nav className="ew-artist-page-tickets" aria-label={VOICE.artistPageTags}>
-          <ul>
-            {tickets.map((ticket) => (
-              <li key={ticket.text}>
-                <SoundTicketLink ticket={ticket} />
-              </li>
-            ))}
-          </ul>
-        </nav>
-      ) : null}
+      <div className="ew-artist-page-content" data-listening={hasListening || undefined}>
+        {hasListening ? (
+          <div className="ew-artist-page-listening">
+            {tickets.length > 0 ? (
+              <nav className="ew-artist-page-tickets" aria-label={VOICE.artistPageTags}>
+                <ul>
+                  {tickets.map((ticket) => (
+                    <li key={ticket.text}>
+                      <SoundTicketLink ticket={ticket} />
+                    </li>
+                  ))}
+                </ul>
+              </nav>
+            ) : null}
 
-      <section className="ew-artist-page-keeper" aria-label={VOICE.artistPageKeeperTitle}>
-        <img src="/keeper/idle.webp" alt="" width={96} height={96} loading="lazy" decoding="async" />
-        <p>{VOICE.artistPageKeeper(route.label)}</p>
-      </section>
+            {hasSound ? (
+              <section className="ew-artist-page-sound" aria-label={VOICE.artistPageSoundTitle(soundName, sound.length)}>
+                <h2>{VOICE.artistPageSoundTitle(soundName, sound.length)}</h2>
+                {skies.length > 0 ? (
+                  <p className="ew-artist-page-skies">
+                    {skies.map((sky) => (
+                      <Link key={sky.slug} to={genrePath(sky.slug)} prefetch="intent">
+                        {VOICE.artistPageSoundLink(sky.name)} →
+                      </Link>
+                    ))}
+                  </p>
+                ) : null}
+              </section>
+            ) : null}
+          </div>
+        ) : null}
+        <div className="ew-artist-page-editorial">
+          <section className="ew-artist-page-keeper" aria-label={VOICE.artistPageKeeperTitle}>
+            <img src="/keeper/idle.webp" alt="" width={96} height={96} loading="lazy" decoding="async" />
+            <p>{VOICE.artistPageKeeper(route.label)}</p>
+          </section>
 
-      {sound.length >= SOUND_MIN ? (
-        <section className="ew-artist-page-sound" aria-label={VOICE.artistPageSoundTitle(soundName, sound.length)}>
-          <h2>{VOICE.artistPageSoundTitle(soundName, sound.length)}</h2>
-          <p className="ew-artist-page-hint">{VOICE.artistPageSoundHint}</p>
-          {skies.length > 0 ? (
-            <p className="ew-artist-page-skies">
-              {skies.map((sky) => (
-                <Link key={sky.slug} to={genrePath(sky.slug)} prefetch="intent">
-                  {VOICE.artistPageSoundLink(sky.name)} →
-                </Link>
-              ))}
-            </p>
+          {notebook ? (
+            <section className="ew-artist-page-notebook" aria-label={VOICE.artistPageNotebook}>
+              <h2>{VOICE.artistPageNotebook}</h2>
+              <div className="ew-artist-page-cards">
+                {notebook.cards.map((card, index) => (
+                  <blockquote key={index} className="ew-artist-page-card" data-tilt={index % 3}>
+                    <p>{card}</p>
+                  </blockquote>
+                ))}
+              </div>
+              <a className="ew-artist-page-source" href={notebook.pageUrl} target="_blank" rel="noreferrer">
+                {VOICE.artistPageNotebookSource} {"\u2197\uFE0E"}
+              </a>
+            </section>
           ) : null}
-          <div className="ew-artist-page-hours">
-            {HOURS.map((hour) => {
-              const count = counts?.[hour] ?? null;
-              return (
-                <button
-                  type="button"
-                  key={hour}
-                  className="ew-artist-page-hour"
-                  data-hour={hour.toLowerCase()}
-                  disabled={count === 0}
-                  aria-label={count === null ? hour : VOICE.artistPageSoundHour(hour, count)}
-                  onClick={() => playHour(hour)}
-                >
-                  <HourIcon hour={hour} />
-                  <b>{count ?? "·"}</b>
-                  <span>{hour}</span>
-                </button>
-              );
-            })}
-          </div>
-        </section>
-      ) : null}
-
-      {notebook ? (
-        <section className="ew-artist-page-notebook" aria-label={VOICE.artistPageNotebook}>
-          <h2>{VOICE.artistPageNotebook}</h2>
-          <div className="ew-artist-page-cards">
-            {notebook.cards.map((card, index) => (
-              <blockquote key={index} className="ew-artist-page-card" data-tilt={index % 3}>
-                <p>{card}</p>
-              </blockquote>
-            ))}
-          </div>
-          <a className="ew-artist-page-source" href={notebook.pageUrl} target="_blank" rel="noreferrer">
-            {VOICE.artistPageNotebookSource} {"\u2197\uFE0E"}
-          </a>
-        </section>
-      ) : null}
+        </div>
+      </div>
 
       {others.length > 0 ? (
         <section className="ew-artist-page-faces" aria-label={VOICE.artistPageFaces}>
           <h2>{VOICE.artistPageFaces}</h2>
           <ul className="ew-artist-page-collage">
-            {others.map((other, index) => (
-              <li key={other.id} data-tilt={index % 4}>
+            {others.map((other) => (
+              <li key={other.id}>
                 <Link to={artistPath(other.id)} prefetch="intent">
                   {other.photo ? (
                     <img src={other.photo} alt="" width={120} height={120} loading="lazy" decoding="async" />
