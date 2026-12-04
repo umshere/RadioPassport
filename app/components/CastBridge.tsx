@@ -255,7 +255,7 @@ export function CastBridge() {
           const media = mediaSession();
           const { nowPlaying } = usePlayerStore.getState();
           // Rejoining a speaker already playing this station (page reload).
-          if (media?.media?.customData?.uuid && media.media.customData.uuid === nowPlaying?.uuid) {
+          if (nowPlaying && media?.media?.customData?.uuid === nowPlaying.uuid) {
             loadedUuid = nowPlaying.uuid;
             if (media.playerState === "PLAYING" && !usePlayerStore.getState().isPlaying) {
               usePlayerStore.getState().setIsPlaying(true);
