@@ -1,3 +1,4 @@
+import { subgenresFor } from "~/services/genre/subgenres.server";
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { createElement } from "react";
@@ -12,7 +13,6 @@ import {
   genreBySlug,
   genrePath,
   GENRES,
-  insideTheSound,
   leadingCountry,
   leadingHour,
   SKY_BANDS,
@@ -72,11 +72,16 @@ describe("genre page helpers", () => {
     expect(SKY_BANDS.map((b) => b.hour)).toEqual(["Night", "Dawn", "Midday", "Dusk", "Night"]);
   });
 
-  it("lists the labels inside a sound, biggest first, two stations at least", () => {
-    const labels = { a: "House and techno", b: "House and techno", c: "Ambient and chill", d: "Ambient and chill", e: "Ambient and chill", f: "Trance and EDM", g: null };
-    expect(insideTheSound(labels, ["a", "b", "c", "d", "e", "f", "g"])).toEqual([
-      { label: "Ambient and chill", count: 3 },
-      { label: "House and techno", count: 2 },
+  it("lists only subgenres with checked stations and combines spellings without duplicates", () => {
+    const stations = [
+      { uuid: "a", tagList: ["psy-trance", "psytrance"], lastCheckOk: true },
+      { uuid: "b", tagList: ["goa", "psytrance"], lastCheckOk: true },
+      { uuid: "c", tagList: ["vocal trance"], lastCheckOk: false },
+      { uuid: "d", tagList: ["hard trance mix"], lastCheckOk: true },
+    ];
+    expect(subgenresFor("trance", stations)).toEqual([
+      { name: "Psytrance", stationIds: ["a", "b"] },
+      { name: "Goa trance", stationIds: ["b"] },
     ]);
   });
 

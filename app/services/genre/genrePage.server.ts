@@ -1,6 +1,7 @@
 import { genreTiles, type Genre, type GenreTile } from "~/components/genre/genrePage";
 import { loadHomeBoard } from "~/services/home/homeBoard.server";
-import { stationLabelsFor, stationPrimaryLabel } from "~/services/catalog/stationLabels.server";
+import { stationLabelsFor } from "~/services/catalog/stationLabels.server";
+import { loadSubgenreStations, subgenresFor, type Subgenre } from "./subgenres.server";
 import type { Station } from "~/types/radio";
 import { curatedGroups, loadCuratedStations } from "~/services/genre/curatedSounds.server";
 
@@ -8,8 +9,7 @@ export type GenrePageData = {
   genre: Genre;
   /** Live stations of the sound, from the home pool joined to the offline labels. */
   stations: Station[];
-  /** Each station's first label, the one reliable enough to print (or null). */
-  labels: Record<string, string | null>;
+  subgenres: Subgenre[];
   /** Every other sound with how many of its stations are live now, for the links at the foot. */
   others: GenreTile[];
 };
@@ -50,14 +50,18 @@ export function homeGenreTiles(stations: readonly Station[], curated: readonly S
 }
 
 export async function loadGenrePage(genre: Genre): Promise<GenrePageData> {
-  const [board, curated] = await Promise.all([
+  const [board, curated, tagged] = await Promise.all([
     loadHomeBoard().catch(() => ({ stations: [] as Station[] })),
     loadCuratedStations(),
+    loadSubgenreStations(genre.family),
   ]);
   const byFamily = genreGroups(board.stations, curated);
-  const stations = byFamily.get(genre.family) ?? [];
-  const labels: Record<string, string | null> = {};
-  for (const station of stations) labels[station.uuid] = stationPrimaryLabel(station.uuid);
+  const stationsById = new Map((byFamily.get(genre.family) ?? []).map((station) => [station.uuid, station]));
+  for (const station of tagged) {
+    stationsById.set(station.uuid, station);
+  }
+  const stations = [...stationsById.values()];
+  const subgenres = subgenresFor(genre.family, stations);
   const others = genreTiles(familyCounts(byFamily), genre.slug);
-  return { genre, stations, labels, others };
+  return { genre, stations, subgenres, others };
 }

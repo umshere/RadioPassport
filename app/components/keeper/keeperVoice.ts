@@ -298,7 +298,7 @@ export const VOICE = {
   genrePageHour: (hour: string, count: number) => `${hour}: ${count} station${count === 1 ? "" : "s"}`,
   genrePagePlay: "Play one live now",
   genrePageSurprise: "Surprise me",
-  genrePageInside: "Inside the sound",
+  genrePageInside: "Subgenres",
   genrePageAll: "All of it",
   genrePageList: "Live now",
   genrePageLight: (name: string, clock: string, country: string) => `${name}, ${clock} in ${country}`,

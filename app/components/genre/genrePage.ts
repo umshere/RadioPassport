@@ -180,25 +180,6 @@ export const SKY_BANDS: ReadonlyArray<{ hour: SolarHour; from: number; to: numbe
   { hour: "Night", from: (21 / 24) * 100, to: 100 },
 ];
 
-/** The labels inside a sound, most stations first, each with at least `min` stations. */
-export function insideTheSound(
-  labels: Record<string, string | null>,
-  uuids: readonly string[],
-  min = 2,
-  max = 6,
-): Array<{ label: string; count: number }> {
-  const counts = new Map<string, number>();
-  for (const uuid of uuids) {
-    const label = labels[uuid];
-    if (label) counts.set(label, (counts.get(label) ?? 0) + 1);
-  }
-  return [...counts.entries()]
-    .filter(([, count]) => count >= min)
-    .sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]))
-    .slice(0, max)
-    .map(([label, count]) => ({ label, count }));
-}
-
 /** How many countries the stations come from. */
 export function countryCount(countries: readonly string[]): number {
   return new Set(countries.map((c) => c.trim().toLowerCase()).filter(Boolean)).size;

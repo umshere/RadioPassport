@@ -19,8 +19,6 @@ import { createQueueSession } from "~/utils/playerQueue";
 import {
   clockMinutes,
   countryCount,
-  genrePath,
-  insideTheSound,
   leadingHour,
   SKY_BANDS,
   skyX,
@@ -49,30 +47,45 @@ function stationName(station: Station): string {
 /**
  * The genre page, "Sky": every live station of one sound is a light, placed
  * across the sky at its own local hour. The hour labels on the sky filter it
- * and the list; the labels inside the sound filter them too. Clock-based
+ * and the list. Subgenres filter both as well. Clock-based
  * parts appear once the page knows the visitor's time.
  */
 export function GenreSky() {
-  const { genre, stations: raw, labels, others } = useLoaderData<typeof loader>();
+  const data = useLoaderData<typeof loader>();
+  return <GenreSkyView key={data.genre.slug} data={data} />;
+}
+
+function GenreSkyView({ data }: { data: ReturnType<typeof useLoaderData<typeof loader>> }) {
+  const { genre, stations: raw, subgenres, others } = data;
   const stations = raw as unknown as Station[];
   const hydrated = useHydrated();
   const now = useMinute(hydrated);
   const [hour, setHour] = useState<SolarHour | null>(null);
-  const [label, setLabel] = useState<string | null>(null);
+  const [subgenre, setSubgenre] = useState<string | null>(null);
+  const selected = subgenres.find((item) => item.name === subgenre);
+  const filtered = useMemo(() => {
+    if (!selected) return stations;
+    const ids = new Set(selected.stationIds);
+    return stations.filter((station) => ids.has(station.uuid));
+  }, [selected, stations]);
+  const title = selected?.name ?? genre.name;
+
+  const selectSubgenre = (name: string | null) => {
+    setSubgenre(name);
+    setHour(null);
+  };
 
   const startStation = usePlayerStore((s) => s.startStation);
   const nowPlaying = usePlayerStore((s) => s.nowPlaying);
   const isPlaying = usePlayerStore((s) => s.isPlaying);
   const recordPlayed = useJourneyStore((s) => s.recordPlayed);
 
-  const rows = useMemo(() => (hydrated ? homeDepartures(stations, now) : []), [hydrated, stations, now]);
-  const counts = useMemo(() => (hydrated ? hourCounts(stations, now) : null), [hydrated, stations, now]);
-  const inside = useMemo(() => insideTheSound(labels, stations.map((s) => s.uuid)), [labels, stations]);
-  const countries = stations.map((s) => s.country ?? "");
+  const rows = useMemo(() => (hydrated ? homeDepartures(filtered, now) : []), [hydrated, filtered, now]);
+  const counts = useMemo(() => (hydrated ? hourCounts(filtered, now) : null), [hydrated, filtered, now]);
+  const countries = filtered.map((s) => s.country ?? "");
   const lead = counts ? leadingHour(counts) : null;
 
-  const matches = (row: HomeDeparture) =>
-    (!hour || row.solar === hour) && (!label || labels[row.station.uuid] === label);
+  const matches = (row: HomeDeparture) => !hour || row.solar === hour;
   const listed = rows
     .filter(matches)
     .sort((a, b) => (clockMinutes(a.clock) ?? 9999) - (clockMinutes(b.clock) ?? 9999));
@@ -82,15 +95,13 @@ export function GenreSky() {
       autoPlay: true,
       queueSession: createQueueSession({
         sourceType: "direct",
-        sourceLabel: hour ? `${genre.name} · ${hour}` : genre.name,
+        sourceLabel: hour ? `${title} · ${hour}` : title,
         stations: [pick, ...pool.filter((s) => s.uuid !== pick.uuid)],
       }),
     });
     recordPlayed(pick.uuid);
   };
-  const pool = (hydrated ? listed.map((row) => row.station) : stations).filter(
-    (s) => !label || labels[s.uuid] === label,
-  );
+  const pool = hydrated ? listed.map((row) => row.station) : filtered;
   const playFirst = () => pool[0] && play(pool[0], pool);
   const surprise = () => {
     if (pool.length === 0) return;
@@ -99,6 +110,7 @@ export function GenreSky() {
 
   const placedLights = useMemo(() => {
     const spotted = rows.flatMap((row) => {
+      if (row.station.latitude == null || row.station.longitude == null) return [];
       const x = skyX(row.clock);
       return x === null ? [] : [{ row, x, y: skyY(row.station.uuid) }];
     });
@@ -110,7 +122,7 @@ export function GenreSky() {
 
   return (
     <main className="rp-home ew-genre-page" data-family={genre.family}>
-      <section className="ew-genre-sky" aria-label={VOICE.genrePageSkyLabel(genre.name, stations.length)}>
+      <section className="ew-genre-sky" aria-label={VOICE.genrePageSkyLabel(title, filtered.length)}>
         <div className="ew-genre-field">
           {SKY_BANDS.map((band, index) => (
             <span
@@ -155,7 +167,7 @@ export function GenreSky() {
           <span className="ew-genre-grid" aria-hidden="true" />
           <header className="ew-genre-title">
             <p className="ew-genre-eyebrow">
-              {VOICE.genrePageEyebrow(stations.length, countryCount(countries))}
+              {VOICE.genrePageEyebrow(filtered.length, countryCount(countries))}
               {lead && counts && counts[lead] > 0 ? ` · ${VOICE.genrePageMostly(lead)}` : null}
             </p>
             <h1 className="ew-genre-name" data-long={genre.name.length > 12 ? "true" : undefined}>
@@ -223,24 +235,24 @@ export function GenreSky() {
 
       {stations.length > 0 ? (
         <>
-          {inside.length > 1 ? (
+          {subgenres.length > 0 ? (
             <section className="ew-genre-inside" aria-label={VOICE.genrePageInside}>
               <h2>{VOICE.genrePageInside}</h2>
               <div className="ew-genre-chips">
-                <button type="button" className="ew-genre-chip" aria-pressed={label === null} onClick={() => setLabel(null)}>
+                <button type="button" className="ew-genre-chip" aria-pressed={!selected} onClick={() => selectSubgenre(null)}>
                   {VOICE.genrePageAll}
                   <b>{stations.length}</b>
                 </button>
-                {inside.map((item) => (
+                {subgenres.map((item) => (
                   <button
                     type="button"
-                    key={item.label}
+                    key={item.name}
                     className="ew-genre-chip"
-                    aria-pressed={label === item.label}
-                    onClick={() => setLabel(label === item.label ? null : item.label)}
+                    aria-pressed={selected?.name === item.name}
+                    onClick={() => selectSubgenre(selected?.name === item.name ? null : item.name)}
                   >
-                    {item.label}
-                    <b>{item.count}</b>
+                    {item.name}
+                    <b>{item.stationIds.length}</b>
                   </button>
                 ))}
               </div>
@@ -248,9 +260,9 @@ export function GenreSky() {
           ) : null}
 
           <section className="ew-genre-list" aria-label={VOICE.genrePageList}>
-            <h2>{VOICE.genrePageList}</h2>
+            <h2>{selected ? `${selected.name} · ${VOICE.genrePageList}` : VOICE.genrePageList}</h2>
             <ul>
-              {(hydrated ? listed : stations.map((station) => ({ station, clock: null, solar: null }))).map((row) => (
+              {(hydrated ? listed : filtered.map((station) => ({ station, clock: null, solar: null }))).map((row) => (
                 <li key={row.station.uuid}>
                   <button
                     type="button"
