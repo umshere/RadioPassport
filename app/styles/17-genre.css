@@ -13,6 +13,7 @@
 .ew-genre-page[data-family="metal"] { --ew-genre: var(--ew-bone); }
 .ew-genre-page[data-family="latin"] { --ew-genre: var(--ew-hour-dusk); }
 .ew-genre-page[data-family="punk"] { --ew-genre: var(--ew-lacquer-text); }
+.ew-genre-page[data-family="trance"] { --ew-genre: var(--ew-ether); }
 
 /* The sky. */
 .ew-genre-sky { --sky-stage: rgb(14 11 9); --sky-dawn: rgb(227 183 107); --sky-midday: rgb(239 227 206); --sky-dusk: rgb(224 120 64); --sky-night: rgb(167 155 236); --sky-grid: rgb(126 184 180 / .09); --sky-text: rgb(232 223 208 / .72);

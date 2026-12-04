@@ -455,6 +455,9 @@
 /* Christian and gospel: a gold halo glowing on deep plum. */
 [data-sleeve="halo"] { background: radial-gradient(circle at 50% 46%, rgb(227 183 107 / .35), transparent 60%), var(--sl-plum); }
 [data-sleeve="halo"] .ew-sleeve-art { background: radial-gradient(circle at 50% 46%, transparent 0 18px, var(--sl-gold) 18.5px 21px, transparent 21.5px), linear-gradient(var(--sl-bone), var(--sl-bone)) 50% 0 / 1px 100% no-repeat; opacity: .9; }
+/* Trance: an aurora, soft bands of teal and violet rising over deep night. */
+[data-sleeve="aurora"] { background: linear-gradient(180deg, rgb(10 9 22), rgb(28 20 54)); }
+[data-sleeve="aurora"] .ew-sleeve-art { background: radial-gradient(ellipse 70% 38% at 30% 70%, rgb(126 184 180 / .7), transparent 70%), radial-gradient(ellipse 60% 34% at 70% 50%, rgb(167 155 236 / .65), transparent 70%), radial-gradient(ellipse 50% 28% at 45% 30%, rgb(126 184 180 / .4), transparent 70%); }
 
 /* ---- Sheets above the Hall (Atlas, a country, the Passport) start under the
    site bar instead of sliding beneath it, so the search field is never cut

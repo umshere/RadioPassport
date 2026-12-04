@@ -1,12 +1,12 @@
 /**
- * The sounds the offline labels don't separate: Country, Metal, Latin, Punk
- * and Christian. Each is a hand-picked list of Radio Browser stations, found
+ * The sounds the offline labels don't separate: Country, Metal, Latin, Punk,
+ * Christian and Trance. Each is a hand-picked list of Radio Browser stations, found
  * by the directory's own tags, every stream checked to play when picked, and
  * spread across countries. Which of them are live is read again from Radio
  * Browser's last check on every load (see curatedSounds.server.ts), so a
  * station that goes quiet drops out of its sky by itself.
  */
-export type CuratedFamily = "country" | "metal" | "latin" | "punk" | "christian";
+export type CuratedFamily = "country" | "metal" | "latin" | "punk" | "christian" | "trance";
 
 export const CURATED_SOUNDS: Readonly<Record<CuratedFamily, readonly string[]>> = {
   // US, Brazil, Norway, Germany, Canada.
@@ -73,6 +73,20 @@ export const CURATED_SOUNDS: Readonly<Record<CuratedFamily, readonly string[]>> 
     "ce7d2197-eca5-4188-b8d2-c550992160e5",
     "c948ef44-10f7-49a9-a188-cac6f27220e4",
     "3cbdfe76-5da4-41e9-9f32-86a242355a45",
+  ],
+  // Germany, Hungary, Serbia, UK, Russia, Netherlands, US.
+  trance: [
+    "57a27605-e80a-499c-b1a2-aca15a4ce92e", // Technolovers TRANCE
+    "00c4c0c7-bf13-4a8b-b14f-05f9e5a4a116", // Technolovers VOCAL TRANCE
+    "653ea243-f587-4671-9066-5dae325656e4", // Skyline EFM Hard Trance
+    "1dac2b7d-2df4-435e-a67e-6b98fa5ce5c3", // HBR1 I.D.M. Tranceponder
+    "3280e71c-1df9-4805-98f3-9a5d60d5d5e7", // RadiOzora Trance
+    "8ccccd58-1053-4e05-aa7a-daaa41336b87", // Mugadavanje (psytrance)
+    "457a05d0-bad4-4fb3-80e2-481eb359113c", // HearMe trance
+    "64457ff3-73b7-473f-a79a-1985219fa221", // Armin van Buuren (Record)
+    "875d58f7-8fdd-4324-92e4-0caddb5f3711", // Techno Trance Techtrance
+    "af6f51b1-0ca9-11ea-a87e-52543be04c81", // Intense Radio We love Dance
+    "828dd71a-f952-11e8-a97a-52543be04c81", // SomaFM The Trip
   ],
 };
 

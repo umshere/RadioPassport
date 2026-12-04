@@ -11,10 +11,10 @@ import type { Station } from "~/types/radio";
 const read = (path: string) => readFileSync(resolve(process.cwd(), path), "utf8");
 const station = (uuid: string, extra: Partial<Station> = {}) => ({ uuid, name: uuid, ...extra }) as Station;
 
-describe("five more sounds: Country, Metal, Latin, Punk, Christian", () => {
+describe("six more sounds: Country, Metal, Latin, Punk, Christian, Trance", () => {
   it("each has a sky, its own cover and its own colour", () => {
     const css = read("app/styles/17-genre.css");
-    for (const slug of ["country", "metal", "latin", "punk", "christian"]) {
+    for (const slug of ["country", "metal", "latin", "punk", "christian", "trance"]) {
       const genre = genreBySlug(slug);
       expect(genre).not.toBeNull();
       expect(genreByFamily(genre!.family)).toBe(genre);

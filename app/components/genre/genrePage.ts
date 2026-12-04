@@ -25,7 +25,8 @@ export type GenreFamily =
   | "metal"
   | "latin"
   | "punk"
-  | "christian";
+  | "christian"
+  | "trance";
 
 export type Genre = { slug: string; family: GenreFamily; name: string };
 
@@ -46,6 +47,7 @@ export const GENRES: readonly Genre[] = [
   { slug: "latin", family: "latin", name: "Latin" },
   { slug: "punk", family: "punk", name: "Punk" },
   { slug: "christian", family: "christian", name: "Christian and gospel" },
+  { slug: "trance", family: "trance", name: "Trance" },
 ];
 
 export function genreBySlug(slug: string): Genre | null {
@@ -63,7 +65,7 @@ export function genreByFamily(family: string): Genre | null {
  */
 export type SleeveKind =
   | "pulse" | "smoke" | "halftone" | "bloom" | "grooves" | "weave" | "marquee" | "staves" | "bars" | "mosaic"
-  | "horizon" | "shard" | "papel" | "ransom" | "halo";
+  | "horizon" | "shard" | "papel" | "ransom" | "halo" | "aurora";
 
 const GENRE_SLEEVE: Readonly<Record<string, SleeveKind>> = {
   pop: "bloom",
@@ -81,6 +83,7 @@ const GENRE_SLEEVE: Readonly<Record<string, SleeveKind>> = {
   latin: "papel",
   punk: "ransom",
   christian: "halo",
+  trance: "aurora",
 };
 
 export function genreSleeve(slug: string): SleeveKind {
@@ -242,6 +245,7 @@ const TAG_SOUNDS: ReadonlyArray<readonly [GenreFamily, RegExp]> = [
   ["punk", /\b(punk|ska punk|crust|riot grrrl)\b/],
   ["rock", /\b(rock|rocks|grunge|alternative|indie|progressive|prog|emo|shoegaze|britpop)\b/],
   ["oldies_hits", /\b((19)?[5-9]0s|2000s|00s|oldies|oldie|classic hits|retro|golden|disco|decades|evergreens?|nostalgi\w*)\b/],
+  ["trance", /\b(trance|psytrance|goa)\b/],
   ["electronic_dance", /\b(electronic\w*|electro|edm|dance|house|techno|trance|dubstep|drum (and|&|n) bass|dnb|ambient|chill\w*|lounge|downtempo|club|synth\w*|breakbeat)\b/],
   ["jazz", /\b(jazz\w*|blues|soul|motown|swing|bebop|funk\w*)\b/],
   ["country", /\b(country|bluegrass|americana|honky ?tonk|western|outlaw)\b/],

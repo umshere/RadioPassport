@@ -22,7 +22,7 @@ function familyOf(station: Station): string | null {
 
 /**
  * Live stations of each music family, talk left out. The hand-picked sounds
- * (Country, Metal, Latin, Punk, Christian) come from their own list, and a
+ * (Country, Metal, Latin, Punk, Christian, Trance) come from their own list, and a
  * station on it is counted only there, never also under Rock or Folk.
  */
 export function genreGroups(stations: readonly Station[], curated: readonly Station[] = []): Map<string, Station[]> {
