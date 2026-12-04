@@ -303,6 +303,8 @@ export const VOICE = {
   genrePageList: "Live now",
   genrePageLight: (name: string, clock: string, country: string) => `${name}, ${clock} in ${country}`,
   genrePageOthers: "Other skies",
+  genrePageMore: "More genres",
+  genrePageFewer: "Fewer genres",
   genrePageOther: (name: string, count: number) => `${name}, ${count} live`,
   shelfCount: (count: number) => `${count} station${count === 1 ? "" : "s"}`,
   shelfMusicLabel: "Mostly music",

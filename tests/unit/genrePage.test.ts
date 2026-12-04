@@ -289,9 +289,12 @@ describe("sky: a compact page, Play on the sky and one row of other skies", () =
     expect(css).toMatch(/\.ew-genre-row \{[^}]*grid-template-columns: 70px 36px minmax\(0, 1fr\) auto/);
   });
 
-  it("shows the other skies as the same one-row shelf of sound covers as home", () => {
+  it("puts other skies above the subgenre and station lists and keeps the cover art", () => {
     const sky = read("app/components/genre/GenreSky.tsx");
-    expect(sky).toContain("<HomeGenreStrip genres={others} title={VOICE.genrePageOthers} />");
+    const switcher = sky.indexOf("<HomeGenreStrip genres={others} title={VOICE.genrePageOthers} switcher />");
+    expect(switcher).toBeGreaterThan(sky.indexOf('className="ew-genre-sky"'));
+    expect(switcher).toBeLessThan(sky.indexOf('className="ew-genre-inside"'));
+    expect(switcher).toBeLessThan(sky.indexOf('className="ew-genre-list"'));
     const html = renderToStaticMarkup(
       createElement(StaticRouter, { location: "/" }, createElement(HomeGenreStrip, { genres: [{ slug: "jazz", name: "Jazz and blues", count: 3 }], title: "Other skies" })),
     );

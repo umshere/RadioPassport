@@ -1,3 +1,4 @@
+import { useId, useState } from "react";
 import { Link } from "@remix-run/react";
 import { VOICE } from "~/components/keeper/keeperVoice";
 import { SoundIcon } from "~/components/genre/SoundIcon";
@@ -12,16 +13,36 @@ import { genrePath, genreSleeve, sleeveTicks, type GenreTile } from "~/component
 export function HomeGenreStrip({
   genres,
   title = VOICE.homeGenresTitle,
+  switcher = false,
 }: {
   genres: readonly GenreTile[];
   /** The shelf's heading: "By sound" on home, "Other skies" on a sound's own page. */
   title?: string;
+  switcher?: boolean;
 }) {
+  const listId = useId();
+  const [expanded, setExpanded] = useState(false);
   if (genres.length === 0) return null;
   return (
-    <nav className="ew-genres" aria-label={title}>
-      <h2 className="ew-genres-title">{title}</h2>
-      <ul className="ew-genres-row">
+    <nav className="ew-genres" aria-label={title} data-switcher={switcher || undefined}>
+      {switcher ? (
+        <div className="ew-genre-switch-head">
+          <h2 className="ew-genres-title">{title}</h2>
+          {genres.length > 2 ? (
+            <button
+              type="button"
+              className="ew-genre-switch-toggle"
+              aria-expanded={expanded}
+              aria-controls={listId}
+              onClick={() => setExpanded(!expanded)}
+            >
+              {expanded ? VOICE.genrePageFewer : VOICE.genrePageMore}
+              <span aria-hidden="true">{expanded ? "−" : "+"}</span>
+            </button>
+          ) : null}
+        </div>
+      ) : <h2 className="ew-genres-title">{title}</h2>}
+      <ul id={listId} className="ew-genres-row" data-expanded={switcher ? expanded : undefined}>
         {genres.map((genre) => (
           <li key={genre.slug}>
             <Link

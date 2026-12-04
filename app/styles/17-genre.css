@@ -84,9 +84,41 @@
 /* Inside the sound, the live list, other skies. */
 .ew-genre-inside, .ew-genre-list, .ew-genre-others { max-width: 1180px; margin: 44px auto 0; padding-inline: 20px; }
 .ew-genre-sky + .ew-genre-inside, .ew-genre-sky + .ew-genre-list { margin-top: 24px; }
-/* Other skies: the same sideways shelf of sound covers as home, in one row. */
-.ew-genre-others .ew-genres { padding: 0; }
 .ew-genre-page h2 { margin: 0 0 14px; font-size: 12px; font-weight: 500; letter-spacing: 0.16em; text-transform: uppercase; color: var(--ew-dust); }
+/* Other skies starts with one row of compact sleeves. The full rack wraps. */
+.ew-genre-others { margin-top: 12px; }
+.ew-genre-others .ew-genres { gap: 4px; padding: 0 0 14px; border-bottom: 1px solid var(--ew-rule); }
+.ew-genre-switch-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 44px; }
+.ew-genre-switch-head .ew-genres-title { margin: 0; }
+.ew-genre-switch-toggle { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; padding: 0 4px 0 10px; border: 0; background: transparent; color: var(--ew-foil); font: inherit; font-size: 14px; cursor: pointer; }
+.ew-genre-switch-toggle:focus-visible { outline: 1px solid var(--ew-foil); outline-offset: -2px; }
+.ew-genre-switch-toggle span { font-size: 18px; }
+.ew-genre-others .ew-genres-row { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; padding: 0; overflow: visible; }
+.ew-genre-others .ew-genres-row[data-expanded="false"] li:nth-child(n+3) { display: none; }
+.ew-genre-others .ew-sleeve { display: grid; grid-template-columns: 36px minmax(0, 1fr); column-gap: 8px; row-gap: 3px; align-content: center; width: auto; height: 100%; min-height: 60px; padding: 6px; border: 1px solid var(--ew-foil-line); }
+.ew-genre-others .ew-sleeve:hover, .ew-genre-others .ew-sleeve:focus-visible { border-color: var(--ew-foil); background: var(--ew-row-hover); }
+.ew-genre-others .ew-sleeve-cover { grid-row: span 2; width: 36px; height: 36px; align-self: center; }
+.ew-genre-others .ew-sound-icon { width: 24px; height: 24px; }
+.ew-genre-others .ew-sleeve-name { display: block; overflow-wrap: anywhere; font-size: 15px; align-self: end; }
+.ew-genre-others .ew-sleeve-ticks { display: none; }
+.ew-genre-others + .ew-genre-inside, .ew-genre-others + .ew-genre-list { margin-top: 20px; }
+
+@media (min-width: 640px) {
+  .ew-genre-others .ew-genres-row { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .ew-genre-others .ew-genres-row[data-expanded="false"] li:nth-child(3) { display: block; }
+}
+
+@media (min-width: 1100px) {
+  .ew-genre-others .ew-genres-row { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  .ew-genre-others .ew-genres-row[data-expanded="false"] li:nth-child(4) { display: block; }
+}
+
+@media (horizontal-viewport-segments: 2) {
+  .ew-genre-others { --left-display: env(viewport-segment-width 0 0, 50vw); --hinge: calc(env(viewport-segment-left 1 0, 50vw) - env(viewport-segment-right 0 0, 50vw)); max-width: none; padding-inline: 32px; }
+  .ew-genre-others .ew-genres-row { grid-template-columns: minmax(0, calc(var(--left-display) - 44px)) minmax(0, 1fr); column-gap: calc(var(--hinge) + 24px); }
+  .ew-genre-others .ew-genres-row[data-expanded="false"] li:nth-child(n+3) { display: none; }
+}
+
 .ew-genre-chips { display: flex; flex-wrap: wrap; gap: 8px; }
 .ew-genre-chip { display: inline-flex; align-items: center; gap: 8px; min-height: 40px; padding: 0 14px; border: 1px solid var(--ew-foil-line); border-radius: 2px; background: transparent; color: var(--ew-bone); font-size: 14px; cursor: pointer; }
 .ew-genre-chip b { font-weight: 500; color: var(--ew-dust); font-variant-numeric: tabular-nums; }

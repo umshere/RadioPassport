@@ -227,6 +227,12 @@ function GenreSkyView({ data }: { data: ReturnType<typeof useLoaderData<typeof l
         </div>
       </section>
 
+      {others.length > 0 ? (
+        <div className="ew-genre-others">
+          <HomeGenreStrip genres={others} title={VOICE.genrePageOthers} switcher />
+        </div>
+      ) : null}
+
       {stations.length === 0 ? (
         <div className="ew-genre-head">
           <p className="ew-genre-summary">{VOICE.genrePageQuiet}</p>
@@ -285,10 +291,6 @@ function GenreSkyView({ data }: { data: ReturnType<typeof useLoaderData<typeof l
           </section>
         </>
       ) : null}
-
-      <div className="ew-genre-others">
-        <HomeGenreStrip genres={others} title={VOICE.genrePageOthers} />
-      </div>
 
       <footer className="ew-genre-foot">
         <Link to="/">{VOICE.artistPageBack} →</Link>
