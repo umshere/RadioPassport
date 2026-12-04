@@ -17,6 +17,9 @@ import type { DispatchResponse } from "~/types/ai";
 import { stationLocation } from "~/components/radio-passport/StationRow";
 import { cleanTrackLine } from "~/services/keeper/cleanTitle";
 import { useOpenDesk } from "~/hooks/useOpenDesk";
+import { CastButton } from "~/components/CastButton";
+import { useCastStore } from "~/state/castStore";
+import { dockSubLine } from "~/utils/castMedia";
 
 export function shouldAnimateDock(isPlaying: boolean, reducedMotion: boolean) {
   return isPlaying && !reducedMotion;
@@ -38,6 +41,9 @@ export default function PlayerDock() {
   const hydrated = useJourneyStore((state) => state.hydrated);
   const toggleFavorite = useJourneyStore((state) => state.toggleFavorite);
   const stamps = useJourneyStore((state) => state.stamps);
+  const castDevice = useCastStore((state) =>
+    state.status === "connected" ? state.device ?? "a speaker" : null
+  );
   useRoom(nowPlaying, isPlaying);
   const storedRoom = useRoomStore((state) => state.room);
   const room = roomForStation(storedRoom, nowPlaying?.uuid);
@@ -280,7 +286,7 @@ export default function PlayerDock() {
       >
         <strong className="block truncate">{nowPlaying.name}</strong>
         <span className="ew-dock-sub rp-telemetry mt-0.5 block truncate">
-          LIVE · {city}
+          {dockSubLine(city, castDevice)}
         </span>
         <span className="ew-dock-track mt-0.5 block truncate text-[13px] text-dust">
           {trackLine ||
@@ -301,6 +307,7 @@ export default function PlayerDock() {
       >
         {favorites.includes(nowPlaying.uuid) ? "\u2665\uFE0E" : "\u2661"}
       </button>
+      <CastButton />
       <button
         type="button"
         className="rp-dock-control rp-dock-prev"
