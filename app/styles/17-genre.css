@@ -17,9 +17,9 @@
 
 /* The sky. */
 .ew-genre-sky { --sky-stage: rgb(14 11 9); --sky-dawn: rgb(227 183 107); --sky-midday: rgb(239 227 206); --sky-dusk: rgb(224 120 64); --sky-night: rgb(167 155 236); --sky-grid: rgb(126 184 180 / .09); --sky-text: rgb(232 223 208 / .72);
-  position: relative; isolation: isolate; height: calc(clamp(200px, 48vw, 440px) + 28px); max-height: calc(max(180px, 42svh) + 28px); margin: 0; overflow: hidden; background: var(--sky-stage); border-bottom: 1px solid var(--ew-foil-line); container: genre-sky / size; }
-.ew-genre-field { position: absolute; inset: 0 22px 56px; }
-.ew-genre-lights { position: absolute; inset: 32px 0 36px; }
+  position: relative; isolation: isolate; min-width: 0; height: clamp(112px, 25vw, 166px); margin: 0; overflow: hidden; background: var(--sky-stage); border: 1px solid var(--ew-foil-line); container: genre-sky / size; }
+.ew-genre-field { position: absolute; inset: 0 22px; }
+.ew-genre-lights { position: absolute; inset: 44px 0 32px; }
 .ew-genre-band { position: absolute; top: 0; bottom: 0; z-index: -2; background: linear-gradient(180deg, color-mix(in srgb, var(--band) 16%, transparent), color-mix(in srgb, var(--band) 3%, transparent) 85%); }
 .ew-genre-band[data-hour="dawn"] { --band: var(--sky-dawn); }
 .ew-genre-band[data-hour="midday"] { --band: var(--sky-midday); }
@@ -27,8 +27,8 @@
 .ew-genre-band[data-hour="night"] { --band: var(--sky-night); }
 /* Each band names its hour at the top, with its count, and the name is the
    hour filter: tap Night to keep only the night lights and the night list. */
-.ew-genre-keys { position: absolute; inset: 0 0 auto; height: 32px; z-index: 1; }
-.ew-genre-band-label { --band: var(--sky-midday); position: absolute; top: 0; height: 32px; display: flex; align-items: center; gap: 5px; margin: 0; padding: 0 4px 0 8px; overflow: hidden; white-space: nowrap; border: 0; border-bottom: 2px solid transparent; border-radius: 0; background: transparent; font: 500 10px/14px system-ui, sans-serif; letter-spacing: 0.14em; text-transform: uppercase; color: var(--band); cursor: pointer; }
+.ew-genre-keys { position: absolute; inset: 0 0 auto; height: 36px; z-index: 1; }
+.ew-genre-band-label { --band: var(--sky-midday); position: absolute; top: 0; height: 36px; display: flex; align-items: center; gap: 5px; margin: 0; padding: 0 4px 0 8px; overflow: hidden; white-space: nowrap; border: 0; border-bottom: 2px solid transparent; border-radius: 0; background: transparent; font: 500 10px/14px system-ui, sans-serif; letter-spacing: 0.14em; text-transform: uppercase; color: var(--band); cursor: pointer; }
 .ew-genre-band-label[data-hour="dawn"] { --band: var(--sky-dawn); }
 .ew-genre-band-label[data-hour="dusk"] { --band: var(--sky-dusk); }
 .ew-genre-band-label[data-hour="night"] { --band: var(--sky-night); }
@@ -39,12 +39,6 @@
 .ew-genre-band-label[aria-pressed="true"] { border-bottom-color: var(--band); background: color-mix(in srgb, var(--band) 16%, transparent); }
 .ew-genre-band-label[aria-pressed="true"] b { color: var(--band); }
 .ew-genre-band-label:disabled { opacity: 0.5; cursor: default; }
-/* The sound's name is the sky's backdrop: large and soft behind the lights. */
-.ew-genre-title { position: absolute; inset: 26px 0 22px; z-index: -1; display: flex; flex-direction: column; justify-content: center; align-items: center; gap: 10px; pointer-events: none; text-align: center; }
-.ew-genre-title .ew-genre-eyebrow { color: var(--sky-text); }
-.ew-genre-title .ew-genre-name { margin: 0; max-width: 100%; font-size: clamp(56px, min(18cqw, 46cqh), 220px); line-height: 0.86; color: color-mix(in srgb, var(--ew-genre) 34%, transparent); }
-/* A long name wraps to two lines, so it steps down to stay clear of the hour labels. */
-.ew-genre-title .ew-genre-name[data-long] { font-size: clamp(40px, min(11cqw, 26cqh), 150px); }
 .ew-genre-grid { position: absolute; inset: 0; z-index: -1; pointer-events: none;
   background-image: linear-gradient(to right, var(--sky-grid) 1px, transparent 1px), linear-gradient(to bottom, var(--sky-grid) 1px, transparent 1px);
   background-size: calc(100% / 24) 100%, 100% 12.5%; }
@@ -59,18 +53,17 @@
 .ew-genre-light[data-dim] { opacity: 0.18; }
 .ew-genre-axis { position: absolute; left: 0; right: 0; bottom: 6px; height: 14px; pointer-events: none; }
 .ew-genre-axis > span { position: absolute; transform: translateX(-50%); font: 500 11px/14px system-ui, sans-serif; letter-spacing: 0.1em; color: var(--sky-text); font-variant-numeric: tabular-nums; }
-/* The sky's foot: Play and Surprise on the dark stage, the caption beside them. */
-.ew-genre-deck { position: absolute; left: 22px; right: 22px; bottom: 8px; z-index: 1; display: flex; align-items: center; gap: 8px; height: 40px; container: genre-deck / inline-size; }
-.ew-genre-deck .ew-genre-play, .ew-genre-deck .ew-genre-surprise { flex: none; min-height: 36px; padding: 0 14px; gap: 8px; font-size: 14px; }
-.ew-genre-deck .ew-genre-surprise { border-color: rgb(232 223 208 / .32); color: var(--sky-text); }
-.ew-genre-deck .ew-genre-surprise:hover:not(:disabled) { border-color: var(--sky-text); }
-.ew-genre-note { flex: 1 1 auto; min-width: 0; margin: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; text-align: right; font: italic 13px/1.2 "Newsreader", serif; color: var(--sky-text); }
-.ew-genre-deck .ew-genre-play + .ew-genre-surprise + .ew-genre-note { padding-left: 8px; }
+/* The editorial title and the calibration strip share a row when space permits. */
+.ew-genre-masthead, .ew-genre-content { --genre-gutter: clamp(16px, 3vw, 44px); max-width: 1520px; margin-inline: auto; padding-inline: var(--genre-gutter); }
+.ew-genre-masthead { display: grid; gap: 14px; padding-block: 18px; }
+.ew-genre-title { min-width: 0; }
+.ew-genre-deck { display: flex; flex-wrap: wrap; gap: 6px 8px; margin: 0; }
+.ew-genre-deck .ew-genre-play, .ew-genre-deck .ew-genre-surprise { min-height: 44px; padding: 0 11px; gap: 6px; font-size: 13px; }
 
 /* The header. */
 .ew-genre-head { max-width: 1180px; margin-inline: auto; padding: 20px 20px 0; }
 .ew-genre-eyebrow { margin: 0; font-size: 12px; font-weight: 500; letter-spacing: 0.16em; text-transform: uppercase; color: var(--ew-dust); }
-.ew-genre-name { margin: 8px 0 0; font: italic 400 clamp(48px, 11vw, 136px)/0.92 "Newsreader", serif; letter-spacing: -0.02em; color: var(--ew-genre); text-wrap: balance; }
+.ew-genre-name { margin: 8px 0 0; font: italic 400 clamp(42px, 10vw, 84px)/0.96 "Newsreader", serif; letter-spacing: -0.02em; color: var(--ew-foil); text-wrap: balance; }
 .ew-genre-summary { margin: 0; max-width: 40ch; font: italic 20px/1.35 "Newsreader", serif; color: var(--ew-bone); }
 
 /* Play now, surprise me. */
@@ -81,13 +74,13 @@
 .ew-genre-surprise { border: 1px solid var(--ew-foil-line-strong); background: transparent; color: var(--ew-bone); }
 .ew-genre-play:disabled, .ew-genre-surprise:disabled { opacity: 0.45; cursor: default; }
 
-/* Inside the sound, the live list, other skies. */
-.ew-genre-inside, .ew-genre-list, .ew-genre-others { max-width: 1180px; margin: 44px auto 0; padding-inline: 20px; }
-.ew-genre-sky + .ew-genre-inside, .ew-genre-sky + .ew-genre-list { margin-top: 24px; }
+/* The rack stays before the station list in document order for cover screens. */
+.ew-genre-content { display: grid; align-items: start; gap: 18px; }
+.ew-genre-content > * { min-width: 0; }
+.ew-genre-content .ew-genre-head { margin: 0; padding: 0; }
 .ew-genre-page h2 { margin: 0 0 14px; font-size: 12px; font-weight: 500; letter-spacing: 0.16em; text-transform: uppercase; color: var(--ew-dust); }
 /* Other skies starts with one row of compact sleeves. The full rack wraps. */
-.ew-genre-others { margin-top: 12px; }
-.ew-genre-others .ew-genres { gap: 4px; padding: 0 0 14px; border-bottom: 1px solid var(--ew-rule); }
+.ew-genre-others .ew-genres { gap: 4px; padding: 0 0 10px; border-bottom: 1px solid var(--ew-rule); }
 .ew-genre-switch-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 44px; }
 .ew-genre-switch-head .ew-genres-title { margin: 0; }
 .ew-genre-switch-toggle { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; padding: 0 4px 0 10px; border: 0; background: transparent; color: var(--ew-foil); font: inherit; font-size: 14px; cursor: pointer; }
@@ -101,36 +94,67 @@
 .ew-genre-others .ew-sound-icon { width: 24px; height: 24px; }
 .ew-genre-others .ew-sleeve-name { display: block; overflow-wrap: anywhere; font-size: 15px; align-self: end; }
 .ew-genre-others .ew-sleeve-ticks { display: none; }
-.ew-genre-others + .ew-genre-inside, .ew-genre-others + .ew-genre-list { margin-top: 20px; }
 
-@media (min-width: 640px) {
-  .ew-genre-others .ew-genres-row { grid-template-columns: repeat(3, minmax(0, 1fr)); }
-  .ew-genre-others .ew-genres-row[data-expanded="false"] li:nth-child(3) { display: block; }
+.ew-genre-chips { display: flex; gap: 8px; overflow-x: auto; padding: 2px 2px 7px; scroll-padding-inline: 2px; scrollbar-width: thin; }
+.ew-genre-chips > * { flex: none; white-space: nowrap; }
+
+@media (max-width: 699px) {
+  .ew-genre-others .ew-genres-row[data-expanded="false"] { grid-template-columns: none; grid-auto-flow: column; grid-auto-columns: minmax(132px, 44%); overflow-x: auto; scrollbar-width: thin; padding-bottom: 6px; }
+  .ew-genre-others .ew-genres-row[data-expanded="false"] li:nth-child(n+3) { display: block; }
+}
+
+@media (min-width: 700px) {
+  .ew-genre-masthead { grid-template-columns: minmax(244px, 30%) minmax(0, 1fr); align-items: center; column-gap: 24px; row-gap: 12px; padding-block: 24px; }
+  .ew-genre-masthead .ew-genre-sky { grid-column: 2; grid-row: 1 / span 2; }
+  .ew-genre-deck { grid-column: 1; }
+  .ew-genre-name { font-size: clamp(44px, 6vw, 92px); }
+  .ew-genre-name[data-long] { font-size: clamp(34px, 4.6vw, 66px); }
+  .ew-genre-content[data-others] { grid-template-columns: minmax(0, 1.65fr) minmax(0, 1fr); column-gap: 24px; }
+  .ew-genre-content > .ew-genre-others { grid-column: 2; grid-row: 1 / span 2; padding-inline-start: 20px; border-inline-start: 1px solid var(--ew-rule); }
+  .ew-genre-content > :not(.ew-genre-others) { grid-column: 1; }
+  .ew-genre-others .ew-genres { border-bottom: 0; }
+  .ew-genre-chips { flex-wrap: wrap; overflow: visible; }
+  .ew-genre-others .ew-genres-row { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .ew-genre-others .ew-genres-row[data-expanded="false"] li:nth-child(3), .ew-genre-others .ew-genres-row[data-expanded="false"] li:nth-child(4) { display: block; }
+  .ew-genre-list > ul { max-height: clamp(250px, 52svh, 610px); overflow-y: auto; scrollbar-width: thin; }
 }
 
 @media (min-width: 1100px) {
-  .ew-genre-others .ew-genres-row { grid-template-columns: repeat(4, minmax(0, 1fr)); }
-  .ew-genre-others .ew-genres-row[data-expanded="false"] li:nth-child(4) { display: block; }
+  .ew-genre-others .ew-genres-row[data-expanded="false"] li:nth-child(5), .ew-genre-others .ew-genres-row[data-expanded="false"] li:nth-child(6) { display: block; }
 }
 
 @media (horizontal-viewport-segments: 2) {
-  .ew-genre-others { --left-display: env(viewport-segment-width 0 0, 50vw); --hinge: calc(env(viewport-segment-left 1 0, 50vw) - env(viewport-segment-right 0 0, 50vw)); max-width: none; padding-inline: 32px; }
-  .ew-genre-others .ew-genres-row { grid-template-columns: minmax(0, calc(var(--left-display) - 44px)) minmax(0, 1fr); column-gap: calc(var(--hinge) + 24px); }
-  .ew-genre-others .ew-genres-row[data-expanded="false"] li:nth-child(n+3) { display: none; }
+  .ew-genre-masthead, .ew-genre-content[data-others] {
+    --segment-start: env(viewport-segment-left 1 0, 50vw);
+    --segment-end: env(viewport-segment-right 0 0, 50vw);
+    grid-template-columns: minmax(0, calc(var(--segment-end) - var(--genre-gutter) - 12px)) minmax(0, 1fr);
+    column-gap: calc(var(--segment-start) - var(--segment-end) + 24px);
+    max-width: none;
+  }
 }
 
-.ew-genre-chips { display: flex; flex-wrap: wrap; gap: 8px; }
 .ew-genre-chip { display: inline-flex; align-items: center; gap: 8px; min-height: 40px; padding: 0 14px; border: 1px solid var(--ew-foil-line); border-radius: 2px; background: transparent; color: var(--ew-bone); font-size: 14px; cursor: pointer; }
 .ew-genre-chip b { font-weight: 500; color: var(--ew-dust); font-variant-numeric: tabular-nums; }
 .ew-genre-chip[aria-pressed="true"] { border-color: var(--ew-genre); background: color-mix(in srgb, var(--ew-genre) 12%, transparent); }
 .ew-genre-chip[aria-pressed="true"] b { color: var(--ew-genre); }
 .ew-genre-list ul { margin: 0; padding: 0; list-style: none; }
 .ew-genre-list li + li { border-top: 1px solid var(--ew-rule); }
-.ew-genre-row { --hour: var(--ew-dust); display: grid; grid-template-columns: 70px 36px minmax(0, 1fr) auto; align-items: center; gap: 12px; width: 100%; min-height: 52px; padding: 8px 4px; border: 0; border-radius: 0; background: transparent; color: var(--ew-bone); text-align: left; cursor: pointer; }
+.ew-genre-row { --hour: var(--ew-dust); display: grid; grid-template-columns: 28px 58px 32px minmax(0, 1fr) minmax(0, 24%); align-items: center; gap: 8px; width: 100%; min-height: 46px; padding: 8px 4px; border: 0; border-radius: 0; background: transparent; color: var(--ew-bone); text-align: left; cursor: pointer; }
 .ew-genre-row[data-hour="dawn"] { --hour: var(--ew-hour-dawn); }
 .ew-genre-row[data-hour="midday"] { --hour: var(--ew-hour-midday); }
 .ew-genre-row[data-hour="dusk"] { --hour: var(--ew-hour-dusk); }
 .ew-genre-row[data-hour="night"] { --hour: var(--ew-hour-night); }
+.ew-genre-row-play { display: grid; width: 25px; height: 25px; place-items: center; border: 1px solid var(--ew-foil-line); color: var(--ew-foil); }
+.ew-genre-row-play svg { width: 12px; height: 12px; }
+.ew-genre-row[aria-pressed="true"] .ew-genre-row-play { background: var(--ew-lacquer); color: var(--ew-on-lacquer); }
+.ew-genre-country { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; text-align: end; }
+@media (max-width: 440px) {
+  .ew-genre-row { grid-template-columns: 28px 32px minmax(0, 1fr) minmax(0, 28%); grid-template-rows: auto auto; gap: 2px 8px; padding-block: 6px; min-height: 48px; }
+  .ew-genre-row-play, .ew-genre-row .ew-board-mark { grid-row: span 2; }
+  .ew-genre-row .ew-genre-clock { grid-area: 2 / 3; font-size: 11px; }
+  .ew-genre-row .ew-genre-clock .ew-hour-icon { width: 12px; height: 12px; }
+  .ew-genre-row .ew-genre-country { grid-area: 1 / 4 / span 2; font-size: 11px; }
+}
 .ew-genre-row:hover { background: var(--ew-row-hover); }
 .ew-genre-row[aria-pressed="true"] .ew-genre-station { color: var(--ew-lacquer-text); }
 .ew-genre-clock { display: inline-flex; align-items: center; gap: 6px; font-size: 14px; color: var(--hour); font-variant-numeric: tabular-nums; }
@@ -138,7 +162,7 @@
 .ew-genre-station { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 15px; }
 .ew-genre-country { font-size: 13px; color: var(--ew-dust); }
 /* Each station's own logo, like a tracklist's art; its first letter on the hour's tint when it has none. */
-.ew-genre-row .ew-board-mark { --sky-tint: var(--hour); width: 36px; height: 36px; }
+.ew-genre-row .ew-board-mark { --sky-tint: var(--hour); width: 32px; height: 32px; }
 .ew-genre-row .ew-board-mark b { font-size: 17px; }
 .ew-genre-foot { max-width: 1180px; margin: 56px auto 0; padding: 20px 20px 0; border-top: 1px solid var(--ew-foil-line); font-size: 13px; }
 .ew-genre-foot a { color: var(--ew-dust); }
@@ -153,19 +177,11 @@
 }
 
 @media (min-width: 760px) {
-  .ew-genre-head, .ew-genre-inside, .ew-genre-list, .ew-genre-others, .ew-genre-foot { padding-inline: 32px; }
+  .ew-genre-foot { padding-inline: 32px; }
 }
 
 /* The lights breathe, for those who want motion. */
 @media (prefers-reduced-motion: no-preference) {
   .ew-genre-light > span { animation: ew-genre-pulse 4.8s ease-in-out infinite; animation-delay: calc(var(--delay, 0) * -1s); transition: width 120ms ease, height 120ms ease; }
   @keyframes ew-genre-pulse { 50% { opacity: 0.55; } }
-}
-/* Wide and short (an unfolded phone on its side, about 960×540 under the
-   browser's bars): the sky takes under half the screen so the genre's name
-   and its first stations show without scrolling. */
-
-/* A narrow sky foot gives its room to Play and Surprise; the lights say the rest. */
-@container genre-deck (max-width: 640px) {
-  .ew-genre-note { display: none; }
 }

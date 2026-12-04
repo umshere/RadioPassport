@@ -255,24 +255,24 @@ describe("sky: lights fit a phone and are easy to tap", () => {
 
   it("keeps the sky short on phones, every light inside the edges, with a 44px tap area", () => {
     const css = read("app/styles/17-genre.css");
-    expect(css).toMatch(/\.ew-genre-sky \{[^}]*height: calc\(clamp\(200px, 48vw, 440px\) \+ 28px\)/);
-    expect(css).toMatch(/\.ew-genre-field \{ position: absolute; inset: 0 22px 56px; \}/);
+    expect(css).toMatch(/\.ew-genre-sky \{[^}]*height: clamp\(112px, 25vw, 166px\)/);
+    expect(css).toMatch(/\.ew-genre-field \{ position: absolute; inset: 0 22px; \}/);
     expect(css).toMatch(/\.ew-genre-light \{[^}]*width: 44px; height: 44px; margin: -22px 0 0 -22px/);
     const sky = read("app/components/genre/GenreSky.tsx");
     expect(sky).toContain("spreadLights(spotted)");
   });
 });
 
-describe("sky: a compact page, Play on the sky and one row of other skies", () => {
-  it("puts Play and Surprise in the sky's foot and the leading hour in its top line", () => {
+describe("sky: a compact masthead and station browser", () => {
+  it("groups Play and Surprise with the masthead and keeps the leading hour", () => {
     const sky = read("app/components/genre/GenreSky.tsx");
     const skyStart = sky.indexOf('className="ew-genre-sky"');
     const skyEnd = sky.indexOf("</section>", skyStart);
     const deck = sky.indexOf('className="ew-genre-deck"');
-    expect(deck).toBeGreaterThan(skyStart);
-    expect(deck).toBeLessThan(skyEnd);
+    expect(deck).toBeGreaterThan(skyEnd);
+    expect(deck).toBeLessThan(sky.indexOf('className="ew-genre-content"'));
     expect(sky.indexOf('className="ew-genre-play"')).toBeGreaterThan(deck);
-    expect(sky.indexOf('className="ew-genre-play"')).toBeLessThan(skyEnd);
+    expect(sky.indexOf('className="ew-genre-surprise"')).toBeGreaterThan(deck);
     expect(sky).not.toContain("ew-genre-actions");
     expect(sky).not.toContain("VOICE.genrePageLead(");
     expect(sky).toContain("VOICE.genrePageMostly(lead)");
@@ -286,7 +286,7 @@ describe("sky: a compact page, Play on the sky and one row of other skies", () =
     expect(markAt).toBeGreaterThan(listAt);
     expect(markAt).toBeLessThan(sky.indexOf('className="ew-genre-station"'));
     const css = read("app/styles/17-genre.css");
-    expect(css).toMatch(/\.ew-genre-row \{[^}]*grid-template-columns: 70px 36px minmax\(0, 1fr\) auto/);
+    expect(css).toMatch(/\.ew-genre-row \{[^}]*grid-template-columns: 28px 58px 32px minmax\(0, 1fr\) minmax\(0, 24%\)/);
   });
 
   it("puts other skies above the subgenre and station lists and keeps the cover art", () => {
@@ -303,18 +303,18 @@ describe("sky: a compact page, Play on the sky and one row of other skies", () =
   });
 });
 
-describe("sky: the name is its backdrop and each band names its hour", () => {
-  it("puts the eyebrow and the name inside the sky, behind the lights", () => {
+describe("sky: editorial title and separate frequency dial", () => {
+  it("puts the eyebrow and genre name before the dial", () => {
     const sky = read("app/components/genre/GenreSky.tsx");
     const skyAt = sky.indexOf('className="ew-genre-sky"');
     const titleAt = sky.indexOf('className="ew-genre-title"');
     const lightsAt = sky.indexOf('className="ew-genre-lights"');
     expect(skyAt).toBeGreaterThan(-1);
-    expect(titleAt).toBeGreaterThan(skyAt);
-    expect(lightsAt).toBeGreaterThan(titleAt);
+    expect(titleAt).toBeLessThan(skyAt);
+    expect(lightsAt).toBeGreaterThan(skyAt);
     expect(sky.match(/<h1 /g)?.length).toBe(1);
     const css = read("app/styles/17-genre.css");
-    expect(css).toMatch(/\.ew-genre-title \{[^}]*z-index: -1;[^}]*pointer-events: none/);
+    expect(css).toMatch(/\.ew-genre-masthead \{[^}]*display: grid/);
   });
 
   it("labels Dawn, Midday, Dusk and Night on the bands, with the count on each hour once", () => {
