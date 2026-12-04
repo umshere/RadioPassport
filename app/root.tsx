@@ -16,6 +16,8 @@ import {
 } from "@remix-run/react";
 import { type ReactNode, useCallback, useEffect, useLayoutEffect, useRef } from "react";
 import { usePlayerStore } from "~/state/playerStore";
+import { useRoomStore } from "~/state/roomStore";
+import { mediaSessionFieldsFor } from "~/utils/mediaSessionMetadata";
 import { rehydratePersistedStores } from "~/utils/zustand-lite";
 import {
   isStationTemporarilyUnavailable,
@@ -475,6 +477,10 @@ function GlobalAudioBridge() {
   const parkedStationRef = useRef<string | null>(null);
   const probePatchesRef = useRef<Record<string, Station["probeStatus"]>>({});
   const setAudioElement = usePlayerStore((state) => state.setAudioElement);
+  // Lock screen: the Room's song and cover (used only while the Room is the station on).
+  const roomStationId = useRoomStore((state) => state.room.stationId);
+  const roomTrack = useRoomStore((state) => state.room.signal.track);
+  const roomCover = useRoomStore((state) => state.room.plate);
   const setIsPlaying = usePlayerStore((state) => state.setIsPlaying);
   const setAudioLevel = usePlayerStore((state) => state.setAudioLevel);
   const isPlaying = usePlayerStore((state) => state.isPlaying);
@@ -1149,21 +1155,19 @@ function GlobalAudioBridge() {
       return;
     }
 
-    // Use the dedicated opaque media artwork; iOS fills transparent artwork with
-    // white. Station favicons are not used: they arrive as square boxes with their own colours.
-    const artwork = [
-      { src: "/icons/artwork-512.png", sizes: "512x512", type: "image/png" },
-    ];
-
-    mediaSession.metadata = new MediaMetadata({
-      title: nowPlaying.name ?? "Elsewhere",
-      artist: nowPlaying.country ?? "Live radio",
-      album: "Elsewhere",
-      artwork,
+    // The song the station sent and its cover, else the station with the
+    // opaque round mark (iOS fills transparent artwork with white). Station
+    // favicons are not used: they arrive as square boxes with their own colours.
+    const ownRoom = roomStationId === nowPlaying.uuid;
+    const fields = mediaSessionFieldsFor({
+      station: nowPlaying,
+      track: ownRoom ? roomTrack : null,
+      cover: ownRoom ? roomCover : null,
     });
+    mediaSession.metadata = new MediaMetadata(fields);
 
     mediaSession.playbackState = isPlaying ? "playing" : "paused";
-  }, [nowPlaying, isPlaying]);
+  }, [nowPlaying, isPlaying, roomStationId, roomTrack, roomCover]);
 
   useEffect(() => {
     const audio = audioRef.current;
@@ -1425,5 +1429,6 @@ function GlobalAudioBridge() {
     setAudioLevel(0.62);
   }, [isPlaying, nowPlaying?.uuid, setAudioLevel]);
 
-  return <audio ref={audioRef} className="hidden" />;
+  // x-webkit-airplay: Safari may send this element to an AirPlay speaker (the dock's button).
+  return <audio ref={audioRef} className="hidden" x-webkit-airplay="allow" />;
 }
