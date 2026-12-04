@@ -17,6 +17,9 @@ import type { DispatchResponse } from "~/types/ai";
 import { stationLocation } from "~/components/radio-passport/StationRow";
 import { cleanTrackLine } from "~/services/keeper/cleanTitle";
 import { useOpenDesk } from "~/hooks/useOpenDesk";
+import { useAirPlay } from "~/hooks/useAirPlay";
+import { useSleepTimer } from "~/hooks/useSleepTimer";
+import { SLEEP_CHOICES, useSleepTimerStore } from "~/state/sleepTimerStore";
 
 export function shouldAnimateDock(isPlaying: boolean, reducedMotion: boolean) {
   return isPlaying && !reducedMotion;
@@ -38,6 +41,11 @@ export default function PlayerDock() {
   const hydrated = useJourneyStore((state) => state.hydrated);
   const toggleFavorite = useJourneyStore((state) => state.toggleFavorite);
   const stamps = useJourneyStore((state) => state.stamps);
+  const audioElement = usePlayerStore((state) => state.audioElement);
+  const airplay = useAirPlay(audioElement);
+  const sleep = useSleepTimer();
+  const startSleep = useSleepTimerStore((state) => state.start);
+  const cancelSleep = useSleepTimerStore((state) => state.cancel);
   useRoom(nowPlaying, isPlaying);
   const storedRoom = useRoomStore((state) => state.room);
   const room = roomForStation(storedRoom, nowPlaying?.uuid);
@@ -264,6 +272,56 @@ export default function PlayerDock() {
               <span className="rp-dock-clabel" aria-hidden="true">{deckCopy.passport}</span>
             </span>
           </div>
+          <div className="ew-dock-extras">
+            <div className="ew-dock-sleep" role="group" aria-label="Sleep timer">
+              <span className="rp-dock-clabel" aria-hidden="true">
+                {sleep.minutes && sleep.minutesLeft !== null ? `Sleep · ${sleep.minutesLeft}m` : "Sleep"}
+              </span>
+              <button
+                type="button"
+                className="ew-dock-chip"
+                aria-pressed={sleep.minutes === null}
+                aria-label="Sleep timer off"
+                onClick={cancelSleep}
+                tabIndex={deckOpen ? undefined : -1}
+              >
+                Off
+              </button>
+              {SLEEP_CHOICES.map((minutes) => (
+                <button
+                  key={minutes}
+                  type="button"
+                  className="ew-dock-chip"
+                  aria-pressed={sleep.minutes === minutes}
+                  aria-label={`Fade out and pause in ${minutes} minutes`}
+                  disabled={!isPlaying}
+                  onClick={() => startSleep(minutes)}
+                  tabIndex={deckOpen ? undefined : -1}
+                >
+                  {minutes}m
+                </button>
+              ))}
+            </div>
+            {/* Speakers: AirPlay shows only when Safari sees one on the network.
+                A Cast button belongs in this same group. */}
+            <div className="ew-dock-speakers" role="group" aria-label="Play on a speaker">
+              {airplay.available ? (
+                <button
+                  type="button"
+                  className={`ew-dock-speaker${airplay.active ? " is-on" : ""}`}
+                  onClick={airplay.choose}
+                  aria-label={airplay.active ? "Playing on AirPlay: choose a speaker" : "Play on an AirPlay speaker"}
+                  tabIndex={deckOpen ? undefined : -1}
+                >
+                  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" aria-hidden="true">
+                    <path d="M7 17H5.5A1.5 1.5 0 0 1 4 15.5v-9A1.5 1.5 0 0 1 5.5 5h13A1.5 1.5 0 0 1 20 6.5v9a1.5 1.5 0 0 1-1.5 1.5H17" strokeLinecap="round" />
+                    <path d="M12 14.5 16.5 20h-9L12 14.5Z" fill="currentColor" stroke="none" />
+                  </svg>
+                  <span className="rp-dock-clabel">AirPlay</span>
+                </button>
+              ) : null}
+            </div>
+          </div>
         </div>
       </div>
       <div className="rp-dock-row">
@@ -281,6 +339,7 @@ export default function PlayerDock() {
         <strong className="block truncate">{nowPlaying.name}</strong>
         <span className="ew-dock-sub rp-telemetry mt-0.5 block truncate">
           LIVE · {city}
+          {sleep.minutes && sleep.minutesLeft !== null ? ` · SLEEP ${sleep.minutesLeft}M` : ""}
         </span>
         <span className="ew-dock-track mt-0.5 block truncate text-[13px] text-dust">
           {trackLine ||
