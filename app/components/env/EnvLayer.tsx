@@ -343,7 +343,7 @@ export function EnvLayer() {
             <span className="ew-env-layer is-far" data-gust="far">
               <span className="ew-env-bloom">
               <span className="ew-env-breath">
-                <span className="ew-env-img" style={{ maskImage: "url(/env/fleck-far.webp)", WebkitMaskImage: "url(/env/fleck-far.webp)" }} />
+                <span className="ew-env-img" style={{ maskImage: "url(/env/band-far.webp)", WebkitMaskImage: "url(/env/band-far.webp)" }} />
               </span>
               </span>
             </span>
@@ -351,7 +351,7 @@ export function EnvLayer() {
           <span className="ew-env-layer is-near" data-gust="near">
             <span className="ew-env-bloom">
             <span className="ew-env-breath">
-              <span className="ew-env-img" style={{ maskImage: "url(/env/fleck-near.webp)", WebkitMaskImage: "url(/env/fleck-near.webp)" }} />
+              <span className="ew-env-img" style={{ maskImage: "url(/env/band-near.webp)", WebkitMaskImage: "url(/env/band-near.webp)" }} />
             </span>
             </span>
           </span>

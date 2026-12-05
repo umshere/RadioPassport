@@ -98,7 +98,7 @@ export const links: LinksFunction = () => [
     rel: "preload",
     as: "image",
     type: "image/webp",
-    href: "/env/fleck-near.webp",
+    href: "/env/band-near.webp",
     // React 18 has no fetchPriority prop; the lowercase attribute is what ships.
     fetchpriority: "high",
   } as LinkDescriptor,
