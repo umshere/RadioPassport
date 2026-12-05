@@ -238,6 +238,9 @@ function Shell({ children, title }: { children: ReactNode; title?: string }) {
 
   const onTheater = location.pathname === "/listen";
   const onHome = location.pathname === "/";
+  const onSpread =
+    location.pathname.startsWith("/artist/") ||
+    location.pathname.startsWith("/genre/");
   const onShell = onTheater || onHome;
 
   // The home and the desk are fixed-height shells with the site bar on top. On
@@ -286,7 +289,9 @@ function Shell({ children, title }: { children: ReactNode; title?: string }) {
           className={
             onShell
               ? `ew-frame${onTheater ? " is-theater-frame" : " is-home-frame"}`
-              : undefined
+              : onSpread
+                ? "ew-frame is-spread-frame"
+                : undefined
           }
         >
         <SiteBar />
@@ -301,7 +306,7 @@ function Shell({ children, title }: { children: ReactNode; title?: string }) {
             globe spin, scroll, and intent state (felt as a page refresh).
             Arrive animations own their own per-element keys instead. */}
         <div
-          className={`ew-page w-full${onTheater ? " is-theater" : ""}${onHome ? " is-home" : ""}`}
+          className={`ew-page w-full${onTheater ? " is-theater" : ""}${onHome ? " is-home" : ""}${onSpread ? " is-spread-page" : ""}`}
           style={{
             paddingBottom: onTheater
               ? "var(--player-dock-clearance, 0px)"

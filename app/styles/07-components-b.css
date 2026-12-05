@@ -79,6 +79,28 @@
   padding-bottom: 0;
 }
 
+/* Dual-screen / foldable devices (Surface Duo side-by-side & dual-landscape):
+   lock artist and genre pages to the viewport so left/right (or top/bottom)
+   panes scroll independently without pushing the site bar off-screen. */
+@media (horizontal-viewport-segments: 2), (vertical-viewport-segments: 2) {
+  .ew-frame.is-spread-frame {
+    display: flex;
+    flex-direction: column;
+    height: 100dvh;
+    overflow: hidden;
+    overflow: clip;
+  }
+  .ew-frame.is-spread-frame .ew-page.is-spread-page {
+    box-sizing: border-box;
+    display: flex;
+    flex-direction: column;
+    flex: 1 1 auto;
+    min-height: 0;
+    overflow: hidden;
+    padding-bottom: 0 !important;
+  }
+}
+
 .ew-theater-rail {
   display: flex;
   flex: 1 1 0%;
