@@ -2,7 +2,8 @@
    at its own local hour. The sky is a dark stage in both atmospheres, with
    its own fixed hour colours, so the lights read on day paper too; below it
    the page follows the room's tokens. */
-.ew-genre-page { --ew-genre: var(--ew-foil); padding: 0 0 72px; overflow-x: clip; }
+.ew-genre-page { --ew-genre: var(--ew-foil); --genre-gutter: clamp(16px, 3vw, 44px); padding: 0 0 72px; overflow-x: clip; }
+.ew-genre-pane-left, .ew-genre-pane-right { display: contents; }
 .ew-genre-page[data-family="pop"], .ew-genre-page[data-family="rock"] { --ew-genre: var(--ew-lacquer-text); }
 .ew-genre-page[data-family="electronic_dance"] { --ew-genre: var(--ew-ether); }
 .ew-genre-page[data-family="jazz"] { --ew-genre: var(--ew-hour-dawn); }
@@ -104,14 +105,16 @@
 }
 
 @media (min-width: 700px) {
+  .ew-genre-page[data-others] { display: grid; grid-template-columns: minmax(0, 1.65fr) minmax(0, 1fr); align-items: start; column-gap: 24px; max-width: 1520px; margin-inline: auto; padding-inline: var(--genre-gutter); }
+  .ew-genre-page[data-others] .ew-genre-masthead,
+  .ew-genre-page[data-others] .ew-genre-foot { grid-column: 1 / -1; width: 100%; max-width: none; padding-inline: 0; }
+  .ew-genre-page[data-others] .ew-genre-content { grid-column: 1; grid-row: 2; max-width: none; padding-inline: 0; }
+  .ew-genre-page[data-others] .ew-genre-others { grid-column: 2; grid-row: 2; padding-inline-start: 20px; border-inline-start: 1px solid var(--ew-rule); }
   .ew-genre-masthead { grid-template-columns: minmax(244px, 30%) minmax(0, 1fr); align-items: center; column-gap: 24px; row-gap: 12px; padding-block: 24px; }
   .ew-genre-masthead .ew-genre-sky { grid-column: 2; grid-row: 1 / span 2; }
   .ew-genre-deck { grid-column: 1; }
   .ew-genre-name { font-size: clamp(44px, 6vw, 92px); }
   .ew-genre-name[data-long] { font-size: clamp(34px, 4.6vw, 66px); }
-  .ew-genre-content[data-others] { grid-template-columns: minmax(0, 1.65fr) minmax(0, 1fr); column-gap: 24px; }
-  .ew-genre-content > .ew-genre-others { grid-column: 2; grid-row: 1 / span 2; padding-inline-start: 20px; border-inline-start: 1px solid var(--ew-rule); }
-  .ew-genre-content > :not(.ew-genre-others) { grid-column: 1; }
   .ew-genre-others .ew-genres { border-bottom: 0; }
   .ew-genre-chips { flex-wrap: wrap; overflow: visible; }
   .ew-genre-others .ew-genres-row { grid-template-columns: repeat(2, minmax(0, 1fr)); }
@@ -124,13 +127,77 @@
 }
 
 @media (horizontal-viewport-segments: 2) {
-  .ew-genre-masthead, .ew-genre-content[data-others] {
-    --segment-start: env(viewport-segment-left 1 0, 50vw);
-    --segment-end: env(viewport-segment-right 0 0, 50vw);
-    grid-template-columns: minmax(0, calc(var(--segment-end) - var(--genre-gutter) - 12px)) minmax(0, 1fr);
-    column-gap: calc(var(--segment-start) - var(--segment-end) + 24px);
+  .ew-genre-page,
+  .ew-genre-page[data-others] {
+    --spread-left: env(viewport-segment-width 0 0, 50%);
+    --spread-gap: calc(env(viewport-segment-left 1 0, 0px) - env(viewport-segment-right 0 0, 0px));
+    display: flex;
+    flex-direction: row;
+    flex: 1 1 auto;
+    min-height: 0;
     max-width: none;
+    overflow: hidden;
+    padding: 0;
   }
+  .ew-genre-pane-left,
+  .ew-genre-pane-right {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+    min-height: 0;
+    overflow-x: hidden;
+    overflow-y: auto;
+    overscroll-behavior-y: contain;
+    -webkit-overflow-scrolling: touch;
+    padding-bottom: calc(var(--player-dock-clearance, 0px) + 28px);
+    scrollbar-width: thin;
+  }
+  .ew-genre-pane-left { flex: 0 0 var(--spread-left); }
+  .ew-genre-pane-right { flex: 1 1 0%; margin-left: var(--spread-gap); padding-top: 18px; }
+  .ew-genre-pane-left > *,
+  .ew-genre-pane-right > * { flex: none; min-width: 0; }
+  .ew-genre-masthead { grid-template-columns: minmax(0, 1fr); padding-inline: var(--genre-gutter); }
+  .ew-genre-masthead .ew-genre-sky { grid-column: auto; grid-row: auto; }
+  .ew-genre-deck { grid-column: auto; }
+  .ew-genre-page[data-others] .ew-genre-others { grid-column: auto; grid-row: auto; padding-inline: var(--genre-gutter); border-inline-start: 0; }
+  .ew-genre-page[data-others] .ew-genre-content { grid-column: auto; grid-row: auto; padding-inline: var(--genre-gutter); }
+  .ew-genre-page[data-others] .ew-genre-foot { grid-column: auto; padding-inline: var(--genre-gutter); }
+  .ew-genre-list > ul { max-height: none; overflow-y: visible; }
+}
+
+@media (vertical-viewport-segments: 2) {
+  .ew-genre-page,
+  .ew-genre-page[data-others] {
+    --spread-top: env(viewport-segment-height 0 0, 50%);
+    --spread-gap: calc(env(viewport-segment-top 0 1, 0px) - env(viewport-segment-bottom 0 0, 0px));
+    display: flex;
+    flex-direction: column;
+    flex: 1 1 auto;
+    min-height: 0;
+    max-width: none;
+    overflow: hidden;
+    padding: 0;
+  }
+  .ew-genre-pane-left,
+  .ew-genre-pane-right {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+    min-height: 0;
+    overflow-x: hidden;
+    overflow-y: auto;
+    overscroll-behavior-y: contain;
+    -webkit-overflow-scrolling: touch;
+    scrollbar-width: thin;
+  }
+  .ew-genre-pane-left { flex: 0 0 calc(var(--spread-top) - 56px); padding-bottom: 16px; }
+  .ew-genre-pane-right { flex: 1 1 0%; margin-top: var(--spread-gap); padding-top: 16px; padding-bottom: calc(var(--player-dock-clearance, 0px) + 28px); }
+  .ew-genre-pane-left > *,
+  .ew-genre-pane-right > * { flex: none; min-width: 0; }
+  .ew-genre-page[data-others] .ew-genre-others { grid-column: auto; grid-row: auto; padding-inline: var(--genre-gutter); border-inline-start: 0; }
+  .ew-genre-page[data-others] .ew-genre-content { grid-column: auto; grid-row: auto; padding-inline: var(--genre-gutter); }
+  .ew-genre-page[data-others] .ew-genre-foot { grid-column: auto; padding-inline: var(--genre-gutter); }
+  .ew-genre-list > ul { max-height: none; overflow-y: visible; }
 }
 
 .ew-genre-chip { display: inline-flex; align-items: center; gap: 8px; min-height: 40px; padding: 0 14px; border: 1px solid var(--ew-foil-line); border-radius: 2px; background: transparent; color: var(--ew-bone); font-size: 14px; cursor: pointer; }

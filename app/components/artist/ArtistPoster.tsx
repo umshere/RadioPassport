@@ -151,7 +151,8 @@ export function ArtistPoster() {
   };
 
   return (
-    <main className="rp-home ew-artist-page">
+    <main className="rp-home ew-artist-page" data-listening={hasListening || undefined}>
+      <div className="ew-artist-pane-left">
       <header className="ew-artist-page-hero">
         <div className="ew-artist-page-head">
           {group ? <p className="ew-artist-page-eyebrow">{VOICE.artistPageEyebrow(group)}</p> : null}
@@ -193,9 +194,8 @@ export function ArtistPoster() {
         </div>
       </header>
 
-      <div className="ew-artist-page-content" data-listening={hasListening || undefined}>
-        {hasListening ? (
-          <div className="ew-artist-page-listening">
+      {hasListening ? (
+        <div className="ew-artist-page-listening">
             {tickets.length > 0 ? (
               <nav className="ew-artist-page-tickets" aria-label={VOICE.artistPageTags}>
                 <ul>
@@ -244,8 +244,10 @@ export function ArtistPoster() {
                 </ul>
               </section>
             ) : null}
-          </div>
-        ) : null}
+        </div>
+      ) : null}
+      </div>
+      <div className="ew-artist-pane-right">
         <div className="ew-artist-page-editorial">
           <section className="ew-artist-page-keeper" aria-label={VOICE.artistPageKeeperTitle}>
             <img src="/keeper/idle.webp" alt="" width={96} height={96} loading="lazy" decoding="async" />
@@ -268,7 +270,6 @@ export function ArtistPoster() {
             </section>
           ) : null}
         </div>
-      </div>
 
       {others.length > 0 ? (
         <section className="ew-artist-page-faces" aria-label={VOICE.artistPageFaces}>
@@ -299,6 +300,7 @@ export function ArtistPoster() {
         {notebook ? <span>{VOICE.artistPageWords}</span> : null}
         <Link to="/">{VOICE.artistPageBack} →</Link>
       </footer>
+      </div>
     </main>
   );
 }

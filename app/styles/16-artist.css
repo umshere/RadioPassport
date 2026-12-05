@@ -1,6 +1,7 @@
 /* ---- artist page: a portrait and its listening controls with related sounds,
    the station's own words, and the Keeper's labelled notebook. */
 .ew-artist-page { --artist-gutter: clamp(16px, 3vw, 44px); padding: 0 0 72px; overflow-x: clip; }
+.ew-artist-pane-left, .ew-artist-pane-right { display: contents; }
 .ew-artist-page-hero, .ew-artist-page-content, .ew-artist-page-faces, .ew-artist-page-credits { width: 100%; max-width: 1520px; margin-inline: auto; padding-inline: var(--artist-gutter); }
 .ew-artist-page-hero, .ew-artist-page-content { display: grid; align-items: start; gap: 16px; }
 .ew-artist-page-hero > *, .ew-artist-page-content > * { min-width: 0; }
@@ -89,22 +90,85 @@
 .ew-artist-page-credits a { color: inherit; }
 .ew-artist-page-credits a:hover { color: var(--ew-bone); }
 
-@media (min-width: 700px), (horizontal-viewport-segments: 2) {
-  .ew-artist-page-hero, .ew-artist-page-content[data-listening] { grid-template-columns: minmax(0, 1.65fr) minmax(0, 1fr); gap: 24px; }
-  .ew-artist-page-hero { padding-block: 20px; }
+@media (min-width: 700px) {
+  .ew-artist-page { display: grid; grid-template-columns: minmax(0, 1fr); align-items: start; }
+  .ew-artist-page[data-listening] { grid-template-columns: minmax(0, 1.65fr) minmax(0, 1fr); column-gap: 24px; max-width: 1520px; margin-inline: auto; padding-inline: var(--artist-gutter); }
+  .ew-artist-page[data-listening] .ew-artist-page-hero,
+  .ew-artist-page[data-listening] .ew-artist-page-faces,
+  .ew-artist-page[data-listening] .ew-artist-page-credits { grid-column: 1 / -1; padding-inline: 0; }
+  .ew-artist-page-hero { grid-template-columns: minmax(0, 1.65fr) minmax(0, 1fr); gap: 24px; padding-block: 20px; }
   .ew-artist-page-portrait { width: 100%; height: clamp(148px, 18vw, 230px); aspect-ratio: auto; }
-  .ew-artist-page-content[data-listening] .ew-artist-page-editorial { padding-inline-start: 16px; border-inline-start: 1px solid var(--ew-rule); }
+  .ew-artist-page[data-listening] .ew-artist-page-listening { padding-top: 16px; }
+  .ew-artist-page[data-listening] .ew-artist-page-editorial { padding-top: 16px; padding-inline-start: 16px; border-inline-start: 1px solid var(--ew-rule); }
   .ew-artist-page-collage a { width: 112px; }
 }
 
 @media (horizontal-viewport-segments: 2) {
-  .ew-artist-page-hero, .ew-artist-page-content[data-listening] {
-    --segment-start: env(viewport-segment-left 1 0, 50vw);
-    --segment-end: env(viewport-segment-right 0 0, 50vw);
-    grid-template-columns: minmax(0, calc(var(--segment-end) - var(--artist-gutter) - 12px)) minmax(0, 1fr);
-    column-gap: calc(var(--segment-start) - var(--segment-end) + 24px);
-    max-width: none;
+  .ew-artist-page {
+    --spread-left: env(viewport-segment-width 0 0, 50%);
+    --spread-gap: calc(env(viewport-segment-left 1 0, 0px) - env(viewport-segment-right 0 0, 0px));
+    display: flex;
+    flex-direction: row;
+    flex: 1 1 auto;
+    min-height: 0;
+    overflow: hidden;
+    padding: 0;
   }
+  .ew-artist-page-content { display: contents; }
+  .ew-artist-pane-left,
+  .ew-artist-pane-right {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+    min-height: 0;
+    overflow-x: hidden;
+    overflow-y: auto;
+    overscroll-behavior-y: contain;
+    -webkit-overflow-scrolling: touch;
+    padding-bottom: calc(var(--player-dock-clearance, 0px) + 28px);
+    scrollbar-width: thin;
+  }
+  .ew-artist-pane-left { flex: 0 0 var(--spread-left); }
+  .ew-artist-pane-right { flex: 1 1 0%; margin-left: var(--spread-gap); padding-top: 16px; }
+  .ew-artist-pane-left > *,
+  .ew-artist-pane-right > * { flex: none; min-width: 0; }
+  .ew-artist-page-hero { grid-template-columns: minmax(0, 1fr) minmax(92px, 34%); gap: 16px; max-width: none; }
+  .ew-artist-page-listening { padding: 16px var(--artist-gutter) 0; }
+  .ew-artist-page-editorial { padding-inline: var(--artist-gutter); border-inline-start: 0; }
+  .ew-artist-station-list { max-height: none; overflow-y: visible; }
+}
+
+@media (vertical-viewport-segments: 2) {
+  .ew-artist-page {
+    --spread-top: env(viewport-segment-height 0 0, 50%);
+    --spread-gap: calc(env(viewport-segment-top 0 1, 0px) - env(viewport-segment-bottom 0 0, 0px));
+    display: flex;
+    flex-direction: column;
+    flex: 1 1 auto;
+    min-height: 0;
+    overflow: hidden;
+    padding: 0;
+  }
+  .ew-artist-page-content { display: contents; }
+  .ew-artist-pane-left,
+  .ew-artist-pane-right {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+    min-height: 0;
+    overflow-x: hidden;
+    overflow-y: auto;
+    overscroll-behavior-y: contain;
+    -webkit-overflow-scrolling: touch;
+    scrollbar-width: thin;
+  }
+  .ew-artist-pane-left { flex: 0 0 calc(var(--spread-top) - 56px); padding-bottom: 16px; }
+  .ew-artist-pane-right { flex: 1 1 0%; margin-top: var(--spread-gap); padding-top: 16px; padding-bottom: calc(var(--player-dock-clearance, 0px) + 28px); }
+  .ew-artist-pane-left > *,
+  .ew-artist-pane-right > * { flex: none; min-width: 0; }
+  .ew-artist-page-listening { padding: 16px var(--artist-gutter) 0; }
+  .ew-artist-page-editorial { padding-inline: var(--artist-gutter); border-inline-start: 0; }
+  .ew-artist-station-list { max-height: none; overflow-y: visible; }
 }
 
 /* A playback indicator, separate from signal strength or audio analysis. */

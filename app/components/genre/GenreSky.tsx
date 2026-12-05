@@ -121,7 +121,8 @@ function GenreSkyView({ data }: { data: ReturnType<typeof useLoaderData<typeof l
   const playingUuid = hydrated && isPlaying ? nowPlaying?.uuid ?? null : null;
 
   return (
-    <main className="rp-home ew-genre-page" data-family={genre.family}>
+    <main className="rp-home ew-genre-page" data-family={genre.family} data-others={others.length > 0 || undefined}>
+      <div className="ew-genre-pane-left">
       <div className="ew-genre-masthead">
         <header className="ew-genre-title">
           <p className="ew-genre-eyebrow">
@@ -226,12 +227,15 @@ function GenreSkyView({ data }: { data: ReturnType<typeof useLoaderData<typeof l
         </div>
       </div>
 
+      {others.length > 0 ? (
+        <div className="ew-genre-others">
+          <HomeGenreStrip genres={others} title={VOICE.genrePageOthers} switcher />
+        </div>
+      ) : null}
+      </div>
+
+      <div className="ew-genre-pane-right">
       <div className="ew-genre-content" data-others={others.length > 0 || undefined}>
-        {others.length > 0 ? (
-          <div className="ew-genre-others">
-            <HomeGenreStrip genres={others} title={VOICE.genrePageOthers} switcher />
-          </div>
-        ) : null}
 
         {stations.length === 0 ? (
           <div className="ew-genre-head">
@@ -298,6 +302,7 @@ function GenreSkyView({ data }: { data: ReturnType<typeof useLoaderData<typeof l
       <footer className="ew-genre-foot">
         <Link to="/">{VOICE.artistPageBack} →</Link>
       </footer>
+      </div>
     </main>
   );
 }
