@@ -513,3 +513,7 @@ html, body {
 
 /* The hour rail marks the listener's own hour with a dotted underline. */
 .ew-hour[data-home] .ew-hour-label { text-decoration: underline dotted; text-decoration-color: var(--ew-dust); text-underline-offset: 5px; }
+
+/* Kept signals: the heading and a quiet "Save .m3u" on one line. */
+.ew-kept-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.ew-kept-head .ew-kept-save { min-height: 44px; }

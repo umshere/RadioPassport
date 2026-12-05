@@ -243,6 +243,19 @@ export function HomeRedesign() {
     listening,
     onLanded: noop,
   });
+
+  // The app icon's "Surprise me" shortcut opens /?surprise=1: take the same
+  // turn as the Surprise button, once, then drop the word from the address.
+  const surpriseOnArrival = searchParams.get("surprise") === "1";
+  const surpriseTakenRef = useRef(false);
+  useEffect(() => {
+    if (!surpriseOnArrival || surpriseTakenRef.current) return;
+    surpriseTakenRef.current = true;
+    const url = new URL(window.location.href);
+    url.searchParams.delete("surprise");
+    window.history.replaceState(window.history.state, "", `${url.pathname}${url.search}${url.hash}`);
+    void requestAiWorld();
+  }, [surpriseOnArrival, requestAiWorld]);
   const onKeeperHourHop = useCallback(() => {
     cancelRequest();
     scrollToBoard();
