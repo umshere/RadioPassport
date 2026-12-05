@@ -274,7 +274,11 @@ describe("sky: a compact masthead and station browser", () => {
     expect(sky.indexOf('className="ew-genre-play"')).toBeGreaterThan(deck);
     expect(sky.indexOf('className="ew-genre-surprise"')).toBeGreaterThan(deck);
     expect(sky).not.toContain("ew-genre-actions");
+    expect(sky).not.toContain("ew-genre-note");
+    expect(sky).not.toContain("genrePageSkyNote");
     expect(sky).not.toContain("VOICE.genrePageLead(");
+    expect("genrePageSkyNote" in VOICE).toBe(false);
+    expect(read("app/styles/17-genre.css")).not.toContain("ew-genre-note");
     expect(sky).toContain("VOICE.genrePageMostly(lead)");
     expect(VOICE.genrePageMostly("Night")).toBe("mostly night");
   });
