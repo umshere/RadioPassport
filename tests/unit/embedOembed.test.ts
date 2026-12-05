@@ -50,9 +50,9 @@ describe("embeddable station player and oEmbed", () => {
     expect(extractEmbedStationUuid("not a url")).toBeNull();
   });
 
-  it("clamps requested oEmbed dimensions to safe compact bounds", () => {
+  it("clamps requested oEmbed dimensions without exceeding maxwidth/maxheight", () => {
     expect(clampEmbedSize(null, DEFAULT_EMBED_WIDTH, 280, 640)).toBe(DEFAULT_EMBED_WIDTH);
-    expect(clampEmbedSize("100", DEFAULT_EMBED_WIDTH, 280, 640)).toBe(280);
+    expect(clampEmbedSize("240", DEFAULT_EMBED_WIDTH, 280, 640)).toBe(240);
     expect(clampEmbedSize("1200", DEFAULT_EMBED_WIDTH, 280, 640)).toBe(640);
     expect(clampEmbedSize("360", DEFAULT_EMBED_WIDTH, 280, 640)).toBe(360);
   });
@@ -139,6 +139,7 @@ describe("embeddable station player and oEmbed", () => {
     const route = read("app/routes/embed.$uuid.tsx");
     expect(route).toContain("embed: true");
     expect(route).toContain("application/json+oembed");
+    expect(route).toContain("export function ErrorBoundary()");
 
     const ticketRoute = read("app/routes/t.$uuid.tsx");
     expect(ticketRoute).toContain("application/json+oembed");

@@ -51,3 +51,24 @@ export default function EmbedStationRoute() {
     />
   );
 }
+
+export function ErrorBoundary() {
+  return (
+    <main className="ew-embed" aria-label="Station unavailable">
+      <div className="ew-embed-card">
+        <div className="ew-embed-meta">
+          <p className="ew-embed-name">Station unavailable</p>
+          <p className="ew-embed-sub">This station is not on the board right now.</p>
+        </div>
+        <a
+          className="ew-embed-link"
+          href="https://elsewheremusic.com/"
+          target="_blank"
+          rel="noopener noreferrer"
+        >
+          {"Elsewhere \u2197\uFE0E"}
+        </a>
+      </div>
+    </main>
+  );
+}

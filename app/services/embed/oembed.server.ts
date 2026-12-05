@@ -69,13 +69,14 @@ export function extractEmbedStationUuid(rawUrl: string): string | null {
 export function clampEmbedSize(
   raw: string | null,
   fallback: number,
-  min: number,
+  _min: number,
   max: number
 ): number {
   if (!raw) return fallback;
   const parsed = Number.parseInt(raw, 10);
   if (!Number.isFinite(parsed) || parsed <= 0) return fallback;
-  return Math.max(min, Math.min(parsed, max));
+  // oEmbed 1.0 requires returned dimensions never exceed maxwidth / maxheight.
+  return Math.min(parsed, max);
 }
 
 function escapeHtmlAttr(value: string): string {
