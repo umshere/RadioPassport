@@ -11,6 +11,7 @@ import { useHydrated } from "~/hooks/useHydrated";
 import { useJourneyStore } from "~/state/journeyStore";
 import { Button, ButtonLink, Chip } from "~/components/ui/Button";
 import { HeaderShare } from "~/components/share/HeaderShare";
+import { GlobalSearch } from "~/components/GlobalSearch";
 import { hallReturnLabel, hallReturnLink, siteBackFor } from "~/utils/hallReturn";
 
 /** One small arrow left of the wordmark: back on every page but Home. */
@@ -86,6 +87,7 @@ export default function SiteBar() {
           paint on WebKit once the Atlas veil opens. */}
       <BandNav variant="rail" />
       <nav className="ew-site-bar-side" aria-label="Site">
+        <GlobalSearch />
         <HeaderShare />
         <Link
           to="/about"
