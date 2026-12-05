@@ -148,3 +148,8 @@
 .rp-dock-airplay { display: grid; flex: none; width: 44px; height: 44px; place-items: center; border: 0; background: transparent; padding: 0; color: var(--ew-dust); cursor: pointer; }
 .rp-dock-airplay:hover, .rp-dock-airplay:focus-visible { color: var(--ew-bone); }
 .rp-dock-airplay.is-on { color: var(--ew-foil); }
+
+/* Floating mini player (Document Picture-in-Picture): desktop Chrome/Edge only. */
+.rp-dock-pip { display: grid; flex: none; width: 44px; height: 44px; place-items: center; border: 0; background: transparent; padding: 0; color: var(--ew-dust); cursor: pointer; }
+.rp-dock-pip:hover, .rp-dock-pip:focus-visible { color: var(--ew-bone); }
+.rp-dock-pip.is-on { color: var(--ew-foil); }

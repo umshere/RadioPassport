@@ -18,6 +18,7 @@ import { stationLocation } from "~/components/radio-passport/StationRow";
 import { cleanTrackLine } from "~/services/keeper/cleanTitle";
 import { useOpenDesk } from "~/hooks/useOpenDesk";
 import { CastButton } from "~/components/CastButton";
+import { MiniPlayerButton } from "~/components/MiniPlayerButton";
 import { useCastStore } from "~/state/castStore";
 import { dockSubLine } from "~/utils/castMedia";
 import { useAirPlay } from "~/hooks/useAirPlay";
@@ -364,6 +365,7 @@ export default function PlayerDock() {
           </svg>
         </button>
       ) : null}
+      <MiniPlayerButton />
       <button
         type="button"
         className="rp-dock-control rp-dock-prev"
