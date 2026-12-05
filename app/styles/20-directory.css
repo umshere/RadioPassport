@@ -1,0 +1,241 @@
+/* ---- Artists (/artists) and Sounds (/genres) directory pages + Home strip More links ---- */
+.ew-strip-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.ew-strip-head .ew-artists-title,
+.ew-strip-head .ew-genres-title {
+  margin-bottom: 0;
+}
+
+.ew-strip-more {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  min-height: 36px;
+  padding: 0 2px;
+  font: 500 11px/1 "Azeret Mono", ui-monospace, monospace;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--ew-foil);
+  text-decoration: none;
+  white-space: nowrap;
+}
+
+.ew-strip-more:hover,
+.ew-strip-more:focus-visible {
+  color: var(--ew-bone);
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+
+.ew-dir-page {
+  --dir-gutter: clamp(16px, 3vw, 44px);
+  max-width: 1520px;
+  margin-inline: auto;
+  padding: 20px var(--dir-gutter) 72px;
+  overflow-x: clip;
+}
+
+.ew-dir-head {
+  margin-bottom: 22px;
+}
+
+.ew-dir-eyebrow {
+  margin: 0;
+  font: 500 12px/1.3 "Azeret Mono", ui-monospace, monospace;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  color: var(--ew-dust);
+}
+
+.ew-dir-title {
+  margin: 8px 0 0;
+  font: italic 400 clamp(40px, 8vw, 76px)/0.96 "Newsreader", serif;
+  letter-spacing: -0.02em;
+  color: var(--ew-foil);
+}
+
+.ew-dir-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 16px;
+}
+
+.ew-dir-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 40px;
+  padding: 0 14px;
+  border: 1px solid var(--ew-foil-line);
+  border-radius: 2px;
+  background: transparent;
+  color: var(--ew-bone);
+  font-size: 14px;
+  cursor: pointer;
+}
+
+.ew-dir-chip b {
+  font-weight: 500;
+  color: var(--ew-dust);
+  font-variant-numeric: tabular-nums;
+}
+
+.ew-dir-chip[aria-pressed="true"] {
+  border-color: var(--ew-foil);
+  background: color-mix(in srgb, var(--ew-foil) 14%, transparent);
+}
+
+.ew-dir-chip[aria-pressed="true"] b {
+  color: var(--ew-foil);
+}
+
+/* Artist portrait grid */
+.ew-dir-artists {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(128px, 1fr));
+  gap: 12px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+@media (min-width: 700px) {
+  .ew-dir-artists {
+    grid-template-columns: repeat(auto-fill, minmax(156px, 1fr));
+    gap: 16px;
+  }
+}
+
+.ew-dir-artist {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  padding: 8px 8px 10px;
+  border: 1px solid var(--ew-rule);
+  border-radius: 2px;
+  background: var(--ew-leather);
+  color: var(--ew-bone);
+  text-decoration: none;
+}
+
+.ew-dir-artist:hover,
+.ew-dir-artist:focus-visible {
+  border-color: var(--ew-foil);
+  background: var(--ew-hide);
+}
+
+.ew-dir-artist-face {
+  position: relative;
+  display: block;
+  width: 100%;
+  aspect-ratio: 1;
+  overflow: hidden;
+  border: 1px solid var(--ew-rule);
+  background: var(--ew-hide);
+}
+
+.ew-dir-artist-face img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: center 22%;
+  filter: grayscale(0.55) contrast(1.06);
+}
+
+.ew-dir-artist-face b {
+  display: grid;
+  width: 100%;
+  height: 100%;
+  place-items: center;
+  font: italic 300 44px/1 "Newsreader", serif;
+  color: var(--ew-foil);
+}
+
+.ew-dir-artist-name {
+  margin-top: 10px;
+  font-size: 15px;
+  font-weight: 500;
+  line-height: 1.25;
+  color: var(--ew-bone);
+}
+
+.ew-dir-artist-group {
+  margin-top: 3px;
+  font-size: 12px;
+  color: var(--ew-dust);
+}
+
+/* Genre sleeves grid */
+.ew-dir-genres {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(148px, 1fr));
+  gap: 14px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+@media (min-width: 700px) {
+  .ew-dir-genres {
+    grid-template-columns: repeat(auto-fill, minmax(176px, 1fr));
+    gap: 18px;
+  }
+}
+
+.ew-dir-sleeve {
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  height: 100%;
+  padding: 12px;
+  border: 1px solid var(--ew-rule);
+  border-radius: 2px;
+  background: var(--ew-leather);
+  text-decoration: none;
+}
+
+.ew-dir-sleeve:hover,
+.ew-dir-sleeve:focus-visible {
+  border-color: var(--ew-foil);
+  background: var(--ew-hide);
+}
+
+.ew-dir-sleeve .ew-sleeve-cover {
+  width: 100%;
+  height: auto;
+  aspect-ratio: 1;
+}
+
+.ew-dir-sleeve .ew-sleeve-name {
+  margin-top: 10px;
+  font-size: 16px;
+}
+
+.ew-dir-foot {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 12px 24px;
+  margin-top: 40px;
+  padding-top: 18px;
+  border-top: 1px solid var(--ew-foil-line);
+  font-size: 13px;
+}
+
+.ew-dir-foot a {
+  color: var(--ew-dust);
+  text-decoration: none;
+}
+
+.ew-dir-foot a:hover,
+.ew-dir-foot a:focus-visible {
+  color: var(--ew-bone);
+  text-decoration: underline;
+}

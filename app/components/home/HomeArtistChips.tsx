@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { useNavigate } from "@remix-run/react";
+import { Link, useNavigate } from "@remix-run/react";
 import type { Station } from "~/types/radio";
 import { VOICE } from "~/components/keeper/keeperVoice";
 import { keeperAnchor } from "~/components/keeper/keeperRoamModel";
@@ -81,7 +81,12 @@ export function HomeArtistChips({
   if (chips.length === 0) return null;
   return (
     <section className="ew-artists" aria-label={VOICE.shelfArtistsTitle}>
-      <h2 className="ew-artists-title">{VOICE.shelfArtistsTitle}</h2>
+      <div className="ew-strip-head">
+        <h2 className="ew-artists-title">{VOICE.shelfArtistsTitle}</h2>
+        <Link to="/artists" prefetch="intent" className="ew-strip-more">
+          More →
+        </Link>
+      </div>
       <div className="ew-artists-row" role="list">
         {chips.map((route) => {
           const station = route.stops[0]!.station;

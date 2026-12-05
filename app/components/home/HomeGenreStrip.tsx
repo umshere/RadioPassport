@@ -41,7 +41,14 @@ export function HomeGenreStrip({
             </button>
           ) : null}
         </div>
-      ) : <h2 className="ew-genres-title">{title}</h2>}
+      ) : (
+        <div className="ew-strip-head">
+          <h2 className="ew-genres-title">{title}</h2>
+          <Link to="/genres" prefetch="intent" className="ew-strip-more">
+            More →
+          </Link>
+        </div>
+      )}
       <ul id={listId} className="ew-genres-row" data-expanded={switcher ? expanded : undefined}>
         {genres.map((genre) => (
           <li key={genre.slug}>
