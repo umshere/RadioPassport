@@ -34,7 +34,7 @@ const station = (overrides: Partial<Station> = {}): Station => ({
 });
 
 describe("cast: what the speaker gets", () => {
-  it("sends the stream, the station's name, place and logo", () => {
+  it("sends the stream, the station's name, Elsewhere with the place, and Elsewhere's TV card", () => {
     const plan = castPlan(station(), ORIGIN);
     expect(plan).toEqual({
       ok: true,
@@ -42,8 +42,8 @@ describe("cast: what the speaker gets", () => {
       url: "https://stream.radioparadise.com/aac-320",
       contentType: "audio/aac",
       title: "Radio Paradise",
-      subtitle: "Paradise, United States",
-      image: "https://radioparadise.com/apple-touch-icon.png",
+      subtitle: "Elsewhere · Paradise, United States",
+      image: "https://elsewheremusic.com/cast-art/s-1.png",
     });
   });
 
@@ -95,13 +95,9 @@ describe("cast: what the speaker gets", () => {
     expect(castContentType("https://a/live.m3u8?t=1", "AAC")).toBe("application/x-mpegURL");
   });
 
-  it("falls back to the Elsewhere artwork for logos a speaker can't draw", () => {
-    for (const favicon of ["", "https://a.example/favicon.ico", "https://a.example/logo.svg"]) {
-      const plan = castPlan(station({ favicon }), ORIGIN);
-      expect(plan.ok && plan.image).toBe(`${ORIGIN}/icons/artwork-512.png`);
-    }
-    const upgraded = castPlan(station({ favicon: "http://cdn.example/logo.png" }), ORIGIN);
-    expect(upgraded.ok && upgraded.image).toBe("https://cdn.example/logo.png");
+  it("names Elsewhere over the title even when the place is unknown", () => {
+    const plan = castPlan(station({ city: null, state: null, country: "" }), ORIGIN);
+    expect(plan.ok && plan.subtitle).toBe("Elsewhere");
   });
 });
 
@@ -176,6 +172,8 @@ describe("cast: one sound at a time", () => {
     expect(bridge).toContain("DEFAULT_MEDIA_RECEIVER_APP_ID");
     expect(bridge).toContain("StreamType.LIVE");
     expect(bridge).toContain("GenericMediaMetadata");
+    // The TV card is drawn before the speaker asks for it.
+    expect(bridge).toMatch(/fetch\(plan\.image\)[\s\S]*CAST_ART_WARM_MS[\s\S]*session\.loadMedia\(request\)/);
   });
 });
 

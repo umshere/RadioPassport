@@ -342,6 +342,17 @@ function Shell({ children, title }: { children: ReactNode; title?: string }) {
 }
 
 export default function App() {
+  const matches = useMatches();
+  const isEmbed = matches.some(
+    (match) => (match.handle as { embed?: boolean } | undefined)?.embed === true
+  );
+  if (isEmbed) {
+    return (
+      <Document>
+        <Outlet />
+      </Document>
+    );
+  }
   return (
     <Shell>
       <Outlet />
