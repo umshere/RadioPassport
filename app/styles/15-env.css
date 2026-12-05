@@ -26,11 +26,11 @@
   transition: --env-amp var(--env-dur) var(--env-ease), --env-breeze var(--env-dur) var(--env-ease);
 }
 
-/* Hour → the physical state. angle/stretch/offset/softness are shared by both rooms. */
-.ew-env[data-hour="dawn"]   { --env-hue: var(--ew-hour-dawn); --env-angle: 208deg; --env-stretch: 1.35; --env-tx: -5vmin; --env-ty: 3vmin;  --env-far: .45; --env-amp: 1;   --env-breeze: .7; --env-tint: var(--ew-hour-dawn);   --env-tint-a: .025; --env-peak: .075; }
-.ew-env[data-hour="midday"] { --env-hue: var(--ew-hour-midday); --env-angle: 182deg; --env-stretch: 1.05; --env-tx: 0vmin;  --env-ty: 0vmin;  --env-far: .2; --env-amp: .8;  --env-breeze: .55; --env-tint: var(--ew-hour-midday); --env-tint-a: .015; --env-peak: .09; }
-.ew-env[data-hour="dusk"]   { --env-hue: var(--ew-hour-dusk); --env-angle: 152deg; --env-stretch: 1.45; --env-tx: 6vmin;  --env-ty: -2vmin; --env-far: .5; --env-amp: 1.1; --env-breeze: .9; --env-tint: var(--ew-hour-dusk);   --env-tint-a: .03;  --env-peak: .085; }
-.ew-env[data-hour="night"]  { --env-hue: var(--ew-hour-night); --env-angle: 170deg; --env-stretch: 1.2;  --env-tx: 2vmin;  --env-ty: 1vmin;  --env-far: .55; --env-amp: .35; --env-breeze: .3; --env-tint: var(--ew-hour-night);  --env-tint-a: .02;  --env-peak: .10; }
+/* Hour → the physical state. Upright, subtle stage angles so the band silhouette stays grounded. */
+.ew-env[data-hour="dawn"]   { --env-hue: var(--ew-hour-dawn); --env-angle: -4deg; --env-stretch: 1.06; --env-tx: -3vmin; --env-ty: 2vmin;  --env-far: .45; --env-amp: 1;   --env-breeze: .7; --env-tint: var(--ew-hour-dawn);   --env-tint-a: .025; --env-peak: .08; }
+.ew-env[data-hour="midday"] { --env-hue: var(--ew-hour-midday); --env-angle: 0deg; --env-stretch: 1.02; --env-tx: 0vmin;  --env-ty: 0vmin;  --env-far: .35; --env-amp: .8;  --env-breeze: .55; --env-tint: var(--ew-hour-midday); --env-tint-a: .015; --env-peak: .09; }
+.ew-env[data-hour="dusk"]   { --env-hue: var(--ew-hour-dusk); --env-angle: 4deg; --env-stretch: 1.08; --env-tx: 3vmin;  --env-ty: -1vmin; --env-far: .5; --env-amp: 1.1; --env-breeze: .9; --env-tint: var(--ew-hour-dusk);   --env-tint-a: .03;  --env-peak: .09; }
+.ew-env[data-hour="night"]  { --env-hue: var(--ew-hour-night); --env-angle: -2deg; --env-stretch: 1.04; --env-tx: 1vmin;  --env-ty: 1vmin;  --env-far: .48; --env-amp: .35; --env-breeze: .3; --env-tint: var(--ew-hour-night);  --env-tint-a: .02;  --env-peak: .10; }
 /* Day room: shade is a little stronger, tints a little different. */
 :root[data-atmosphere="day"] .ew-env[data-hour="dawn"]   { --env-tint-a: .03;  --env-peak: .085; }
 :root[data-atmosphere="day"] .ew-env[data-hour="midday"] { --env-tint-a: .01;  --env-peak: .10; }
@@ -47,15 +47,13 @@
   transition: background-color var(--env-dur) var(--env-ease);
 }
 
-/* The rig is the sun's direction: it turns, stretches and shifts. Anchored
-   upper right so the light falls away from the reading column. */
+/* The rig covers the full room smoothly edge-to-edge on desktop and phones. */
 .ew-env-rig {
   position: absolute;
-  left: calc(70% - 60vmax);
-  top: calc(20% - 60vmax);
-  width: 120vmax;
-  height: 120vmax;
-  rotate: calc(var(--env-angle) + var(--env-nudge, 0deg));
+  inset: -6%;
+  width: auto;
+  height: auto;
+  rotate: calc(var(--env-angle) + var(--env-nudge, 0deg) * 0.35);
   scale: 1 var(--env-stretch);
   translate: var(--env-tx) var(--env-ty);
   transition: rotate calc(var(--env-dur) + 600ms) var(--env-ease), scale var(--env-dur) var(--env-ease), translate var(--env-dur) var(--env-ease);
@@ -77,7 +75,8 @@
    Day room: the same hue, deepened, as shade on paper. */
 .ew-env-img {
   position: absolute; inset: 0; width: 100%; height: 100%; display: block; max-width: none;
-  -webkit-mask-size: 100% 100%; mask-size: 100% 100%;
+  -webkit-mask-size: cover; mask-size: cover;
+  -webkit-mask-position: center; mask-position: center;
   -webkit-mask-repeat: no-repeat; mask-repeat: no-repeat;
   background-color: var(--env-hue, var(--ew-hour-midday));
   transition: background-color var(--env-dur) var(--env-ease);
@@ -118,7 +117,6 @@ html.ew-atmosphere-shift .ew-env * { transition: none !important; animation: non
 /* Phones: one sprite, off the header, gates, dock and band; feathered edges. */
 @media (max-width: 767px) {
   .ew-env { top: 150px; bottom: calc(96px + env(safe-area-inset-bottom, 0px)); -webkit-mask-image: linear-gradient(transparent, black 48px, black calc(100% - 48px), transparent); mask-image: linear-gradient(transparent, black 48px, black calc(100% - 48px), transparent); }
-  .ew-env-rig { left: calc(75% - 60vmax); top: calc(10% - 60vmax); }
   .ew-env-layer.is-far { display: none; }
   .ew-env { --env-mob: .85; }
   .ew-env-layer.is-near { opacity: calc(var(--env-peak) * var(--env-gain) * var(--env-mob) * var(--env-soft) * var(--env-clipboost, 1) * 5.5); }
@@ -132,19 +130,12 @@ html.ew-atmosphere-shift .ew-env * { transition: none !important; animation: non
   .ew-env, .ew-env-tint, .ew-env-rig, .ew-env-layer { --env-dur: 1200ms; transition-timing-function: ease; }
 }
 
-/* The landing: before it starts the light is a half-turn (190deg) behind and
-   stretched long, like a low sun. It sweeps once, smoothly, into the hour. */
+/* The landing: the stage light settles gently into the hour without inverting the band. */
 @media (prefers-reduced-motion: no-preference) {
-  .ew-env:not([data-arrived]) .ew-env-rig { visibility: hidden; rotate: calc(var(--env-angle) + var(--env-nudge, 0deg) + 190deg); scale: 1 calc(var(--env-stretch) * 1.5); transition: none; }
+  .ew-env:not([data-arrived]) .ew-env-rig { visibility: hidden; rotate: calc(var(--env-angle) + var(--env-nudge, 0deg) * 0.35 + 8deg); scale: 1.06 calc(var(--env-stretch) * 1.08); transition: none; }
   /* The near light is the LCP: show it in the pre-landing pose rather than
      waiting for the sweep, so the largest paint is not held for 6s. */
   .ew-env:not([data-arrived]) .ew-env-layer.is-near { visibility: visible; }
   .ew-env[data-landing] .ew-env-rig { transition: rotate 1.8s cubic-bezier(.16, .6, .18, 1), scale 1.8s cubic-bezier(.16, .6, .18, 1), translate 1.8s cubic-bezier(.16, .6, .18, 1); }
   .ew-env[data-landing] .ew-env-tint { transition-duration: 1.8s; }
-}
-
-/* Desktop: the light lives in the sky panel. The rest of the room stays black. */
-@media (min-width: 768px) {
-  .ew-env[data-clipped] { clip-path: var(--env-clip); --env-clipboost: 1.35; }
-  .ew-env[data-clipped] .ew-env-rig { left: calc(var(--env-cx, 20vw) - 60vmax); top: calc(var(--env-cy, 35vh) - 60vmax); }
 }
