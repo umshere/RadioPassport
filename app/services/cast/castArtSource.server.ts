@@ -1,20 +1,70 @@
+import { shortCountry } from "~/components/radio-passport/StationRow";
+
 /**
  * What goes onto the cast artwork, gathered without the image engine so the
  * route stays light until it draws: the place line and the station's logo.
  */
 
-/** Latin letters only: the art carries no shaping engine, and tofu is worse than nothing. */
+/** Latin letters only: the plain text path has no shaping engine, and tofu is worse than nothing. */
 export function castArtSafeText(value: string): boolean {
-  return /^[\p{Script=Latin}\p{N}\s.,'’()&\-·/]*$/u.test(value);
+  return /^[\p{Script=Latin}\p{N}\p{Zs}.,:;'’"!?()&+#@\-–—·/|\[\]…]*$/u.test(value);
 }
 
+function tidy(value: string) {
+  return value.replace(/\s+/g, " ").replace(/^[\s,.;:·|\-–—]+|[\s,.;:·|\-–—]+$/g, "").trim();
+}
+
+const NAME_MAX = 52;
+
+/** The station's name as the card prints it: tidied, and cut at a word past 52 letters (two lines at most). */
+export function castArtName(name: string): string {
+  const clean = tidy(name);
+  if (clean.length <= NAME_MAX) return clean;
+  const cut = clean.slice(0, NAME_MAX);
+  const space = cut.lastIndexOf(" ");
+  return `${(space > 24 ? cut.slice(0, space) : cut).replace(/[\s,.;:·|&@#\-–—]+$/, "")}…`;
+}
+
+/** Bigger for short names; long ones step down and may take two lines in the 500px column. */
+export function castArtNameSize(name: string): number {
+  const n = name.length;
+  if (n <= 18) return 50;
+  if (n <= 26) return 42;
+  if (n <= 36) return 36;
+  return 30;
+}
+
+const PLACE_MAX = 34;
+
+/** Long directory names the row helper doesn't shorten yet. */
+const LONG_COUNTRY: Record<string, string> = {
+  "united kingdom of great britain and northern ireland": "UK",
+  "plurinational state of bolivia": "Bolivia",
+  "bolivarian republic of venezuela": "Venezuela",
+  "democratic people's republic of korea": "North Korea",
+  "lao people's democratic republic": "Laos",
+};
+
+function countryOnCard(country: string) {
+  const bare = tidy(country).replace(/^the\s+/i, "");
+  return LONG_COUNTRY[bare.toLowerCase()] ?? tidy(shortCountry(bare));
+}
+
+/**
+ * "DUBAI · UAE": the place, then the country the way a row writes it, never
+ * cut mid-word. Too long together, the country alone; unknown, LIVE ELSEWHERE.
+ */
 export function castArtPlaceLine(place: string, country: string): string {
-  const parts = [place, country]
-    .map((part) => part.trim())
-    .filter((part, index, all) => part && castArtSafeText(part) && all.indexOf(part) === index);
+  const where = tidy(place);
+  const nation = countryOnCard(country);
+  const parts = [where, nation].filter(
+    (part, index, all) => part && castArtSafeText(part) && all.findIndex((p) => p.toLowerCase() === part.toLowerCase()) === index,
+  );
   if (!parts.length) return "LIVE ELSEWHERE";
-  const line = `LIVE FROM ${parts.join(" · ")}`.toUpperCase();
-  return line.length > 44 ? `${line.slice(0, 43).trimEnd()}…` : line;
+  const both = parts.join(" · ").toUpperCase();
+  if (both.length <= PLACE_MAX || parts.length === 1) return both.length <= PLACE_MAX ? both : "LIVE ELSEWHERE";
+  const alone = parts[parts.length - 1]!.toUpperCase();
+  return alone.length <= PLACE_MAX ? alone : "LIVE ELSEWHERE";
 }
 
 /* ---------- fetching a station's logo, carefully ---------- */

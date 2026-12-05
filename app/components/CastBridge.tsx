@@ -4,6 +4,7 @@ import { usePlayerNoticeStore } from "~/state/playerNoticeStore";
 import { usePlayerStore } from "~/state/playerStore";
 import type { Station } from "~/types/radio";
 import {
+  CAST_ART_WARM_MS,
   CAST_SDK_URL,
   CAST_START_TIMEOUT_MS,
   castNoticeCopy,
@@ -141,8 +142,22 @@ export function CastBridge() {
           failed(castNoticeCopy("failed", device()));
         }, CAST_START_TIMEOUT_MS);
 
-        Promise.resolve(session.loadMedia(request))
+        // Draw the TV card first (it is cached for a day once drawn), so the
+        // speaker finds it ready instead of a cold render it may give up on.
+        const warm = Promise.race([
+          fetch(plan.image).then(
+            () => undefined,
+            () => undefined,
+          ),
+          new Promise<void>((resolve) => window.setTimeout(resolve, CAST_ART_WARM_MS)),
+        ]);
+        warm
           .then(() => {
+            if (loadingUuid !== plan.uuid) return null;
+            return Promise.resolve(session.loadMedia(request)).then(() => true);
+          })
+          .then((sent) => {
+            if (!sent) return;
             if (loadingUuid !== plan.uuid) return;
             loadingUuid = null;
             loadedUuid = plan.uuid;

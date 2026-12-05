@@ -172,6 +172,8 @@ describe("cast: one sound at a time", () => {
     expect(bridge).toContain("DEFAULT_MEDIA_RECEIVER_APP_ID");
     expect(bridge).toContain("StreamType.LIVE");
     expect(bridge).toContain("GenericMediaMetadata");
+    // The TV card is drawn before the speaker asks for it.
+    expect(bridge).toMatch(/fetch\(plan\.image\)[\s\S]*CAST_ART_WARM_MS[\s\S]*session\.loadMedia\(request\)/);
   });
 });
 

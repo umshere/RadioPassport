@@ -1,6 +1,6 @@
 import type { LoaderFunctionArgs } from "@remix-run/node";
 import { ticketParamUuid, ticketPlace } from "~/components/share/ticketModel";
-import { castArtPlaceLine, fetchStationLogo } from "~/services/cast/castArtSource.server";
+import { castArtName, castArtPlaceLine, fetchStationLogo } from "~/services/cast/castArtSource.server";
 import { isStationUuid, lookupStation } from "~/services/station/lookup.server";
 import { loadTicketAssets, toDataUri } from "~/services/ticket/ticketAssets.server";
 
@@ -17,26 +17,30 @@ function loadSeal(origin: string) {
   return seal;
 }
 
-function fallback(cache: string) {
+/**
+ * The plain Elsewhere artwork. Never kept by a cache: a TV that asks again a
+ * moment later (or the phone's warm-up fetch) should get the station's card.
+ */
+function fallback() {
   return new Response(null, {
     status: 302,
-    headers: { Location: CAST_ART_FALLBACK, "Cache-Control": cache },
+    headers: { Location: CAST_ART_FALLBACK, "Cache-Control": "no-store" },
   });
 }
 
 /**
  * GET /cast-art/<uuid>.png — what a TV shows while Elsewhere casts this
- * station: 1280×720, the station's logo inside Elsewhere's gold ring and
- * seal, with the place under it. Nothing on it goes stale while it plays
+ * station: 1280×720, the station's logo (or the seal) inside Elsewhere's
+ * gold ring, its name and its place under it. Nothing on it goes stale while it plays
  * (no clock, no song). Any trouble: the plain Elsewhere artwork.
  */
 export async function loader({ request, params }: LoaderFunctionArgs) {
   const url = new URL(request.url);
   const uuid = ticketParamUuid(params.uuid);
-  if (!isStationUuid(uuid)) return fallback("no-store");
+  if (!isStationUuid(uuid)) return fallback();
   try {
     const station = await lookupStation(uuid);
-    if (!station) return fallback("public, max-age=60");
+    if (!station) return fallback();
     const [assets, seal, logo, { renderCastArtPng }] = await Promise.all([
       loadTicketAssets(url.origin),
       loadSeal(url.origin),
@@ -44,7 +48,12 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
       import("~/services/cast/castArt.server"),
     ]);
     const png = await renderCastArtPng(
-      { placeLine: castArtPlaceLine(ticketPlace(station), station.country || ""), logo, seal },
+      {
+        name: castArtName(station.name || ""),
+        placeLine: castArtPlaceLine(ticketPlace(station), station.country || ""),
+        logo,
+        seal,
+      },
       { fonts: assets.fonts, seal },
     );
     return new Response(new Uint8Array(png), {
@@ -57,6 +66,6 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
     });
   } catch (error) {
     console.error(JSON.stringify({ castArt: "render_failed", uuid, message: String(error) }));
-    return fallback("public, max-age=60");
+    return fallback();
   }
 }
