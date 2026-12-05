@@ -257,21 +257,41 @@ export function GlobalSearch() {
 
               <div className="ew-search-body">
                 {!trimmed ? (
-                  <section className="ew-search-group" aria-label="Sounds">
-                    <h2>Sounds</h2>
-                    <div className="ew-search-chips">
-                      {QUICK_SOUNDS.map((genre) => (
-                        <Link
-                          key={genre.slug}
-                          to={genrePath(genre.slug)}
-                          className="ew-search-chip"
-                          onClick={() => setOpen(false)}
-                        >
-                          {genre.name}
+                  <>
+                    <section className="ew-search-group" aria-label="Sounds">
+                      <div className="ew-strip-head">
+                        <h2>Sounds</h2>
+                        <Link to="/genres" className="ew-strip-more" onClick={() => setOpen(false)}>
+                          All sounds →
                         </Link>
-                      ))}
-                    </div>
-                  </section>
+                      </div>
+                      <div className="ew-search-chips">
+                        {QUICK_SOUNDS.map((genre) => (
+                          <Link
+                            key={genre.slug}
+                            to={genrePath(genre.slug)}
+                            className="ew-search-chip"
+                            onClick={() => setOpen(false)}
+                          >
+                            {genre.name}
+                          </Link>
+                        ))}
+                      </div>
+                    </section>
+                    <section className="ew-search-group" aria-label="Browse">
+                      <div className="ew-strip-head">
+                        <h2>Directories</h2>
+                      </div>
+                      <div className="ew-search-chips">
+                        <Link to="/artists" className="ew-search-chip" onClick={() => setOpen(false)}>
+                          All artists →
+                        </Link>
+                        <Link to="/genres" className="ew-search-chip" onClick={() => setOpen(false)}>
+                          All sounds →
+                        </Link>
+                      </div>
+                    </section>
+                  </>
                 ) : (
                   <>
                     {genres.length > 0 ? (
