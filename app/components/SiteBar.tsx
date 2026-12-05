@@ -114,7 +114,13 @@ export default function SiteBar() {
           {...keeperAnchor("passport")}
           data-keeper-below="true"
         >
-          Passport <b>{String(count).padStart(2, "0")}</b>
+          {/* Phones show the book as an icon with its page count; wider screens keep the word. */}
+          <svg className="ew-passport-glyph" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" strokeWidth="1.4" aria-hidden="true">
+            <rect x="5" y="3" width="14" height="18" />
+            <circle cx="12" cy="10.5" r="3.2" />
+            <path d="M8.8 10.5h6.4M12 7.3c1.3 1.6 1.3 4.8 0 6.4M12 7.3c-1.3 1.6-1.3 4.8 0 6.4M9 17h6" />
+          </svg>
+          <span className="ew-passport-word">Passport</span> <b>{String(count).padStart(2, "0")}</b>
         </Button>
       </nav>
     </header>
