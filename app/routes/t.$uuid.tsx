@@ -35,8 +35,21 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
   );
 }
 
-export const meta: MetaFunction<typeof loader> = ({ data }) =>
-  data ? ticketMeta({ origin: data.origin, uuid: data.uuid, station: data.station }) : [{ title: "Elsewhere" }];
+export const meta: MetaFunction<typeof loader> = ({ data }) => {
+  if (!data) return [{ title: "Elsewhere" }];
+  const base = ticketMeta({ origin: data.origin, uuid: data.uuid, station: data.station });
+  const pageUrl = `${data.origin}/t/${encodeURIComponent(data.uuid)}`;
+  return [
+    ...base,
+    {
+      tagName: "link",
+      rel: "alternate",
+      type: "application/json+oembed",
+      href: `${data.origin}/api/oembed?url=${encodeURIComponent(pageUrl)}`,
+      title: data.station ? `${data.station.name} · Elsewhere` : "Elsewhere",
+    },
+  ];
+};
 
 export default function TicketPage() {
   const { uuid, station } = useLoaderData<typeof loader>();
