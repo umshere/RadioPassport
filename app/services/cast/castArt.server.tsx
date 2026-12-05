@@ -1,22 +1,30 @@
 import type { ReactNode } from "react";
 import satori from "satori";
-import type { TicketFont } from "~/services/ticket/renderTicket.server";
+import { shapedNameImage, type TicketFont } from "~/services/ticket/renderTicket.server";
+import { castArtNameSize, castArtSafeText } from "./castArtSource.server";
 
 /**
  * The picture a TV shows while Elsewhere casts a station. Google's Default
- * Media Receiver lays one image full-bleed behind its own text (title and
- * subtitle bottom left, its name top left) and repeats it as a square
- * thumbnail top right. So everything that matters sits in the centre third:
- * the Elsewhere gold ring with the station's own logo on a paper tile inside
- * it, the wax seal on the ring, the wordmark above and the place below.
+ * Media Receiver lays it full screen (cover, so a 16:9 card shows whole),
+ * puts its own label top left, its title, progress bar and speaker name
+ * along the bottom, and repeats the picture as a square thumbnail top right.
+ *
+ * So the card keeps everything in one centred column 500px wide (whole inside
+ * the square's centre crop) and in the top two thirds (clear of the bottom
+ * bar): the wordmark, the gold ring with the station's logo (or the seal),
+ * the station's name, and where it is. The name is on the card whether or
+ * not there is a logo, so the station is never only a seal.
  */
 
 export const CAST_ART_SIZE = { width: 1280, height: 720 } as const;
+/** The column every mark stays inside. Tested. */
+export const CAST_ART_SAFE = { width: 500, top: 40, bottom: 480 } as const;
 
 export type CastArtFields = {
-  /** "LIVE FROM KOCHI · INDIA", or "LIVE ELSEWHERE" when we have no place. */
+  name: string;
+  /** "DUBAI · UAE", or "LIVE ELSEWHERE" when we have no place. */
   placeLine: string;
-  /** The station's logo as a data URI, or null to show the Elsewhere seal alone. */
+  /** The station's logo as a data URI, or null to show the seal. */
   logo: string | null;
   /** /icons/artwork-512.png as a data URI: the gold ring and seal. */
   seal: string | null;
@@ -36,14 +44,41 @@ const SERIF = "Newsreader";
 const MONO = "Azeret Mono";
 
 type Style = Record<string, string | number>;
+type Shaped = { src: string; width: number; height: number } | null;
 
 function Box({ style, children }: { style?: Style; children?: ReactNode }) {
   return <div style={{ display: "flex", ...style }}>{children}</div>;
 }
 
-function CastArt({ fields }: { fields: CastArtFields }) {
-  const ring = 400;
-  const tile = 232;
+function Name({ name, shaped }: { name: string; shaped: Shaped }) {
+  if (shaped) {
+    return <img src={shaped.src} width={shaped.width} height={shaped.height} />;
+  }
+  if (!name || !castArtSafeText(name)) return null;
+  const size = castArtNameSize(name);
+  return (
+    <Box
+      style={{
+        maxWidth: CAST_ART_SAFE.width,
+        justifyContent: "center",
+        textAlign: "center",
+        fontFamily: SERIF,
+        fontStyle: "italic",
+        fontWeight: 500,
+        fontSize: size,
+        lineHeight: 1.1,
+        color: C.bone,
+      }}
+    >
+      {name}
+    </Box>
+  );
+}
+
+function CastArt({ fields, shaped }: { fields: CastArtFields; shaped: Shaped }) {
+  const ring = 250;
+  const tile = 156;
+  const seal = 112;
   return (
     <Box
       style={{
@@ -51,12 +86,13 @@ function CastArt({ fields }: { fields: CastArtFields }) {
         height: CAST_ART_SIZE.height,
         flexDirection: "column",
         alignItems: "center",
-        justifyContent: "center",
+        justifyContent: "flex-start",
+        paddingTop: CAST_ART_SAFE.top + 8,
         backgroundColor: C.night,
-        backgroundImage: `radial-gradient(circle at 50% 46%, rgba(198,165,106,0.16) 0%, rgba(12,11,9,0) 46%)`,
+        backgroundImage: `radial-gradient(circle at 50% 30%, rgba(198,165,106,0.16) 0%, rgba(12,11,9,0) 42%)`,
       }}
     >
-      <Box style={{ fontFamily: MONO, fontWeight: 500, fontSize: 22, letterSpacing: 9, color: C.foil, marginBottom: 26 }}>
+      <Box style={{ fontFamily: MONO, fontWeight: 500, fontSize: 18, letterSpacing: 8, color: C.foil, marginBottom: 16 }}>
         ELSEWHERE
       </Box>
       <Box
@@ -64,41 +100,62 @@ function CastArt({ fields }: { fields: CastArtFields }) {
           position: "relative",
           width: ring,
           height: ring,
+          flexShrink: 0,
           alignItems: "center",
           justifyContent: "center",
           borderRadius: ring / 2,
-          // The seal artwork carries its own gold ring; draw ours only around a logo.
-          border: fields.logo ? `5px solid ${C.foil}` : "0px solid transparent",
+          border: `4px solid ${C.foil}`,
         }}
       >
         {fields.logo ? (
-          <Box style={{ width: tile, height: tile, alignItems: "center", justifyContent: "center", backgroundColor: C.paper, padding: 18 }}>
-            <img src={fields.logo} width={tile - 36} height={tile - 36} style={{ objectFit: "contain" }} />
+          <Box style={{ width: tile, height: tile, alignItems: "center", justifyContent: "center", backgroundColor: C.paper, padding: 12 }}>
+            <img src={fields.logo} width={tile - 24} height={tile - 24} style={{ objectFit: "contain" }} />
           </Box>
         ) : fields.seal ? (
-          <img src={fields.seal} width={ring + 60} height={ring + 60} style={{ borderRadius: (ring + 60) / 2 }} />
+          // Only the wax seal from the artwork: a round window onto its middle.
+          <Box style={{ width: seal, height: seal, borderRadius: seal / 2, overflow: "hidden", alignItems: "center", justifyContent: "center" }}>
+            <img src={fields.seal} width={seal / 0.29} height={seal / 0.29} style={{ flexShrink: 0 }} />
+          </Box>
         ) : null}
         {fields.logo && fields.seal ? (
-          <Box style={{ position: "absolute", right: 4, bottom: 18, width: 104, height: 104 }}>
-            <img src={fields.seal} width={104} height={104} style={{ borderRadius: 52 }} />
+          <Box style={{ position: "absolute", right: -4, bottom: 6, width: 72, height: 72 }}>
+            <img src={fields.seal} width={72} height={72} style={{ borderRadius: 36 }} />
           </Box>
         ) : null}
       </Box>
-      <Box style={{ fontFamily: MONO, fontWeight: 400, fontSize: 21, letterSpacing: 4, color: C.bone, marginTop: 30 }}>
-        {fields.placeLine}
+      <Box style={{ marginTop: 20, maxWidth: CAST_ART_SAFE.width, justifyContent: "center" }}>
+        <Name name={fields.name} shaped={shaped} />
       </Box>
-      <Box style={{ fontFamily: SERIF, fontStyle: "italic", fontSize: 30, color: C.dust, marginTop: 12 }}>
-        You are not here.
+      <Box
+        style={{
+          marginTop: 12,
+          maxWidth: CAST_ART_SAFE.width,
+          fontFamily: MONO,
+          fontWeight: 400,
+          fontSize: 19,
+          letterSpacing: 4,
+          color: C.dust,
+        }}
+      >
+        {fields.placeLine}
       </Box>
     </Box>
   );
 }
 
-export async function renderCastArtPng(fields: CastArtFields, assets: CastArtAssets) {
-  const svg = await satori(<CastArt fields={fields} />, {
+export async function renderCastArtSvg(fields: CastArtFields, assets: CastArtAssets) {
+  // Scripts the fonts here can't draw (Malayalam, Arabic, Hindi…) are shaped into a picture, in bone.
+  const shaped = castArtSafeText(fields.name)
+    ? null
+    : await shapedNameImage(fields.name, 36, CAST_ART_SAFE.width, C.bone);
+  return satori(<CastArt fields={fields} shaped={shaped} />, {
     ...CAST_ART_SIZE,
     fonts: assets.fonts,
   });
+}
+
+export async function renderCastArtPng(fields: CastArtFields, assets: CastArtAssets) {
+  const svg = await renderCastArtSvg(fields, assets);
   const { Resvg } = await import("@resvg/resvg-js");
   return new Resvg(svg, {
     fitTo: { mode: "width", value: CAST_ART_SIZE.width },

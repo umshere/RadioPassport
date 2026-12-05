@@ -11,6 +11,9 @@ import type { Station } from "~/types/radio";
 export const CAST_SDK_URL =
   "https://www.gstatic.com/cv/js/sender/v1/cast_sender.js?loadCastFramework=1";
 
+/** How long the phone waits for the TV card to be drawn before it sends the station anyway. */
+export const CAST_ART_WARM_MS = 4000;
+
 /** How long a speaker gets to start a station before we call it failed. */
 export const CAST_START_TIMEOUT_MS = 20_000;
 

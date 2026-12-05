@@ -514,7 +514,12 @@ function fontRuns(text: string, complex: string[]) {
  * drawn as a path, and the result goes onto the ticket as a picture. Null on
  * any trouble: the plain text path remains.
  */
-export async function shapedNameImage(name: string, size: number, maxWidth: number): Promise<ShapedName | null> {
+export async function shapedNameImage(
+  name: string,
+  size: number,
+  maxWidth: number,
+  fill: string = C.ink,
+): Promise<ShapedName | null> {
   if (!NEEDS_SHAPING.test(name)) return null;
   name = name.replace(/^[\s.,:;!|·•\-–—_]+|[\s.,:;!|·•\-–—_]+$/g, "");
   try {
@@ -556,7 +561,7 @@ export async function shapedNameImage(name: string, size: number, maxWidth: numb
     }
     if (paths.length === 0) return null;
     const { Resvg } = await import("@resvg/resvg-js");
-    const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${Math.ceil(x) + 16}" height="${Math.round(size * 2.4)}" fill="${C.ink}">${paths.join("")}</svg>`;
+    const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${Math.ceil(x) + 16}" height="${Math.round(size * 2.4)}" fill="${fill}">${paths.join("")}</svg>`;
     const resvg = new Resvg(svg, { fitTo: { mode: "zoom", value: 2 }, font: { loadSystemFonts: false } });
     const box = resvg.getBBox();
     if (!box) return null;
