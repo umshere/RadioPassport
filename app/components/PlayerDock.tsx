@@ -22,6 +22,7 @@ import { useCastStore } from "~/state/castStore";
 import { dockSubLine } from "~/utils/castMedia";
 import { useAirPlay } from "~/hooks/useAirPlay";
 import { useSleepTimer } from "~/hooks/useSleepTimer";
+import { useMuted, usePlayerKeys } from "~/hooks/usePlayerKeys";
 import { SLEEP_CHOICES, useSleepTimerStore } from "~/state/sleepTimerStore";
 
 export function shouldAnimateDock(isPlaying: boolean, reducedMotion: boolean) {
@@ -50,6 +51,9 @@ export default function PlayerDock() {
   const audioElement = usePlayerStore((state) => state.audioElement);
   const airplay = useAirPlay(audioElement);
   const sleep = useSleepTimer();
+  // Space, the side arrows and M work anywhere while a station is on.
+  usePlayerKeys(Boolean(nowPlaying));
+  const muted = useMuted(audioElement);
   const startSleep = useSleepTimerStore((state) => state.start);
   const cancelSleep = useSleepTimerStore((state) => state.cancel);
   useRoom(nowPlaying, isPlaying);
@@ -327,6 +331,7 @@ export default function PlayerDock() {
         <span className="ew-dock-sub rp-telemetry mt-0.5 block truncate">
           {dockSubLine(city, castDevice)}
           {sleep.minutes && sleep.minutesLeft !== null ? ` · SLEEP ${sleep.minutesLeft}M` : ""}
+          {muted ? " · MUTED" : ""}
         </span>
         <span className="ew-dock-track mt-0.5 block truncate text-[13px] text-dust">
           {trackLine ||

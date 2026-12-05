@@ -122,10 +122,13 @@ The character, one voice, no chatter. Bible: `docs/KEEPER_CHARACTER.md`.
 - **Media session** (`app/root.tsx`, fields from `app/utils/mediaSessionMetadata.ts`): lock-screen and headset controls. When the station sends a real song (cleaned by `cleanTrack`, never invented; jingles, ads and the station's own name don't count), the lock screen shows the song, artist and station, with the track's cover from the Room (`room.plate`, https only). Otherwise it shows the station, its country and the round mark (`/icons/artwork-512.png`).
 - **Sleep timer** (deck, `useSleepTimer.ts`, `sleepTimerStore.ts`): Off, 15, 30 or 60 minutes. The last 30 seconds fade, then it pauses and puts the volume back. Pausing ends it. The dock's LIVE line shows `SLEEP 23M` while it runs. Not persisted. iPhones ignore page volume, so there it only pauses. No wake lock.
 - **AirPlay** (dock row beside the heart, `useAirPlay.ts`, `.rp-dock-airplay`): the `<audio>` carries `x-webkit-airplay="allow"`; the button shows only when Safari reports a speaker, and opens Safari's own speaker list. Same 44px quiet icon as the Cast button.
+- **Keys** (`app/hooks/usePlayerKeys.ts`, wired in the dock): while a station is on, Space plays or pauses, the side arrows change station and M mutes (the LIVE line shows `MUTED`). Nothing fires while typing, with Cmd/Ctrl/Alt held, inside sliders, lists, tabs or dialogs, or (for Space) on a focused button or link.
 - **Tab title** changes to "Elsewhere — still elsewhere" while the tab is hidden.
 - **Restore.** A reload restores the last station, paused. Nothing autoplays; browsers block it.
 
 ## 4. Passport and stamps
+
+- **Save .m3u** beside KEPT SIGNALS in the passport downloads `elsewhere-kept-stations.m3u` (`app/utils/keptStationsFile.ts`): each kept station's name, place and https or http stream, for VLC and other radio players.
 
 - 60 seconds of continuous play stamps the city (`JourneyBridge.tsx`). The INKED toast files through the one toast channel (`playerNoticeStore`, `ToastChannel.tsx`) and taps through to the book.
 - Stamps (up to 100), kept signals (hearts), played ids, a traveller number and member-since date live in `localStorage["radio-passport-journey"]` (`journeyStore.ts`). The Keeper says "Stamped. Lagos is in your passport now."
@@ -161,7 +164,7 @@ The Night/Day toggle (`AtmospherePin.tsx`, `atmosphereStore.ts`, `app/utils/atmo
 
 ## 9. Brand, icons, PWA
 
-- Manifest `public/manifest.json`: standalone, portrait or landscape, ink background. Icons in `public/icons/`: `icon-192`, `icon-512` (any), `maskable-192`, `maskable-512`, `apple-touch-icon` (180), `favicon-32`, `favicon-48`, `artwork-512` (media session).
+- Manifest `public/manifest.json`: standalone, portrait or landscape, ink background. App icon shortcuts (long-press the installed icon): Surprise me (`/?surprise=1`, the home takes one Surprise turn and drops the word from the address), Last station (`/listen`), Passport (`/?passport=1`). Icons in `public/icons/`: `icon-192`, `icon-512` (any), `maskable-192`, `maskable-512`, `apple-touch-icon` (180), `favicon-32`, `favicon-48`, `artwork-512` (media session).
 - Tab icon: `/elsewhere-favicon.svg`, plus PNG fallbacks; `/favicon.ico` redirects to the SVG. The mark is the round seal (foil ring, lacquer disc), transparent, with no black square.
 - Social card default: `public/elsewhere-og.jpg`, rendered from `scripts/og-still.html` by `scripts/render-og.mjs`.
 - Wordmark component: `SignalMark.tsx`. Brand constants: `app/constants/brand.ts`.

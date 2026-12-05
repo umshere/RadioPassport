@@ -32,5 +32,46 @@
       "type": "image/png",
       "purpose": "maskable"
     }
+  ],
+  "shortcuts": [
+    {
+      "name": "Surprise me",
+      "short_name": "Surprise",
+      "description": "Land somewhere live at this hour",
+      "url": "/?surprise=1",
+      "icons": [
+        {
+          "src": "/icons/icon-192.png",
+          "sizes": "192x192",
+          "type": "image/png"
+        }
+      ]
+    },
+    {
+      "name": "Last station",
+      "short_name": "Last station",
+      "description": "Back to the desk and the last station",
+      "url": "/listen",
+      "icons": [
+        {
+          "src": "/icons/icon-192.png",
+          "sizes": "192x192",
+          "type": "image/png"
+        }
+      ]
+    },
+    {
+      "name": "Passport",
+      "short_name": "Passport",
+      "description": "Your stamps and kept signals",
+      "url": "/?passport=1",
+      "icons": [
+        {
+          "src": "/icons/icon-192.png",
+          "sizes": "192x192",
+          "type": "image/png"
+        }
+      ]
+    }
   ]
 }

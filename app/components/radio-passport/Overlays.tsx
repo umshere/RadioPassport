@@ -19,6 +19,7 @@ import { describeAtlasEmpty, passportGhostSlots, stampReplayLabel } from "./prod
 import { useShelfProbe } from "~/hooks/useShelfProbe";
 import { applyLiveCatalog } from "~/utils/stationMeta";
 import { Button, Chip } from "~/components/ui/Button";
+import { saveKeptStations } from "~/utils/keptStationsFile";
 import { Row, RowText } from "~/components/ui/Row";
 import { Sheet } from "~/components/ui/Sheet";
 import { usePlayerStore } from "~/state/playerStore";
@@ -531,7 +532,18 @@ export function PassportOverlay({
           </div>
           {favorites.length > 0 ? (
             <div className="mt-6">
-              <Eyebrow tone="foil">KEPT SIGNALS</Eyebrow>
+              <div className="ew-kept-head">
+                <Eyebrow tone="foil">KEPT SIGNALS</Eyebrow>
+                {/* An .m3u file: the kept stations open in VLC and most radio players. */}
+                <Button
+                  variant="text"
+                  className="ew-kept-save"
+                  onClick={() => saveKeptStations(favorites)}
+                  aria-label="Save kept signals as an .m3u file for other players"
+                >
+                  Save .m3u ↓
+                </Button>
+              </div>
               <div className="mt-3 space-y-1">
                 {favorites.map((station) => (
                   <StationRow
