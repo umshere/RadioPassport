@@ -52,7 +52,7 @@ describe("offline page and service worker", () => {
       },
     });
     await installPromise;
-    expect(cacheObj.addAll).toHaveBeenCalledWith(["/offline.html", "/elsewhere-favicon.svg"]);
+    expect(cacheObj.addAll).toHaveBeenCalledWith(["/offline.html"]);
     expect(selfObj.skipWaiting).toHaveBeenCalled();
 
     let activatePromise: Promise<unknown> | undefined;

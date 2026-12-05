@@ -3,7 +3,7 @@
 
 const CACHE_NAME = "elsewhere-offline-v1";
 const OFFLINE_URL = "/offline.html";
-const PRECACHE_URLS = [OFFLINE_URL, "/elsewhere-favicon.svg"];
+const PRECACHE_URLS = [OFFLINE_URL];
 const STREAM_EXT_RE = /\.(?:mp3|aac|aacp|ogg|oga|opus|m3u8|m3u|pls|ts|m4a|flac|wav)(?:$|\?)/i;
 
 self.addEventListener("install", (event) => {
@@ -54,7 +54,7 @@ self.addEventListener("fetch", (event) => {
 
   event.respondWith(
     fetch(request).catch(async () => {
-      const cached = await caches.match(OFFLINE_URL);
+      const cached = await caches.match(OFFLINE_URL, { cacheName: CACHE_NAME });
       return (
         cached ||
         new Response("You’re offline.", {
