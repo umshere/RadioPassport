@@ -167,6 +167,7 @@ The Night/Day toggle (`AtmospherePin.tsx`, `atmosphereStore.ts`, `app/utils/atmo
 - Manifest `public/manifest.json`: standalone, portrait or landscape, ink background. App icon shortcuts (long-press the installed icon): Surprise me (`/?surprise=1`, the home takes one Surprise turn and drops the word from the address), Last station (`/listen`), Passport (`/?passport=1`). Icons in `public/icons/`: `icon-192`, `icon-512` (any), `maskable-192`, `maskable-512`, `apple-touch-icon` (180), `favicon-32`, `favicon-48`, `artwork-512` (media session).
 - Tab icon: `/elsewhere-favicon.svg`, plus PNG fallbacks; `/favicon.ico` redirects to the SVG. The mark is the round seal (foil ring, lacquer disc), transparent, with no black square.
 - Social card default: `public/elsewhere-og.jpg`, rendered from `scripts/og-still.html` by `scripts/render-og.mjs`.
+- Header Passport (`SiteBar.tsx`, CSS end of `14-home.css`): the word and count on wider screens; at 560px and under, a 44px square book icon with the count in its corner, like Share and "?".
 - Wordmark component: `SignalMark.tsx`. Brand constants: `app/constants/brand.ts`.
 - 404 wallpaper `public/FTS.jpeg` must stay (used in `07-components-b.css`).
 

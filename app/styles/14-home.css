@@ -518,3 +518,14 @@
   .ew-home .ew-home-main .ew-card-label, .ew-home .ew-home-main .ew-card-go { display: none; }
   .ew-home .ew-home-main .ew-card-tools { top: 8px; bottom: auto; }
 }
+
+/* Phones: Passport becomes a square icon (a small book) with its page count
+   tucked in the corner, the same 44px square as Share and "?", so the
+   wordmark keeps its room. Wider screens keep the word. */
+.ew-site-bar .ew-passport-glyph { display: none; }
+@media (max-width: 560px) {
+  .ew-site-bar .rp-passport-button { position: relative; justify-content: center; width: 44px; height: 44px; min-height: 44px; padding: 0; gap: 0; }
+  .ew-site-bar .rp-passport-button .ew-passport-word { display: none; }
+  .ew-site-bar .ew-passport-glyph { display: block; color: var(--ew-foil); }
+  .ew-site-bar .rp-passport-button b { position: absolute; right: 2px; bottom: 2px; font: 500 8px/1 "Azeret Mono", ui-monospace, monospace; letter-spacing: 0; }
+}
