@@ -31,19 +31,33 @@ export function MiniPlayerButton() {
   const [mountNode, setMountNode] = useState<HTMLElement | null>(null);
   const styleRef = useRef<HTMLStyleElement | null>(null);
   const pipWindowRef = useRef<Window | null>(null);
+  const openingRef = useRef(false);
+  const mountedRef = useRef(true);
+  const activeStationRef = useRef(Boolean(nowPlaying));
+  activeStationRef.current = Boolean(nowPlaying);
 
   useEffect(() => {
+    mountedRef.current = true;
     const update = () => setSupported(canOpenMiniPlayer());
     update();
-    if (typeof window === "undefined" || typeof window.matchMedia !== "function") return;
+    if (typeof window === "undefined" || typeof window.matchMedia !== "function") {
+      return () => {
+        mountedRef.current = false;
+      };
+    }
     const coarse = window.matchMedia("(pointer: coarse)");
-    coarse.addEventListener("change", update);
-    return () => coarse.removeEventListener("change", update);
+    coarse.addEventListener?.("change", update);
+    return () => {
+      mountedRef.current = false;
+      coarse.removeEventListener?.("change", update);
+    };
   }, []);
 
   const syncStyles = useCallback((target: Window) => {
-    const tokens = readMiniPlayerTokens(document.documentElement);
-    const css = buildMiniPlayerStyles(tokens);
+    const root = document.documentElement;
+    const tokens = readMiniPlayerTokens(root);
+    const scheme = root.dataset.atmosphere === "day" ? "light" : "dark";
+    const css = buildMiniPlayerStyles(tokens, scheme);
     if (styleRef.current) {
       styleRef.current.textContent = css;
       return;
@@ -73,12 +87,12 @@ export function MiniPlayerButton() {
     return () => observer.disconnect();
   }, [pipWindow, syncStyles]);
 
-  // Close the floating window if playback clears or the dock unmounts.
+  // Close the floating window if playback clears, PiP becomes unsupported, or dock unmounts.
   useEffect(() => {
-    if (!nowPlaying && pipWindowRef.current && !pipWindowRef.current.closed) {
+    if ((!nowPlaying || !supported) && pipWindowRef.current && !pipWindowRef.current.closed) {
       pipWindowRef.current.close();
     }
-  }, [nowPlaying]);
+  }, [nowPlaying, supported]);
 
   useEffect(() => {
     return () => {
@@ -93,10 +107,16 @@ export function MiniPlayerButton() {
       pipWindowRef.current.close();
       return;
     }
+    if (openingRef.current) return;
     const api = (window as WindowWithDocumentPiP).documentPictureInPicture;
     if (!api || typeof api.requestWindow !== "function") return;
+    openingRef.current = true;
     try {
       const win = await api.requestWindow(MINI_PLAYER_SIZE);
+      if (!mountedRef.current || !activeStationRef.current || !canOpenMiniPlayer()) {
+        win.close();
+        return;
+      }
       styleRef.current = null;
       win.document.title = miniPlayerTitle(nowPlaying?.name);
       syncStyles(win);
@@ -107,8 +127,10 @@ export function MiniPlayerButton() {
       const handleClose = () => {
         pipWindowRef.current = null;
         styleRef.current = null;
-        setPipWindow(null);
-        setMountNode(null);
+        if (mountedRef.current) {
+          setPipWindow(null);
+          setMountNode(null);
+        }
       };
       win.addEventListener("pagehide", handleClose, { once: true });
 
@@ -117,6 +139,8 @@ export function MiniPlayerButton() {
       setMountNode(container);
     } catch {
       // User dismissed or browser declined the PiP window; stay quiet.
+    } finally {
+      openingRef.current = false;
     }
   };
 

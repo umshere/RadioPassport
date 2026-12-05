@@ -75,7 +75,10 @@ export function readMiniPlayerTokens(root: Element): Record<string, string> {
   return tokens;
 }
 
-export function buildMiniPlayerStyles(tokens: Partial<Record<string, string>>): string {
+export function buildMiniPlayerStyles(
+  tokens: Partial<Record<string, string>>,
+  colorScheme: "dark" | "light" = "dark"
+): string {
   const vars = [
     `--ew-ink: ${tokens["--ew-ink"] || "rgb(14 11 9)"}`,
     `--ew-bone: ${tokens["--ew-bone"] || "rgb(232 223 208)"}`,
@@ -87,7 +90,7 @@ export function buildMiniPlayerStyles(tokens: Partial<Record<string, string>>): 
   ].join("; ");
 
   return [
-    `:root { ${vars}; color-scheme: dark; }`,
+    `:root { ${vars}; color-scheme: ${colorScheme}; }`,
     `* { box-sizing: border-box; }`,
     `html, body { margin: 0; padding: 0; height: 100%; background: var(--ew-ink); color: var(--ew-bone); font-family: system-ui, -apple-system, sans-serif; -webkit-font-smoothing: antialiased; overflow: hidden; }`,
     `.ew-pip { display: flex; align-items: center; gap: 14px; height: 100%; padding: 14px 16px; border-top: 1px solid var(--ew-rule); }`,
