@@ -288,7 +288,6 @@ export const VOICE = {
   genrePageSkyLabel: (name: string, stations: number) =>
     `${stations} ${name} station${stations === 1 ? "" : "s"} as points of light, placed by their own local hour`,
   genrePageMostly: (hour: string) => `mostly ${hour.toLowerCase()}`,
-  genrePageSkyNote: "Each light is a live station, placed at its own local hour",
   genrePageLead: (hour: string, count: number, total: number) =>
     `Most of it is at ${hour.toLowerCase()} where it plays: ${count} of ${total}.`,
   genrePageCountry: (country: string, count: number) => `${country} has the most, with ${count}.`,
