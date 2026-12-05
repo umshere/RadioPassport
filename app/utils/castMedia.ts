@@ -1,5 +1,4 @@
 import type { Station } from "~/types/radio";
-import { preferSecureArtworkUrl } from "~/utils/stations";
 
 /**
  * Casting hands the station's stream URL to a Google speaker or Chromecast,
@@ -11,9 +10,6 @@ import { preferSecureArtworkUrl } from "~/utils/stations";
 
 export const CAST_SDK_URL =
   "https://www.gstatic.com/cv/js/sender/v1/cast_sender.js?loadCastFramework=1";
-
-/** Shown on the speaker when a station has no usable logo of its own. */
-export const CAST_FALLBACK_ARTWORK = "/icons/artwork-512.png";
 
 /** How long a speaker gets to start a station before we call it failed. */
 export const CAST_START_TIMEOUT_MS = 20_000;
@@ -71,18 +67,25 @@ export function castContentType(
   return "audio/mpeg";
 }
 
-function castImage(station: Station, origin: string): string {
-  const logo = preferSecureArtworkUrl(station.favicon);
-  // Receivers draw raster images; .ico and .svg logos come up blank there.
-  if (logo && /^https:\/\//i.test(logo) && !/\.(ico|svg)(?:$|[?#])/i.test(logo)) {
-    return logo;
-  }
-  return `${origin}${CAST_FALLBACK_ARTWORK}`;
+/**
+ * The TV picture: Elsewhere's own card for this station (its logo inside the
+ * gold ring and seal), drawn by /cast-art. The Default Media Receiver shows
+ * it full-screen and again as the thumbnail; the route falls back to the
+ * plain Elsewhere artwork on any trouble.
+ */
+export function castArtPath(uuid: string): string {
+  return `/cast-art/${encodeURIComponent(uuid)}.png`;
 }
 
+function castImage(station: Station, origin: string): string {
+  return `${origin}${castArtPath(station.uuid)}`;
+}
+
+/** The line over the title on a TV: Elsewhere first, then where the station is. */
 function castSubtitle(station: Station): string {
   const place = station.city?.trim() || station.state?.trim() || "";
-  return [place, station.country?.trim()].filter(Boolean).join(", ");
+  const where = [place, station.country?.trim()].filter(Boolean).join(", ");
+  return where ? `Elsewhere · ${where}` : "Elsewhere";
 }
 
 /** What to send the speaker for this station, or why it can't take it. */
