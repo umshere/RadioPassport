@@ -62,3 +62,13 @@ graphify-out/cache/
 /output/
 .playwright-mcp/
 .codex-worktrees/
+
+# Android build artifacts
+android/.gradle/
+android/.idea/
+android/build/
+android/app/build/
+android/local.properties
+android/keystore.properties
+android/*.jks
+android/*.keystore

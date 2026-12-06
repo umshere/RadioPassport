@@ -1,0 +1,127 @@
+package com.elsewheremusic.app
+
+import android.Manifest
+import android.content.Intent
+import android.content.pm.PackageManager
+import android.os.Build
+import android.os.Bundle
+import androidx.activity.ComponentActivity
+import androidx.activity.SystemBarStyle
+import androidx.activity.compose.BackHandler
+import androidx.activity.compose.setContent
+import androidx.activity.enableEdgeToEdge
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.activity.viewModels
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.ui.Modifier
+import androidx.core.content.ContextCompat
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.elsewheremusic.app.data.Station
+import com.elsewheremusic.app.ui.ActiveOverlay
+import com.elsewheremusic.app.ui.ElsewhereViewModel
+import com.elsewheremusic.app.ui.screens.ElsewhereApp
+import com.elsewheremusic.app.ui.theme.ElsewhereTheme
+
+class MainActivity : ComponentActivity() {
+  private val viewModel: ElsewhereViewModel by viewModels()
+
+  private val requestNotificationsPermission = registerForActivityResult(
+    ActivityResultContracts.RequestPermission(),
+  ) { /* Notification permission is optional; playback continues regardless. */ }
+
+  override fun onCreate(savedInstanceState: Bundle?) {
+    super.onCreate(savedInstanceState)
+
+    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+      val granted = ContextCompat.checkSelfPermission(
+        this,
+        Manifest.permission.POST_NOTIFICATIONS,
+      ) == PackageManager.PERMISSION_GRANTED
+      if (!granted) {
+        requestNotificationsPermission.launch(Manifest.permission.POST_NOTIFICATIONS)
+      }
+    }
+
+    viewModel.handleDeepLinkUri(intent?.dataString)
+
+    setContent {
+      val uiState by viewModel.uiState.collectAsStateWithLifecycle()
+      val roomState by viewModel.roomState.collectAsStateWithLifecycle()
+
+      LaunchedEffect(uiState.isDarkAtmosphere) {
+        if (uiState.isDarkAtmosphere) {
+          enableEdgeToEdge(
+            statusBarStyle = SystemBarStyle.dark(android.graphics.Color.TRANSPARENT),
+            navigationBarStyle = SystemBarStyle.dark(android.graphics.Color.TRANSPARENT),
+          )
+        } else {
+          enableEdgeToEdge(
+            statusBarStyle = SystemBarStyle.light(
+              android.graphics.Color.TRANSPARENT,
+              android.graphics.Color.TRANSPARENT,
+            ),
+            navigationBarStyle = SystemBarStyle.light(
+              android.graphics.Color.TRANSPARENT,
+              android.graphics.Color.TRANSPARENT,
+            ),
+          )
+        }
+      }
+
+      BackHandler(enabled = uiState.activeOverlay != ActiveOverlay.NONE) {
+        viewModel.closeOverlay()
+      }
+
+      ElsewhereTheme(darkTheme = uiState.isDarkAtmosphere) {
+        Surface(
+          modifier = Modifier.fillMaxSize(),
+          color = MaterialTheme.colorScheme.background,
+        ) {
+          ElsewhereApp(
+            uiState = uiState,
+            roomState = roomState,
+            onSearchQueryChange = viewModel::onSearchQueryChange,
+            onToggleHour = viewModel::toggleHour,
+            onSelectCountry = viewModel::selectCountry,
+            onOpenOverlay = viewModel::openOverlay,
+            onCloseOverlay = viewModel::closeOverlay,
+            onTuneStation = viewModel::tune,
+            onTogglePlayPause = viewModel::togglePlayPause,
+            onStopPlayback = viewModel::stopPlayback,
+            onToggleStamp = viewModel::toggleStamp,
+            onToggleAtmosphere = viewModel::toggleAtmosphere,
+            onDealFreshBoard = viewModel::dealFreshBoard,
+            onSurpriseMe = viewModel::surpriseMe,
+            onRefresh = viewModel::refreshCatalog,
+            onAskKeeper = viewModel::askKeeper,
+            onAnotherPostcard = viewModel::loadAnotherPostcard,
+            onShareTicket = ::shareStationTicket,
+            onHopStation = viewModel::hopStation,
+            onStartSleepTimer = viewModel::startSleepTimer,
+            onCancelSleepTimer = viewModel::cancelSleepTimer,
+            onDismissStampToast = viewModel::dismissStampToast,
+          )
+        }
+      }
+    }
+  }
+
+  override fun onNewIntent(intent: Intent) {
+    super.onNewIntent(intent)
+    setIntent(intent)
+    viewModel.handleDeepLinkUri(intent.dataString)
+  }
+
+  private fun shareStationTicket(station: Station) {
+    val sendIntent = Intent(Intent.ACTION_SEND).apply {
+      type = "text/plain"
+      putExtra(Intent.EXTRA_SUBJECT, "Elsewhere — ${station.primaryCity}")
+      putExtra(Intent.EXTRA_TEXT, station.ticketShareText())
+    }
+    startActivity(Intent.createChooser(sendIntent, "Send a ticket"))
+  }
+}

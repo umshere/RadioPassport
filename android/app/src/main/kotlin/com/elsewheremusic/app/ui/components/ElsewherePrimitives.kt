@@ -1,0 +1,870 @@
+package com.elsewheremusic.app.ui.components
+
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.IntrinsicSize
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Pause
+import androidx.compose.material.icons.filled.PlayArrow
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.PathEffect
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.rotate
+import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontStyle
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.TextUnit
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import kotlinx.coroutines.delay
+import coil.compose.SubcomposeAsyncImage
+import com.elsewheremusic.app.R
+import com.elsewheremusic.app.audio.RoomState
+import com.elsewheremusic.app.audio.SignalState
+import com.elsewheremusic.app.data.HourBucket
+import com.elsewheremusic.app.data.SolarSkyInfo
+import com.elsewheremusic.app.data.Station
+import com.elsewheremusic.app.ui.theme.AzeretMonoFamily
+import com.elsewheremusic.app.ui.theme.LocalElsewhereColors
+import com.elsewheremusic.app.ui.theme.NewsreaderFamily
+
+@Composable
+fun ElsewhereSeal(size: Dp = 22.dp, modifier: Modifier = Modifier) {
+  val ew = LocalElsewhereColors.current
+  Box(
+    modifier = modifier
+      .size(size)
+      .clip(CircleShape)
+      .border(1.5.dp, ew.foil, CircleShape)
+      .padding(3.dp)
+      .clip(CircleShape)
+      .background(ew.lacquer),
+  )
+}
+
+private const val SOLARI_DRUM = " ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789.,:;!?-'’&()"
+private const val SOLARI_MAX_SPIN = 7
+private const val SOLARI_FLIP_MS = 60L
+private const val SOLARI_STAGGER_MS = 35L
+
+private fun solariIndex(ch: Char): Int {
+  val idx = SOLARI_DRUM.indexOf(ch.uppercaseChar())
+  return if (idx < 0) 0 else idx
+}
+
+@Composable
+fun FlipBoard(
+  text: String,
+  modifier: Modifier = Modifier,
+  cellWidth: Dp = 18.dp,
+  cellHeight: Dp = 26.dp,
+  fontSize: TextUnit = 15.sp,
+  textColor: Color = LocalElsewhereColors.current.bone,
+  borderColor: Color = LocalElsewhereColors.current.rule,
+  tileBg: Color = LocalElsewhereColors.current.ink.copy(alpha = 0.78f),
+  maxChars: Int = 20,
+  animate: Boolean = false,
+) {
+  val ew = LocalElsewhereColors.current
+  val normalized = text.trim().uppercase().take(maxChars)
+  var displayed by remember { mutableStateOf(normalized) }
+
+  if (animate) {
+    LaunchedEffect(normalized) {
+      val prev = displayed
+      if (prev == normalized) return@LaunchedEffect
+      val width = maxOf(prev.length, normalized.length, 1)
+      val fromPadded = prev.padEnd(width, ' ')
+      val toPadded = normalized.padEnd(width, ' ')
+      val stepsPerCol = IntArray(width)
+      val startMsPerCol = LongArray(width)
+      val startIdxPerCol = IntArray(width)
+      var totalDurationMs = 0L
+
+      for (i in 0 until width) {
+        val f = fromPadded[i]
+        val t = toPadded[i]
+        val dist = (solariIndex(t) - solariIndex(f) + SOLARI_DRUM.length) % SOLARI_DRUM.length
+        val steps = if (f == t) 0 else dist.coerceIn(1, SOLARI_MAX_SPIN)
+        stepsPerCol[i] = steps
+        startMsPerCol[i] = i * SOLARI_STAGGER_MS
+        startIdxPerCol[i] = (solariIndex(t) - steps + SOLARI_DRUM.length) % SOLARI_DRUM.length
+        if (steps > 0) {
+          totalDurationMs = maxOf(totalDurationMs, startMsPerCol[i] + steps * SOLARI_FLIP_MS)
+        }
+      }
+
+      if (totalDurationMs > 0L) {
+        val t0 = System.currentTimeMillis()
+        while (true) {
+          val elapsed = System.currentTimeMillis() - t0
+          val chars = CharArray(width) { col ->
+            val steps = stepsPerCol[col]
+            if (steps == 0) {
+              toPadded[col]
+            } else {
+              val colElapsed = elapsed - startMsPerCol[col]
+              if (colElapsed <= 0L) {
+                fromPadded[col]
+              } else {
+                val stepped = (colElapsed / SOLARI_FLIP_MS).toInt()
+                if (stepped >= steps) {
+                  toPadded[col]
+                } else {
+                  SOLARI_DRUM[(startIdxPerCol[col] + stepped) % SOLARI_DRUM.length]
+                }
+              }
+            }
+          }
+          displayed = String(chars).trimEnd()
+          if (elapsed >= totalDurationMs) break
+          delay(40L)
+        }
+      }
+      displayed = normalized
+    }
+  } else {
+    displayed = normalized
+  }
+
+  Row(
+    modifier = modifier,
+    horizontalArrangement = Arrangement.spacedBy(2.dp),
+    verticalAlignment = Alignment.CenterVertically,
+  ) {
+    displayed.forEach { ch ->
+      if (ch == ' ') {
+        Spacer(modifier = Modifier.width(cellWidth * 0.42f))
+      } else {
+        Box(
+          modifier = Modifier
+            .size(width = cellWidth, height = cellHeight)
+            .background(tileBg)
+            .border(1.dp, borderColor),
+          contentAlignment = Alignment.Center,
+        ) {
+          Text(
+            text = ch.toString(),
+            fontFamily = AzeretMonoFamily,
+            fontSize = fontSize,
+            fontWeight = FontWeight.Medium,
+            color = textColor,
+            maxLines = 1,
+          )
+          Box(
+            modifier = Modifier
+              .fillMaxWidth()
+              .height(1.dp)
+              .background(ew.rule)
+              .align(Alignment.Center),
+          )
+        }
+      }
+    }
+  }
+}
+
+@Composable
+fun ElsewhereSky(
+  station: Station?,
+  roomState: RoomState,
+  searchQuery: String,
+  keeperNotice: String?,
+  onLand: () -> Unit,
+  onOpenDesk: () -> Unit,
+  onSurpriseMe: () -> Unit,
+  onToggleAtmosphere: () -> Unit,
+) {
+  val ew = LocalElsewhereColors.current
+  val activeStation = roomState.station ?: station
+  val isPlayingActive = roomState.station != null &&
+    (roomState.signal == SignalState.LIVE || roomState.signal == SignalState.BUFFERING)
+  val seeking = searchQuery.trim().length >= 2
+
+  val solar: SolarSkyInfo? = activeStation?.solarSky()
+  val skyTint = when (solar?.bucket) {
+    HourBucket.DAWN -> ew.hourDawn
+    HourBucket.MIDDAY -> ew.hourMidday
+    HourBucket.DUSK -> ew.hourDusk
+    HourBucket.NIGHT -> ew.hourNight
+    null -> ew.foil
+  }
+  val skyTop = lerp(ew.ink, skyTint, if (solar == null) ew.skyMixLow else ew.skyMix)
+  val skyMid = lerp(ew.ink, skyTint, ew.skyMixLow)
+
+  val cityText = activeStation?.primaryCity ?: "Elsewhere"
+  val countryText = activeStation?.country?.takeIf { it.isNotBlank() && !it.equals(cityText, ignoreCase = true) }
+  val subParts = buildList {
+    if (countryText != null) add(countryText)
+    if (solar != null) add("${solar.bucket.label} there")
+  }
+
+  val keeperDrawable = when {
+    seeking -> R.drawable.keeper_searching
+    isPlayingActive -> R.drawable.keeper_listening
+    else -> R.drawable.keeper_idle
+  }
+
+  val keeperSpeech = when {
+    seeking -> "Checking the board for “${searchQuery.trim()}”."
+    !keeperNotice.isNullOrBlank() -> keeperNotice
+    activeStation != null && isPlayingActive -> "It’s ${solar?.clock ?: "live"} in $cityText. Stay a minute and I’ll stamp it."
+    else -> "You are not here. Pick a city and press play."
+  }
+
+  Box(
+    modifier = Modifier
+      .fillMaxWidth()
+      .background(
+        Brush.verticalGradient(
+          0.0f to skyTop,
+          0.72f to skyMid,
+          1.0f to ew.ink,
+        ),
+      ),
+  ) {
+    // Atmospheric sky canvas: stars, dotted horizon line, pixel sun/moon.
+    Canvas(modifier = Modifier.matchParentSize()) {
+      val horizonY = size.height * 0.72f
+
+      // Stars in night, dusk, or unknown skies
+      if (solar == null || solar.bucket == HourBucket.NIGHT || solar.bucket == HourBucket.DUSK) {
+        val alpha = when (solar?.bucket) {
+          HourBucket.NIGHT -> if (ew.isDark) 0.50f else 0.24f
+          else -> 0.18f
+        }
+        val starCoords = listOf(
+          0.08f to 0.12f, 0.19f to 0.28f, 0.27f to 0.09f, 0.38f to 0.22f,
+          0.49f to 0.14f, 0.61f to 0.31f, 0.72f to 0.11f, 0.83f to 0.25f,
+          0.92f to 0.16f, 0.14f to 0.45f, 0.44f to 0.42f, 0.79f to 0.48f,
+        )
+        starCoords.forEachIndexed { idx, (fx, fy) ->
+          val r = if (idx % 3 == 0) 1.5.dp.toPx() else 1.dp.toPx()
+          drawCircle(
+            color = ew.bone.copy(alpha = alpha),
+            radius = r,
+            center = Offset(size.width * fx, horizonY * fy),
+          )
+        }
+      }
+
+      // Dotted horizon rule
+      drawLine(
+        color = ew.rule.copy(alpha = (ew.rule.alpha * 1.8f).coerceAtMost(0.45f)),
+        start = Offset(0f, horizonY),
+        end = Offset(size.width, horizonY),
+        strokeWidth = 1.dp.toPx(),
+        pathEffect = PathEffect.dashPathEffect(floatArrayOf(6f, 8f), 0f),
+      )
+
+      // Pixel-stepped sun or crescent moon in the upper-right sky zone, clear of flaps
+      if (solar != null && !seeking) {
+        val bodySize = 26.dp.toPx()
+        val cx = size.width * (0.58f + solar.bodyX * 0.30f)
+        val cy = horizonY * (0.48f - solar.bodyY * 0.28f)
+        if (solar.isMoon) {
+          drawCircle(
+            color = ew.bone.copy(alpha = 0.82f),
+            radius = bodySize * 0.46f,
+            center = Offset(cx, cy),
+          )
+          drawCircle(
+            color = lerp(skyTop, skyMid, 0.35f),
+            radius = bodySize * 0.38f,
+            center = Offset(cx + bodySize * 0.22f, cy - bodySize * 0.14f),
+          )
+        } else {
+          // Stepped pixel sun
+          val unit = bodySize / 5f
+          val left = cx - bodySize / 2f
+          val top = cy - bodySize / 2f
+          drawRect(
+            color = ew.hourDawn,
+            topLeft = Offset(left + unit, top),
+            size = Size(unit * 3f, bodySize),
+          )
+          drawRect(
+            color = ew.hourDawn,
+            topLeft = Offset(left, top + unit),
+            size = Size(bodySize, unit * 3f),
+          )
+          drawRect(
+            color = ew.hourMidday.copy(alpha = 0.55f),
+            topLeft = Offset(left + unit * 1.5f, top + unit * 1.5f),
+            size = Size(unit * 2f, unit * 2f),
+          )
+        }
+      }
+    }
+
+    Column(
+      modifier = Modifier
+        .fillMaxWidth()
+        .padding(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 0.dp),
+      verticalArrangement = Arrangement.spacedBy(10.dp),
+    ) {
+      // Sky status header + Day/Night atmosphere toggle
+      Row(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.SpaceBetween,
+        verticalAlignment = Alignment.CenterVertically,
+      ) {
+        Row(
+          verticalAlignment = Alignment.CenterVertically,
+          horizontalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+          Box(
+            modifier = Modifier
+              .size(7.dp)
+              .background(if (isPlayingActive) ew.ether else ew.dust),
+          )
+          Text(
+            text = if (isPlayingActive) "ON AIR" else "LEAVING NOW",
+            style = MaterialTheme.typography.labelSmall,
+            color = if (isPlayingActive) ew.ether else ew.dust,
+          )
+        }
+
+        Box(
+          modifier = Modifier
+            .border(1.dp, ew.rule)
+            .clickable(onClick = onToggleAtmosphere)
+            .padding(horizontal = 10.dp, vertical = 6.dp),
+        ) {
+          Text(
+            text = if (ew.isDark) "DAY EDITION" else "NIGHT EDITION",
+            style = MaterialTheme.typography.labelSmall,
+            color = ew.dust,
+          )
+        }
+      }
+
+      if (seeking) {
+        Column(
+          modifier = Modifier.padding(bottom = 14.dp),
+          verticalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+          FlipBoard(
+            text = searchQuery.trim(),
+            cellWidth = 18.dp,
+            cellHeight = 26.dp,
+            fontSize = 14.sp,
+            textColor = ew.bone,
+            borderColor = ew.rule,
+            maxChars = 16,
+          )
+          Text(
+            text = keeperSpeech,
+            fontFamily = NewsreaderFamily,
+            fontStyle = FontStyle.Italic,
+            fontSize = 15.sp,
+            color = ew.dust,
+          )
+        }
+      } else {
+        // Clock flap or honest unknown-hour copy
+        if (solar != null) {
+          FlipBoard(
+            text = solar.clock,
+            cellWidth = 22.dp,
+            cellHeight = 32.dp,
+            fontSize = 18.sp,
+            textColor = ew.bone,
+            borderColor = ew.rule,
+            maxChars = 5,
+            animate = true,
+          )
+        } else {
+          Text(
+            text = "HOUR UNKNOWN",
+            style = MaterialTheme.typography.labelSmall,
+            color = ew.dust,
+          )
+        }
+
+        // City display: split-flap for <=13 chars (fits cleanly on 1080px phone), italic Newsreader otherwise
+        BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
+          val cleanCity = cityText.trim()
+          if (cleanCity.length <= 13) {
+            val dynamicCellWidth = ((maxWidth.value - (cleanCity.length * 2f)) / cleanCity.length.coerceAtLeast(6))
+              .coerceIn(19f, 26f).dp
+            FlipBoard(
+              text = cleanCity,
+              cellWidth = dynamicCellWidth,
+              cellHeight = 38.dp,
+              fontSize = 21.sp,
+              textColor = ew.bone,
+              borderColor = ew.rule,
+              maxChars = 13,
+              animate = true,
+            )
+          } else {
+            Text(
+              text = cleanCity,
+              fontFamily = NewsreaderFamily,
+              fontStyle = FontStyle.Italic,
+              fontSize = 36.sp,
+              lineHeight = 38.sp,
+              color = ew.bone,
+              maxLines = 2,
+              overflow = TextOverflow.Ellipsis,
+            )
+          }
+        }
+
+        Text(
+          text = subParts.joinToString(" · ").ifBlank { "Live radio from someone else’s now" },
+          style = MaterialTheme.typography.bodySmall,
+          color = ew.dust,
+        )
+
+        if (isPlayingActive && !roomState.nowPlayingTitle.isNullOrBlank()) {
+          Text(
+            text = roomState.nowPlayingTitle,
+            style = MaterialTheme.typography.bodyMedium,
+            color = ew.bone,
+            maxLines = 2,
+            overflow = TextOverflow.Ellipsis,
+          )
+        }
+
+        // Bottom horizon row: Lacquer Land Stamp + Surprise left, Keeper + speech bubble right
+        Row(
+          modifier = Modifier
+            .fillMaxWidth()
+            .padding(top = 2.dp),
+          horizontalArrangement = Arrangement.SpaceBetween,
+          verticalAlignment = Alignment.Bottom,
+        ) {
+          Column(
+            modifier = Modifier
+              .weight(1f)
+              .padding(bottom = 14.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+          ) {
+            if (isPlayingActive) {
+              Box(
+                modifier = Modifier
+                  .border(1.dp, ew.foilLine)
+                  .background(ew.ink.copy(alpha = 0.65f))
+                  .clickable(onClick = onOpenDesk)
+                  .padding(horizontal = 14.dp, vertical = 10.dp),
+              ) {
+                Text(
+                  text = "OPEN THE DESK →",
+                  style = MaterialTheme.typography.labelLarge,
+                  color = ew.bone,
+                )
+              }
+            } else if (activeStation != null) {
+              // The Lacquer Customs Land Stamp (.ew-land)
+              Box(
+                modifier = Modifier
+                  .width(IntrinsicSize.Max)
+                  .background(ew.lacquer)
+                  .clickable(onClick = onLand)
+                  .padding(3.dp),
+              ) {
+                Column(
+                  modifier = Modifier
+                    .fillMaxWidth()
+                    .border(1.dp, ew.onLacquer.copy(alpha = 0.6f))
+                    .padding(horizontal = 14.dp, vertical = 8.dp),
+                  verticalArrangement = Arrangement.spacedBy(2.dp),
+                ) {
+                  Text(
+                    text = "EW · ARRIVAL",
+                    fontFamily = AzeretMonoFamily,
+                    fontSize = 10.sp,
+                    letterSpacing = 1.4.sp,
+                    color = ew.onLacquer.copy(alpha = 0.85f),
+                  )
+                  Text(
+                    text = "Listen live →",
+                    fontFamily = NewsreaderFamily,
+                    fontStyle = FontStyle.Italic,
+                    fontSize = 20.sp,
+                    color = ew.onLacquer,
+                  )
+                }
+              }
+            }
+
+            Box(
+              modifier = Modifier
+                .border(1.dp, ew.rule)
+                .clickable(onClick = onSurpriseMe)
+                .padding(horizontal = 10.dp, vertical = 7.dp),
+            ) {
+              Text(
+                text = "SURPRISE ME",
+                style = MaterialTheme.typography.labelSmall,
+                color = ew.dust,
+              )
+            }
+          }
+
+          Spacer(modifier = Modifier.width(10.dp))
+
+          // Keeper standing on the horizon with his speech line
+          Column(
+            horizontalAlignment = Alignment.End,
+            verticalArrangement = Arrangement.spacedBy(4.dp),
+          ) {
+            Box(
+              modifier = Modifier
+                .width(164.dp)
+                .background(ew.leather.copy(alpha = 0.9f))
+                .border(1.dp, ew.foilLine)
+                .padding(horizontal = 10.dp, vertical = 7.dp),
+            ) {
+              Text(
+                text = keeperSpeech,
+                fontFamily = NewsreaderFamily,
+                fontStyle = FontStyle.Italic,
+                fontSize = 12.sp,
+                lineHeight = 16.sp,
+                color = ew.bone,
+                maxLines = 3,
+                overflow = TextOverflow.Ellipsis,
+              )
+            }
+            Image(
+              painter = painterResource(keeperDrawable),
+              contentDescription = "The Keeper of the Passport",
+              modifier = Modifier.size(width = 88.dp, height = 88.dp),
+              contentScale = ContentScale.Fit,
+            )
+          }
+        }
+      }
+    }
+
+    // Bottom 1px foil hairline under the sky
+    Box(
+      modifier = Modifier
+        .fillMaxWidth()
+        .height(1.dp)
+        .background(ew.foilLine)
+        .align(Alignment.BottomCenter),
+    )
+  }
+}
+
+@Composable
+fun CompactHourRail(
+  selectedHour: HourBucket?,
+  onToggleHour: (HourBucket) -> Unit,
+  modifier: Modifier = Modifier,
+) {
+  val ew = LocalElsewhereColors.current
+  Box(
+    modifier = modifier
+      .fillMaxWidth()
+      .height(48.dp),
+  ) {
+    // One 1px foil line linking the four hour stops
+    Box(
+      modifier = Modifier
+        .fillMaxWidth(0.75f)
+        .padding(top = 13.dp)
+        .height(1.dp)
+        .background(ew.foilLine)
+        .align(Alignment.TopCenter),
+    )
+
+    Row(modifier = Modifier.fillMaxSize()) {
+      HourBucket.entries.forEach { bucket ->
+        val isSelected = selectedHour == bucket
+        val stopHue = when (bucket) {
+          HourBucket.DAWN -> ew.hourDawn
+          HourBucket.MIDDAY -> ew.hourMidday
+          HourBucket.DUSK -> ew.hourDusk
+          HourBucket.NIGHT -> ew.hourNight
+        }
+        Column(
+          modifier = Modifier
+            .weight(1f)
+            .height(48.dp)
+            .clickable { onToggleHour(bucket) }
+            .padding(top = 9.dp),
+          horizontalAlignment = Alignment.CenterHorizontally,
+          verticalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+          Box(
+            modifier = Modifier
+              .size(if (isSelected) 9.dp else 7.dp)
+              .background(if (isSelected) stopHue else ew.ink)
+              .border(1.dp, stopHue),
+          )
+          Text(
+            text = bucket.label.uppercase(),
+            fontFamily = AzeretMonoFamily,
+            fontSize = 10.sp,
+            letterSpacing = 1.4.sp,
+            color = if (isSelected) stopHue else ew.dust,
+          )
+        }
+      }
+    }
+  }
+}
+
+@Composable
+fun StationPlate(
+  faviconUrl: String,
+  size: Dp = 44.dp,
+  modifier: Modifier = Modifier,
+) {
+  val ew = LocalElsewhereColors.current
+  val fallback: @Composable () -> Unit = {
+    Box(
+      modifier = Modifier
+        .size(size)
+        .background(Color(0xFF1A1410))
+        .border(1.dp, ew.rule),
+      contentAlignment = Alignment.Center,
+    ) {
+      ElsewhereSeal(size = size * 0.48f)
+    }
+  }
+
+  if (faviconUrl.isBlank()) {
+    Box(modifier = modifier) { fallback() }
+  } else {
+    SubcomposeAsyncImage(
+      model = faviconUrl,
+      contentDescription = null,
+      contentScale = ContentScale.Crop,
+      modifier = modifier
+        .size(size)
+        .background(Color(0xFF1A1410))
+        .border(1.dp, ew.rule),
+      loading = { fallback() },
+      error = { fallback() },
+    )
+  }
+}
+
+@Composable
+fun StampPlayDisc(
+  signal: SignalState,
+  isStamped: Boolean,
+  stampProgress: Float,
+  onClick: () -> Unit,
+  modifier: Modifier = Modifier,
+) {
+  val ew = LocalElsewhereColors.current
+  val transition = rememberInfiniteTransition(label = "discNeedle")
+  val needleAngle by transition.animateFloat(
+    initialValue = 0f,
+    targetValue = 360f,
+    animationSpec = infiniteRepeatable(
+      animation = tween(durationMillis = 4000, easing = LinearEasing),
+      repeatMode = RepeatMode.Restart,
+    ),
+    label = "needleAngle",
+  )
+
+  val label = when (signal) {
+    SignalState.LIVE -> "Pause"
+    SignalState.BUFFERING -> "Tuning"
+    else -> "Play"
+  }
+
+  Box(
+    modifier = modifier
+      .size(48.dp)
+      .clip(CircleShape)
+      .background(if (isStamped) ew.lacquer else ew.ink)
+      .border(1.5.dp, ew.foil, CircleShape)
+      .clickable(onClick = onClick)
+      .semantics { contentDescription = label },
+    contentAlignment = Alignment.Center,
+  ) {
+    // Growing lacquer ink heart over 60 seconds while unstamped
+    if (!isStamped && stampProgress > 0f) {
+      val fillSize = (8f + stampProgress * 40f).dp
+      Box(
+        modifier = Modifier
+          .size(fillSize)
+          .clip(CircleShape)
+          .background(ew.lacquer),
+      )
+    }
+
+    // Rotating rim needle while live
+    if (signal == SignalState.LIVE) {
+      Canvas(modifier = Modifier.fillMaxSize()) {
+        rotate(needleAngle) {
+          drawRect(
+            color = ew.onLacquer.copy(alpha = 0.85f),
+            topLeft = Offset(size.width / 2f - 1.dp.toPx(), 2.dp.toPx()),
+            size = Size(2.dp.toPx(), 7.dp.toPx()),
+          )
+        }
+      }
+    }
+
+    when (signal) {
+      SignalState.BUFFERING -> CircularProgressIndicator(
+        modifier = Modifier.size(18.dp),
+        strokeWidth = 2.dp,
+        color = ew.onLacquer,
+      )
+      SignalState.LIVE -> Icon(
+        imageVector = Icons.Default.Pause,
+        contentDescription = null,
+        tint = ew.onLacquer,
+        modifier = Modifier.size(20.dp),
+      )
+      else -> Icon(
+        imageVector = Icons.Default.PlayArrow,
+        contentDescription = null,
+        tint = if (isStamped) ew.onLacquer else ew.bone,
+        modifier = Modifier.size(22.dp),
+      )
+    }
+  }
+}
+
+@Composable
+fun StampCountdownRing(
+  isStamped: Boolean,
+  stampProgress: Float,
+  secondsLeft: Int,
+  onClick: () -> Unit,
+  modifier: Modifier = Modifier,
+) {
+  val ew = LocalElsewhereColors.current
+  Box(
+    modifier = modifier
+      .size(44.dp)
+      .clip(CircleShape)
+      .clickable(onClick = onClick)
+      .semantics {
+        contentDescription = if (isStamped) "Passport stamped" else "Passport stamp in ${secondsLeft}s"
+      },
+    contentAlignment = Alignment.Center,
+  ) {
+    Canvas(modifier = Modifier.fillMaxSize()) {
+      val strokePx = 2.dp.toPx()
+      drawCircle(
+        color = ew.ink,
+        radius = size.minDimension / 2f - strokePx,
+      )
+      drawCircle(
+        color = if (isStamped) ew.foil else ew.rule,
+        style = Stroke(width = strokePx),
+      )
+      if (!isStamped && stampProgress > 0f) {
+        drawArc(
+          color = ew.lacquer,
+          startAngle = -90f,
+          sweepAngle = (stampProgress * 360f).coerceIn(0f, 360f),
+          useCenter = false,
+          style = Stroke(width = strokePx, cap = StrokeCap.Butt),
+        )
+      }
+    }
+    if (isStamped) {
+      Box(
+        modifier = Modifier
+          .size(9.dp)
+          .clip(CircleShape)
+          .background(ew.lacquer),
+      )
+    } else {
+      Text(
+        text = "${secondsLeft}s",
+        fontFamily = AzeretMonoFamily,
+        fontSize = 10.sp,
+        color = ew.foil,
+      )
+    }
+  }
+}
+
+@Composable
+fun RoomLightOverlay(
+  hour: HourBucket?,
+  modifier: Modifier = Modifier,
+) {
+  val ew = LocalElsewhereColors.current
+  val hourTint = when (hour) {
+    HourBucket.DAWN -> ew.hourDawn
+    HourBucket.MIDDAY -> ew.hourMidday
+    HourBucket.DUSK -> ew.hourDusk
+    HourBucket.NIGHT -> ew.hourNight
+    null -> ew.foil
+  }
+  val peakAlpha = if (ew.isDark) 0.045f else 0.035f
+
+  Canvas(modifier = modifier.fillMaxSize()) {
+    val glowCenter = Offset(size.width * 0.82f, size.height * 0.22f)
+    val glowRadius = size.maxDimension * 0.72f
+    drawRect(
+      brush = Brush.radialGradient(
+        0.0f to hourTint.copy(alpha = peakAlpha),
+        0.55f to hourTint.copy(alpha = peakAlpha * 0.35f),
+        1.0f to Color.Transparent,
+        center = glowCenter,
+        radius = glowRadius,
+      ),
+    )
+    // Whisper-soft feathered vertical band fading cleanly at top and bottom
+    drawRect(
+      brush = Brush.verticalGradient(
+        0.0f to Color.Transparent,
+        0.18f to hourTint.copy(alpha = peakAlpha * 0.4f),
+        0.78f to hourTint.copy(alpha = peakAlpha * 0.18f),
+        1.0f to Color.Transparent,
+      ),
+    )
+  }
+}

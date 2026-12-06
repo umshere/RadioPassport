@@ -1,0 +1,71 @@
+package com.elsewheremusic.app.data
+
+import android.content.Context
+import java.io.File
+import kotlinx.serialization.builtins.ListSerializer
+import kotlinx.serialization.json.Json
+
+class StampStore(context: Context) {
+  private val appContext = context.applicationContext
+  private val prefs = appContext.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+  private val json = Json {
+    ignoreUnknownKeys = true
+    isLenient = true
+    coerceInputValues = true
+  }
+
+  private val stampsFile = File(appContext.filesDir, "passport_stamps.json")
+  private val catalogFile = File(appContext.filesDir, "catalog_cache.json")
+
+  fun loadStampedIds(): Set<String> =
+    prefs.getStringSet(KEY_STAMPED, emptySet())?.toSet() ?: emptySet()
+
+  fun saveStampedIds(ids: Set<String>) {
+    prefs.edit().putStringSet(KEY_STAMPED, ids).apply()
+  }
+
+  fun loadStampedRecords(): List<StampedStationRecord> =
+    runCatching {
+      if (!stampsFile.exists()) return emptyList()
+      val raw = stampsFile.readText(Charsets.UTF_8)
+      if (raw.isBlank()) return emptyList()
+      json.decodeFromString(ListSerializer(StampedStationRecord.serializer()), raw)
+    }.getOrDefault(emptyList())
+
+  fun saveStampedRecords(records: List<StampedStationRecord>) {
+    runCatching {
+      val payload = json.encodeToString(ListSerializer(StampedStationRecord.serializer()), records)
+      stampsFile.writeText(payload, Charsets.UTF_8)
+    }
+  }
+
+  fun loadCachedCatalog(): CatalogResponse? =
+    runCatching {
+      if (!catalogFile.exists()) return null
+      val raw = catalogFile.readText(Charsets.UTF_8)
+      if (raw.isBlank()) return null
+      json.decodeFromString(CatalogResponse.serializer(), raw)
+        .takeIf { it.stations.isNotEmpty() }
+    }.getOrNull()
+
+  fun saveCachedCatalog(catalog: CatalogResponse) {
+    if (catalog.stations.isEmpty()) return
+    runCatching {
+      val payload = json.encodeToString(CatalogResponse.serializer(), catalog)
+      catalogFile.writeText(payload, Charsets.UTF_8)
+    }
+  }
+
+  fun loadDarkAtmosphere(defaultDark: Boolean = true): Boolean =
+    prefs.getBoolean(KEY_DARK_ATMOSPHERE, defaultDark)
+
+  fun saveDarkAtmosphere(dark: Boolean) {
+    prefs.edit().putBoolean(KEY_DARK_ATMOSPHERE, dark).apply()
+  }
+
+  companion object {
+    private const val PREFS_NAME = "elsewhere_passport"
+    private const val KEY_STAMPED = "stamped_station_ids"
+    private const val KEY_DARK_ATMOSPHERE = "dark_atmosphere"
+  }
+}
