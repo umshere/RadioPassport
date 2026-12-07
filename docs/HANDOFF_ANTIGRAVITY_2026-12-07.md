@@ -45,17 +45,28 @@ The remote URL will change. GitHub redirects the old one, but update it with:
 `git remote set-url origin https://github.com/miraiseasonsgroup/RadioPassport.git`
 
 ## Report back
-- **Branch & push status:** `android/native-app`, last code commit `c6e7139` (parent `8d785a1` moved off `main`, followed by this handoff-report commit). **Not pushed** — waiting for Ums's go-ahead before pushing or changing any remotes. (Local `main` still sits at `8d785a1` untouched; no resets, cleans, or force-pushes were run.)
-- **Build & test results (verified after final edits):**
+- **Branch & push status:** `android/native-app`, code commits `8d785a1` -> `c6e7139` -> `87b5702` plus this Play Console / App Signing update commit. **Not pushed** — waiting for Ums's go-ahead before pushing or changing any remotes. (Local `main` still sits at `8d785a1` untouched; no resets, cleans, or force-pushes were run.)
+- **Build & test results (verified on commit `c6e7139`):**
   - Android unit tests (`./gradlew testDebugUnitTest`): **11 / 11 passed** (`ElsewhereModelsTest`: 0 skipped, 0 failed).
   - Android Compose UI tests on `medium_phone(AVD) - 16` (`./gradlew connectedDebugAndroidTest`): **10 / 10 passed** (`ElsewhereUiTest`: 0 skipped, 0 failed — includes 16-sleeve SVG `PathParser` / `Canvas` rendering and Atlas `India -> Malayalam` drilldown).
   - Web regression tests (`npm test`): **82 files / 773 tests passed**.
   - Debug APK (`./gradlew assembleDebug`): `android/app/build/outputs/apk/debug/app-debug.apk` (**27M**).
-  - Signed Play Store AAB (`./gradlew bundleRelease`): `android/app/build/outputs/bundle/release/app-release.aab` (**9.8M**, signed by `CN=Vineetha Umesh, OU=Elsewhere, O=Mirai Seasons Group LLC, ST=Illinois, C=US`, SHA-256 `52:F7:DF:98:94:0E:3E:7D:20:78:9B:45:D0:26:7E:29:B0:CD:E0:95:26:93:8C:18:09:77:7F:78:08:3D:59:26`).
+  - Signed Play Store AAB (`./gradlew bundleRelease`): `android/app/build/outputs/bundle/release/app-release.aab` (**9.8M**, signed by `CN=Vineetha Umesh, OU=Elsewhere, O=Mirai Seasons Group LLC, ST=Illinois, C=US`, Upload Key SHA-256 `52:F7:DF:98:94:0E:3E:7D:20:78:9B:45:D0:26:7E:29:B0:CD:E0:95:26:93:8C:18:09:77:7F:78:08:3D:59:26`).
   - Excluded from git (confirmed unstaged/ignored): `tmp/`, `android/keystore.properties`, `android/local.properties`, `.jks` keystores, and `.env*`.
 - **Signing keystore location (no secrets in git):** `/Users/umeshmc/.android/elsewhere-upload.jks` (prior key backed up at `/Users/umeshmc/.android/elsewhere-upload-bak.jks`), wired locally via gitignored `android/keystore.properties` (plus CI env vars supported in `android/app/build.gradle.kts`).
-- **Play Console account:** **Mirai Seasons Group LLC** Organization account (Illinois LLC, D-U-N-S `152-582845`, owner **Vineetha Umesh** via `vineetha@miraiseasonsgroup.com` or `hello@miraiseasonsgroup.com`; public developer contact email `hello@miraiseasonsgroup.com`). **Not** a personal developer account.
-- **Why `public/.well-known/assetlinks.json` changed & deployment timing:** The SHA-256 fingerprint was updated from the temporary earlier key (`7A:9F:...`) to Vineetha Umesh's Mirai Seasons Group LLC upload key (`52:F7:...`). It does **not** need to be deployed before uploading `app-release.aab` to Play Console or Internal Testing, **but** it **must** be deployed to `https://elsewheremusic.com/.well-known/assetlinks.json` (together with the Google Play App Signing key SHA-256 obtained from *Play Console -> Setup -> App signing* after enrolling) before rolling out to Production so Android App Links (`/t/*`, `/artist/*`, `/genre/*`) auto-verify cleanly.
+- **Play Console account & App status:**
+  - **Organization:** `MIRAI SEASONS GROUP LLC` (Illinois, D-U-N-S `152582845`)
+  - **Account Owner:** `developer@miraiseasonsgroup.com` · **Developer Account ID:** `6371021912164004314`
+  - **App:** `Elsewhere` (`com.elsewheremusic.app`) · **App ID:** `4976210409344652220` · **Public email:** `hello@miraiseasonsgroup.com` · **Website:** `https://elsewheremusic.com/`
+  - **Play App Signing SHA-256:** `B6:52:0A:7C:7A:78:37:B0:22:89:39:D5:28:2C:5C:47:BB:21:46:77:5D:72:50:BB:17:19:48:68:13:50:96:83`
+- **Completed vs. Pending (as of 2026-12-07):**
+  - **Completed setup:** Org & ID verifications + \$25 fee; `Elsewhere` app created; Play App Signing active (`B6:52:...`); `public/.well-known/assetlinks.json` updated with **both** Play App Signing SHA-256 (`B6:52:...`) and Upload Key SHA-256 (`52:F7:...`); all **10 App Content declarations + Privacy Policy** saved (0 needing attention); **Main store listing** copy draft saved.
+  - **Pending work:**
+    1. **Store settings** (`/store-settings`): manually click Edit to set Category = **Music & Audio** and Contacts = `hello@miraiseasonsgroup.com` + `https://elsewheremusic.com/`.
+    2. **Main store listing graphics**: drop `android/app/src/main/ic_launcher-playstore.png`, `android/store-assets/feature-graphic-1024x500.png`, and 4 `android/store-assets/screenshots/*.png`, then Save.
+    3. **Release upload**: upload `android/app/build/outputs/bundle/release/app-release.aab` to Internal testing / Production, then submit the `FOREGROUND_SERVICE_MEDIA_PLAYBACK` declaration (appears once `.aab` is parsed).
+    4. **Web deploy & Git push (only when Ums says so):** deploy updated `public/.well-known/assetlinks.json` via `npm run ship` so Play-signed App Links auto-verify, and push `android/native-app`.
+- **Why `public/.well-known/assetlinks.json` changed & deployment timing:** Updated `sha256_cert_fingerprints` to hold both Google Play's **App Signing SHA-256** (`B6:52:...`) and Vineetha's **Upload Key SHA-256** (`52:F7:...`). Does **not** block Play Console upload or Internal Testing, **must** be deployed to `https://elsewheremusic.com/.well-known/assetlinks.json` before Production rollout so `/t/*`, `/artist/*`, and `/genre/*` App Links auto-verify on Play Store installs.
 - **Web endpoints & assets Android depends on (additions for the Cloudflare Workers port):**
   - **Remix data loaders (important if routing changes on Cloudflare):**
     - `GET /?_data=routes%2F_index` (home board stations, countries, genre counts)
