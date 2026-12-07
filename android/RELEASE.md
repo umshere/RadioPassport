@@ -59,17 +59,17 @@ Both the Google **Play App Signing SHA-256** (`B6:52:0A:7C:7A:78:37:B0:22:89:39:
       - `android/store-assets/screenshots/02-artist-poster.png`
       - `android/store-assets/screenshots/03-genre-sky.png`
       - `android/store-assets/screenshots/04-the-desk.png`
+    - **App icon, feature graphic & 4 phone screenshots (`1080×2400` PNG):** uploaded via Asset Library (`ic_launcher-playstore.png`, `feature-graphic-1024x500.png`, `screenshots/01..04`) and saved as draft (`Draft saved`, 0 errors).
     - **Short & full description:** saved as draft on Main store listing (always free, no login, no ads).
 4. **Completed vs. Pending Status (2026-12-07):**
    - **Completed:**
      - Organization verification (D-U-N-S `152582845`, identity, website, trader status, emails, phones, \$25 fee).
      - App created (`Elsewhere`, `com.elsewheremusic.app`, App ID `4976210409344652220`, Free App).
      - Play App Signing active (`B6:52:0A:7C:7A:78:37:B0:22:89:39:D5:28:2C:5C:47:BB:21:46:77:5D:72:50:BB:17:19:48:68:13:50:96:83`) and added to `public/.well-known/assetlinks.json`.
-     - App Content declarations **100% completed** (Privacy policy, Ads = No, Sign in details = No restrictions, Advertising ID = No, Government apps = No, Financial features = None, Health = None, Target audience = 13+, Data safety = No collect/share, IARC Content rating = ESRB 10+ / Play 3+, App-level Trader status + Terms URL `https://miraiseasonsgroup.com/terms/`).
-     - Main store listing text draft saved (`Elsewhere`, 72-char short description, 1,123-char full description).
+     - App Content declarations **100% completed** (10 of 12 dashboard setup tasks checked: Privacy policy, Ads = No, Sign in details = No restrictions, Advertising ID = No, Government apps = No, Financial features = None, Health = None, Target audience = 13+, Data safety = No collect/share, IARC Content rating = ESRB 10+ / Play 3+, App-level Trader status + Terms URL `https://miraiseasonsgroup.com/terms/`).
+     - **Main store listing** (`/store-listings/default/edit`): text draft (`Elsewhere`, 72-char short description, 1,123-char full description) plus all **6 store graphics** (`ic_launcher-playstore.png`, `feature-graphic-1024x500.png`, and `screenshots/01..04`) uploaded and saved as draft (`Draft saved`).
+     - **Internal testing release draft (`1 (1.0)`):** uploaded signed `android/app/build/outputs/bundle/release/app-release.aab` (10,246,084 bytes) with `en-US` release notes and saved as draft (`Create a new release` checked off on `/app-dashboard`; not rolled out live).
    - **Pending:**
-     - **Store settings** (`/store-settings`): click Edit on category → **Music & Audio**, click Edit on contact details → `hello@miraiseasonsgroup.com` + `https://elsewheremusic.com/` (the Edit modal drawer did not populate via JS click and needs one manual click in Chrome).
-     - **Main store listing** (`/store-listings/default/edit`): drag & drop `ic_launcher-playstore.png`, `feature-graphic-1024x500.png`, and `screenshots/01..04`, then click **Save**.
-     - **Release upload:** drop `android/app/build/outputs/bundle/release/app-release.aab` into **Testing → Internal testing** (or **Production**).
-     - **Foreground service declaration (`FOREGROUND_SERVICE_MEDIA_PLAYBACK`):** complete under *App content* after uploading `app-release.aab` (AndroidX Media3 `MediaSessionService` background radio playback & lock-screen controls).
+     - **Store settings** (`/store-settings`): click Edit on category → **Music & Audio**, click Edit on contact details → `hello@miraiseasonsgroup.com` + `https://elsewheremusic.com/` (the Edit `<modal>` stayed empty under JS click and needs one manual click in Chrome), then finalize **Set up your store listing** once Store settings is saved.
+     - **Testing & rollout:** under **Testing → Internal testing**, finish **Select testers** and **Preview and confirm the release** when ready (and complete any **Foreground service permissions** / `FOREGROUND_SERVICE_MEDIA_PLAYBACK` form under *App content* if Play Console unlocks it upon previewing or promoting to Production; `/app-content/overview` currently shows `"You're all caught up"`).
      - **Web deploy for App Links:** deploy updated `public/.well-known/assetlinks.json` via `npm run ship` (when ready to go live on Play Store).
