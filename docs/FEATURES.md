@@ -1,6 +1,6 @@
 # Features
 
-Everything Elsewhere does today (2026-10-18), checked against the code, not against older docs. Each entry says what it does for the listener, where it lives, and the constraint that matters.
+The product reference. Artist, genre and playback entries reflect the December 4, 2026 release. Each entry describes what the listener sees, where it lives, and the constraint that matters.
 
 Elsewhere is live radio from someone else's now. The listener picks a place or an hour, hears a real station on the air in another city, and after sixty seconds that city is stamped in their passport. A dry pixel-art clerk, the Keeper, keeps the desk. Live at https://elsewheremusic.com. Hearing radio is always free.
 
@@ -19,6 +19,8 @@ Elsewhere is live radio from someone else's now. The listener picks a place or a
 |---|---|---|
 | `/` | The Departures Hall (home) | `app/routes/_index.tsx` |
 | `/listen` | The desk | `app/routes/listen.tsx` |
+| `/artist/<id>` | Artist or curated listening theme | `app/routes/artist.$id.tsx` |
+| `/genre/<slug>` | A sound's sky | `app/routes/genre.$slug.tsx` |
 | `/about` | How it works | `app/routes/about.tsx` |
 | `/legal` | Terms, privacy, credits (quiet footer link; no banner, no gate). Keep it true to what the code does | `app/routes/legal.tsx` |
 | `/t/<uuid>` | Ticket link (share page) | `app/routes/t.$uuid.tsx` |
@@ -29,7 +31,7 @@ Navigation is three places: **Elsewhere** (`/`), **Atlas** (an overlay on the ho
 
 ### 1.1 Home: the Departures Hall
 
-One scrolling column: a compact landing band (the arrival card beside the gates), Your stations, shelves, then All departures. There is no globe. Code: `app/routes/_index.tsx`, `app/components/home/*`, `app/hooks/home/*`, `app/services/home/homeBoard.server.ts`, `homeShelves.server.ts`, CSS `14-home.css` and `08-home-board.css`.
+On cover screens, the home is one scrolling column. Unfolded and supported touch layouts use separate Tuning desk and Departures panes. See [responsive display behavior](./RESPONSIVE_DISPLAY_PLAN.md). Code: `app/routes/_index.tsx`, `app/components/home/*`, `app/hooks/home/*`, `app/services/home/homeBoard.server.ts`, `homeShelves.server.ts`, CSS `14-home.css` and `08-home-board.css`.
 
 **The sky** (`HomeSky.tsx`). The arrival city's sky at its own hour: tint by the hour there, sun or moon where it stands, a split-flap clock ("21:04"), the city name on split flaps, country, flag, hours ahead or behind the listener, and the Keeper on the horizon with one line. The play action is **Listen live** on a first visit and **Resume listening** when there is a last station. Status chip says On air or Now leaving. The Day/Night toggle sits in the sky head.
 - No coordinates, no clock and no sky. Nothing is guessed except the board clock below.
@@ -62,7 +64,9 @@ The field takes a short query (catalog search), a sentence (`/api/ai/interpret`,
 
 **The Keeper's guide** (`homeGuide`, `routeHomeAsk` in `homeModel.ts`; wording in `keeperVoice.ts`). The sky's bubble is the only first-visit help: a plain welcome line, and under the Land button two or three suggestion chips that fit the moment (How it works on a first visit, "Where it's {hour}" opposite the listener's own hour, Surprise me; while a station plays, Ask me about {city}). "Ask me anything" opens a small field: how-it-works, passport and free questions get his own answer, a bare hour hops the board, "surprise" deals a mix, anything else becomes a search. With `KEEPER_ASK_ENABLED` on, the sentence goes first to `POST /api/keeper/home` (Jev with two choices: what they want, and which hour; 1.2s server race, 2.5s client race) and `routeHomeAsk` rules answer instead on any miss. No model prose, nothing on the audio path. "More like this" on the sheet (`keeperSimilar.ts`) is plain rules too: language, then a genre tag, then the hour.
 
-**Made for one artist** (`HomeArtistChips.tsx`; data in `keeperRoute.ts`, photos in `artistPhotos.ts`, wording in `keeperVoice.ts`). One sideways row of square artist photo chips above "All departures", no paragraph. It is the Keeper's first tour stop (`shelfId` `artists`, his pick is the first chip not playing, anchor `pick-artists-<uuid>`): tap a face to tune the stream given to that artist (the playing one is ringed). Global names lead, best known first (the `FAME` list in `HomeArtistChips.tsx` sets the order within a group): rock and pop, jazz/soul/country, Latin, roots and world, Indian film, then Malayalam (K. J. Yesudas, Kalabhavan Mani) last. About 48 artists since the 2026-11-10 world sweep (Radio Browser, each stream re-checked with a real GET; Africa and East Asia came back thin: only Tarkan and BTS have a dedicated MP3 stream). Photos are Wikimedia Commons files under free licences only, shrunk to 200px in `public/artists/<route id>.jpg` and credited on `/legal#credits`; an artist with no free photo (Pink Floyd) gets a letter tile. The three Malayalam listening-theme routes have no face and are not chips. Copy says only what the station data supports, never what is on air. To add an artist: find a live https MP3 station dedicated to them, check it answers a real GET with audio, add a route (with its `group`) to `KEEPER_ROUTES` with a unique Wikipedia source, and add a free Commons photo to `artistPhotos.ts`. `keeperRoute.test.ts` checks groups, unique ids and stations, https, photo licences and the voice bans.
+**Made for one artist** (`HomeArtistChips.tsx`; data in `keeperRoute.ts`, photos in `artistPhotos.ts`, wording in `keeperVoice.ts`). One sideways row of square artist photo chips above "All departures", no paragraph. It is the Keeper's first tour stop (`shelfId` `artists`, his pick is the first chip not playing, anchor `pick-artists-<uuid>`): tap a face to tune the stream given to that artist and open the artist page (the playing one is ringed). Global names lead, best known first (the `FAME` list in `HomeArtistChips.tsx` sets the order within a group): rock and pop, jazz/soul/country, Latin, roots and world, Indian film, then Malayalam (K. J. Yesudas, Kalabhavan Mani) last. About 48 artists since the 2026-11-10 world sweep (Radio Browser, each stream re-checked with a real GET; Africa and East Asia came back thin: only Tarkan and BTS have a dedicated MP3 stream). Photos are Wikimedia Commons files under free licences only, shrunk to 200px in `public/artists/<route id>.jpg` and credited on `/legal#credits`; a missing photo falls back to a letter tile. Pink Floyd now has a credited photo. The three Malayalam listening-theme routes have no face and are not chips. Copy says only what the station data supports, never what is on air. To add an artist: find a live https MP3 station dedicated to them, check it answers a real GET with audio, add a route (with its `group`) to `KEEPER_ROUTES` with a unique Wikipedia source, and add a free Commons photo to `artistPhotos.ts`. `keeperRoute.test.ts` checks groups, unique ids and stations, https, photo licences and the voice bans.
+
+**By sound** (`HomeGenreStrip.tsx`) sits under the artist shelf. Illustrated sleeves open genre pages. The shelf shows genres with stations in the home or curated pool.
 
 ### 1.2 The desk (`/listen`)
 
@@ -89,6 +93,18 @@ Atlas opens over the home (`?atlas=1`, the Atlas door, the band tab, or `request
 ### 1.5 Passport overlay
 
 The book: stamps as type (`IN · India`, city in italic), favourites ("kept signals"), ghost slots that open **Find a city**. Tapping a stamp replays that city (`resolveStampReplay`). Opened from the site bar, the dock, the INKED toast or `/?passport=1`. Code: `PassportOverlay` in `Overlays.tsx`, `passportPresentation` helpers, `app/state/journeyStore.ts`.
+
+### 1.6 Artist and listening theme pages
+
+`ArtistPoster.tsx` and `16-artist.css` pair the credited portrait or letter tile with the dedicated stream, local time, Keep and genuine station-supplied track text. The small signal animation indicates playback state and respects reduced motion. Style tickets and genre links open the corresponding skies.
+
+When `app/services/artist/artistPage.server.ts` finds related stations in the home catalog, the page shows the live total and a scrollable list with station name, artwork, country and play/pause. Related stations come from matching music families in the offline labels. The dedicated route stops are excluded from that list. The row uses the shared player and queues the other related stations. Wide screens place the listening section next to the Keeper's labelled notebook. Phones stack them and swipe through the related artists.
+
+### 1.7 Genre skies
+
+`GenreSky.tsx` and `17-genre.css` render the compact 24-hour dial, with station markers only when coordinates are present. Hour bands and available subgenres filter the list and playback pool. The title and dial sit beside each other at wide widths. The station browser scrolls beside Other skies. On phones the dial sits below the heading and both selectors swipe horizontally.
+
+`app/services/genre/genrePage.server.ts` combines the home pool and its offline family labels, handpicked stations, and exact tag results from `subgenres.server.ts`. A subgenre is shown only when at least one matching station passed Radio Browser's last check. Counts cover the available page pool and may change. A directory check is evidence of availability at the time of the check. It does not guarantee a stream starts for every listener.
 
 ## 2. The Keeper
 

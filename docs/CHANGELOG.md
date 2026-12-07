@@ -2,6 +2,29 @@
 
 Newest first. Sections from 2026-08-16 to 2026-09-27 were written afterwards from the commit log; earlier ones were written at the time. The current feature list is [FEATURES.md](./FEATURES.md).
 
+## 2026-12-04 — Trance, subgenres and compact listening pages
+
+- **Trance** joins the illustrated By sound shelf and has its own page at `/genre/trance` (`c8009e1`). Exact catalog tags add subgenres across all 16 genre definitions. A subgenre appears only when at least one matching station passed the directory's last stream check. Counts reflect the stations returned to the page (`c4d7016`).
+- **Genre pages** separate the title and playback controls from a slim interactive 24-hour dial. On wide screens the station list scrolls beside Other skies. On phones subgenres and the genre shelf swipe horizontally, with Other skies before the station list (`00a62d1`, `767ace9`).
+- **Artist pages** pair a compact portrait with the dedicated station controls and keep the Keeper's notebook labelled. The large hour tiles are gone. Related genre links and a scrollable list of named stations sit under the live total; rows play and pause through the shared player. The dedicated stream has a small playing indicator that respects reduced motion (`c776e75`, `0cff671`).
+
+## 2026-12-03 — Playback controls and speakers
+
+- Real station-supplied track titles and available artwork can appear on the lock screen. Added Safari's native AirPlay picker when available, and a dock sleep timer (15, 30 or 60 minutes) that pauses when it ends (`99ce69a`).
+- The dock can use Google Cast on supported browsers. Playback hands over to Google's default receiver and the dock remains the control surface (`d5b75e4`).
+
+## 2026-11-29 to 2026-12-01 — Artist posters, genre skies and Book Spread
+
+- Added artist and listening-theme pages, genre skies, station logos, instrument covers, sound tickets and the Home By sound shelf. The December 4 entries above describe the current layouts. Pink Floyd received a credited Earls Court photo (`f64533a` through `56e20e4`).
+- The Hall, Atlas and Desk use a Book Spread on supported wide touch layouts. Play and pause marks use SVG to avoid emoji substitution (`44d6bf5`, `f9dcd36`, `3fefe29`, `0325802`).
+- Added Mirai Seasons Group credit to the footer, About page and README (`18d327e`).
+
+## 2026-11-08 to 2026-11-26 — Listening trails, unfolded layouts and lock screen stability
+
+- The Keeper's Route added curated artist streams and Malayalam themes. Home gained illustrated artist chips, and the Desk gained searchable style tags and a playable recommendation near the top (`4bbf096`, `801db41`, `dec2e51`, `0d7568e`, `92dbb6a`).
+- Adapted phone cover and unfolded layouts, kept Atlas browsing open while tuning, and fixed an Android lock-screen playback issue (`48ed8b9`, `b7d1bff`, `6f1304b`).
+- The ship script now watches the exact Git-triggered Vercel deployment through GitHub commit status (`b26e438`).
+
 ## 2026-10-18 — Mobile playback, HLS, server guards
 
 - **Playback on phones.** Removed the forced CORS mode so streams without `Access-Control-Allow-Origin` play; a progress watchdog retries a silent stall after 10s and again on `online`; bfcache restores resume; clearing a source calls `load()` so the old connection stops; autoplay and abort rejections no longer mark a station dead.

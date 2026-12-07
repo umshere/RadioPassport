@@ -1,7 +1,13 @@
 package com.elsewheremusic.app
 
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onFirst
@@ -9,14 +15,32 @@ import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performScrollToNode
+import androidx.compose.ui.unit.dp
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import com.elsewheremusic.app.audio.CastStatus
 import com.elsewheremusic.app.audio.RoomState
 import com.elsewheremusic.app.audio.SignalState
+import com.elsewheremusic.app.data.ArtistNotebook
+import com.elsewheremusic.app.data.ArtistPageResponse
+import com.elsewheremusic.app.data.ArtistRouteData
+import com.elsewheremusic.app.data.ArtistRouteStop
+import com.elsewheremusic.app.data.GENRE_SLUGS
+import com.elsewheremusic.app.data.GenreInfo
+import com.elsewheremusic.app.data.GenrePageResponse
+import com.elsewheremusic.app.data.GenreTile
 import com.elsewheremusic.app.data.StampedStationRecord
 import com.elsewheremusic.app.data.Station
+import com.elsewheremusic.app.data.SubgenreFilter
+import com.elsewheremusic.app.data.genreSleeveKind
 import com.elsewheremusic.app.ui.ActiveOverlay
 import com.elsewheremusic.app.ui.HallUiState
 import com.elsewheremusic.app.ui.KeeperPostcard
 import com.elsewheremusic.app.ui.screens.ElsewhereApp
+import com.elsewheremusic.app.ui.screens.GenreSleeveArtwork
 import com.elsewheremusic.app.ui.theme.ElsewhereTheme
 import org.junit.Assert.assertEquals
 import org.junit.Rule
@@ -99,16 +123,19 @@ class ElsewhereUiTest {
       }
     }
 
-    composeRule.onNodeWithText("ELSEWHERE").assertIsDisplayed()
+    composeRule.onAllNodesWithText("ELSEWHERE").assertCountEquals(2)
+    composeRule.onNodeWithText("ATLAS").assertIsDisplayed()
+    composeRule.onNodeWithText("DESK").assertIsDisplayed()
     composeRule.onNodeWithText("Listen live →").assertIsDisplayed()
     composeRule.onNodeWithText("DAWN").assertIsDisplayed()
     composeRule.onNodeWithText("MIDDAY").assertIsDisplayed()
     composeRule.onNodeWithText("DUSK").assertIsDisplayed()
     composeRule.onNodeWithText("NIGHT").assertIsDisplayed()
-    composeRule.onNodeWithText("Classic Vinyl HD").assertIsDisplayed()
-    composeRule.onNodeWithText("Shibuya FM").assertIsDisplayed()
+    composeRule.onNodeWithText("MADE FOR ONE ARTIST").assertIsDisplayed()
+    composeRule.onNodeWithText("Classic Vinyl HD").performScrollTo().assertIsDisplayed()
+    composeRule.onNodeWithText("Shibuya FM").performScrollTo().assertIsDisplayed()
 
-    composeRule.onNodeWithText("Listen live →").performClick()
+    composeRule.onNodeWithText("Listen live →").performScrollTo().performClick()
     assertEquals("ny-1", tunedStation?.uuid)
   }
 
@@ -277,5 +304,328 @@ class ElsewhereUiTest {
     composeRule.onAllNodesWithText("PASSPORT · 01").assertCountEquals(2)
     composeRule.onNodeWithText("Paris").assertIsDisplayed()
     composeRule.onNodeWithText("FIP").assertIsDisplayed()
+  }
+
+  @Test
+  fun artistAndGenreOverlaysRenderLiveSections() {
+    val beatlesStation = Station(
+      uuid = "beatles-1",
+      name = "Exclusively The Beatles",
+      url = "https://streaming.exclusive.radio/er/beatles/icecast.audio",
+      country = "The United Arab Emirates",
+      tagList = listOf("rock", "pop rock"),
+    )
+    val artistState = HallUiState(
+      isLoading = false,
+      catalogStations = listOf(nyStation),
+      activeOverlay = ActiveOverlay.ARTIST,
+      selectedArtistId = "beatles",
+      artistPage = ArtistPageResponse(
+        route = ArtistRouteData(
+          id = "beatles",
+          group = "rock-pop",
+          label = "The Beatles",
+          stops = listOf(ArtistRouteStop(station = beatlesStation, name = "Exclusively The Beatles")),
+        ),
+        notebook = ArtistNotebook(cards = listOf("The Beatles were an English rock band formed in Liverpool in 1960.")),
+      ),
+    )
+
+    composeRule.setContent {
+      ElsewhereTheme(darkTheme = true) {
+        ElsewhereApp(
+          uiState = artistState,
+          roomState = RoomState(),
+          onSearchQueryChange = {},
+          onToggleHour = {},
+          onSelectCountry = {},
+          onOpenOverlay = {},
+          onCloseOverlay = {},
+          onTuneStation = {},
+          onTogglePlayPause = {},
+          onStopPlayback = {},
+          onToggleStamp = {},
+          onToggleAtmosphere = {},
+          onDealFreshBoard = {},
+          onSurpriseMe = {},
+          onRefresh = {},
+          onAskKeeper = {},
+          onAnotherPostcard = {},
+          onShareTicket = {},
+          onHopStation = {},
+          onStartSleepTimer = {},
+          onCancelSleepTimer = {},
+          onDismissStampToast = {},
+        )
+      }
+    }
+
+    composeRule.onNodeWithText("← BACK TO DEPARTURES").assertIsDisplayed()
+    composeRule.onAllNodesWithText("MADE FOR ONE ARTIST").assertCountEquals(2)
+    composeRule.onAllNodesWithText("The Beatles").assertCountEquals(2)
+    composeRule.onNodeWithText("PLAY THEIR STREAM").assertIsDisplayed()
+    composeRule.onNodeWithText("FROM THE KEEPER’S NOTEBOOK · NOT THE STATION’S WORD")
+      .performScrollTo()
+      .assertIsDisplayed()
+  }
+
+  @Test
+  fun genreSkyOverlayRendersSubgenresAndOtherSkies() {
+    val jazzState = HallUiState(
+      isLoading = false,
+      catalogStations = listOf(nyStation),
+      activeOverlay = ActiveOverlay.GENRE,
+      selectedGenreSlug = "jazz",
+      genrePage = GenrePageResponse(
+        genre = GenreInfo(slug = "jazz", family = "jazz", name = "Jazz and blues"),
+        stations = listOf(nyStation, parisStation),
+        subgenres = listOf(SubgenreFilter(name = "Smooth jazz", stationIds = listOf("ny-1"))),
+        others = listOf(GenreTile(slug = "rock", name = "Rock", count = 12)),
+      ),
+    )
+
+    composeRule.setContent {
+      ElsewhereTheme(darkTheme = true) {
+        ElsewhereApp(
+          uiState = jazzState,
+          roomState = RoomState(),
+          onSearchQueryChange = {},
+          onToggleHour = {},
+          onSelectCountry = {},
+          onOpenOverlay = {},
+          onCloseOverlay = {},
+          onTuneStation = {},
+          onTogglePlayPause = {},
+          onStopPlayback = {},
+          onToggleStamp = {},
+          onToggleAtmosphere = {},
+          onDealFreshBoard = {},
+          onSurpriseMe = {},
+          onRefresh = {},
+          onAskKeeper = {},
+          onAnotherPostcard = {},
+          onShareTicket = {},
+          onHopStation = {},
+          onStartSleepTimer = {},
+          onCancelSleepTimer = {},
+          onDismissStampToast = {},
+        )
+      }
+    }
+
+    composeRule.onNodeWithText("A SOUND").assertIsDisplayed()
+    composeRule.onNodeWithText("Jazz and blues").assertIsDisplayed()
+    composeRule.onNodeWithText("PLAY ONE LIVE NOW").performScrollTo().assertIsDisplayed()
+    composeRule.onNodeWithText("SUBGENRES").performScrollTo().assertIsDisplayed()
+    composeRule.onNodeWithText("OTHER SKIES").performScrollTo().assertIsDisplayed()
+  }
+
+  @Test
+  fun tourAdvancesAndAboutOverlayShowsMiraiCredit() {
+    composeRule.setContent {
+      var step by remember { mutableStateOf<Int?>(0) }
+      var overlay by remember { mutableStateOf(ActiveOverlay.NONE) }
+      val state = HallUiState(
+        isLoading = false,
+        catalogStations = listOf(nyStation),
+        arrivalStation = nyStation,
+        genres = listOf(GenreTile(slug = "jazz", name = "Jazz and blues", count = 8)),
+        tourStep = step,
+        activeOverlay = overlay,
+      )
+      ElsewhereTheme(darkTheme = true) {
+        ElsewhereApp(
+          uiState = state,
+          roomState = RoomState(),
+          onSearchQueryChange = {},
+          onToggleHour = {},
+          onSelectCountry = {},
+          onOpenOverlay = { overlay = it },
+          onCloseOverlay = { overlay = ActiveOverlay.NONE },
+          onTuneStation = {},
+          onTogglePlayPause = {},
+          onStopPlayback = {},
+          onToggleStamp = {},
+          onToggleAtmosphere = {},
+          onDealFreshBoard = {},
+          onSurpriseMe = {},
+          onRefresh = {},
+          onAskKeeper = {},
+          onAnotherPostcard = {},
+          onShareTicket = {},
+          onHopStation = {},
+          onStartSleepTimer = {},
+          onCancelSleepTimer = {},
+          onDismissStampToast = {},
+          onNextTourStep = { step = (step ?: 0) + 1 },
+          onDismissTour = { step = null },
+        )
+      }
+    }
+
+    composeRule.onNodeWithText("01 / 05 · THE KEEPER’S TOUR").performScrollTo().assertIsDisplayed()
+    composeRule.onNodeWithText("NEXT →").performScrollTo().performClick()
+    composeRule.onNodeWithText("02 / 05 · THE KEEPER’S TOUR").performScrollTo().assertIsDisplayed()
+
+    composeRule.onNodeWithText("?").performClick()
+    composeRule.onNodeWithText("HOW IT WORKS").assertIsDisplayed()
+    composeRule.onNodeWithText("A MIRAI SEASONS GROUP LLC RELEASE").performScrollTo().assertIsDisplayed()
+  }
+
+  @Test
+  fun bottomBandNavAndCastSpeakerDockRenderAndRespond() {
+    var castPickerOpened = false
+    val state = HallUiState(
+      isLoading = false,
+      catalogStations = listOf(nyStation),
+      arrivalStation = nyStation,
+    )
+    val castingRoom = RoomState(
+      station = nyStation,
+      signal = SignalState.LIVE,
+      nowPlayingTitle = "Miles Davis — Blue in Green",
+      castStatus = CastStatus.CONNECTED,
+      castDeviceName = "Living Room Speaker",
+    )
+
+    composeRule.setContent {
+      ElsewhereTheme(darkTheme = true) {
+        ElsewhereApp(
+          uiState = state,
+          roomState = castingRoom,
+          onSearchQueryChange = {},
+          onToggleHour = {},
+          onSelectCountry = {},
+          onOpenOverlay = {},
+          onCloseOverlay = {},
+          onTuneStation = {},
+          onTogglePlayPause = {},
+          onStopPlayback = {},
+          onToggleStamp = {},
+          onToggleAtmosphere = {},
+          onDealFreshBoard = {},
+          onSurpriseMe = {},
+          onRefresh = {},
+          onAskKeeper = {},
+          onAnotherPostcard = {},
+          onShareTicket = {},
+          onHopStation = {},
+          onStartSleepTimer = {},
+          onCancelSleepTimer = {},
+          onDismissStampToast = {},
+          onOpenCastPicker = { castPickerOpened = true },
+        )
+      }
+    }
+
+    composeRule.onAllNodesWithText("ELSEWHERE").assertCountEquals(2)
+    composeRule.onNodeWithText("ATLAS").assertIsDisplayed()
+    composeRule.onNodeWithText("DESK").assertIsDisplayed()
+    composeRule.onNodeWithText("ON LIVING ROOM SPEAKER · NEW YORK").assertIsDisplayed()
+
+    composeRule.onNodeWithContentDescription("Cast connected to speaker").performClick()
+    assertEquals(true, castPickerOpened)
+  }
+
+  @Test
+  fun atlasCountryDrilldownShowsLanguageChipsAndSelectsMalayalam() {
+    val malOne = Station(
+      uuid = "ml-1",
+      name = "AR RADIO",
+      url = "https://free.rcast.net/200660",
+      country = "India",
+      state = "Kerala",
+      language = "hindi,malayalam,tamil",
+    )
+    val malTwo = Station(
+      uuid = "ml-2",
+      name = "Radio Digital Malayali",
+      url = "https://radio.digitalmalayali.in/listen/stream/radio.mp3",
+      country = "India",
+      state = "Kerala",
+      language = "malayalam",
+    )
+    val hindiOne = Station(
+      uuid = "hi-1",
+      name = "Vividh Bharati",
+      url = "https://example.com/hindi.mp3",
+      country = "India",
+      language = "hindi",
+    )
+    var selectedLang: String? = null
+    val state = HallUiState(
+      isLoading = false,
+      catalogStations = listOf(nyStation, malOne),
+      arrivalStation = nyStation,
+      activeOverlay = ActiveOverlay.ATLAS,
+      selectedCountry = "India",
+      countryStations = listOf(malOne, malTwo, hindiOne),
+    )
+
+    composeRule.setContent {
+      ElsewhereTheme(darkTheme = true) {
+        ElsewhereApp(
+          uiState = state,
+          roomState = RoomState(),
+          onSearchQueryChange = {},
+          onToggleHour = {},
+          onSelectCountry = {},
+          onSelectCountryLanguage = { selectedLang = it },
+          onOpenOverlay = {},
+          onCloseOverlay = {},
+          onTuneStation = {},
+          onTogglePlayPause = {},
+          onStopPlayback = {},
+          onToggleStamp = {},
+          onToggleAtmosphere = {},
+          onDealFreshBoard = {},
+          onSurpriseMe = {},
+          onRefresh = {},
+          onAskKeeper = {},
+          onAnotherPostcard = {},
+          onShareTicket = {},
+          onHopStation = {},
+          onStartSleepTimer = {},
+          onCancelSleepTimer = {},
+          onDismissStampToast = {},
+        )
+      }
+    }
+
+    composeRule.onNodeWithText("← ALL COUNTRIES").assertIsDisplayed()
+    composeRule.onAllNodesWithText("India").onFirst().assertIsDisplayed()
+    composeRule.onNodeWithText("Filter stations in India…").assertIsDisplayed()
+    composeRule.onNodeWithText("3 LIVE").assertIsDisplayed()
+    composeRule.onNodeWithText("MALAYALAM · 2").assertIsDisplayed()
+    composeRule.onAllNodesWithText("AR RADIO").onFirst().assertIsDisplayed()
+    composeRule.onNodeWithText("Radio Digital Malayali").assertIsDisplayed()
+
+    composeRule.onNodeWithText("MALAYALAM · 2").performClick()
+    assertEquals("Malayalam", selectedLang)
+  }
+
+  @Test
+  fun allSixteenGenreSleevesParseAndRenderWithoutError() {
+    composeRule.setContent {
+      ElsewhereTheme(darkTheme = true) {
+        Row(modifier = Modifier.horizontalScroll(rememberScrollState())) {
+          GENRE_SLUGS.forEach { slug ->
+            GenreSleeveArtwork(
+              kind = genreSleeveKind(slug),
+              slug = slug,
+              liveCount = 12,
+              modifier = Modifier.size(88.dp),
+            )
+          }
+          GenreSleeveArtwork(
+            kind = genreSleeveKind("rock"),
+            slug = "rock",
+            liveCount = 4,
+            modifier = Modifier.size(0.dp),
+          )
+        }
+      }
+    }
+    composeRule.waitForIdle()
   }
 }

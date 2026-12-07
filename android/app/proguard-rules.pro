@@ -13,6 +13,9 @@
 -keep class androidx.media3.** { *; }
 -dontwarn androidx.media3.**
 
+# Google Cast OptionsProvider
+-keep class com.elsewheremusic.app.audio.ElsewhereCastOptionsProvider { *; }
+
 # Coil / Coroutines / Guava ListenableFuture warnings
 -dontwarn com.google.errorprone.annotations.**
 -dontwarn javax.annotation.**

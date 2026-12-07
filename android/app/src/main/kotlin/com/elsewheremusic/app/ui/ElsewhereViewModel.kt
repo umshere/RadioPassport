@@ -1,14 +1,20 @@
 package com.elsewheremusic.app.ui
 
 import android.app.Application
+import androidx.fragment.app.FragmentActivity
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
+import com.elsewheremusic.app.audio.CastController
 import com.elsewheremusic.app.audio.PlaybackHopBridge
 import com.elsewheremusic.app.audio.RadioPlayerController
 import com.elsewheremusic.app.audio.RoomState
 import com.elsewheremusic.app.audio.SignalState
+import com.elsewheremusic.app.data.ARTIST_CHIPS
+import com.elsewheremusic.app.data.ArtistPageResponse
 import com.elsewheremusic.app.data.CountryItem
 import com.elsewheremusic.app.data.ElsewhereApi
+import com.elsewheremusic.app.data.GenrePageResponse
+import com.elsewheremusic.app.data.GenreTile
 import com.elsewheremusic.app.data.HourBucket
 import com.elsewheremusic.app.data.KeeperAskFacts
 import com.elsewheremusic.app.data.KeeperAskHour
@@ -18,7 +24,12 @@ import com.elsewheremusic.app.data.KeeperAskTrack
 import com.elsewheremusic.app.data.StampStore
 import com.elsewheremusic.app.data.StampedStationRecord
 import com.elsewheremusic.app.data.Station
+import com.elsewheremusic.app.data.extractArtistId
+import com.elsewheremusic.app.data.extractGenreSlug
 import com.elsewheremusic.app.data.extractTicketUuid
+import com.elsewheremusic.app.data.languageChipsFromStations
+import com.elsewheremusic.app.data.mergeStationsDeduped
+import com.elsewheremusic.app.data.stationSpeaksLanguage
 import java.time.Instant
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
@@ -33,7 +44,27 @@ enum class ActiveOverlay {
   DESK,
   ATLAS,
   PASSPORT,
+  ARTIST,
+  GENRE,
+  ABOUT,
+  KEEPER_SHEET,
 }
+
+enum class KeeperMoodPose {
+  IDLE,
+  LISTENING,
+  THINKING,
+  SPEAKING,
+  SLEEPING,
+  DELIGHT,
+  TRAVEL,
+}
+
+data class KeeperMurmur(
+  val id: Long,
+  val text: String,
+  val fromNotebook: Boolean = false,
+)
 
 data class KeeperPostcard(
   val topic: String,
@@ -63,34 +94,73 @@ data class HallUiState(
   val searchQuery: String = "",
   val selectedHour: HourBucket? = null,
   val selectedCountry: String? = null,
+  val countryStations: List<Station> = emptyList(),
+  val isLoadingCountry: Boolean = false,
+  val selectedLanguage: String? = null,
+  val isLoadingLanguage: Boolean = false,
+  val countryError: String? = null,
   val stampedIds: Set<String> = emptySet(),
   val stampedRecords: List<StampedStationRecord> = emptyList(),
   val arrivalStation: Station? = null,
   val isDarkAtmosphere: Boolean = true,
   val activeOverlay: ActiveOverlay = ActiveOverlay.NONE,
+  val genres: List<GenreTile> = emptyList(),
+  val selectedArtistId: String? = null,
+  val artistPage: ArtistPageResponse? = null,
+  val isLoadingArtist: Boolean = false,
+  val artistError: String? = null,
+  val selectedGenreSlug: String? = null,
+  val genrePage: GenrePageResponse? = null,
+  val isLoadingGenre: Boolean = false,
+  val genreError: String? = null,
   val keeperNotice: String? = null,
   val keeperPostcard: KeeperPostcard? = null,
   val isLoadingPostcard: Boolean = false,
   val keeperHistory: List<KeeperExchange> = emptyList(),
   val isAskingKeeper: Boolean = false,
+  val keeperHushed: Boolean = false,
+  val keeperMurmur: KeeperMurmur? = null,
+  val keeperPokeTick: Int = 0,
+  val keeperDelightUntilMs: Long = 0L,
+  val tourStep: Int? = null,
+  val hasSeenTour: Boolean = true,
   val stampToast: StampToast? = null,
 ) {
+  val isAnyLoading: Boolean
+    get() = isLoading || isSearching || isLoadingArtist || isLoadingGenre || isAskingKeeper || isLoadingCountry || isLoadingLanguage
+
+  val activeCountryPool: List<Station>
+    get() {
+      val selected = selectedCountry ?: return emptyList()
+      return countryStations.ifEmpty {
+        catalogStations.filter { it.country.equals(selected, ignoreCase = true) }
+      }
+    }
+
+  val availableCountryLanguages: List<Pair<String, Int>>
+    get() = languageChipsFromStations(activeCountryPool)
+
+  val countryVisibleStations: List<Station>
+    get() {
+      val base = activeCountryPool
+      val lang = selectedLanguage ?: return base
+      return base.filter { stationSpeaksLanguage(it, lang) }
+    }
+
   val visibleStations: List<Station>
     get() {
-      val base = searchResults ?: catalogStations
+      val results = searchResults
+      if (results != null) return results
+      val base = if (selectedCountry != null) countryVisibleStations else catalogStations
       return base.filter { station ->
-        val matchesCountry = selectedCountry == null ||
-          station.country.equals(selectedCountry, ignoreCase = true)
-        val matchesHour = selectedHour == null ||
-          station.localHourAndClock()?.first == selectedHour
-        matchesCountry && matchesHour
+        selectedHour == null || station.localHourAndClock()?.first == selectedHour
       }
     }
 
   val resolvedPassportRecords: List<StampedStationRecord>
     get() {
       val recordsById = stampedRecords.associateBy { it.station.uuid }
-      val catalogById = (catalogStations + (searchResults ?: emptyList()) + listOfNotNull(arrivalStation))
+      val catalogById = (catalogStations + countryStations + (searchResults ?: emptyList()) + listOfNotNull(arrivalStation))
         .associateBy { it.uuid }
       val ordered = stampedRecords.toMutableList()
       stampedIds.forEach { id ->
@@ -115,6 +185,36 @@ class ElsewhereViewModel(application: Application) : AndroidViewModel(applicatio
     onAutoStampReached = { station -> markStamped(station, fromAutoStamp = true) },
   )
 
+  private val castController: CastController = CastController(
+    context = application,
+    onUiStateChanged = { castUi ->
+      playerController.setCastUiState(castUi.status, castUi.deviceName, castUi.notice)
+      if (!castUi.notice.isNullOrBlank()) {
+        _uiState.update { it.copy(keeperNotice = castUi.notice) }
+      }
+    },
+    onSessionConnected = { deviceName ->
+      playerController.pauseLocalForCast()
+      val activeStation = roomState.value.station
+      if (activeStation != null) {
+        playerController.tuneForCast(activeStation)
+        castController.loadStation(activeStation)
+          .onFailure { err ->
+            _uiState.update { it.copy(keeperNotice = err.message ?: "$deviceName couldn’t play this station.") }
+          }
+      } else {
+        _uiState.update { it.copy(keeperNotice = "Speaker ready on $deviceName. Pick a station to cast.") }
+      }
+    },
+    onSessionDisconnected = {
+      _uiState.update { it.copy(keeperNotice = "Speaker disconnected. Paused on this device.") }
+      playerController.syncRemoteSignal(isPlaying = false)
+    },
+    onRemotePlayStateChanged = { remotePlaying ->
+      playerController.syncRemoteSignal(remotePlaying)
+    },
+  )
+
   private val _uiState = MutableStateFlow(
     run {
       val initialRecords = stampStore.loadStampedRecords()
@@ -128,14 +228,21 @@ class ElsewhereViewModel(application: Application) : AndroidViewModel(applicatio
         .filter { it.name.isNotBlank() && it.stationcount > 0 }
         .sortedByDescending { it.stationcount }
       val cachedStations = cached?.stations.orEmpty()
+      val cachedGenres = stampStore.loadCachedGenres()
+      val seenTour = stampStore.loadHasSeenTour()
+      val hushed = stampStore.loadKeeperHushed()
       HallUiState(
         isLoading = cachedStations.isEmpty(),
         catalogStations = cachedStations,
         countries = cachedCountries,
+        genres = cachedGenres,
         arrivalStation = pickArrivalStation(cachedStations),
         stampedIds = mergedIds,
         stampedRecords = initialRecords,
         isDarkAtmosphere = stampStore.loadDarkAtmosphere(defaultDark = true),
+        keeperHushed = hushed,
+        hasSeenTour = seenTour,
+        tourStep = if (!seenTour && cachedStations.isNotEmpty()) 0 else null,
       )
     },
   )
@@ -145,7 +252,15 @@ class ElsewhereViewModel(application: Application) : AndroidViewModel(applicatio
   private var searchJob: Job? = null
   private var postcardJob: Job? = null
   private var toastJob: Job? = null
+  private var murmurJob: Job? = null
+  private var artistJob: Job? = null
+  private var genreJob: Job? = null
+  private var countryJob: Job? = null
+  private var languageJob: Job? = null
+  private val countryCache = mutableMapOf<String, List<Station>>()
+  private val countryLanguageCache = mutableMapOf<String, List<Station>>()
   private var postcardCycleIndex: Int = 0
+  private var pokeLineIndex: Int = 0
 
   init {
     PlaybackHopBridge.onHopRequest = { delta -> hopStation(delta) }
@@ -158,8 +273,24 @@ class ElsewhereViewModel(application: Application) : AndroidViewModel(applicatio
       if (_uiState.value.catalogStations.isEmpty()) {
         _uiState.update { it.copy(isLoading = true, errorMessage = null) }
       }
-      api.fetchCatalog(limit = 300)
-        .onSuccess { response ->
+      val indexResult = api.fetchHomeIndex()
+      val resolvedCatalog = if (indexResult.isSuccess) {
+        val index = indexResult.getOrThrow()
+        if (index.genres.isNotEmpty()) {
+          stampStore.saveCachedGenres(index.genres)
+        }
+        Result.success(
+          com.elsewheremusic.app.data.CatalogResponse(
+            stations = index.stations,
+            countries = index.countries,
+          ) to index.genres,
+        )
+      } else {
+        api.fetchCatalog(limit = 300).map { it to _uiState.value.genres }
+      }
+
+      resolvedCatalog
+        .onSuccess { (response, fetchedGenres) ->
           val sortedCountries = response.countries
             .filter { it.name.isNotBlank() && it.stationcount > 0 }
             .sortedByDescending { it.stationcount }
@@ -170,11 +301,14 @@ class ElsewhereViewModel(application: Application) : AndroidViewModel(applicatio
           val featured = pickArrivalStation(response.stations)
           _uiState.update { state ->
             val hasStations = response.stations.isNotEmpty() || state.catalogStations.isNotEmpty()
+            val showTourNow = !state.hasSeenTour && state.tourStep == null && hasStations
             state.copy(
               isLoading = false,
               catalogStations = if (response.stations.isNotEmpty()) response.stations else state.catalogStations,
               countries = if (sortedCountries.isNotEmpty()) sortedCountries else state.countries,
+              genres = if (fetchedGenres.isNotEmpty()) fetchedGenres else state.genres,
               arrivalStation = state.arrivalStation ?: featured,
+              tourStep = if (showTourNow) 0 else state.tourStep,
               errorMessage = if (!hasStations) "Signal lost — no departures on the board." else null,
             )
           }
@@ -216,6 +350,16 @@ class ElsewhereViewModel(application: Application) : AndroidViewModel(applicatio
   }
 
   fun handleDeepLinkUri(uriString: String?) {
+    val artistId = extractArtistId(uriString)
+    if (artistId != null) {
+      openArtist(artistId, autoPlay = true)
+      return
+    }
+    val genreSlug = extractGenreSlug(uriString)
+    if (genreSlug != null) {
+      openGenre(genreSlug)
+      return
+    }
     val uuid = extractTicketUuid(uriString) ?: return
     viewModelScope.launch {
       val localMatch = (_uiState.value.catalogStations + (_uiState.value.searchResults ?: emptyList()))
@@ -227,6 +371,157 @@ class ElsewhereViewModel(application: Application) : AndroidViewModel(applicatio
       } else {
         _uiState.update { it.copy(keeperNotice = "That ticket’s station isn’t on the board right now.") }
       }
+    }
+  }
+
+  fun openArtist(artistId: String, autoPlay: Boolean = true) {
+    val seed = ARTIST_CHIPS.firstOrNull { it.id == artistId }
+    if (autoPlay && seed != null && roomState.value.station?.uuid != seed.station.uuid) {
+      tune(seed.station)
+    }
+    artistJob?.cancel()
+    _uiState.update {
+      it.copy(
+        activeOverlay = ActiveOverlay.ARTIST,
+        selectedArtistId = artistId,
+        artistPage = if (it.artistPage?.route?.id == artistId) it.artistPage else null,
+        isLoadingArtist = true,
+        artistError = null,
+      )
+    }
+    artistJob = viewModelScope.launch {
+      api.fetchArtistPage(artistId)
+        .onSuccess { page ->
+          if (autoPlay && seed == null) {
+            page.route.stops.firstOrNull()?.station?.let { st ->
+              if (roomState.value.station?.uuid != st.uuid) tune(st)
+            }
+          }
+          _uiState.update { state ->
+            if (state.selectedArtistId == artistId) {
+              state.copy(artistPage = page, isLoadingArtist = false, artistError = null)
+            } else {
+              state
+            }
+          }
+        }
+        .onFailure { err ->
+          _uiState.update { state ->
+            if (state.selectedArtistId == artistId) {
+              state.copy(
+                isLoadingArtist = false,
+                artistError = err.localizedMessage ?: "Could not load this artist’s page.",
+              )
+            } else {
+              state
+            }
+          }
+        }
+    }
+  }
+
+  fun openGenre(slug: String) {
+    genreJob?.cancel()
+    _uiState.update {
+      it.copy(
+        activeOverlay = ActiveOverlay.GENRE,
+        selectedGenreSlug = slug,
+        genrePage = if (it.genrePage?.genre?.slug == slug) it.genrePage else null,
+        isLoadingGenre = true,
+        genreError = null,
+      )
+    }
+    genreJob = viewModelScope.launch {
+      api.fetchGenrePage(slug)
+        .onSuccess { page ->
+          _uiState.update { state ->
+            if (state.selectedGenreSlug == slug) {
+              state.copy(genrePage = page, isLoadingGenre = false, genreError = null)
+            } else {
+              state
+            }
+          }
+        }
+        .onFailure { err ->
+          _uiState.update { state ->
+            if (state.selectedGenreSlug == slug) {
+              state.copy(
+                isLoadingGenre = false,
+                genreError = err.localizedMessage ?: "Could not reach that sound’s sky.",
+              )
+            } else {
+              state
+            }
+          }
+        }
+    }
+  }
+
+  fun startTour() {
+    _uiState.update {
+      it.copy(
+        activeOverlay = ActiveOverlay.NONE,
+        tourStep = 0,
+      )
+    }
+  }
+
+  fun nextTourStep() {
+    _uiState.update { state ->
+      val current = state.tourStep ?: return@update state
+      if (current >= 4) {
+        stampStore.saveHasSeenTour(true)
+        state.copy(tourStep = null, hasSeenTour = true)
+      } else {
+        state.copy(tourStep = current + 1)
+      }
+    }
+  }
+
+  fun prevTourStep() {
+    _uiState.update { state ->
+      val current = state.tourStep ?: return@update state
+      if (current > 0) state.copy(tourStep = current - 1) else state
+    }
+  }
+
+  fun dismissTour() {
+    stampStore.saveHasSeenTour(true)
+    _uiState.update { it.copy(tourStep = null, hasSeenTour = true) }
+  }
+
+  fun pokeKeeper() {
+    val line = POKE_LINES[pokeLineIndex % POKE_LINES.size]
+    pokeLineIndex += 1
+    val now = System.currentTimeMillis()
+    _uiState.update {
+      it.copy(
+        keeperPokeTick = it.keeperPokeTick + 1,
+        keeperDelightUntilMs = now + 2600L,
+        keeperNotice = line,
+        keeperMurmur = if (it.keeperHushed) it.keeperMurmur else KeeperMurmur(id = now, text = line, fromNotebook = false),
+      )
+    }
+  }
+
+  fun dismissMurmur() {
+    _uiState.update { it.copy(keeperMurmur = null) }
+  }
+
+  fun toggleKeeperHush() {
+    _uiState.update { state ->
+      val nextHushed = !state.keeperHushed
+      stampStore.saveKeeperHushed(nextHushed)
+      val line = if (nextHushed) {
+        "Quiet it is. I’ll only speak when spoken to."
+      } else {
+        "Back at it. I’ll tell you things as I find them."
+      }
+      state.copy(
+        keeperHushed = nextHushed,
+        keeperMurmur = if (nextHushed) null else KeeperMurmur(id = System.currentTimeMillis(), text = line, fromNotebook = false),
+        keeperNotice = line,
+      )
     }
   }
 
@@ -276,11 +571,26 @@ class ElsewhereViewModel(application: Application) : AndroidViewModel(applicatio
   }
 
   fun onSearchQueryChange(query: String) {
-    _uiState.update { it.copy(searchQuery = query, keeperNotice = null) }
     searchJob?.cancel()
     val trimmed = query.trim()
-    if (trimmed.length < 2) {
-      _uiState.update { it.copy(searchResults = null, isSearching = false) }
+    if (trimmed.length >= 2) {
+      countryJob?.cancel()
+      languageJob?.cancel()
+      _uiState.update {
+        it.copy(
+          searchQuery = query,
+          keeperNotice = null,
+          selectedHour = null,
+          selectedCountry = null,
+          selectedLanguage = null,
+          countryStations = emptyList(),
+          isLoadingCountry = false,
+          isLoadingLanguage = false,
+          countryError = null,
+        )
+      }
+    } else {
+      _uiState.update { it.copy(searchQuery = query, keeperNotice = null, searchResults = null, isSearching = false) }
       return
     }
     searchJob = viewModelScope.launch {
@@ -319,19 +629,137 @@ class ElsewhereViewModel(application: Application) : AndroidViewModel(applicatio
   }
 
   fun selectCountry(countryName: String?) {
-    _uiState.update { state ->
-      val nextArrival = if (countryName != null) {
-        state.catalogStations.firstOrNull { it.country.equals(countryName, ignoreCase = true) }
-          ?: state.arrivalStation
-      } else {
-        state.arrivalStation
+    countryJob?.cancel()
+    languageJob?.cancel()
+    val trimmed = countryName?.trim()?.takeIf { it.isNotBlank() }
+    if (trimmed == null) {
+      _uiState.update {
+        it.copy(
+          selectedCountry = null,
+          selectedLanguage = null,
+          countryStations = emptyList(),
+          isLoadingCountry = false,
+          isLoadingLanguage = false,
+          countryError = null,
+        )
       }
+      return
+    }
+
+    val cacheKey = trimmed.lowercase()
+    val cached = countryCache[cacheKey]
+    val fallbackStations = _uiState.value.catalogStations.filter {
+      it.country.equals(trimmed, ignoreCase = true)
+    }
+    val initialStations = cached ?: fallbackStations
+
+    _uiState.update { state ->
       state.copy(
-        selectedCountry = countryName,
-        arrivalStation = nextArrival,
-        activeOverlay = ActiveOverlay.NONE,
-        keeperNotice = countryName?.let { "Departures for $it." },
+        selectedCountry = trimmed,
+        selectedLanguage = null,
+        countryStations = initialStations,
+        isLoadingCountry = cached == null,
+        isLoadingLanguage = false,
+        countryError = null,
+        arrivalStation = initialStations.firstOrNull { it.hasCoordinates }
+          ?: initialStations.firstOrNull()
+          ?: state.arrivalStation,
+        keeperNotice = "Departures for $trimmed.",
       )
+    }
+
+    if (cached != null) return
+
+    countryJob = viewModelScope.launch {
+      api.fetchCountryStations(trimmed)
+        .onSuccess { fetched ->
+          val merged = mergeStationsDeduped(fetched, fallbackStations)
+          countryCache[cacheKey] = merged
+          _uiState.update { state ->
+            if (state.selectedCountry.equals(trimmed, ignoreCase = true)) {
+              state.copy(
+                countryStations = merged,
+                isLoadingCountry = false,
+                countryError = null,
+                arrivalStation = merged.firstOrNull { it.hasCoordinates }
+                  ?: merged.firstOrNull()
+                  ?: state.arrivalStation,
+              )
+            } else {
+              state
+            }
+          }
+        }
+        .onFailure { err ->
+          _uiState.update { state ->
+            if (state.selectedCountry.equals(trimmed, ignoreCase = true)) {
+              state.copy(
+                isLoadingCountry = false,
+                countryError = if (state.activeCountryPool.isEmpty()) {
+                  err.localizedMessage ?: "Could not load live stations for $trimmed."
+                } else null,
+              )
+            } else {
+              state
+            }
+          }
+        }
+    }
+  }
+
+  fun selectCountryLanguage(language: String?) {
+    languageJob?.cancel()
+    val country = _uiState.value.selectedCountry ?: return
+    val normalizedTarget = language?.trim()?.takeIf { it.isNotBlank() }
+    val currentlySelected = _uiState.value.selectedLanguage
+    val nextLanguage = if (normalizedTarget != null && normalizedTarget.equals(currentlySelected, ignoreCase = true)) {
+      null
+    } else {
+      normalizedTarget
+    }
+
+    if (nextLanguage == null) {
+      _uiState.update { it.copy(selectedLanguage = null, isLoadingLanguage = false) }
+      return
+    }
+
+    val cacheKey = country.trim().lowercase()
+    val langKey = "$cacheKey|${nextLanguage.lowercase()}"
+    val cached = countryLanguageCache[langKey]
+    if (cached != null) {
+      val merged = mergeStationsDeduped(_uiState.value.countryStations, cached)
+      countryCache[cacheKey] = merged
+      _uiState.update {
+        it.copy(
+          selectedLanguage = nextLanguage,
+          countryStations = merged,
+          isLoadingLanguage = false,
+        )
+      }
+      return
+    }
+
+    _uiState.update { it.copy(selectedLanguage = nextLanguage, isLoadingLanguage = true) }
+    languageJob = viewModelScope.launch {
+      api.fetchCountryLanguageStations(country, nextLanguage)
+        .onSuccess { fetched ->
+          countryLanguageCache[langKey] = fetched
+          val merged = mergeStationsDeduped(_uiState.value.countryStations, fetched)
+          countryCache[cacheKey] = merged
+          _uiState.update { state ->
+            if (state.selectedCountry.equals(country, ignoreCase = true)) {
+              state.copy(
+                countryStations = merged,
+                isLoadingLanguage = false,
+              )
+            } else {
+              state
+            }
+          }
+        }
+        .onFailure {
+          _uiState.update { it.copy(isLoadingLanguage = false) }
+        }
     }
   }
 
@@ -367,6 +795,13 @@ class ElsewhereViewModel(application: Application) : AndroidViewModel(applicatio
       )
     }
     if (added) {
+      val now = System.currentTimeMillis()
+      _uiState.update {
+        it.copy(
+          keeperPokeTick = it.keeperPokeTick + 1,
+          keeperDelightUntilMs = now + 4500L,
+        )
+      }
       triggerStampToast(station)
     }
   }
@@ -390,6 +825,22 @@ class ElsewhereViewModel(application: Application) : AndroidViewModel(applicatio
       )
     }
     if (added) {
+      val now = System.currentTimeMillis()
+      _uiState.update {
+        it.copy(
+          keeperPokeTick = it.keeperPokeTick + 1,
+          keeperDelightUntilMs = now + 4500L,
+          keeperMurmur = if (!it.keeperHushed && fromAutoStamp) {
+            KeeperMurmur(
+              id = now,
+              text = "Stamped. ${station.primaryCity} is in your passport now.",
+              fromNotebook = false,
+            )
+          } else {
+            it.keeperMurmur
+          },
+        )
+      }
       triggerStampToast(station)
     }
   }
@@ -423,10 +874,77 @@ class ElsewhereViewModel(application: Application) : AndroidViewModel(applicatio
         keeperNotice = "Landed in ${station.primaryCity}. Papers in order.",
         keeperPostcard = null,
         keeperHistory = emptyList(),
+        keeperMurmur = null,
       )
     }
-    playerController.tune(station)
+    if (castController.isConnected) {
+      playerController.tuneForCast(station)
+      castController.loadStation(station)
+        .onFailure { err ->
+          _uiState.update {
+            it.copy(keeperNotice = err.message ?: "Speaker couldn’t play ${station.name}.")
+          }
+        }
+    } else {
+      playerController.tune(station)
+    }
     loadKeeperPostcard(station, cycleOffset = 0)
+    startMurmurLoop(station)
+  }
+
+  fun openCastPicker(activity: FragmentActivity) {
+    castController.openDevicePicker(activity)
+  }
+
+  private fun startMurmurLoop(station: Station) {
+    murmurJob?.cancel()
+    murmurJob = viewModelScope.launch {
+      delay(9_000L)
+      if (roomState.value.station?.uuid != station.uuid) return@launch
+      if (!_uiState.value.keeperHushed && _uiState.value.activeOverlay != ActiveOverlay.KEEPER_SHEET) {
+        val solar = station.solarSky()
+        val firstLine = if (solar != null) {
+          "It’s ${solar.clock} in ${station.primaryCity} (${solar.bucket.word})."
+        } else {
+          "Landed in ${station.primaryCity}. Stay a minute and I’ll stamp it."
+        }
+        _uiState.update {
+          it.copy(keeperMurmur = KeeperMurmur(id = System.currentTimeMillis(), text = firstLine, fromNotebook = false))
+        }
+      }
+
+      val factTopics = buildList {
+        station.primaryCity.takeIf { it.length >= 2 && it != "Elsewhere" }?.let { add("place" to it) }
+        station.country.takeIf { it.length >= 2 && !it.equals(station.primaryCity, ignoreCase = true) }?.let { add("country" to it) }
+        station.resolvedTags.firstOrNull { it.length >= 2 }?.let { add("genre" to it) }
+      }
+      var step = 0
+      while (step < 3 && roomState.value.station?.uuid == station.uuid) {
+        delay(34_000L)
+        if (roomState.value.station?.uuid != station.uuid) break
+        if (_uiState.value.keeperHushed || _uiState.value.activeOverlay == ActiveOverlay.KEEPER_SHEET) {
+          step += 1
+          continue
+        }
+        val topic = factTopics.getOrNull(step % factTopics.size.coerceAtLeast(1))
+        val fact = topic?.let { (k, n) -> api.fetchKeeperFact(k, n).getOrNull()?.fact?.trim()?.takeIf { it.isNotBlank() } }
+        val line = fact ?: station.language?.takeIf { it.isNotBlank() }?.let {
+          "You’re hearing ${it.replaceFirstChar { c -> c.uppercase() }} from ${station.primaryCity}."
+        }
+        if (!line.isNullOrBlank()) {
+          _uiState.update {
+            it.copy(
+              keeperMurmur = KeeperMurmur(
+                id = System.currentTimeMillis(),
+                text = line,
+                fromNotebook = fact != null,
+              ),
+            )
+          }
+        }
+        step += 1
+      }
+    }
   }
 
   fun loadAnotherPostcard() {
@@ -497,8 +1015,22 @@ class ElsewhereViewModel(application: Application) : AndroidViewModel(applicatio
 
   fun askKeeper(rawQuestion: String) {
     val question = rawQuestion.replace(Regex("\\s+"), " ").trim()
-    val station = roomState.value.station ?: return
+    val station = roomState.value.station ?: _uiState.value.arrivalStation
     if (question.isBlank() || _uiState.value.isAskingKeeper) return
+    if (station == null) {
+      _uiState.update {
+        it.copy(
+          keeperHistory = listOf(
+            KeeperExchange(
+              question = question,
+              answer = "Land in a city first — pick any departure and I’ll answer from the desk.",
+              fromNotebook = false,
+            ),
+          ) + it.keeperHistory.take(5),
+        )
+      }
+      return
+    }
 
     val room = roomState.value
     val solar = station.solarSky()
@@ -557,12 +1089,20 @@ class ElsewhereViewModel(application: Application) : AndroidViewModel(applicatio
   }
 
   fun togglePlayPause() {
-    playerController.togglePlayPause()
+    if (castController.isConnected) {
+      castController.togglePlayPause(roomState.value.station)
+    } else {
+      playerController.togglePlayPause()
+    }
   }
 
   fun stopPlayback() {
     postcardJob?.cancel()
     toastJob?.cancel()
+    murmurJob?.cancel()
+    if (castController.isConnected) {
+      castController.stopRemote()
+    }
     playerController.stop()
     _uiState.update {
       it.copy(
@@ -570,6 +1110,7 @@ class ElsewhereViewModel(application: Application) : AndroidViewModel(applicatio
         keeperNotice = null,
         keeperPostcard = null,
         keeperHistory = emptyList(),
+        keeperMurmur = null,
         stampToast = null,
       )
     }
@@ -582,7 +1123,18 @@ class ElsewhereViewModel(application: Application) : AndroidViewModel(applicatio
 
   override fun onCleared() {
     PlaybackHopBridge.onHopRequest = null
+    castController.release()
     playerController.release()
     super.onCleared()
+  }
+
+  companion object {
+    private val POKE_LINES = listOf(
+      "Careful. That’s my antenna.",
+      "Still here. Still listening.",
+      "I don’t do tricks. I do stamps.",
+      "If you’re restless, I know a station somewhere it’s morning.",
+      "Shh. I think this is the good part.",
+    )
   }
 }

@@ -5,13 +5,13 @@ import android.content.Intent
 import android.content.pm.PackageManager
 import android.os.Build
 import android.os.Bundle
-import androidx.activity.ComponentActivity
 import androidx.activity.SystemBarStyle
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.viewModels
+import androidx.appcompat.app.AppCompatActivity
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -26,7 +26,7 @@ import com.elsewheremusic.app.ui.ElsewhereViewModel
 import com.elsewheremusic.app.ui.screens.ElsewhereApp
 import com.elsewheremusic.app.ui.theme.ElsewhereTheme
 
-class MainActivity : ComponentActivity() {
+class MainActivity : AppCompatActivity() {
   private val viewModel: ElsewhereViewModel by viewModels()
 
   private val requestNotificationsPermission = registerForActivityResult(
@@ -72,8 +72,12 @@ class MainActivity : ComponentActivity() {
         }
       }
 
-      BackHandler(enabled = uiState.activeOverlay != ActiveOverlay.NONE) {
-        viewModel.closeOverlay()
+      BackHandler(enabled = uiState.tourStep != null || uiState.activeOverlay != ActiveOverlay.NONE) {
+        if (uiState.tourStep != null) {
+          viewModel.dismissTour()
+        } else {
+          viewModel.closeOverlay()
+        }
       }
 
       ElsewhereTheme(darkTheme = uiState.isDarkAtmosphere) {
@@ -87,6 +91,7 @@ class MainActivity : ComponentActivity() {
             onSearchQueryChange = viewModel::onSearchQueryChange,
             onToggleHour = viewModel::toggleHour,
             onSelectCountry = viewModel::selectCountry,
+            onSelectCountryLanguage = viewModel::selectCountryLanguage,
             onOpenOverlay = viewModel::openOverlay,
             onCloseOverlay = viewModel::closeOverlay,
             onTuneStation = viewModel::tune,
@@ -104,6 +109,16 @@ class MainActivity : ComponentActivity() {
             onStartSleepTimer = viewModel::startSleepTimer,
             onCancelSleepTimer = viewModel::cancelSleepTimer,
             onDismissStampToast = viewModel::dismissStampToast,
+            onOpenArtist = { id -> viewModel.openArtist(id, autoPlay = true) },
+            onOpenGenre = viewModel::openGenre,
+            onStartTour = viewModel::startTour,
+            onNextTourStep = viewModel::nextTourStep,
+            onPrevTourStep = viewModel::prevTourStep,
+            onDismissTour = viewModel::dismissTour,
+            onPokeKeeper = viewModel::pokeKeeper,
+            onDismissMurmur = viewModel::dismissMurmur,
+            onToggleKeeperHush = viewModel::toggleKeeperHush,
+            onOpenCastPicker = { viewModel.openCastPicker(this@MainActivity) },
           )
         }
       }

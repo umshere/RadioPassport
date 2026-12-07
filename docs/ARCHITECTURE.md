@@ -7,10 +7,12 @@ Elsewhere is a Remix 2 + Vite app (React 18, Tailwind 3 plus hand-written CSS), 
 ```
 app/
   root.tsx            Shell, audio bridge, media session, error/404, keeper + dock mounts
-  routes/             pages (_index, listen, about, t.$uuid, secret-room) and api.* / ticket.$uuid
+  routes/             pages (_index, listen, about, artist.$id, genre.$slug, t.$uuid, secret-room) and api.* / ticket.$uuid
   components/
     home/             Departures Hall bands (sky, gates, departures, how-it-works card)
     desk/             the desk (sky, pass, on air, ask, postcards, departures)
+    artist/           compact portraits, dedicated and related station controls
+    genre/            24-hour dial, subgenre filters and station browser
     keeper/           the Keeper: figure, sheet, voice, state, intent, murmurs, facts
     share/            ticket sheet, tune bridge, ticket model and voice
     env/              the room's light
@@ -18,9 +20,9 @@ app/
     ui/               Button, ButtonLink, Chip, Eyebrow, Row, Sheet
   hooks/              home/* (intent, catalog, stations, overlays, play), useRoom, useShelfProbe, ...
   state/              stores (see FEATURES.md section 13)
-  services/           server-side: ai/, keeper/, ticket/, home/, station/, atlas/, radioBrowser/, trivia/
+  services/           server-side: ai/, keeper/, ticket/, home/, artist/, genre/, station/, atlas/, radioBrowser/, trivia/
   api/ai/             handlers behind api.ai.* routes
-  styles/             01..15-*.css, imported in order by app/tailwind.css
+  styles/             17 stylesheets, imported in order by app/tailwind.css
   utils/              clocks, streams, probes, stations, zustand-lite
 tests/unit/           Vitest
 scripts/              ship, foliage, og render, skill sync, screenshots
@@ -80,7 +82,7 @@ A station without coordinates has no clock and no sky. The one exception: a boar
 
 ## Styling
 
-`app/tailwind.css` is an ordered list of imports of `app/styles/01..15-*.css`; order is the cascade. Tokens are `--ew-*`. Tailwind's `content` list (`tailwind.config.ts`) names specific paths: it includes `root`, the routes, `PlayerDock`, `SiteBar`, `ui/`, `radio-passport/`, `keeper/`, `desk/`, but **not** `components/home`, `share` or `env`. Those directories use only hand-written `ew-*` classes from the CSS files, so it works; a Tailwind utility class added there would not be generated. Details and file ownership: [DESIGN_SPECS.md](./DESIGN_SPECS.md). Nothing under `app/` imports Mantine, Emotion, Tabler icons, framer-motion, three or react-swipeable any more; they are still listed in `package.json` (cleanup item in ROADMAP.md). Only `@chenglou/pretext` (`pretextLayout.ts`) and `react-country-flag` (`CountryFlag.tsx`) of the UI extras are imported.
+`app/tailwind.css` is an ordered list of imports from `app/styles/`; order is the cascade. `16-artist` and `17-genre` follow `14-home`, and `15-env` is last. Tokens are `--ew-*`. Tailwind's `content` list (`tailwind.config.ts`) names specific paths: it includes `root`, the routes, `PlayerDock`, `SiteBar`, `ui/`, `radio-passport/`, `keeper/`, `desk/`, but **not** `components/home`, `share` or `env`. Those directories use only hand-written `ew-*` classes from the CSS files, so it works; a Tailwind utility class added there would not be generated. Details and file ownership: [DESIGN_SPECS.md](./DESIGN_SPECS.md). Nothing under `app/` imports Mantine, Emotion, Tabler icons, framer-motion, three or react-swipeable any more; they are still listed in `package.json` (cleanup item in ROADMAP.md). Only `@chenglou/pretext` (`pretextLayout.ts`) and `react-country-flag` (`CountryFlag.tsx`) of the UI extras are imported.
 
 Tests read CSS by path through `readAppCss()` (`tests/unit/appCss.ts`), which concatenates the imports in order. Many tests also read source files by path, so when moving code, move the test path too.
 

@@ -3,3 +3,8 @@
 Read **AGENTS.md** first, then `docs/README.md` (index) and `docs/FEATURES.md`. Domain / deploy / breaks: `docs/DOMAINS.md`, `docs/DEPLOY.md`, `docs/TROUBLESHOOTING.md`. Skills under `.claude/skills/`.
 
 Deploy is `npm run ship` only. Claude may ship on its own judgment once tests pass (owner-approved 2026-10-11); ships run one after another, never overlapping, and never a second ship of the same commit. Old handoffs are in `docs/archive/` (history, not truth).
+
+For AFK worker dispatch and Google AI Pro capabilities on this Mac (`agy`, `gemini-api`, `gemini`, alongside `grok` and `codex`), use `~/.claude/skills/agent-worker/SKILL.md` (pre-approved in `~/.claude/settings.json`) and see `docs/ANTIGRAVITY.md`:
+- `agy -p` (`~/.local/bin/agy`) — Google AI Pro paid subscription coding, review & native video/audio review (`read_file`). Default to `gemini-4-hydrogen-high` (routine) and `gemini-4-neon-high` (Opus 5.5-level heavy work); reserve `gemini-4-carbon-*` (costly / Fable-level) for extreme-difficulty tasks only.
+- `gemini-api` (`/usr/local/bin/gemini-api`) — images (`gemini-nano-banana-2.1`, `gemini-3-pro-image`), video (`gemini-omni-1.2-flash`), TTS (`gemini-3.8-flash-tts`), music (`lyria-3.5`), file/YouTube Q&A (`analyze`), transcription (`gemini-3.5-transcribe`), `gemini-4-hydrogen` / `gemini-4-neon` generation, and Deep Research (`GEMINI_API_KEY` is currently Free tier; prefer `agy` for video/file reviews).
+- `gemini` (`/usr/local/bin/gemini`) — `@google/gemini-cli` headless repo worker (`GEMINI_API_KEY` loaded from macOS Keychain via `~/.zshrc`; never print or commit raw keys).

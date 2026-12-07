@@ -1,5 +1,7 @@
 package com.elsewheremusic.app.ui.components
 
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
@@ -36,15 +38,19 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.rotate
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.painterResource
@@ -61,7 +67,9 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import coil.compose.SubcomposeAsyncImage
 import com.elsewheremusic.app.R
 import com.elsewheremusic.app.audio.RoomState
@@ -219,6 +227,12 @@ fun ElsewhereSky(
   onOpenDesk: () -> Unit,
   onSurpriseMe: () -> Unit,
   onToggleAtmosphere: () -> Unit,
+  keeperPokeTick: Int = 0,
+  isAskingKeeper: Boolean = false,
+  onStartTour: () -> Unit = {},
+  onOpenAbout: () -> Unit = {},
+  onOpenKeeperSheet: () -> Unit = {},
+  onPokeKeeper: () -> Unit = {},
 ) {
   val ew = LocalElsewhereColors.current
   val activeStation = roomState.station ?: station
@@ -244,11 +258,13 @@ fun ElsewhereSky(
     if (solar != null) add("${solar.bucket.label} there")
   }
 
-  val keeperDrawable = when {
-    seeking -> R.drawable.keeper_searching
-    isPlayingActive -> R.drawable.keeper_listening
-    else -> R.drawable.keeper_idle
-  }
+  val keeperPose = resolveKeeperPose(
+    isSeeking = seeking,
+    isAsking = isAskingKeeper,
+    isPlaying = isPlayingActive,
+    hasMurmur = !keeperNotice.isNullOrBlank(),
+    isDelight = false,
+  )
 
   val keeperSpeech = when {
     seeking -> "Checking the board for “${searchQuery.trim()}”."
@@ -547,11 +563,55 @@ fun ElsewhereSky(
                 color = ew.dust,
               )
             }
+
+            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+              if (!isPlayingActive) {
+                Box(
+                  modifier = Modifier
+                    .border(1.dp, ew.rule)
+                    .clickable(onClick = onStartTour)
+                    .padding(horizontal = 8.dp, vertical = 5.dp),
+                ) {
+                  Text(
+                    text = "TOUR",
+                    fontFamily = AzeretMonoFamily,
+                    fontSize = 9.sp,
+                    color = ew.foil,
+                  )
+                }
+              }
+              Box(
+                modifier = Modifier
+                  .border(1.dp, ew.rule)
+                  .clickable(onClick = onOpenKeeperSheet)
+                  .padding(horizontal = 8.dp, vertical = 5.dp),
+              ) {
+                Text(
+                  text = "ASK KEEPER",
+                  fontFamily = AzeretMonoFamily,
+                  fontSize = 9.sp,
+                  color = ew.dust,
+                )
+              }
+              Box(
+                modifier = Modifier
+                  .border(1.dp, ew.rule)
+                  .clickable(onClick = onOpenAbout)
+                  .padding(horizontal = 8.dp, vertical = 5.dp),
+              ) {
+                Text(
+                  text = "GUIDE",
+                  fontFamily = AzeretMonoFamily,
+                  fontSize = 9.sp,
+                  color = ew.dust,
+                )
+              }
+            }
           }
 
           Spacer(modifier = Modifier.width(10.dp))
 
-          // Keeper standing on the horizon with his speech line
+          // Keeper standing on the horizon with his speech line (tap bubble to ask, tap Keeper to poke)
           Column(
             horizontalAlignment = Alignment.End,
             verticalArrangement = Arrangement.spacedBy(4.dp),
@@ -561,6 +621,7 @@ fun ElsewhereSky(
                 .width(164.dp)
                 .background(ew.leather.copy(alpha = 0.9f))
                 .border(1.dp, ew.foilLine)
+                .clickable(onClick = onOpenKeeperSheet)
                 .padding(horizontal = 10.dp, vertical = 7.dp),
             ) {
               Text(
@@ -574,11 +635,12 @@ fun ElsewhereSky(
                 overflow = TextOverflow.Ellipsis,
               )
             }
-            Image(
-              painter = painterResource(keeperDrawable),
-              contentDescription = "The Keeper of the Passport",
-              modifier = Modifier.size(width = 88.dp, height = 88.dp),
-              contentScale = ContentScale.Fit,
+            AnimatedKeeper(
+              pose = keeperPose,
+              size = 86.dp,
+              pokeTick = keeperPokeTick,
+              showPlate = true,
+              onClick = onPokeKeeper,
             )
           }
         }
@@ -843,28 +905,119 @@ fun RoomLightOverlay(
     HourBucket.NIGHT -> ew.hourNight
     null -> ew.foil
   }
-  val peakAlpha = if (ew.isDark) 0.045f else 0.035f
+  val targetAngle = when (hour) {
+    HourBucket.DAWN -> 208f
+    HourBucket.MIDDAY -> 182f
+    HourBucket.DUSK -> 152f
+    HourBucket.NIGHT -> 170f
+    null -> 185f
+  }
+  val targetStretch = when (hour) {
+    HourBucket.DAWN -> 1.35f
+    HourBucket.MIDDAY -> 1.25f
+    HourBucket.DUSK -> 1.45f
+    HourBucket.NIGHT -> 1.28f
+    null -> 1.25f
+  }
 
-  Canvas(modifier = modifier.fillMaxSize()) {
-    val glowCenter = Offset(size.width * 0.82f, size.height * 0.22f)
-    val glowRadius = size.maxDimension * 0.72f
-    drawRect(
-      brush = Brush.radialGradient(
-        0.0f to hourTint.copy(alpha = peakAlpha),
-        0.55f to hourTint.copy(alpha = peakAlpha * 0.35f),
-        1.0f to Color.Transparent,
-        center = glowCenter,
-        radius = glowRadius,
-      ),
-    )
-    // Whisper-soft feathered vertical band fading cleanly at top and bottom
-    drawRect(
-      brush = Brush.verticalGradient(
-        0.0f to Color.Transparent,
-        0.18f to hourTint.copy(alpha = peakAlpha * 0.4f),
-        0.78f to hourTint.copy(alpha = peakAlpha * 0.18f),
-        1.0f to Color.Transparent,
-      ),
+  // Landing & hour-transition sweep (1.8s smooth ease from +45 deg off-angle + bloom)
+  val sweepAngle = remember { Animatable(targetAngle + 45f) }
+  val bloomAlpha = remember { Animatable(0.24f) }
+  val restingAlpha = if (ew.isDark) 0.13f else 0.16f
+
+  LaunchedEffect(hour, ew.isDark) {
+    sweepAngle.snapTo(targetAngle + 45f)
+    bloomAlpha.snapTo(0.24f)
+    coroutineScope {
+      launch {
+        sweepAngle.animateTo(
+          targetValue = targetAngle,
+          animationSpec = tween(durationMillis = 1800, easing = FastOutSlowInEasing),
+        )
+      }
+      launch {
+        bloomAlpha.animateTo(
+          targetValue = restingAlpha,
+          animationSpec = tween(durationMillis = 1800, easing = FastOutSlowInEasing),
+        )
+      }
+    }
+  }
+
+  // Slow organic ambient drift & breeze sway matching 15-env.css
+  val driftTransition = rememberInfiniteTransition(label = "roomLightDrift")
+  val driftX by driftTransition.animateFloat(
+    initialValue = -8f,
+    targetValue = 8f,
+    animationSpec = infiniteRepeatable(
+      animation = tween(durationMillis = 29_000, easing = LinearEasing),
+      repeatMode = RepeatMode.Reverse,
+    ),
+    label = "driftX",
+  )
+  val driftY by driftTransition.animateFloat(
+    initialValue = -5f,
+    targetValue = 5f,
+    animationSpec = infiniteRepeatable(
+      animation = tween(durationMillis = 37_000, easing = LinearEasing),
+      repeatMode = RepeatMode.Reverse,
+    ),
+    label = "driftY",
+  )
+  val breezeDeg by driftTransition.animateFloat(
+    initialValue = -1.2f,
+    targetValue = 1.2f,
+    animationSpec = infiniteRepeatable(
+      animation = tween(durationMillis = 43_000, easing = LinearEasing),
+      repeatMode = RepeatMode.Reverse,
+    ),
+    label = "breezeDeg",
+  )
+
+  val bandPeak = if (ew.isDark) 0.12f else 0.08f
+  val foliageTint = if (ew.isDark) hourTint else lerp(hourTint, ew.bone, 0.45f)
+  val foliageRes = if (ew.isDark) R.drawable.env_fleck_near else R.drawable.env_shade_near
+
+  Box(modifier = modifier.fillMaxSize()) {
+    // Diagonal atmospheric light band behind foliage, feathered cleanly at top & bottom
+    Canvas(modifier = Modifier.fillMaxSize()) {
+      drawRect(
+        brush = Brush.linearGradient(
+          0.0f to Color.Transparent,
+          0.22f to hourTint.copy(alpha = bandPeak * 0.45f),
+          0.52f to hourTint.copy(alpha = bandPeak),
+          0.80f to hourTint.copy(alpha = bandPeak * 0.35f),
+          1.0f to Color.Transparent,
+          start = Offset(size.width * 0.92f, 0f),
+          end = Offset(size.width * 0.10f, size.height),
+        ),
+      )
+      drawRect(
+        brush = Brush.verticalGradient(
+          0.0f to Color.Transparent,
+          0.14f to hourTint.copy(alpha = bandPeak * 0.25f),
+          0.86f to hourTint.copy(alpha = bandPeak * 0.15f),
+          1.0f to Color.Transparent,
+        ),
+      )
+    }
+
+    // Dappled canopy sprite (fleck-near on Night, shade-near on Day)
+    Image(
+      painter = painterResource(foliageRes),
+      contentDescription = null,
+      contentScale = ContentScale.Crop,
+      colorFilter = ColorFilter.tint(foliageTint, BlendMode.SrcIn),
+      modifier = Modifier
+        .fillMaxSize()
+        .alpha(bloomAlpha.value)
+        .graphicsLayer {
+          rotationZ = sweepAngle.value + breezeDeg
+          scaleX = 1.18f
+          scaleY = targetStretch
+          translationX = driftX.dp.toPx()
+          translationY = driftY.dp.toPx()
+        },
     )
   }
 }

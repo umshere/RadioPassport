@@ -48,6 +48,8 @@ data class RoomState(
   val sleepMinutesLeft: Int? = null,
   val isReconnecting: Boolean = false,
   val retryAttempt: Int = 0,
+  val castStatus: CastStatus = CastStatus.OFF,
+  val castDeviceName: String? = null,
 ) {
   val stampProgress: Float
     get() = (listenSeconds / 60f).coerceIn(0f, 1f)
@@ -201,16 +203,18 @@ class RadioPlayerController(
   fun tune(station: Station) {
     reconnectJob?.cancel()
     val streamUrl = station.playableUrl
+    val current = _roomState.value
     if (streamUrl == null) {
       _roomState.value = RoomState(
         station = station,
         signal = SignalState.ERROR,
         errorMessage = "No stream URL for this station",
+        castStatus = current.castStatus,
+        castDeviceName = current.castDeviceName,
       )
       return
     }
 
-    val current = _roomState.value
     val isSameStation = current.station?.uuid == station.uuid
     if (!isSameStation) {
       autoStampedStationId = null
@@ -228,6 +232,8 @@ class RadioPlayerController(
       sleepMinutesLeft = current.sleepMinutesLeft,
       isReconnecting = false,
       retryAttempt = 0,
+      castStatus = current.castStatus,
+      castDeviceName = current.castDeviceName,
     )
 
     val activeController = controller
@@ -239,6 +245,65 @@ class RadioPlayerController(
     }
 
     startNowPlayingPoll(streamUrl)
+  }
+
+  fun tuneForCast(station: Station) {
+    reconnectJob?.cancel()
+    pendingStation = null
+    controller?.pause()
+    val streamUrl = station.playableUrl
+    val current = _roomState.value
+    if (streamUrl == null) {
+      _roomState.value = RoomState(
+        station = station,
+        signal = SignalState.ERROR,
+        errorMessage = "No stream URL for this station",
+        castStatus = current.castStatus,
+        castDeviceName = current.castDeviceName,
+      )
+      return
+    }
+    val isSameStation = current.station?.uuid == station.uuid
+    if (!isSameStation) {
+      autoStampedStationId = null
+    }
+    _roomState.value = RoomState(
+      station = station,
+      signal = SignalState.BUFFERING,
+      listenSeconds = if (isSameStation) current.listenSeconds else 0,
+      sleepMinutesSelected = current.sleepMinutesSelected,
+      sleepEndsAtMs = current.sleepEndsAtMs,
+      sleepMinutesLeft = current.sleepMinutesLeft,
+      castStatus = current.castStatus,
+      castDeviceName = current.castDeviceName,
+    )
+    startNowPlayingPoll(streamUrl)
+  }
+
+  fun pauseLocalForCast() {
+    reconnectJob?.cancel()
+    pendingStation = null
+    controller?.pause()
+  }
+
+  fun setCastUiState(status: CastStatus, deviceName: String?, notice: String? = null) {
+    _roomState.update {
+      it.copy(
+        castStatus = status,
+        castDeviceName = deviceName,
+        errorMessage = notice ?: it.errorMessage,
+      )
+    }
+  }
+
+  fun syncRemoteSignal(isPlaying: Boolean) {
+    _roomState.update { current ->
+      if (current.station == null || current.castStatus != CastStatus.CONNECTED) current
+      else current.copy(
+        signal = if (isPlaying) SignalState.LIVE else SignalState.PAUSED,
+        errorMessage = if (isPlaying) null else current.errorMessage,
+      )
+    }
   }
 
   private fun playOnController(mediaController: MediaController, station: Station) {
@@ -313,7 +378,11 @@ class RadioPlayerController(
       it.clearMediaItems()
     }
     autoStampedStationId = null
-    _roomState.value = RoomState()
+    val current = _roomState.value
+    _roomState.value = RoomState(
+      castStatus = current.castStatus,
+      castDeviceName = current.castDeviceName,
+    )
   }
 
   fun release() {
@@ -380,7 +449,9 @@ class RadioPlayerController(
   }
 
   private fun updateSignalFromPlayer() {
-    val active = _roomState.value.station ?: return
+    val current = _roomState.value
+    if (current.castStatus == CastStatus.CONNECTED) return
+    val active = current.station ?: return
     val activeController = controller ?: return
     val nextSignal = when {
       activeController.playerError != null -> if (_roomState.value.isReconnecting) SignalState.BUFFERING else SignalState.ERROR

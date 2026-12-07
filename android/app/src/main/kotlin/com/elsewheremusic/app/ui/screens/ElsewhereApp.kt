@@ -32,6 +32,8 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Cast
+import androidx.compose.material.icons.filled.CastConnected
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Favorite
 import androidx.compose.material.icons.filled.FavoriteBorder
@@ -42,6 +44,8 @@ import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.SkipNext
 import androidx.compose.material.icons.filled.SkipPrevious
+import androidx.compose.ui.draw.alpha
+import com.elsewheremusic.app.audio.CastStatus
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -75,6 +79,7 @@ import com.elsewheremusic.app.R
 import com.elsewheremusic.app.audio.RadioPlayerController
 import com.elsewheremusic.app.audio.RoomState
 import com.elsewheremusic.app.audio.SignalState
+import com.elsewheremusic.app.data.ARTIST_CHIPS
 import com.elsewheremusic.app.data.CountryItem
 import com.elsewheremusic.app.data.HourBucket
 import com.elsewheremusic.app.data.StampedStationRecord
@@ -88,10 +93,17 @@ import com.elsewheremusic.app.ui.components.CompactHourRail
 import com.elsewheremusic.app.ui.components.ElsewhereSeal
 import com.elsewheremusic.app.ui.components.ElsewhereSky
 import com.elsewheremusic.app.ui.components.FlipBoard
+import com.elsewheremusic.app.ui.components.FloatingKeeperOverlay
+import com.elsewheremusic.app.ui.components.InitialBoardingView
+import com.elsewheremusic.app.ui.components.KeeperCounterSheet
+import com.elsewheremusic.app.ui.components.KeeperPose
+import com.elsewheremusic.app.ui.components.PassageBar
 import com.elsewheremusic.app.ui.components.RoomLightOverlay
 import com.elsewheremusic.app.ui.components.StampCountdownRing
 import com.elsewheremusic.app.ui.components.StampPlayDisc
 import com.elsewheremusic.app.ui.components.StationPlate
+import com.elsewheremusic.app.ui.components.TourCard
+import com.elsewheremusic.app.ui.components.resolveKeeperPose
 import com.elsewheremusic.app.ui.theme.AzeretMonoFamily
 import com.elsewheremusic.app.ui.theme.LocalElsewhereColors
 import com.elsewheremusic.app.ui.theme.NewsreaderFamily
@@ -122,6 +134,17 @@ fun ElsewhereApp(
   onStartSleepTimer: (Int) -> Unit,
   onCancelSleepTimer: () -> Unit,
   onDismissStampToast: () -> Unit,
+  onOpenArtist: (String) -> Unit = {},
+  onOpenGenre: (String) -> Unit = {},
+  onStartTour: () -> Unit = {},
+  onNextTourStep: () -> Unit = {},
+  onPrevTourStep: () -> Unit = {},
+  onDismissTour: () -> Unit = {},
+  onPokeKeeper: () -> Unit = {},
+  onDismissMurmur: () -> Unit = {},
+  onToggleKeeperHush: () -> Unit = {},
+  onOpenCastPicker: () -> Unit = {},
+  onSelectCountryLanguage: (String?) -> Unit = {},
 ) {
   val ew = LocalElsewhereColors.current
   val activeStation = roomState.station
@@ -134,131 +157,370 @@ fun ElsewhereApp(
     }
   }
 
-  Column(
+  BoxWithConstraints(
     modifier = Modifier
       .fillMaxSize()
       .background(ew.ink),
   ) {
-    SiteBar(
-      stampCount = uiState.stampedIds.size,
-      activeOverlay = uiState.activeOverlay,
-      onLogoClick = onCloseOverlay,
-      onOpenAtlas = {
-        if (uiState.activeOverlay == ActiveOverlay.ATLAS) onCloseOverlay()
-        else onOpenOverlay(ActiveOverlay.ATLAS)
-      },
-      onOpenPassport = {
-        if (uiState.activeOverlay == ActiveOverlay.PASSPORT) onCloseOverlay()
-        else onOpenOverlay(ActiveOverlay.PASSPORT)
-      },
-    )
+    val isWideLayout = maxWidth >= 680.dp && maxHeight >= 500.dp
 
-    Box(
+    Column(
       modifier = Modifier
-        .weight(1f)
-        .fillMaxWidth()
+        .fillMaxSize()
         .background(ew.ink),
     ) {
-      DeparturesHall(
-        uiState = uiState,
-        roomState = roomState,
-        onSearchQueryChange = onSearchQueryChange,
-        onToggleHour = onToggleHour,
-        onClearCountry = { onSelectCountry(null) },
-        onOpenAtlas = { onOpenOverlay(ActiveOverlay.ATLAS) },
-        onOpenDesk = { onOpenOverlay(ActiveOverlay.DESK) },
-        onTuneStation = onTuneStation,
-        onToggleStamp = onToggleStamp,
-        onToggleAtmosphere = onToggleAtmosphere,
-        onDealFreshBoard = onDealFreshBoard,
-        onSurpriseMe = onSurpriseMe,
-        onRefresh = onRefresh,
+      SiteBar(
+        stampCount = uiState.stampedIds.size,
+        activeOverlay = uiState.activeOverlay,
+        isWideLayout = isWideLayout,
+        hasActiveStation = activeStation != null,
+        onLogoClick = onCloseOverlay,
+        onOpenAbout = {
+          if (uiState.activeOverlay == ActiveOverlay.ABOUT) onCloseOverlay()
+          else onOpenOverlay(ActiveOverlay.ABOUT)
+        },
+        onOpenAtlas = {
+          if (uiState.activeOverlay == ActiveOverlay.ATLAS) onCloseOverlay()
+          else onOpenOverlay(ActiveOverlay.ATLAS)
+        },
+        onOpenDesk = {
+          if (activeStation != null) {
+            if (uiState.activeOverlay == ActiveOverlay.DESK) onCloseOverlay()
+            else onOpenOverlay(ActiveOverlay.DESK)
+          }
+        },
+        onOpenPassport = {
+          if (uiState.activeOverlay == ActiveOverlay.PASSPORT) onCloseOverlay()
+          else onOpenOverlay(ActiveOverlay.PASSPORT)
+        },
       )
 
-      // Room's light: subtle hour-tinted foliage flecks across the active viewport
-      RoomLightOverlay(hour = activeSkyHour)
+      PassageBar(visible = uiState.isAnyLoading)
 
-      when (uiState.activeOverlay) {
-        ActiveOverlay.DESK -> {
-          if (activeStation != null) {
-            DeskOverlay(
-              roomState = roomState,
-              isStamped = activeStation.uuid in uiState.stampedIds,
-              keeperPostcard = uiState.keeperPostcard,
-              isLoadingPostcard = uiState.isLoadingPostcard,
-              keeperHistory = uiState.keeperHistory,
-              isAskingKeeper = uiState.isAskingKeeper,
+      Box(
+        modifier = Modifier
+          .weight(1f)
+          .fillMaxWidth()
+          .background(ew.ink),
+      ) {
+        if (uiState.isLoading && uiState.catalogStations.isEmpty()) {
+          InitialBoardingView()
+        } else {
+          DeparturesHall(
+            uiState = uiState,
+            roomState = roomState,
+            onSearchQueryChange = onSearchQueryChange,
+            onToggleHour = onToggleHour,
+            onClearCountry = { onSelectCountry(null) },
+            onClearLanguage = { onSelectCountryLanguage(null) },
+            onOpenAtlas = { onOpenOverlay(ActiveOverlay.ATLAS) },
+            onOpenDesk = { onOpenOverlay(ActiveOverlay.DESK) },
+            onOpenAbout = { onOpenOverlay(ActiveOverlay.ABOUT) },
+            onOpenKeeperSheet = { onOpenOverlay(ActiveOverlay.KEEPER_SHEET) },
+            onPokeKeeper = onPokeKeeper,
+            onStartTour = onStartTour,
+            onNextTourStep = onNextTourStep,
+            onPrevTourStep = onPrevTourStep,
+            onDismissTour = onDismissTour,
+            onOpenArtist = onOpenArtist,
+            onOpenGenre = onOpenGenre,
+            onTuneStation = onTuneStation,
+            onToggleStamp = onToggleStamp,
+            onToggleAtmosphere = onToggleAtmosphere,
+            onDealFreshBoard = onDealFreshBoard,
+            onSurpriseMe = onSurpriseMe,
+            onRefresh = onRefresh,
+          )
+        }
+
+        // Room's light: dappled canopy shadow & diagonal hour light band across the active viewport
+        RoomLightOverlay(hour = activeSkyHour)
+
+        val keeperPose = resolveKeeperPose(
+          isSeeking = uiState.searchQuery.trim().length >= 2 || uiState.isSearching,
+          isAsking = uiState.isAskingKeeper,
+          isPlaying = activeStation != null &&
+            (roomState.signal == SignalState.LIVE || roomState.signal == SignalState.BUFFERING),
+          hasMurmur = uiState.keeperMurmur != null,
+          isDelight = uiState.keeperDelightUntilMs > System.currentTimeMillis(),
+        )
+
+        when (uiState.activeOverlay) {
+          ActiveOverlay.DESK -> {
+            if (activeStation != null) {
+              DeskOverlay(
+                roomState = roomState,
+                isStamped = activeStation.uuid in uiState.stampedIds,
+                keeperPostcard = uiState.keeperPostcard,
+                isLoadingPostcard = uiState.isLoadingPostcard,
+                keeperHistory = uiState.keeperHistory,
+                isAskingKeeper = uiState.isAskingKeeper,
+                onClose = onCloseOverlay,
+                onTogglePlayPause = onTogglePlayPause,
+                onStop = onStopPlayback,
+                onToggleStamp = { onToggleStamp(activeStation) },
+                onShareTicket = { onShareTicket(activeStation) },
+                onAnotherPostcard = onAnotherPostcard,
+                onAskKeeper = onAskKeeper,
+                onOpenCastPicker = onOpenCastPicker,
+              )
+            }
+          }
+          ActiveOverlay.ATLAS -> {
+            AtlasOverlay(
+              countries = uiState.countries,
+              selectedCountry = uiState.selectedCountry,
+              countryStations = uiState.countryVisibleStations,
+              availableLanguages = uiState.availableCountryLanguages,
+              selectedLanguage = uiState.selectedLanguage,
+              isLoading = uiState.isLoading,
+              isLoadingCountry = uiState.isLoadingCountry || uiState.isLoadingLanguage,
+              countryError = uiState.countryError,
+              activeStationId = activeStation?.uuid,
+              stampedIds = uiState.stampedIds,
+              onSelectCountry = onSelectCountry,
+              onSelectLanguage = onSelectCountryLanguage,
+              onTuneStation = onTuneStation,
+              onToggleStamp = onToggleStamp,
               onClose = onCloseOverlay,
-              onTogglePlayPause = onTogglePlayPause,
-              onStop = onStopPlayback,
-              onToggleStamp = { onToggleStamp(activeStation) },
-              onShareTicket = { onShareTicket(activeStation) },
-              onAnotherPostcard = onAnotherPostcard,
-              onAskKeeper = onAskKeeper,
             )
           }
+          ActiveOverlay.PASSPORT -> {
+            PassportOverlay(
+              stampedRecords = uiState.resolvedPassportRecords,
+              activeStationId = activeStation?.uuid,
+              onTuneStation = { station ->
+                onTuneStation(station)
+                onCloseOverlay()
+              },
+              onToggleStamp = onToggleStamp,
+              onClose = onCloseOverlay,
+            )
+          }
+          ActiveOverlay.ARTIST -> {
+            ArtistOverlay(
+              artistId = uiState.selectedArtistId ?: uiState.artistPage?.route?.id.orEmpty(),
+              artistPage = uiState.artistPage,
+              isLoading = uiState.isLoadingArtist,
+              errorMessage = uiState.artistError,
+              roomState = roomState,
+              stampedIds = uiState.stampedIds,
+              onClose = onCloseOverlay,
+              onTuneStation = onTuneStation,
+              onTogglePlayPause = onTogglePlayPause,
+              onToggleStamp = onToggleStamp,
+              onOpenGenre = onOpenGenre,
+              onSelectArtist = onOpenArtist,
+            )
+          }
+          ActiveOverlay.GENRE -> {
+            GenreSkyOverlay(
+              slug = uiState.selectedGenreSlug ?: uiState.genrePage?.genre?.slug.orEmpty(),
+              genrePage = uiState.genrePage,
+              isLoading = uiState.isLoadingGenre,
+              errorMessage = uiState.genreError,
+              roomState = roomState,
+              onClose = onCloseOverlay,
+              onTuneStation = onTuneStation,
+              onOpenGenre = onOpenGenre,
+            )
+          }
+          ActiveOverlay.ABOUT -> {
+            AboutOverlay(
+              isDarkAtmosphere = uiState.isDarkAtmosphere,
+              onToggleAtmosphere = onToggleAtmosphere,
+              onStartTour = onStartTour,
+              onClose = onCloseOverlay,
+            )
+          }
+          ActiveOverlay.KEEPER_SHEET -> {
+            KeeperCounterSheet(
+              roomState = roomState,
+              fallbackStation = uiState.arrivalStation,
+              keeperPose = keeperPose,
+              keeperHushed = uiState.keeperHushed,
+              keeperHistory = uiState.keeperHistory,
+              isAskingKeeper = uiState.isAskingKeeper,
+              onAskKeeper = onAskKeeper,
+              onPokeKeeper = onPokeKeeper,
+              onToggleHush = onToggleKeeperHush,
+              onOpenDesk = { onOpenOverlay(ActiveOverlay.DESK) },
+              onShareTicket = onShareTicket,
+              onSurpriseMe = onSurpriseMe,
+              onClose = onCloseOverlay,
+            )
+          }
+          ActiveOverlay.NONE -> Unit
         }
-        ActiveOverlay.ATLAS -> {
-          AtlasOverlay(
-            countries = uiState.countries,
-            selectedCountry = uiState.selectedCountry,
-            isLoading = uiState.isLoading,
-            onSelectCountry = onSelectCountry,
-            onClose = onCloseOverlay,
-          )
-        }
-        ActiveOverlay.PASSPORT -> {
-          PassportOverlay(
-            stampedRecords = uiState.resolvedPassportRecords,
-            activeStationId = activeStation?.uuid,
-            onTuneStation = { station ->
-              onTuneStation(station)
-              onCloseOverlay()
+
+        if (uiState.activeOverlay == ActiveOverlay.NONE &&
+          (activeStation != null || uiState.keeperMurmur != null)
+        ) {
+          FloatingKeeperOverlay(
+            pose = keeperPose,
+            pokeTick = uiState.keeperPokeTick,
+            murmur = uiState.keeperMurmur,
+            onTapKeeper = {
+              onPokeKeeper()
+              onOpenOverlay(ActiveOverlay.KEEPER_SHEET)
             },
-            onToggleStamp = onToggleStamp,
-            onClose = onCloseOverlay,
+            onTapMurmur = {
+              onDismissMurmur()
+              onOpenOverlay(ActiveOverlay.KEEPER_SHEET)
+            },
+            onDismissMurmur = onDismissMurmur,
+            modifier = Modifier
+              .align(Alignment.BottomEnd)
+              .padding(end = 12.dp, bottom = 12.dp),
           )
         }
-        ActiveOverlay.NONE -> Unit
+
+        // Fresh Stamp Toast (.rp-toast)
+        val toast = uiState.stampToast
+        if (toast != null) {
+          FreshStampToast(
+            toast = toast,
+            onClick = {
+              onDismissStampToast()
+              onOpenOverlay(ActiveOverlay.PASSPORT)
+            },
+            modifier = Modifier
+              .align(Alignment.BottomEnd)
+              .padding(16.dp),
+          )
+        }
       }
 
-      // Fresh Stamp Toast (.rp-toast)
-      val toast = uiState.stampToast
-      if (toast != null) {
-        FreshStampToast(
-          toast = toast,
-          onClick = {
-            onDismissStampToast()
-            onOpenOverlay(ActiveOverlay.PASSPORT)
+      if (activeStation != null) {
+        PlayerDock(
+          roomState = roomState,
+          isStamped = activeStation.uuid in uiState.stampedIds,
+          includeBottomNavPadding = isWideLayout,
+          onTogglePlayPause = onTogglePlayPause,
+          onToggleStamp = { onToggleStamp(activeStation) },
+          onHopStation = onHopStation,
+          onStartSleepTimer = onStartSleepTimer,
+          onCancelSleepTimer = onCancelSleepTimer,
+          onOpenPassport = { onOpenOverlay(ActiveOverlay.PASSPORT) },
+          onOpenCastPicker = onOpenCastPicker,
+          onOpenDesk = {
+            if (uiState.activeOverlay == ActiveOverlay.DESK) onCloseOverlay()
+            else onOpenOverlay(ActiveOverlay.DESK)
           },
+        )
+      }
+
+      if (!isWideLayout) {
+        BandNavBand(
+          activeOverlay = uiState.activeOverlay,
+          hasActiveStation = activeStation != null,
+          onSelectElsewhere = onCloseOverlay,
+          onSelectAtlas = {
+            if (uiState.activeOverlay == ActiveOverlay.ATLAS) onCloseOverlay()
+            else onOpenOverlay(ActiveOverlay.ATLAS)
+          },
+          onSelectDesk = {
+            if (activeStation != null) {
+              if (uiState.activeOverlay == ActiveOverlay.DESK) onCloseOverlay()
+              else onOpenOverlay(ActiveOverlay.DESK)
+            }
+          },
+        )
+      } else if (activeStation == null) {
+        Box(
           modifier = Modifier
-            .align(Alignment.BottomEnd)
-            .padding(16.dp),
+            .fillMaxWidth()
+            .background(ew.ink)
+            .navigationBarsPadding(),
         )
       }
     }
+  }
+}
 
-    if (activeStation != null) {
-      PlayerDock(
-        roomState = roomState,
-        isStamped = activeStation.uuid in uiState.stampedIds,
-        onTogglePlayPause = onTogglePlayPause,
-        onToggleStamp = { onToggleStamp(activeStation) },
-        onHopStation = onHopStation,
-        onStartSleepTimer = onStartSleepTimer,
-        onCancelSleepTimer = onCancelSleepTimer,
-        onOpenPassport = { onOpenOverlay(ActiveOverlay.PASSPORT) },
-        onOpenDesk = {
-          if (uiState.activeOverlay == ActiveOverlay.DESK) onCloseOverlay()
-          else onOpenOverlay(ActiveOverlay.DESK)
-        },
+@Composable
+private fun BandNavBand(
+  activeOverlay: ActiveOverlay,
+  hasActiveStation: Boolean,
+  onSelectElsewhere: () -> Unit,
+  onSelectAtlas: () -> Unit,
+  onSelectDesk: () -> Unit,
+) {
+  val ew = LocalElsewhereColors.current
+  Column(
+    modifier = Modifier
+      .fillMaxWidth()
+      .background(ew.leather)
+      .navigationBarsPadding(),
+  ) {
+    HorizontalDivider(thickness = 1.dp, color = ew.rule)
+    Row(
+      modifier = Modifier
+        .fillMaxWidth()
+        .height(48.dp),
+    ) {
+      val currentTab = when (activeOverlay) {
+        ActiveOverlay.ATLAS -> "atlas"
+        ActiveOverlay.DESK -> "desk"
+        ActiveOverlay.NONE -> "elsewhere"
+        else -> null
+      }
+      BandNavSlot(
+        label = "ELSEWHERE",
+        isCurrent = currentTab == "elsewhere",
+        enabled = true,
+        onClick = onSelectElsewhere,
+        modifier = Modifier.weight(1f),
       )
-    } else {
+      BandNavSlot(
+        label = "ATLAS",
+        isCurrent = currentTab == "atlas",
+        enabled = true,
+        onClick = onSelectAtlas,
+        modifier = Modifier.weight(1f),
+      )
+      BandNavSlot(
+        label = "DESK",
+        isCurrent = currentTab == "desk",
+        enabled = hasActiveStation,
+        onClick = onSelectDesk,
+        modifier = Modifier.weight(1f),
+      )
+    }
+  }
+}
+
+@Composable
+private fun BandNavSlot(
+  label: String,
+  isCurrent: Boolean,
+  enabled: Boolean,
+  onClick: () -> Unit,
+  modifier: Modifier = Modifier,
+) {
+  val ew = LocalElsewhereColors.current
+  Box(
+    modifier = modifier
+      .fillMaxHeight()
+      .alpha(if (enabled || isCurrent) 1f else 0.42f)
+      .clickable(enabled = enabled || isCurrent, onClick = onClick),
+  ) {
+    Text(
+      text = label,
+      fontFamily = AzeretMonoFamily,
+      fontSize = 10.sp,
+      letterSpacing = 1.6.sp,
+      fontWeight = FontWeight.Medium,
+      color = if (isCurrent) ew.foil else ew.dust,
+      modifier = Modifier.align(Alignment.Center),
+    )
+    if (isCurrent) {
       Box(
         modifier = Modifier
           .fillMaxWidth()
-          .background(ew.ink)
-          .navigationBarsPadding(),
+          .height(2.dp)
+          .background(ew.foil)
+          .align(Alignment.BottomCenter),
       )
     }
   }
@@ -268,8 +530,12 @@ fun ElsewhereApp(
 private fun SiteBar(
   stampCount: Int,
   activeOverlay: ActiveOverlay,
+  isWideLayout: Boolean,
+  hasActiveStation: Boolean,
   onLogoClick: () -> Unit,
+  onOpenAbout: () -> Unit,
   onOpenAtlas: () -> Unit,
+  onOpenDesk: () -> Unit,
   onOpenPassport: () -> Unit,
 ) {
   val ew = LocalElsewhereColors.current
@@ -303,21 +569,57 @@ private fun SiteBar(
         )
       }
 
+      if (isWideLayout) {
+        Row(
+          modifier = Modifier.height(52.dp),
+          horizontalArrangement = Arrangement.spacedBy(4.dp),
+          verticalAlignment = Alignment.CenterVertically,
+        ) {
+          val currentTab = when (activeOverlay) {
+            ActiveOverlay.ATLAS -> "atlas"
+            ActiveOverlay.DESK -> "desk"
+            ActiveOverlay.NONE -> "elsewhere"
+            else -> null
+          }
+          BandNavSlot(
+            label = "ELSEWHERE",
+            isCurrent = currentTab == "elsewhere",
+            enabled = true,
+            onClick = onLogoClick,
+            modifier = Modifier.width(106.dp),
+          )
+          BandNavSlot(
+            label = "ATLAS",
+            isCurrent = currentTab == "atlas",
+            enabled = true,
+            onClick = onOpenAtlas,
+            modifier = Modifier.width(78.dp),
+          )
+          BandNavSlot(
+            label = "DESK",
+            isCurrent = currentTab == "desk",
+            enabled = hasActiveStation,
+            onClick = onOpenDesk,
+            modifier = Modifier.width(74.dp),
+          )
+        }
+      }
+
       Row(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(8.dp),
       ) {
         Box(
           modifier = Modifier
-            .border(1.dp, if (activeOverlay == ActiveOverlay.ATLAS) ew.foil else ew.rule)
-            .background(if (activeOverlay == ActiveOverlay.ATLAS) ew.foilWash else ew.ink)
-            .clickable(onClick = onOpenAtlas)
-            .padding(horizontal = 10.dp, vertical = 7.dp),
+            .border(1.dp, if (activeOverlay == ActiveOverlay.ABOUT) ew.foil else ew.rule)
+            .background(if (activeOverlay == ActiveOverlay.ABOUT) ew.foilWash else ew.ink)
+            .clickable(onClick = onOpenAbout)
+            .padding(horizontal = 9.dp, vertical = 7.dp),
         ) {
           Text(
-            text = "ATLAS",
+            text = "?",
             style = MaterialTheme.typography.labelSmall,
-            color = if (activeOverlay == ActiveOverlay.ATLAS) ew.foil else ew.dust,
+            color = if (activeOverlay == ActiveOverlay.ABOUT) ew.foil else ew.dust,
           )
         }
 
@@ -348,8 +650,18 @@ private fun DeparturesHall(
   onSearchQueryChange: (String) -> Unit,
   onToggleHour: (HourBucket) -> Unit,
   onClearCountry: () -> Unit,
+  onClearLanguage: () -> Unit,
   onOpenAtlas: () -> Unit,
   onOpenDesk: () -> Unit,
+  onOpenAbout: () -> Unit,
+  onOpenKeeperSheet: () -> Unit,
+  onPokeKeeper: () -> Unit,
+  onStartTour: () -> Unit,
+  onNextTourStep: () -> Unit,
+  onPrevTourStep: () -> Unit,
+  onDismissTour: () -> Unit,
+  onOpenArtist: (String) -> Unit,
+  onOpenGenre: (String) -> Unit,
   onTuneStation: (Station) -> Unit,
   onToggleStamp: (Station) -> Unit,
   onToggleAtmosphere: () -> Unit,
@@ -360,6 +672,7 @@ private fun DeparturesHall(
   val ew = LocalElsewhereColors.current
   val visible = uiState.visibleStations
   val activeId = roomState.station?.uuid
+  val seeking = uiState.searchQuery.trim().length >= 2
 
   BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
     val isBookSpread = maxWidth >= 680.dp && maxHeight >= 500.dp
@@ -386,12 +699,19 @@ private fun DeparturesHall(
             onOpenDesk = onOpenDesk,
             onSurpriseMe = onSurpriseMe,
             onToggleAtmosphere = onToggleAtmosphere,
+            keeperPokeTick = uiState.keeperPokeTick,
+            isAskingKeeper = uiState.isAskingKeeper,
+            onStartTour = onStartTour,
+            onOpenAbout = onOpenAbout,
+            onOpenKeeperSheet = onOpenKeeperSheet,
+            onPokeKeeper = onPokeKeeper,
           )
           GatesBand(
             uiState = uiState,
             onSearchQueryChange = onSearchQueryChange,
             onToggleHour = onToggleHour,
             onClearCountry = onClearCountry,
+            onClearLanguage = onClearLanguage,
             onOpenAtlas = onOpenAtlas,
           )
         }
@@ -406,6 +726,41 @@ private fun DeparturesHall(
             .padding(horizontal = 8.dp),
           contentPadding = PaddingValues(bottom = 24.dp),
         ) {
+          if (uiState.tourStep != null) {
+            item(key = "tour") {
+              TourCard(
+                step = uiState.tourStep,
+                artistPick = ARTIST_CHIPS.firstOrNull(),
+                genrePick = uiState.genres.firstOrNull(),
+                onBoardArtist = { onOpenArtist(it.id) },
+                onOpenGenre = { onOpenGenre(it.slug) },
+                onStartListening = {
+                  val target = uiState.arrivalStation ?: visible.firstOrNull()
+                  if (target != null) onTuneStation(target)
+                },
+                onNext = onNextTourStep,
+                onPrev = onPrevTourStep,
+                onDismiss = onDismissTour,
+              )
+            }
+          }
+          if (!seeking) {
+            item(key = "artists") {
+              HomeArtistStrip(
+                artists = ARTIST_CHIPS,
+                playingUuid = activeId,
+                onSelectArtist = { onOpenArtist(it.id) },
+              )
+            }
+            if (uiState.genres.isNotEmpty()) {
+              item(key = "genres") {
+                HomeGenreStrip(
+                  genres = uiState.genres,
+                  onSelectGenre = { onOpenGenre(it.slug) },
+                )
+              }
+            }
+          }
           departuresBoardItems(
             uiState = uiState,
             visible = visible,
@@ -435,6 +790,12 @@ private fun DeparturesHall(
             onOpenDesk = onOpenDesk,
             onSurpriseMe = onSurpriseMe,
             onToggleAtmosphere = onToggleAtmosphere,
+            keeperPokeTick = uiState.keeperPokeTick,
+            isAskingKeeper = uiState.isAskingKeeper,
+            onStartTour = onStartTour,
+            onOpenAbout = onOpenAbout,
+            onOpenKeeperSheet = onOpenKeeperSheet,
+            onPokeKeeper = onPokeKeeper,
           )
         }
 
@@ -444,8 +805,46 @@ private fun DeparturesHall(
             onSearchQueryChange = onSearchQueryChange,
             onToggleHour = onToggleHour,
             onClearCountry = onClearCountry,
+            onClearLanguage = onClearLanguage,
             onOpenAtlas = onOpenAtlas,
           )
+        }
+
+        if (uiState.tourStep != null) {
+          item(key = "tour") {
+            TourCard(
+              step = uiState.tourStep,
+              artistPick = ARTIST_CHIPS.firstOrNull(),
+              genrePick = uiState.genres.firstOrNull(),
+              onBoardArtist = { onOpenArtist(it.id) },
+              onOpenGenre = { onOpenGenre(it.slug) },
+              onStartListening = {
+                val target = uiState.arrivalStation ?: visible.firstOrNull()
+                if (target != null) onTuneStation(target)
+              },
+              onNext = onNextTourStep,
+              onPrev = onPrevTourStep,
+              onDismiss = onDismissTour,
+            )
+          }
+        }
+
+        if (!seeking) {
+          item(key = "artists") {
+            HomeArtistStrip(
+              artists = ARTIST_CHIPS,
+              playingUuid = activeId,
+              onSelectArtist = { onOpenArtist(it.id) },
+            )
+          }
+          if (uiState.genres.isNotEmpty()) {
+            item(key = "genres") {
+              HomeGenreStrip(
+                genres = uiState.genres,
+                onSelectGenre = { onOpenGenre(it.slug) },
+              )
+            }
+          }
         }
 
         departuresBoardItems(
@@ -468,6 +867,7 @@ private fun GatesBand(
   onSearchQueryChange: (String) -> Unit,
   onToggleHour: (HourBucket) -> Unit,
   onClearCountry: () -> Unit,
+  onClearLanguage: () -> Unit = {},
   onOpenAtlas: () -> Unit,
 ) {
   val ew = LocalElsewhereColors.current
@@ -508,24 +908,52 @@ private fun GatesBand(
 
     if (uiState.selectedCountry != null) {
       Row(
-        modifier = Modifier
-          .border(1.dp, ew.foilLine)
-          .background(ew.foilWash)
-          .clickable(onClick = onClearCountry)
-          .padding(horizontal = 10.dp, vertical = 7.dp),
-        verticalAlignment = Alignment.CenterVertically,
+        modifier = Modifier.horizontalScroll(rememberScrollState()),
         horizontalArrangement = Arrangement.spacedBy(8.dp),
+        verticalAlignment = Alignment.CenterVertically,
       ) {
-        Text(
-          text = uiState.selectedCountry.uppercase(),
-          style = MaterialTheme.typography.labelSmall,
-          color = ew.foil,
-        )
-        Text(
-          text = "×",
-          style = MaterialTheme.typography.labelSmall,
-          color = ew.dust,
-        )
+        Row(
+          modifier = Modifier
+            .border(1.dp, ew.foilLine)
+            .background(ew.foilWash)
+            .clickable(onClick = onClearCountry)
+            .padding(horizontal = 10.dp, vertical = 7.dp),
+          verticalAlignment = Alignment.CenterVertically,
+          horizontalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+          Text(
+            text = uiState.selectedCountry.uppercase(),
+            style = MaterialTheme.typography.labelSmall,
+            color = ew.foil,
+          )
+          Text(
+            text = "×",
+            style = MaterialTheme.typography.labelSmall,
+            color = ew.dust,
+          )
+        }
+        if (uiState.selectedLanguage != null) {
+          Row(
+            modifier = Modifier
+              .border(1.dp, ew.etherLine)
+              .background(ew.ether.copy(alpha = 0.12f))
+              .clickable(onClick = onClearLanguage)
+              .padding(horizontal = 10.dp, vertical = 7.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+          ) {
+            Text(
+              text = uiState.selectedLanguage.uppercase(),
+              style = MaterialTheme.typography.labelSmall,
+              color = ew.ether,
+            )
+            Text(
+              text = "×",
+              style = MaterialTheme.typography.labelSmall,
+              color = ew.dust,
+            )
+          }
+        }
       }
     }
 
@@ -833,12 +1261,14 @@ private fun FreshStampToast(
 private fun PlayerDock(
   roomState: RoomState,
   isStamped: Boolean,
+  includeBottomNavPadding: Boolean,
   onTogglePlayPause: () -> Unit,
   onToggleStamp: () -> Unit,
   onHopStation: (Int) -> Unit,
   onStartSleepTimer: (Int) -> Unit,
   onCancelSleepTimer: () -> Unit,
   onOpenPassport: () -> Unit,
+  onOpenCastPicker: () -> Unit,
   onOpenDesk: () -> Unit,
 ) {
   val station = roomState.station ?: return
@@ -846,12 +1276,12 @@ private fun PlayerDock(
   var deckOpen by rememberSaveable { mutableStateOf(false) }
   val secondsLeft = (60 - roomState.listenSeconds).coerceAtLeast(0)
 
-  Column(
-    modifier = Modifier
-      .fillMaxWidth()
-      .background(ew.leather)
-      .navigationBarsPadding(),
-  ) {
+  val dockModifier = Modifier
+    .fillMaxWidth()
+    .background(ew.leather)
+    .let { if (includeBottomNavPadding) it.navigationBarsPadding() else it }
+
+  Column(modifier = dockModifier) {
     HorizontalDivider(thickness = 1.dp, color = ew.foilLine)
 
     // Expandable Deck (.rp-dock-deck)
@@ -1027,13 +1457,20 @@ private fun PlayerDock(
           )
         }
         val telemetry = buildString {
+          if (roomState.castDeviceName != null) {
+            append("ON ${roomState.castDeviceName.uppercase()} · ")
+          }
           append(station.primaryCity.uppercase())
           roomState.sleepMinutesLeft?.let { append(" · SLEEP ${it}M") }
         }
         Text(
           text = telemetry,
           style = MaterialTheme.typography.labelSmall,
-          color = if (roomState.sleepMinutesLeft != null) ew.foil else ew.dust,
+          color = when {
+            roomState.castDeviceName != null -> ew.ether
+            roomState.sleepMinutesLeft != null -> ew.foil
+            else -> ew.dust
+          },
           maxLines = 1,
           overflow = TextOverflow.Ellipsis,
         )
@@ -1052,6 +1489,29 @@ private fun PlayerDock(
           maxLines = 1,
           overflow = TextOverflow.Ellipsis,
         )
+      }
+      if (roomState.castStatus != CastStatus.OFF) {
+        Spacer(modifier = Modifier.width(6.dp))
+        val castConnected = roomState.castStatus == CastStatus.CONNECTED
+        Box(
+          modifier = Modifier
+            .size(40.dp)
+            .border(1.dp, if (castConnected) ew.etherLine else ew.rule)
+            .background(if (castConnected) ew.ether.copy(alpha = 0.14f) else ew.ink)
+            .clickable(onClick = onOpenCastPicker),
+          contentAlignment = Alignment.Center,
+        ) {
+          Icon(
+            imageVector = if (castConnected) Icons.Default.CastConnected else Icons.Default.Cast,
+            contentDescription = if (castConnected) "Cast connected to speaker" else "Cast to speaker",
+            tint = when (roomState.castStatus) {
+              CastStatus.CONNECTED -> ew.ether
+              CastStatus.AVAILABLE -> ew.foil
+              else -> ew.dust
+            },
+            modifier = Modifier.size(20.dp),
+          )
+        }
       }
       Spacer(modifier = Modifier.width(8.dp))
       StampPlayDisc(
@@ -1132,6 +1592,7 @@ private fun DeskOverlay(
   onShareTicket: () -> Unit,
   onAnotherPostcard: () -> Unit,
   onAskKeeper: (String) -> Unit,
+  onOpenCastPicker: () -> Unit,
 ) {
   val station = roomState.station ?: return
   val ew = LocalElsewhereColors.current
@@ -1354,6 +1815,41 @@ private fun DeskOverlay(
           fontSize = 10.sp,
           color = ew.dust,
         )
+      }
+    }
+
+    // Google Cast / Speaker row
+    if (roomState.castStatus != CastStatus.OFF) {
+      val castConnected = roomState.castStatus == CastStatus.CONNECTED
+      Box(
+        modifier = Modifier
+          .fillMaxWidth()
+          .border(1.dp, if (castConnected) ew.etherLine else ew.rule)
+          .background(if (castConnected) ew.ether.copy(alpha = 0.10f) else ew.ink)
+          .clickable(onClick = onOpenCastPicker)
+          .padding(horizontal = 14.dp, vertical = 12.dp),
+      ) {
+        Row(
+          modifier = Modifier.fillMaxWidth(),
+          horizontalArrangement = Arrangement.SpaceBetween,
+          verticalAlignment = Alignment.CenterVertically,
+        ) {
+          Text(
+            text = if (castConnected && roomState.castDeviceName != null) {
+              "CASTING ON ${roomState.castDeviceName.uppercase()}"
+            } else {
+              "CAST TO SPEAKER"
+            },
+            style = MaterialTheme.typography.labelLarge,
+            color = if (castConnected) ew.ether else ew.foil,
+          )
+          Icon(
+            imageVector = if (castConnected) Icons.Default.CastConnected else Icons.Default.Cast,
+            contentDescription = null,
+            tint = if (castConnected) ew.ether else ew.dust,
+            modifier = Modifier.size(18.dp),
+          )
+        }
       }
     }
 
@@ -1590,19 +2086,39 @@ private fun BoardingPassRow(label: String, value: String) {
 }
 
 @Composable
-private fun AtlasOverlay(
+fun AtlasOverlay(
   countries: List<CountryItem>,
   selectedCountry: String?,
+  countryStations: List<Station> = emptyList(),
+  availableLanguages: List<Pair<String, Int>> = emptyList(),
+  selectedLanguage: String? = null,
   isLoading: Boolean,
+  isLoadingCountry: Boolean = false,
+  countryError: String? = null,
+  activeStationId: String? = null,
+  stampedIds: Set<String> = emptySet(),
   onSelectCountry: (String?) -> Unit,
+  onSelectLanguage: (String?) -> Unit = {},
+  onTuneStation: (Station) -> Unit = {},
+  onToggleStamp: (Station) -> Unit = {},
   onClose: () -> Unit,
 ) {
   val ew = LocalElsewhereColors.current
   var filter by remember { mutableStateOf("") }
+  var stationFilter by remember(selectedCountry) { mutableStateOf("") }
   val filtered = remember(countries, filter) {
     val q = filter.trim()
     if (q.isBlank()) countries else countries.filter {
       it.name.contains(q, ignoreCase = true) || it.isoCode.contains(q, ignoreCase = true)
+    }
+  }
+  val filteredCountryStations = remember(countryStations, stationFilter) {
+    val q = stationFilter.trim()
+    if (q.isBlank()) countryStations else countryStations.filter {
+      it.name.contains(q, ignoreCase = true) ||
+        it.placeLabel.contains(q, ignoreCase = true) ||
+        it.language.orEmpty().contains(q, ignoreCase = true) ||
+        it.tags.orEmpty().contains(q, ignoreCase = true)
     }
   }
 
@@ -1611,6 +2127,181 @@ private fun AtlasOverlay(
       .fillMaxSize()
       .background(ew.ink),
   ) {
+    if (selectedCountry != null) {
+      Column(
+        modifier = Modifier
+          .fillMaxWidth()
+          .padding(16.dp),
+        verticalArrangement = Arrangement.spacedBy(10.dp),
+      ) {
+        Row(
+          modifier = Modifier.fillMaxWidth(),
+          horizontalArrangement = Arrangement.SpaceBetween,
+          verticalAlignment = Alignment.CenterVertically,
+        ) {
+          Box(
+            modifier = Modifier
+              .border(1.dp, ew.foilLine)
+              .clickable { onSelectCountry(null) }
+              .padding(horizontal = 10.dp, vertical = 7.dp),
+          ) {
+            Text(
+              text = "← ALL COUNTRIES",
+              style = MaterialTheme.typography.labelSmall,
+              color = ew.foil,
+            )
+          }
+          Box(
+            modifier = Modifier
+              .border(1.dp, ew.rule)
+              .clickable(onClick = onClose)
+              .padding(horizontal = 10.dp, vertical = 7.dp),
+          ) {
+            Text(
+              text = "CLOSE ×",
+              style = MaterialTheme.typography.labelSmall,
+              color = ew.dust,
+            )
+          }
+        }
+
+        Row(
+          modifier = Modifier.fillMaxWidth(),
+          horizontalArrangement = Arrangement.SpaceBetween,
+          verticalAlignment = Alignment.CenterVertically,
+        ) {
+          Text(
+            text = selectedCountry,
+            fontFamily = NewsreaderFamily,
+            fontStyle = FontStyle.Italic,
+            fontSize = 26.sp,
+            color = ew.bone,
+            modifier = Modifier.weight(1f),
+          )
+          Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+          ) {
+            if (isLoadingCountry) {
+              CircularProgressIndicator(
+                color = ew.foil,
+                strokeWidth = 1.5.dp,
+                modifier = Modifier.size(14.dp),
+              )
+            }
+            Text(
+              text = "${filteredCountryStations.size} LIVE",
+              style = MaterialTheme.typography.labelSmall,
+              color = ew.ether,
+            )
+          }
+        }
+
+        if (availableLanguages.isNotEmpty()) {
+          Row(
+            modifier = Modifier
+              .fillMaxWidth()
+              .horizontalScroll(rememberScrollState()),
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
+          ) {
+            val allSelected = selectedLanguage == null
+            Box(
+              modifier = Modifier
+                .border(1.dp, if (allSelected) ew.foil else ew.rule)
+                .background(if (allSelected) ew.foilWash else ew.leather)
+                .clickable { onSelectLanguage(null) }
+                .padding(horizontal = 10.dp, vertical = 6.dp),
+            ) {
+              Text(
+                text = "ALL LANGUAGES",
+                style = MaterialTheme.typography.labelSmall,
+                color = if (allSelected) ew.foil else ew.dust,
+              )
+            }
+            availableLanguages.forEach { (lang, count) ->
+              val isSelected = selectedLanguage.equals(lang, ignoreCase = true)
+              Box(
+                modifier = Modifier
+                  .border(1.dp, if (isSelected) ew.foil else ew.rule)
+                  .background(if (isSelected) ew.foilWash else ew.leather)
+                  .clickable { onSelectLanguage(lang) }
+                  .padding(horizontal = 10.dp, vertical = 6.dp),
+              ) {
+                Text(
+                  text = "${lang.uppercase()} · $count",
+                  style = MaterialTheme.typography.labelSmall,
+                  color = if (isSelected) ew.foil else ew.bone,
+                )
+              }
+            }
+          }
+        }
+
+        SquareSearchField(
+          value = stationFilter,
+          onValueChange = { stationFilter = it },
+          placeholder = "Filter stations in $selectedCountry…",
+          isBusy = isLoadingCountry,
+        )
+      }
+
+      HorizontalDivider(thickness = 1.dp, color = ew.rule)
+
+      when {
+        isLoadingCountry && filteredCountryStations.isEmpty() -> {
+          Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+            CircularProgressIndicator(color = ew.foil, strokeWidth = 2.dp)
+          }
+        }
+        countryError != null && filteredCountryStations.isEmpty() -> {
+          Box(
+            modifier = Modifier
+              .fillMaxSize()
+              .padding(24.dp),
+            contentAlignment = Alignment.Center,
+          ) {
+            Text(
+              text = countryError,
+              fontFamily = NewsreaderFamily,
+              fontStyle = FontStyle.Italic,
+              fontSize = 17.sp,
+              color = ew.dust,
+            )
+          }
+        }
+        filteredCountryStations.isEmpty() -> {
+          Box(
+            modifier = Modifier
+              .fillMaxSize()
+              .padding(24.dp),
+            contentAlignment = Alignment.Center,
+          ) {
+            Text(
+              text = "No matching stations in $selectedCountry right now.",
+              fontFamily = NewsreaderFamily,
+              fontStyle = FontStyle.Italic,
+              fontSize = 17.sp,
+              color = ew.dust,
+            )
+          }
+        }
+        else -> {
+          LazyColumn(modifier = Modifier.fillMaxSize()) {
+            items(filteredCountryStations, key = { it.uuid }) { station ->
+              DepartureRow(
+                station = station,
+                isActive = station.uuid == activeStationId,
+                isStamped = station.uuid in stampedIds,
+                onClick = { onTuneStation(station) },
+                onToggleStamp = { onToggleStamp(station) },
+              )
+            }
+          }
+        }
+      }
+      return@Column
+    }
+
     Column(
       modifier = Modifier
         .fillMaxWidth()
@@ -1672,42 +2363,11 @@ private fun AtlasOverlay(
       }
     } else {
       LazyColumn(modifier = Modifier.fillMaxSize()) {
-        if (selectedCountry != null) {
-          item(key = "__all") {
-            Column(
-              modifier = Modifier
-                .fillMaxWidth()
-                .clickable { onSelectCountry(null) },
-            ) {
-              Row(
-                modifier = Modifier
-                  .fillMaxWidth()
-                  .padding(horizontal = 16.dp, vertical = 14.dp),
-                horizontalArrangement = Arrangement.SpaceBetween,
-              ) {
-                Text(
-                  text = "All departures",
-                  fontFamily = NewsreaderFamily,
-                  fontStyle = FontStyle.Italic,
-                  fontSize = 19.sp,
-                  color = ew.foil,
-                )
-                Text(
-                  text = "CLEAR",
-                  style = MaterialTheme.typography.labelSmall,
-                  color = ew.dust,
-                )
-              }
-              HorizontalDivider(thickness = 1.dp, color = ew.rule)
-            }
-          }
-        }
         items(filtered, key = { "${it.isoCode}-${it.name}" }) { country ->
-          val active = country.name.equals(selectedCountry, ignoreCase = true)
           Column(
             modifier = Modifier
               .fillMaxWidth()
-              .background(if (active) ew.hide else ew.ink)
+              .background(ew.ink)
               .clickable { onSelectCountry(country.name) },
           ) {
             Row(
@@ -1733,7 +2393,7 @@ private fun AtlasOverlay(
                   fontFamily = NewsreaderFamily,
                   fontStyle = FontStyle.Italic,
                   fontSize = 19.sp,
-                  color = if (active) ew.lacquerText else ew.bone,
+                  color = ew.bone,
                   maxLines = 1,
                   overflow = TextOverflow.Ellipsis,
                 )

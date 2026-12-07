@@ -1,6 +1,6 @@
 # Documentation index
 
-Elsewhere (repo heritage name: Radio Passport). Live radio from someone else's now. Remix + Vite. Live at https://elsewheremusic.com. Everything below was checked against the code on 2026-10-18.
+Elsewhere (repo heritage name: Radio Passport). Live radio from someone else's now. Remix + Vite. Live at https://elsewheremusic.com. See the changelog for dated releases and the Antigravity handoff for the latest verified baseline.
 
 ## Start here
 
@@ -10,6 +10,7 @@ Elsewhere (repo heritage name: Radio Passport). Live radio from someone else's n
 | [../AGENTS.md](../AGENTS.md) | Agent orientation: rules, stack, conventions, gotchas |
 | [FEATURES.md](./FEATURES.md) | Every feature, where the code is, key constraints, API routes, stores |
 | [ROADMAP.md](./ROADMAP.md) | Done, next, deferred |
+| [ANTIGRAVITY.md](./ANTIGRAVITY.md) | Open this checkout in Google Antigravity and resume work |
 
 ## The product
 

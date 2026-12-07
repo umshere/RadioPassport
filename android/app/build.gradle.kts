@@ -87,8 +87,11 @@ dependencies {
   implementation(libs.androidx.compose.material3)
   implementation(libs.androidx.compose.material.icons.extended)
 
-  // Serialization, Audio & Artwork
+  // Serialization, Audio, Cast & Artwork
   implementation(libs.kotlinx.serialization.json)
+  implementation(libs.androidx.appcompat)
+  implementation(libs.androidx.mediarouter)
+  implementation(libs.play.services.cast.framework)
   implementation(libs.androidx.media3.exoplayer)
   implementation(libs.androidx.media3.exoplayer.hls)
   implementation(libs.androidx.media3.common)

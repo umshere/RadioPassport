@@ -6,7 +6,7 @@ A Remix app that plays a real station on the air in another city, at the hour it
 
 A [Mirai Seasons Group](https://miraiseasonsgroup.com/) project.
 
-> Live: [elsewheremusic.com](https://elsewheremusic.com) · Docs: [docs/README.md](docs/README.md) · Features: [docs/FEATURES.md](docs/FEATURES.md) · Agents: [AGENTS.md](AGENTS.md) · Deploy: [docs/DEPLOY.md](docs/DEPLOY.md)
+> Live: [elsewheremusic.com](https://elsewheremusic.com) · Docs: [docs/README.md](docs/README.md) · Features: [docs/FEATURES.md](docs/FEATURES.md) · Agents: [AGENTS.md](AGENTS.md) · Antigravity: [docs/ANTIGRAVITY.md](docs/ANTIGRAVITY.md) · Deploy: [docs/DEPLOY.md](docs/DEPLOY.md)
 
 ## Run
 
@@ -35,17 +35,17 @@ Local AI uses a Heuristics LiteLLM gateway (`HEURISTICS_BASE_URL`, `HEURISTICS_A
 
 ## Stack
 
-Remix 2, Vite, React 18, Tailwind 3 plus 15 hand-written CSS files, Radio Browser, Gemini or a LiteLLM gateway for AI, satori and resvg for tickets, Vitest. Deployed on Vercel.
+Remix 2, Vite, React 18, Tailwind 3 plus 17 hand-written CSS files, Radio Browser, Gemini or a LiteLLM gateway for AI, satori and resvg for tickets, Vitest. Deployed on Vercel.
 
 ## Repo map
 
 | Path | What |
 |---|---|
 | `app/routes/` | Pages and API routes |
-| `app/components/` | `home`, `desk`, `keeper`, `share`, `env`, `radio-passport`, `ui` |
+| `app/components/` | `home`, `desk`, `artist`, `genre`, `keeper`, `share`, `env`, `radio-passport`, `ui` |
 | `app/state/` | Stores (player, room, journey, keeper, atmosphere) |
 | `app/services/` | Server code: AI, Keeper, tickets, home board, catalog |
-| `app/styles/` | `01..15-*.css`, in cascade order |
+| `app/styles/` | Hand-written CSS in the import order of `app/tailwind.css` |
 | `tests/unit/` | Vitest |
 | `docs/` | Documentation ([index](docs/README.md)); old material in `docs/archive/` |
 

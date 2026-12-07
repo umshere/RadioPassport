@@ -16,6 +16,10 @@
         android:usesCleartextTraffic="true"
         android:windowSoftInputMode="adjustResize"
         android:theme="@style/Theme.Elsewhere">
+        <meta-data
+            android:name="com.google.android.gms.cast.framework.OPTIONS_PROVIDER_CLASS_NAME"
+            android:value="com.elsewheremusic.app.audio.ElsewhereCastOptionsProvider" />
+
         <activity
             android:name=".MainActivity"
             android:exported="true"
@@ -32,6 +36,14 @@
                     android:scheme="https"
                     android:host="elsewheremusic.com"
                     android:pathPrefix="/t/" />
+                <data
+                    android:scheme="https"
+                    android:host="elsewheremusic.com"
+                    android:pathPrefix="/artist/" />
+                <data
+                    android:scheme="https"
+                    android:host="elsewheremusic.com"
+                    android:pathPrefix="/genre/" />
             </intent-filter>
         </activity>
 

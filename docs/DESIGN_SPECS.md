@@ -8,7 +8,7 @@ The long rationale for the old globe-era rules is in [archive/DESIGN_SPECS_pre-d
 
 ## Where the tokens live
 
-`app/tailwind.css` is only an ordered list of `@import`s of `app/styles/01..15-*.css`. The order is the cascade. Tokens are `--ew-*` in `01-tokens-base.css`: Night on `:root`, Day on `:root[data-atmosphere="day"]`. Tailwind colour names (`ink`, `leather`, `hide`, `bone`, `dust`, `lacquer`, `foil`, `ether`) point at those variables (`tailwind.config.ts`). Never hard-code a hex in a component; name a token.
+`app/tailwind.css` is only an ordered list of `@import`s of `app/styles/`. The order is the cascade. Artist (`16`) and genre (`17`) are imported after Home (`14`), and the environment layer (`15`) is last. Tokens are `--ew-*` in `01-tokens-base.css`: Night on `:root`, Day on `:root[data-atmosphere="day"]`. Tailwind colour names (`ink`, `leather`, `hide`, `bone`, `dust`, `lacquer`, `foil`, `ether`) point at those variables (`tailwind.config.ts`). Never hard-code a hex in a component; name a token.
 
 | File | Mainly owns (some selectors also have later overrides in 08, 10, 11, 14) |
 |---|---|
@@ -26,7 +26,9 @@ The long rationale for the old globe-era rules is in [archive/DESIGN_SPECS_pre-d
 | `12-share` | ticket sheet, tune card |
 | `13-about` | About |
 | `14-home` | Departures Hall, gates |
-| `15-env` | room's light |
+| `16-artist` | artist portraits, related stations, notebook and shared sound tickets |
+| `17-genre` | genre dial, station browser and Other skies |
+| `15-env` | room's light (imported last) |
 
 New rules go in the file that owns the surface. Late blocks outside `@layer` stay in 08, 10 and 11 (Tailwind v3 has dropped rules inside `@layer components`).
 

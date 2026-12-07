@@ -8,7 +8,7 @@ npm run lint        # eslint over app and tests
 
 Verified on Node 22 (`export PATH="$HOME/.nvm/versions/node/v22.23.0/bin:$PATH"` on Ums's machine; `package.json` only demands Node 18 or later). If `npm` hits `EPERM` on `~/.npm`, use a writable cache: `npm install --cache "${TMPDIR:-/tmp}/elsewhere-npm-cache"`.
 
-There are about 50 files and 450 assertions in `tests/unit`. There is no browser test suite: `playwright.config.ts` exists but `tests/` has only `unit/`. Visual checks are done by hand or with `scripts/verify-desktop.mjs` and `scripts/verify-board-sheet.mjs` (Playwright screenshots against a running dev server: `node scripts/verify-desktop.mjs <baseUrl> <outDir>`).
+The December 4 release passed 773 tests in 82 files in `tests/unit`. Counts change as coverage grows. There is no browser test suite: `playwright.config.ts` exists but `tests/` has only `unit/`. Visual checks are done by hand or with `scripts/verify-desktop.mjs` and `scripts/verify-board-sheet.mjs` (Playwright screenshots against a running dev server: `node scripts/verify-desktop.mjs <baseUrl> <outDir>`).
 
 ## The product loop
 
@@ -21,6 +21,7 @@ Elsewhere is one loop: land, intent, tune, inhabit, stamp, next (see [UI_FLOW.md
 | Loop and product rules | `elsewhereFlow`, `elsewhereProduct`, `passportPresentation`, `radioPassportRedesign`, `radioPassportInsights` |
 | Home (Departures Hall) | `home`, `homeModel`, `flipBoard` |
 | Desk | `desk` |
+| Artist and genre pages | `artistPage`, `genrePage`, `curatedSounds` |
 | Keeper | `keeper`, `keeperApi`, `keeperKnowledge`, `keeperMurmur`, `keeperCleanTitle` |
 | Tickets and sharing | `ticket`, `shareStation` |
 | Room's light | `env` |
@@ -62,6 +63,8 @@ Elsewhere is one loop: land, intent, tune, inhabit, stamp, next (see [UI_FLOW.md
 
 - Home on a phone width (375) and desktop (800+): gates stick under the header, the board scrolls beneath, nothing hides under the dock or band.
 - Desk with a station playing and with none.
+- `/genre/trance`: choose Psytrance, compare the count with the rows, switch genres from Other skies and resize without resetting the selected subgenre.
+- `/artist/radiohead`: check the dedicated stream button, related station count and list, row play/pause, portrait or letter fallback, and the playback indicator with reduced motion enabled.
 - Land, wait 60 seconds, see the stamp and the toast.
 - Share: the ticket sheet opens, `/ticket/<uuid>.png` renders, `/t/<uuid>` carries the meta.
 - Night and Day both, and `prefers-reduced-motion`.
