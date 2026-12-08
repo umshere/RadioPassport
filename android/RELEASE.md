@@ -82,11 +82,14 @@ Both the Google **Play App Signing SHA-256** (`B6:52:0A:7C:7A:78:37:B0:22:89:39:
   1. Bump `versionCode` and `versionName` in `android/app/build.gradle.kts` and run `JAVA_HOME=/Users/umeshmc/.local/jdk-17/Contents/Home ./gradlew testDebugUnitTest bundleRelease`.
   2. Deploy `public/.well-known/assetlinks.json` via `npm run ship` on the web repo so Google Play App Signing (`B6:52:...`) auto-verifies `/t/*`, `/artist/*`, and `/genre/*` deep links on Play Store installs.
   3. In Play Console under **Production → Countries/regions**, select target countries, upload or promote the signed `.aab`, re-check **App content** for any `FOREGROUND_SERVICE_MEDIA_PLAYBACK` prompt, and submit for review.
-- **Fast CLI publishing (now available because initial `.aab` `1 (1.0)` was uploaded via the console):**
-  - **One-time Google Cloud + Play Console link (~5 minutes):**
-    1. In Google Cloud Console, enable **Google Play Android Developer API** on the linked project.
-    2. Create a Service Account, download its JSON key to `~/.android/play-publisher.json` (never commit keys into git), and invite that service account email under Play Console → **Users and permissions** with Release Manager permissions.
-  - **Option A (recommended) — Gradle Play Publisher (`com.github.triplet.play`):**
-    `JAVA_HOME=/Users/umeshmc/.local/jdk-17/Contents/Home ./gradlew publishReleaseBundle` uploads the `.aab` and release notes to `internal`, `alpha`, or `production` in ~15 seconds.
-  - **Option B — `fastlane supply`:**
-    `fastlane supply --aab android/app/build/outputs/bundle/release/app-release.aab --track internal --json_key ~/.android/play-publisher.json` (switch `--track` to `production` when promoting).
+- **Command-line releases (Gradle Play Publisher `com.github.triplet.play` 4.1.2, wired in `app/build.gradle.kts`):**
+  - **One-time setup:**
+    1. Google Cloud (signed in as the LLC account that owns the Play developer account): pick or create a project, then enable **Google Play Android Developer API**.
+    2. **IAM & Admin > Service Accounts > Create**. Grant it no Cloud roles. Under **Keys > Add key > JSON**, save the key to `~/.config/elsewhere/play-service-account.json` and run `chmod 600` on it. Never commit it, paste it anywhere or upload it.
+    3. Play Console > **Users and permissions > Invite new users**: use the service account email, grant access to **Elsewhere only**, with permission to release to testing tracks. Add production permission only when you decide to release to production.
+    4. Add to your shell profile: `export PLAY_SERVICE_ACCOUNT_JSON="$HOME/.config/elsewhere/play-service-account.json"` (a file path, not the JSON itself).
+    5. The upload key stays in gitignored `android/keystore.properties` or the `ELSEWHERE_KEYSTORE_*` env vars (see the signing section above).
+  - **Config:** track `internal`, app bundles by default, `releaseStatus = DRAFT` until the app is published (switch to `COMPLETED` in `app/build.gradle.kts` afterwards). A draft release must be published once in Play Console under Internal testing > Releases.
+  - **Release notes:** `app/src/main/play/release-notes/en-US/default.txt` (500 characters max). Store listing text lives under `app/src/main/play/listings/` after `./gradlew bootstrapListing`.
+  - **Release:** bump `versionCode` and `versionName` in `app/build.gradle.kts`, then run `cd android && JAVA_HOME=/Users/umeshmc/.local/jdk-17/Contents/Home ./gradlew testDebugUnitTest publishReleaseBundle --no-daemon`.
+  - **Promote internal to production (only with the owner's yes):** `./gradlew promoteArtifact --from-track internal --promote-track production`.

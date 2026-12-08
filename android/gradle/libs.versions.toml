@@ -19,6 +19,7 @@ lifecycleViewmodelNav3 = "2.10.0"
 appcompat = "1.7.0"
 mediarouter = "1.7.0"
 playServicesCast = "21.5.0"
+playPublisher = "4.1.2"
 
 [libraries]
 androidx-core-ktx = { module = "androidx.core:core-ktx", version.ref = "androidxCore" }
@@ -57,3 +58,4 @@ play-services-cast-framework = { module = "com.google.android.gms:play-services-
 android-application = { id = "com.android.application", version.ref = "androidGradlePlugin" }
 compose-compiler = { id = "org.jetbrains.kotlin.plugin.compose", version.ref = "kotlin" }
 kotlin-serialization = { id = "org.jetbrains.kotlin.plugin.serialization", version.ref = "kotlin" }
+play-publisher = { id = "com.github.triplet.play", version.ref = "playPublisher" }

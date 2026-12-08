@@ -72,3 +72,9 @@ android/local.properties
 android/keystore.properties
 android/*.jks
 android/*.keystore
+
+# Play publishing secrets (never commit)
+android/play-service-account*.json
+*play-service-account*.json
+android/*.p12
+android/*.pem

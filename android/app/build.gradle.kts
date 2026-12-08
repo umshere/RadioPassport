@@ -1,9 +1,11 @@
+import com.github.triplet.gradle.androidpublisher.ReleaseStatus
 import java.util.Properties
 
 plugins {
   alias(libs.plugins.android.application)
   alias(libs.plugins.compose.compiler)
   alias(libs.plugins.kotlin.serialization)
+  alias(libs.plugins.play.publisher)
 }
 
 val keystorePropsFile = rootProject.file("keystore.properties")
@@ -65,6 +67,19 @@ android {
 
 kotlin {
   jvmToolchain(17)
+}
+
+// Gradle Play Publisher. The service account JSON lives outside the repo; point
+// PLAY_SERVICE_ACCOUNT_JSON at it (see android/RELEASE.md).
+play {
+  val credentialsPath = System.getenv("PLAY_SERVICE_ACCOUNT_JSON")
+  if (!credentialsPath.isNullOrBlank()) {
+    serviceAccountCredentials.set(file(credentialsPath.replaceFirst("^~".toRegex(), System.getProperty("user.home"))))
+  }
+  track.set("internal")
+  defaultToAppBundles.set(true)
+  // DRAFT until the app is published; switch to COMPLETED once Play accepts it.
+  releaseStatus.set(ReleaseStatus.DRAFT)
 }
 
 dependencies {
