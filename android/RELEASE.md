@@ -61,16 +61,16 @@ Both the Google **Play App Signing SHA-256** (`B6:52:0A:7C:7A:78:37:B0:22:89:39:
       - `android/store-assets/screenshots/04-the-desk.png`
     - **App icon, feature graphic & 4 phone screenshots (`1080×2400` PNG):** uploaded via Asset Library (`ic_launcher-playstore.png`, `feature-graphic-1024x500.png`, `screenshots/01..04`) and saved via **Next → Review (`Don't label assets`) → Save** (zero errors).
     - **Short & full description:** saved on Main store listing (always free, no login, no ads).
-4. **Completed vs. Pending Status (2026-12-07):**
+4. **Completed vs. Pending Status (2026-12-08):**
    - **Completed:**
      - Organization verification (D-U-N-S `152582845`, identity, website, trader status, emails, phones, \$25 fee).
      - App created (`Elsewhere`, `com.elsewheremusic.app`, App ID `4976210409344652220`, Free App).
-     - Play App Signing active (`B6:52:0A:7C:7A:78:37:B0:22:89:39:D5:28:2C:5C:47:BB:21:46:77:5D:72:50:BB:17:19:48:68:13:50:96:83`) and added to `public/.well-known/assetlinks.json`.
+     - Play App Signing active (`B6:52:0A:7C:7A:78:37:B0:22:89:39:D5:28:2C:5C:47:BB:21:46:77:5D:72:50:BB:17:19:48:68:13:50:96:83`) and live on Web (`9b10aca` at `https://elsewheremusic.com/.well-known/assetlinks.json` alongside upload key `52:F7:...`; Web also carries the expanded 32 curated streams and `80` Malayalam stations).
      - **12 of 12** initial app setup tasks checked on `/app-dashboard` (Store settings = `Music & Audio` + `hello@miraiseasonsgroup.com` + `https://elsewheremusic.com/`, all App Content declarations with 0 needing attention, IARC Content rating ESRB 10+ / Play 3+, Main store listing copy + all 6 graphics saved).
-     - **Internal testing track:** `1 (1.0)` is Active (`5.06 MB` phone install size) on `Mirai Internal Testers` (`https://play.google.com/apps/internaltest/4699525775740189031`; verified on Pixel 10 & Samsung Galaxy S9). Release **`2 (1.0.1)`** (`app-release.aab`, `10,322,798` bytes, `5.1 MB` new / `1.17 MB` update) with the catalog/region/failover upgrade is uploaded, parsed with 0 blocking errors, and staged on `/tracks/4699525775740189031/releases/2/review`.
+     - **Internal testing track:** `2 (1.0.1)` is Active on `Mirai Internal Testers` (`https://play.google.com/apps/internaltest/4699525775740189031`). Release **`3 (1.0.2)`** (`app-release.aab`, `10,325,991` bytes, `5.1 MB` new / `421 KB` update) expands `CuratedStations.kt` to **32 live-verified HTTPS stations** (adding missing Akashvani Kerala/Lakshadweep centers, Radio Mango, Radio Macfast 90.4 FM, Luminous Radio feeds, Radio Suno 91.7 FM, and Radio Olive 106.3 FM), is uploaded, parsed with 0 blocking errors (1 non-blocking native debug symbols warning), and is staged on `/tracks/4699525775740189031/releases/3/review`.
    - **Pending:**
-     - **1-tap Internal testing publish for `2 (1.0.1)`:** click **Save and publish** directly in Chrome on `.../releases/2/review` to confirm the modal dialog (its final confirmation modal renders empty under JS click), then tap **Update** on Google Play on Android.
-     - **Production rollout:** re-check *App content* if `FOREGROUND_SERVICE_MEDIA_PLAYBACK` surfaces when promoting to Production, deploy `public/.well-known/assetlinks.json` via `npm run ship`, and submit Production review.
+     - **1-tap Internal testing publish for `3 (1.0.2)`:** click **Save and publish** directly in Chrome on `.../releases/3/review` to confirm the modal dialog (its final confirmation modal renders empty under JS click), then tap **Update** on Google Play on Android.
+     - **Production rollout:** re-check *App content* if `FOREGROUND_SERVICE_MEDIA_PLAYBACK` surfaces when promoting to Production and submit Production review (`assetlinks.json` is already live on `https://elsewheremusic.com/.well-known/assetlinks.json`).
 
 ## Review Timelines, Production Release & Fast CLI Publishing
 - **Review timelines (Mirai Seasons Group LLC — verified Organization account):**

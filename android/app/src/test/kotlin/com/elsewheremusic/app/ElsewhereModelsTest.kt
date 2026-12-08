@@ -348,7 +348,7 @@ class ElsewhereModelsTest {
 
   @Test
   fun curatedStationsHaveValidHttpsAndCityOnlyCoordinates() {
-    assertTrue(CuratedStations.all.size >= 10)
+    assertTrue(CuratedStations.all.size >= 30)
     assertTrue(
       CuratedStations.all.all { station ->
         station.playableUrl?.startsWith("https://") == true &&
@@ -367,9 +367,17 @@ class ElsewhereModelsTest {
       },
     )
 
+    val indiaMalayalam = CuratedStations.forCountryAndLanguage("India", "Malayalam")
+    assertTrue(indiaMalayalam.size >= 18)
+
     val tvmMatches = CuratedStations.matchingQuery(listOf("trivandrum", "thiruvananthapuram"))
     assertTrue(tvmMatches.isNotEmpty())
     assertTrue(tvmMatches.any { it.city.equals("Thiruvananthapuram", ignoreCase = true) })
+
+    assertTrue(CuratedStations.matchingQuery(listOf("kozhikode")).isNotEmpty())
+    assertTrue(CuratedStations.matchingQuery(listOf("thrissur")).isNotEmpty())
+    assertTrue(CuratedStations.matchingQuery(listOf("thiruvalla")).isNotEmpty())
+    assertTrue(CuratedStations.matchingQuery(listOf("manjeri")).isNotEmpty())
   }
 
   @Test
