@@ -69,13 +69,12 @@ kotlin {
   jvmToolchain(17)
 }
 
-// Gradle Play Publisher. The service account JSON lives outside the repo; point
-// PLAY_SERVICE_ACCOUNT_JSON at it (see android/RELEASE.md).
+// Gradle Play Publisher, keyless: it uses your gcloud Application Default Credentials and
+// impersonates the publisher service account (the org policy blocks JSON keys).
+// One-time login: see android/RELEASE.md. No key file exists or is read.
 play {
-  val credentialsPath = System.getenv("PLAY_SERVICE_ACCOUNT_JSON")
-  if (!credentialsPath.isNullOrBlank()) {
-    serviceAccountCredentials.set(file(credentialsPath.replaceFirst("^~".toRegex(), System.getProperty("user.home"))))
-  }
+  useApplicationDefaultCredentials.set(true)
+  impersonateServiceAccount.set("elsewhere-play-publisher@project-f41bb4af-cf01-4832-942.iam.gserviceaccount.com")
   track.set("internal")
   defaultToAppBundles.set(true)
   // DRAFT until the app is published; switch to COMPLETED once Play accepts it.
