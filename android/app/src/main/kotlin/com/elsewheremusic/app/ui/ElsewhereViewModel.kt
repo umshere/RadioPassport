@@ -23,6 +23,7 @@ import com.elsewheremusic.app.data.KeeperAskRequest
 import com.elsewheremusic.app.data.KeeperAskStation
 import com.elsewheremusic.app.data.KeeperAskTrack
 import com.elsewheremusic.app.data.SearchAliases
+import com.elsewheremusic.app.data.LibraryStore
 import com.elsewheremusic.app.data.StampStore
 import com.elsewheremusic.app.data.StampedStationRecord
 import com.elsewheremusic.app.data.Station
@@ -106,6 +107,8 @@ data class HallUiState(
   val countryError: String? = null,
   val stampedIds: Set<String> = emptySet(),
   val stampedRecords: List<StampedStationRecord> = emptyList(),
+  val keptStations: List<Station> = emptyList(),
+  val recentStations: List<Station> = emptyList(),
   val arrivalStation: Station? = null,
   val isDarkAtmosphere: Boolean = true,
   val activeOverlay: ActiveOverlay = ActiveOverlay.NONE,
@@ -200,6 +203,7 @@ data class HallUiState(
 class ElsewhereViewModel(application: Application) : AndroidViewModel(application) {
   private val api = ElsewhereApi()
   private val stampStore = StampStore(application)
+  private val libraryStore = LibraryStore(application)
   private val playerController = RadioPlayerController(
     context = application,
     api = api,
@@ -261,6 +265,8 @@ class ElsewhereViewModel(application: Application) : AndroidViewModel(applicatio
         arrivalStation = pickArrivalStation(cachedStations),
         stampedIds = mergedIds,
         stampedRecords = initialRecords,
+        keptStations = libraryStore.loadKept(),
+        recentStations = libraryStore.loadRecent(),
         isDarkAtmosphere = stampStore.loadDarkAtmosphere(defaultDark = true),
         keeperHushed = hushed,
         hasSeenTour = seenTour,
