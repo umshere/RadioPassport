@@ -26,6 +26,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
+import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
@@ -154,7 +155,8 @@ fun ElsewhereApp(
   val ew = LocalElsewhereColors.current
   val activeStation = roomState.station
   val haptic = LocalHapticFeedback.current
-  val activeSkyHour = uiState.selectedHour ?: (activeStation ?: uiState.arrivalStation)?.solarSky()?.bucket
+  val activeSkyHour = uiState.selectedHour
+    ?: (activeStation ?: uiState.resumeStation ?: uiState.arrivalStation)?.solarSky()?.bucket
 
   LaunchedEffect(uiState.stampToast?.id) {
     if (uiState.stampToast != null) {
@@ -208,7 +210,7 @@ fun ElsewhereApp(
           .fillMaxWidth()
           .background(ew.ink),
       ) {
-        if (uiState.isLoading && uiState.catalogStations.isEmpty()) {
+        if (uiState.isLoading && uiState.catalogStations.isEmpty() && uiState.recentStations.isEmpty()) {
           InitialBoardingView()
         } else {
           DeparturesHall(
@@ -687,6 +689,9 @@ private fun DeparturesHall(
   val visible = uiState.visibleStations
   val activeId = roomState.station?.uuid
   val seeking = uiState.searchQuery.trim().length >= 2
+  val resumeStation = uiState.resumeStation?.takeIf { activeId == null }
+  val arrivalStation = resumeStation ?: uiState.arrivalStation
+  val recentlyPlayed = recentlyPlayedStations(uiState.recentStations, roomState)
 
   BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
     val isBookSpread = maxWidth >= 680.dp && maxHeight >= 500.dp
@@ -702,12 +707,12 @@ private fun DeparturesHall(
             .padding(horizontal = 8.dp),
         ) {
           ElsewhereSky(
-            station = uiState.arrivalStation,
+            station = arrivalStation,
             roomState = roomState,
             searchQuery = uiState.searchQuery,
             keeperNotice = uiState.keeperNotice,
             onLand = {
-              val target = uiState.arrivalStation ?: visible.firstOrNull()
+              val target = arrivalStation ?: visible.firstOrNull()
               if (target != null) onTuneStation(target)
             },
             onOpenDesk = onOpenDesk,
@@ -719,6 +724,7 @@ private fun DeparturesHall(
             onOpenAbout = onOpenAbout,
             onOpenKeeperSheet = onOpenKeeperSheet,
             onPokeKeeper = onPokeKeeper,
+            canResume = resumeStation != null,
           )
           GatesBand(
             uiState = uiState,
@@ -751,7 +757,7 @@ private fun DeparturesHall(
                 onBoardArtist = { onOpenArtist(it.id) },
                 onOpenGenre = { onOpenGenre(it.slug) },
                 onStartListening = {
-                  val target = uiState.arrivalStation ?: visible.firstOrNull()
+                  val target = arrivalStation ?: visible.firstOrNull()
                   if (target != null) onTuneStation(target)
                 },
                 onNext = onNextTourStep,
@@ -760,6 +766,7 @@ private fun DeparturesHall(
               )
             }
           }
+          recentlyPlayedItem(recentlyPlayed, onTuneStation)
           if (!seeking) {
             item(key = "artists") {
               HomeArtistStrip(
@@ -795,12 +802,12 @@ private fun DeparturesHall(
       ) {
         item(key = "sky") {
           ElsewhereSky(
-            station = uiState.arrivalStation,
+            station = arrivalStation,
             roomState = roomState,
             searchQuery = uiState.searchQuery,
             keeperNotice = uiState.keeperNotice,
             onLand = {
-              val target = uiState.arrivalStation ?: visible.firstOrNull()
+              val target = arrivalStation ?: visible.firstOrNull()
               if (target != null) onTuneStation(target)
             },
             onOpenDesk = onOpenDesk,
@@ -812,6 +819,7 @@ private fun DeparturesHall(
             onOpenAbout = onOpenAbout,
             onOpenKeeperSheet = onOpenKeeperSheet,
             onPokeKeeper = onPokeKeeper,
+            canResume = resumeStation != null,
           )
         }
 
@@ -837,7 +845,7 @@ private fun DeparturesHall(
               onBoardArtist = { onOpenArtist(it.id) },
               onOpenGenre = { onOpenGenre(it.slug) },
               onStartListening = {
-                val target = uiState.arrivalStation ?: visible.firstOrNull()
+                val target = arrivalStation ?: visible.firstOrNull()
                 if (target != null) onTuneStation(target)
               },
               onNext = onNextTourStep,
@@ -847,6 +855,7 @@ private fun DeparturesHall(
           }
         }
 
+        recentlyPlayedItem(recentlyPlayed, onTuneStation)
         if (!seeking) {
           item(key = "artists") {
             HomeArtistStrip(
@@ -874,6 +883,65 @@ private fun DeparturesHall(
           onTuneStation = onTuneStation,
           onToggleStamp = onToggleStamp,
         )
+      }
+    }
+  }
+}
+
+internal fun recentlyPlayedStations(recent: List<Station>, room: RoomState): List<Station> =
+  when (room.signal) {
+    SignalState.LIVE, SignalState.BUFFERING -> recent.filterNot { it.uuid == room.station?.uuid }
+    else -> recent
+  }
+
+private fun LazyListScope.recentlyPlayedItem(stations: List<Station>, onTuneStation: (Station) -> Unit) {
+  if (stations.isEmpty()) return
+  item(key = "recently-played") {
+    val ew = LocalElsewhereColors.current
+    Column(
+      modifier = Modifier.fillMaxWidth().padding(top = 14.dp, bottom = 10.dp),
+      verticalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+      Text(
+        text = "Recently played",
+        style = MaterialTheme.typography.labelSmall,
+        color = ew.foil,
+        modifier = Modifier.padding(horizontal = 16.dp),
+      )
+      LazyRow(
+        contentPadding = PaddingValues(horizontal = 16.dp),
+        horizontalArrangement = Arrangement.spacedBy(10.dp),
+      ) {
+        items(stations, key = { it.uuid }) { station ->
+          Row(
+            modifier = Modifier
+              .width(184.dp)
+              .border(1.dp, ew.rule)
+              .background(ew.hide)
+              .clickable { onTuneStation(station) }
+              .padding(8.dp),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+          ) {
+            StationPlate(faviconUrl = station.favicon, size = 32.dp)
+            Column {
+              Text(
+                text = station.name,
+                style = MaterialTheme.typography.bodySmall,
+                color = ew.bone,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+              )
+              Text(
+                text = station.placeLabel,
+                style = MaterialTheme.typography.labelSmall,
+                color = ew.dust,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+              )
+            }
+          }
+        }
       }
     }
   }

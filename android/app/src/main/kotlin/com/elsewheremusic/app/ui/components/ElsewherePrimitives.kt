@@ -233,6 +233,7 @@ fun ElsewhereSky(
   onOpenAbout: () -> Unit = {},
   onOpenKeeperSheet: () -> Unit = {},
   onPokeKeeper: () -> Unit = {},
+  canResume: Boolean = false,
 ) {
   val ew = LocalElsewhereColors.current
   val activeStation = roomState.station ?: station
@@ -380,7 +381,11 @@ fun ElsewhereSky(
               .background(if (isPlayingActive) ew.ether else ew.dust),
           )
           Text(
-            text = if (isPlayingActive) "ON AIR" else "LEAVING NOW",
+            text = when {
+              isPlayingActive -> "ON AIR"
+              canResume -> "PAUSED"
+              else -> "LEAVING NOW"
+            },
             style = MaterialTheme.typography.labelSmall,
             color = if (isPlayingActive) ew.ether else ew.dust,
           )
@@ -474,7 +479,11 @@ fun ElsewhereSky(
         }
 
         Text(
-          text = subParts.joinToString(" · ").ifBlank { "Live radio from someone else’s now" },
+          text = if (canResume && activeStation != null) {
+            activeStation.name
+          } else {
+            subParts.joinToString(" · ").ifBlank { "Live radio from someone else’s now" }
+          },
           style = MaterialTheme.typography.bodySmall,
           color = ew.dust,
         )
@@ -541,7 +550,7 @@ fun ElsewhereSky(
                     color = ew.onLacquer.copy(alpha = 0.85f),
                   )
                   Text(
-                    text = "Listen live →",
+                    text = if (canResume) "Resume listening" else "Listen live →",
                     fontFamily = NewsreaderFamily,
                     fontStyle = FontStyle.Italic,
                     fontSize = 20.sp,

@@ -137,6 +137,7 @@ data class HallUiState(
   val isLoadingState: Boolean = false,
   val failedStationIds: Set<String> = emptySet(),
   val nearbyStations: List<Station> = emptyList(),
+  val resumeStation: Station? = null,
 ) {
   val isAnyLoading: Boolean
     get() = isLoading || isSearching || isLoadingArtist || isLoadingGenre || isAskingKeeper || isLoadingCountry || isLoadingLanguage || isLoadingState
@@ -257,6 +258,7 @@ class ElsewhereViewModel(application: Application) : AndroidViewModel(applicatio
       val cachedGenres = stampStore.loadCachedGenres()
       val seenTour = stampStore.loadHasSeenTour()
       val hushed = stampStore.loadKeeperHushed()
+      val recentStations = libraryStore.loadRecent()
       HallUiState(
         isLoading = cachedStations.isEmpty(),
         catalogStations = cachedStations,
@@ -266,7 +268,8 @@ class ElsewhereViewModel(application: Application) : AndroidViewModel(applicatio
         stampedIds = mergedIds,
         stampedRecords = initialRecords,
         keptStations = libraryStore.loadKept(),
-        recentStations = libraryStore.loadRecent(),
+        recentStations = recentStations,
+        resumeStation = recentStations.firstOrNull { it.playableUrl != null },
         isDarkAtmosphere = stampStore.loadDarkAtmosphere(defaultDark = true),
         keeperHushed = hushed,
         hasSeenTour = seenTour,
@@ -397,18 +400,22 @@ class ElsewhereViewModel(application: Application) : AndroidViewModel(applicatio
 
   fun handleDeepLinkUri(uriString: String?) {
     val artistId = extractArtistId(uriString)
+    val genreSlug = extractGenreSlug(uriString)
+    val uuid = extractTicketUuid(uriString)
+    if (artistId == null && genreSlug == null && uuid == null) return
+    _uiState.update { it.copy(resumeStation = null) }
     if (artistId != null) {
       openArtist(artistId, autoPlay = true)
       return
     }
-    val genreSlug = extractGenreSlug(uriString)
     if (genreSlug != null) {
       openGenre(genreSlug)
       return
     }
-    val uuid = extractTicketUuid(uriString) ?: return
+    if (uuid == null) return
     viewModelScope.launch {
-      val localMatch = (_uiState.value.catalogStations + (_uiState.value.searchResults ?: emptyList()))
+      val state = _uiState.value
+      val localMatch = (state.catalogStations + state.searchResults.orEmpty() + state.recentStations)
         .firstOrNull { it.uuid.equals(uuid, ignoreCase = true) }
       val target = localMatch ?: api.fetchStationByUuid(uuid).getOrNull()
       if (target != null) {
@@ -1092,9 +1099,13 @@ class ElsewhereViewModel(application: Application) : AndroidViewModel(applicatio
     postcardCycleIndex = 0
     nearbyJob?.cancel()
     val initialNearby = computeNearbyFor(station)
+    val recent = _uiState.value.recentStations
+    val updatedRecent = if (station.playableUrl != null) libraryStore.recordBoarding(station, recent) else recent
     _uiState.update {
       it.copy(
         arrivalStation = station,
+        resumeStation = null,
+        recentStations = updatedRecent,
         nearbyStations = initialNearby,
         keeperNotice = "Landed in ${station.primaryCity}. Papers in order.",
         keeperPostcard = null,

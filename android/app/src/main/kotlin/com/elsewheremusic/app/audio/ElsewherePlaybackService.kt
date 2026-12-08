@@ -17,6 +17,7 @@ import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.session.MediaSession
 import androidx.media3.session.MediaSessionService
 import com.elsewheremusic.app.MainActivity
+import com.elsewheremusic.app.data.LibraryStore
 import com.elsewheremusic.app.data.StampStore
 
 class ElsewherePlaybackService : MediaSessionService() {
@@ -112,6 +113,7 @@ class ElsewherePlaybackService : MediaSessionService() {
     val nextIdx = if (idx == -1) 0 else ((idx + delta) % stations.size + stations.size) % stations.size
     val station = stations[nextIdx]
     val streamUrl = station.playableUrl ?: return
+    LibraryStore(this).recordBoarding(station)
 
     val metadata = MediaMetadata.Builder()
       .setTitle(station.name)
