@@ -7,7 +7,7 @@ import android.os.Bundle
 /**
  * Target of the static launcher shortcuts. Not exported, own empty task affinity, no UI.
  * The launcher starts shortcuts with CLEAR_TASK; that clears only this activity's own task,
- * so the running MainActivity (and its sleep timer) is brought forward, not destroyed.
+ * so the running MainActivity is brought forward, not destroyed.
  */
 class ShortcutTrampolineActivity : Activity() {
   override fun onCreate(savedInstanceState: Bundle?) {

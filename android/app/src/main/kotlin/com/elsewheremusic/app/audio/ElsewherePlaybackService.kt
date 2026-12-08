@@ -20,6 +20,7 @@ import com.elsewheremusic.app.MainActivity
 import com.elsewheremusic.app.data.LibraryStore
 import com.elsewheremusic.app.data.Station
 import com.elsewheremusic.app.data.StampStore
+import com.google.android.gms.cast.framework.CastContext
 
 class ElsewherePlaybackService : MediaSessionService() {
   private var mediaSession: MediaSession? = null
@@ -27,6 +28,8 @@ class ElsewherePlaybackService : MediaSessionService() {
 
   /** A station hopped to from the notification; it joins history only once it actually plays. */
   private var hopAwaitingLive: Station? = null
+
+  private var sleepTick: Runnable? = null
 
   @OptIn(UnstableApi::class)
   override fun onCreate() {
@@ -108,9 +111,32 @@ class ElsewherePlaybackService : MediaSessionService() {
       PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
     )
 
+    sleepTick = object : Runnable {
+      override fun run() {
+        enforceSleepTimer(exoPlayer)
+        mainHandler.postDelayed(this, 1_000L)
+      }
+    }.also(mainHandler::post)
+
     mediaSession = MediaSession.Builder(this, hoppingPlayer)
       .setSessionActivity(sessionActivity)
       .build()
+  }
+
+  private fun enforceSleepTimer(exoPlayer: ExoPlayer) {
+    val setting = SleepTimer.setting.value ?: return
+    val now = System.currentTimeMillis()
+    if (setting.isDue(now)) {
+      exoPlayer.pause()
+      exoPlayer.volume = 1f
+      // A speaker plays on its own, so it has to be told too.
+      runCatching {
+        CastContext.getSharedInstance(this).sessionManager.currentCastSession?.remoteMediaClient?.pause()
+      }
+      SleepTimer.cancel()
+    } else {
+      exoPlayer.volume = RadioPlayerController.computeSleepVolumeShare(setting.endsAtMs - now)
+    }
   }
 
   private fun hopFromService(exoPlayer: ExoPlayer, delta: Int) {
@@ -165,6 +191,8 @@ class ElsewherePlaybackService : MediaSessionService() {
   }
 
   override fun onDestroy() {
+    sleepTick?.let(mainHandler::removeCallbacks)
+    SleepTimer.cancel()
     mediaSession?.run {
       player.release()
       release()

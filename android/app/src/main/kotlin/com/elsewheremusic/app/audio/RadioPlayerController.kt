@@ -15,7 +15,6 @@ import androidx.media3.session.SessionToken
 import com.elsewheremusic.app.data.ElsewhereApi
 import com.elsewheremusic.app.data.Station
 import com.google.common.util.concurrent.ListenableFuture
-import kotlin.math.ceil
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
@@ -75,6 +74,7 @@ class RadioPlayerController(
   private var nowPlayingPollJob: Job? = null
   private var stampTickerJob: Job? = null
   private var reconnectJob: Job? = null
+  private var sleepWatchJob: Job? = null
   private var autoStampedStationId: String? = null
   private var recordedLiveForCurrentTune = false
 
@@ -210,6 +210,7 @@ class RadioPlayerController(
       networkCallbackRegistered = connectivityManager != null
     }
     startStampTicker()
+    watchSleepTimer()
   }
 
   fun clearStationFailure(uuid: String) = healthTracker.clearFailure(uuid)
@@ -407,25 +408,44 @@ class RadioPlayerController(
   }
 
   fun startSleepTimer(minutes: Int) {
-    val endsAt = System.currentTimeMillis() + minutes * 60_000L
     controller?.volume = 1f
-    _roomState.update {
-      it.copy(
-        sleepMinutesSelected = minutes,
-        sleepEndsAtMs = endsAt,
-        sleepMinutesLeft = minutes,
-      )
-    }
+    SleepTimer.start(minutes)
+    showSleep(SleepTimer.setting.value)
   }
 
   fun cancelSleepTimer() {
     controller?.volume = 1f
+    SleepTimer.cancel()
+    showSleep(null)
+  }
+
+  private fun showSleep(setting: SleepSetting?) {
     _roomState.update {
       it.copy(
-        sleepMinutesSelected = null,
-        sleepEndsAtMs = null,
-        sleepMinutesLeft = null,
+        sleepMinutesSelected = setting?.minutes,
+        sleepEndsAtMs = setting?.endsAtMs,
+        sleepMinutesLeft = setting?.minutesLeft(System.currentTimeMillis()),
       )
+    }
+  }
+
+  /** The service pauses the audio; the UI only mirrors the timer and stops any pending retry. */
+  private fun watchSleepTimer() {
+    sleepWatchJob = scope.launch {
+      var previous: SleepSetting? = null
+      SleepTimer.setting.collect { setting ->
+        if (setting == null && previous?.isDue(System.currentTimeMillis()) == true) {
+          reconnectJob?.cancel()
+          _roomState.update {
+            it.copy(
+              signal = if (it.station != null) SignalState.PAUSED else it.signal,
+              isReconnecting = false,
+            )
+          }
+        }
+        previous = setting
+        showSleep(setting)
+      }
     }
   }
 
@@ -451,6 +471,7 @@ class RadioPlayerController(
     nowPlayingPollJob?.cancel()
     stampTickerJob?.cancel()
     reconnectJob?.cancel()
+    sleepWatchJob?.cancel()
     if (networkCallbackRegistered) {
       runCatching { connectivityManager?.unregisterNetworkCallback(networkCallback) }
       networkCallbackRegistered = false
@@ -481,29 +502,10 @@ class RadioPlayerController(
           }
         }
 
-        val endsAt = _roomState.value.sleepEndsAtMs
-        if (endsAt != null) {
-          val remaining = endsAt - System.currentTimeMillis()
-          if (remaining <= 0L) {
-            controller?.let { activeController ->
-              activeController.pause()
-              activeController.volume = 1f
-            }
-            _roomState.update {
-              it.copy(
-                signal = if (it.station != null) SignalState.PAUSED else it.signal,
-                sleepMinutesSelected = null,
-                sleepEndsAtMs = null,
-                sleepMinutesLeft = null,
-              )
-            }
-          } else {
-            val volumeShare = computeSleepVolumeShare(remaining)
-            controller?.volume = volumeShare
-            val minutesLeft = ceil(remaining / 60_000.0).toInt().coerceAtLeast(1)
-            if (_roomState.value.sleepMinutesLeft != minutesLeft) {
-              _roomState.update { it.copy(sleepMinutesLeft = minutesLeft) }
-            }
+        SleepTimer.setting.value?.let { setting ->
+          val minutesLeft = setting.minutesLeft(System.currentTimeMillis())
+          if (_roomState.value.sleepMinutesLeft != minutesLeft) {
+            _roomState.update { it.copy(sleepMinutesLeft = minutesLeft) }
           }
         }
       }
