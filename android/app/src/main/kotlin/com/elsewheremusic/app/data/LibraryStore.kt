@@ -35,8 +35,9 @@ class LibraryStore(context: Context) {
 
   fun saveRecent(stations: List<Station>) = write(recentFile, stations)
 
-  fun recordBoarding(station: Station, recent: List<Station> = loadRecent()): List<Station> =
-    pushRecentList(recent, station).also(::saveRecent)
+  /** Reads from disk each time: the service records stations the UI never saw. */
+  fun recordBoarding(station: Station): List<Station> =
+    pushRecentList(loadRecent(), station).also(::saveRecent)
 
   /** The last station boarded is the head of the recent list. */
   fun loadLast(): Station? = loadRecent().firstOrNull()

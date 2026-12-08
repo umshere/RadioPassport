@@ -255,10 +255,10 @@ class ElsewhereViewModel(application: Application) : AndroidViewModel(applicatio
     },
     onSessionDisconnected = {
       _uiState.update { it.copy(keeperNotice = "Speaker disconnected. Paused on this device.") }
-      playerController.syncRemoteSignal(isPlaying = false)
+      playerController.syncRemoteSignal(isPlaying = false, isConfirmed = false)
     },
-    onRemotePlayStateChanged = { remotePlaying ->
-      playerController.syncRemoteSignal(remotePlaying)
+    onRemotePlayStateChanged = { remotePlaying, confirmed ->
+      playerController.syncRemoteSignal(remotePlaying, confirmed)
     },
   )
 
@@ -1111,7 +1111,7 @@ class ElsewhereViewModel(application: Application) : AndroidViewModel(applicatio
   /** History only holds stations that actually played; a dead stream never replaces the last station. */
   private fun recordListened(station: Station) {
     if (station.playableUrl == null) return
-    val updatedRecent = libraryStore.recordBoarding(station, _uiState.value.recentStations)
+    val updatedRecent = libraryStore.recordBoarding(station)
     _uiState.update { it.copy(recentStations = updatedRecent) }
   }
 

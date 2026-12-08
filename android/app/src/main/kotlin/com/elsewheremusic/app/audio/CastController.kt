@@ -107,7 +107,7 @@ class CastController(
   private val onUiStateChanged: (CastUiState) -> Unit,
   private val onSessionConnected: (String) -> Unit,
   private val onSessionDisconnected: () -> Unit,
-  private val onRemotePlayStateChanged: (Boolean) -> Unit,
+  private val onRemotePlayStateChanged: (isActive: Boolean, isConfirmed: Boolean) -> Unit,
 ) {
   private val appContext = context.applicationContext
   private var castContext: CastContext? = null
@@ -126,7 +126,7 @@ class CastController(
       val client = currentSession?.remoteMediaClient ?: return
       val state = client.playerState
       val active = state == MediaStatus.PLAYER_STATE_PLAYING || state == MediaStatus.PLAYER_STATE_BUFFERING
-      onRemotePlayStateChanged(active)
+      onRemotePlayStateChanged(active, state == MediaStatus.PLAYER_STATE_PLAYING)
     }
   }
 
@@ -267,12 +267,12 @@ class CastController(
     val client = currentSession?.remoteMediaClient ?: return
     if (client.isPlaying || client.isBuffering) {
       client.pause()
-      onRemotePlayStateChanged(false)
+      onRemotePlayStateChanged(false, false)
     } else if (activeStation != null) {
       loadStation(activeStation)
     } else {
       client.play()
-      onRemotePlayStateChanged(true)
+      onRemotePlayStateChanged(true, false)
     }
   }
 

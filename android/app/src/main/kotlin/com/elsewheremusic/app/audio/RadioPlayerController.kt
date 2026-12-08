@@ -223,8 +223,9 @@ class RadioPlayerController(
     if (!shouldAdoptSessionItem(_roomState.value.station?.uuid, item.mediaId)) return
     val station = resolveStation(item.mediaId) ?: stationFromMediaItem(item)
     autoStampedStationId = null
-    // Already live means history was recorded when it started; otherwise record when it does.
+    // It may have gone live with no UI to see it, so record it now; recording twice is harmless.
     recordedLiveForCurrentTune = connected.isPlaying
+    if (connected.isPlaying) onStationLive(station)
     _roomState.update {
       it.copy(
         station = station,
@@ -342,9 +343,10 @@ class RadioPlayerController(
     }
   }
 
-  fun syncRemoteSignal(isPlaying: Boolean) {
+  /** [isPlaying] includes buffering; only [isConfirmed] counts as having listened. */
+  fun syncRemoteSignal(isPlaying: Boolean, isConfirmed: Boolean) {
     val active = _roomState.value.station
-    if (isPlaying && active != null && _roomState.value.castStatus == CastStatus.CONNECTED && !recordedLiveForCurrentTune) {
+    if (isConfirmed && active != null && _roomState.value.castStatus == CastStatus.CONNECTED && !recordedLiveForCurrentTune) {
       markLive(active)
     }
     _roomState.update { current ->
