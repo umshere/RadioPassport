@@ -36,9 +36,13 @@ import { DeskPlays } from "~/components/desk/DeskPlays";
 import { DeskAsk } from "~/components/desk/DeskAsk";
 import { DeskNote } from "~/components/desk/DeskNote";
 import { DeskShelf } from "~/components/desk/DeskShelf";
+import { DeskNearby } from "~/components/desk/DeskNearby";
 import { DESK_ANCHORS } from "~/components/desk/deskKeeper";
 import { useDeskKeeper } from "~/components/desk/useDeskKeeper";
 import { deskDepartures, deskOnAir, deskShelf, postmarkDate } from "~/components/desk/deskModel";
+import { CURATED_STATIONS } from "~/utils/curatedStations";
+import { nearbyStations } from "~/utils/stationRanking";
+import { useStationAvailabilityStore } from "~/state/stationAvailabilityStore";
 import type { NowPlayingTrack } from "~/types/nowPlaying";
 import { useFloorClearance, useMinuteClock } from "~/components/desk/deskHooks";
 import { useDeskRecommendationMetrics } from "~/hooks/useDeskRecommendationMetrics";
@@ -62,6 +66,8 @@ export function ListenRedesign() {
   const isPlaying = hydrated ? storedIsPlaying : false;
   const queue = usePlayerStore((state) => state.queue);
   const queueIndex = usePlayerStore((state) => state.currentStationIndex);
+  const failuresById = useStationAvailabilityStore((state) => state.failuresById);
+  const failedIds = new Set(Object.keys(failuresById));
   const lastTrackByStation = usePlayerStore((state) => state.lastTrackByStation);
   const startStation = usePlayerStore((state) => state.startStation);
   const storedRoom = useRoomStore((state) => state.room);
@@ -143,6 +149,9 @@ export function ListenRedesign() {
   const stamped = stamps.some((stamp) => stamp.id === stampId);
   const departures = nowPlaying ? deskDepartures(queue, queueIndex, nowPlaying, now) : [];
   const shelf = nowPlaying ? deskShelf(nowPlaying, picks?.stations ?? [], departures, now) : [];
+  const nearby = nowPlaying
+    ? nearbyStations(nowPlaying, [...queue, ...CURATED_STATIONS], 6, failedIds)
+    : [];
 
   useDeskKeeper(
     nowPlaying && facts
@@ -304,6 +313,7 @@ export function ListenRedesign() {
           >
             <TheaterSeek held />
           </DeskShelf>
+          <DeskNearby currentStation={nowPlaying} stations={nearby} now={now} />
         </div>
 
         {hasFile ? (

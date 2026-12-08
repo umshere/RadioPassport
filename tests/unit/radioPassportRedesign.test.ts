@@ -154,10 +154,11 @@ describe("Signal & Stamp journey contracts", () => {
       station("country-b"),
     ] as never);
     const stations = await fetchCountryDrilldown("India");
-    expect(stations.map((entry) => entry.uuid)).toEqual([
+    expect(stations.slice(0, 2).map((entry) => entry.uuid)).toEqual([
       "country-a",
       "country-b",
     ]);
+    expect(stations.some((entry) => entry.uuid === "ew-curated-air-malayalam-thiruvananthapuram")).toBe(true);
     expect(vi.mocked(rbFetchJson)).toHaveBeenCalledWith(
       expect.stringContaining("/json/stations/bycountry/India?limit=1000"),
       undefined,

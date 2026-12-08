@@ -4,46 +4,53 @@ import { fetchRadioBrowserCatalogSnapshot } from "~/services/radioBrowser/catalo
 import { rbFetchJson } from "~/utils/radioBrowser";
 import { normalizeStations } from "~/utils/stations";
 import { applyLiveCatalog } from "~/utils/stationMeta";
+import { curatedStationsMatchingQuery } from "~/utils/curatedStations";
+import { expandSearchTerms, fuzzyRankSearchResults } from "~/utils/searchAliases";
+import { rankAndMergeStations } from "~/utils/stationRanking";
 import type { Station } from "~/types/radio";
 
-function dedupeStations(stations: Station[]) {
-  const seen = new Set<string>();
-  return stations.filter((station) => {
-    if (!station.uuid || seen.has(station.uuid)) return false;
-    seen.add(station.uuid);
-    return true;
-  });
-}
-
 async function searchStationsByQuery(query: string, limit: number) {
-  const encoded = encodeURIComponent(query);
+  const terms = expandSearchTerms(query, 2);
   const searchLimit = Math.min(Math.max(limit, 24), 250);
-  const paths = [
-    `/json/stations/search?name=${encoded}&limit=${searchLimit}&hidebroken=true&order=clickcount&reverse=true`,
-    `/json/stations/bytag/${encoded}?limit=${searchLimit}&hidebroken=true&order=clickcount&reverse=true`,
-    `/json/stations/bylanguage/${encoded}?limit=${searchLimit}&hidebroken=true&order=clickcount&reverse=true`,
-    `/json/stations/bycountry/${encoded}?limit=${searchLimit}&hidebroken=true&order=clickcount&reverse=true`,
-    `/json/stations/bystate/${encoded}?limit=${searchLimit}&hidebroken=true&order=clickcount&reverse=true`,
-  ];
+  const paths: string[] = [];
+
+  terms.forEach((term, index) => {
+    const encoded = encodeURIComponent(term);
+    if (index === 0) {
+      paths.push(
+        `/json/stations/search?name=${encoded}&limit=${searchLimit}&hidebroken=true&order=clickcount&reverse=true`,
+        `/json/stations/bytag/${encoded}?limit=${searchLimit}&hidebroken=true&order=clickcount&reverse=true`,
+        `/json/stations/bylanguage/${encoded}?limit=${searchLimit}&hidebroken=true&order=clickcount&reverse=true`,
+        `/json/stations/bycountry/${encoded}?limit=${searchLimit}&hidebroken=true&order=clickcount&reverse=true`,
+        `/json/stations/bystate/${encoded}?limit=${searchLimit}&hidebroken=true&order=clickcount&reverse=true`
+      );
+    } else {
+      paths.push(
+        `/json/stations/search?name=${encoded}&limit=120&hidebroken=true&order=clickcount&reverse=true`,
+        `/json/stations/bystate/${encoded}?limit=100&hidebroken=true&order=clickcount&reverse=true`,
+        `/json/stations/bylanguage/${encoded}?limit=100&hidebroken=true&order=clickcount&reverse=true`
+      );
+    }
+  });
 
   const settled = await Promise.allSettled(
     paths.map((path) => rbFetchJson<unknown>(path, undefined, { softFail: true }))
   );
 
-  const merged = settled.flatMap((result) => {
+  const remoteStations = settled.flatMap((result) => {
     if (result.status !== "fulfilled" || !Array.isArray(result.value)) return [];
     return normalizeStations(result.value);
   });
 
-  return applyLiveCatalog(dedupeStations(merged)).slice(0, searchLimit);
+  const curated = curatedStationsMatchingQuery(terms);
+  const merged = applyLiveCatalog(rankAndMergeStations([remoteStations, curated]));
+  return fuzzyRankSearchResults(query, merged).slice(0, searchLimit);
 }
 
-// Focused queries fire five parallel mirror calls per settled keystroke —
-// retypes and back-and-forth edits would repay that in full. Short cache per
-// normalized query; only non-empty answers are kept, so an outage window
-// never reads as "no results" for the TTL.
-const QUERY_CACHE_TTL_MS = 60 * 1000;
-const QUERY_CACHE_MAX = 40;
+// Focused queries fan out mirror calls across expanded terms — cache non-empty
+// responses for 5 minutes so retypes and back-navigation stay fast.
+const QUERY_CACHE_TTL_MS = 5 * 60 * 1000;
+const QUERY_CACHE_MAX = 60;
 const queryCache = new Map<string, { at: number; stations: Station[] }>();
 
 function readQueryCache(query: string): Station[] | null {
@@ -71,7 +78,12 @@ export async function loader({ request }: LoaderFunctionArgs) {
   const limitParam = url.searchParams.get("stations");
   const force = url.searchParams.get("refresh") === "true";
   const query = url.searchParams.get("q")?.trim() ?? "";
-  const stationLimit = limitParam ? Math.max(100, Number(limitParam)) : undefined;
+  const isFocusedQuery = query.length >= 2;
+  const stationLimit = limitParam
+    ? Math.min(Math.max(100, Number(limitParam)), isFocusedQuery ? 250 : 8000)
+    : isFocusedQuery
+      ? 100
+      : undefined;
 
   let snapshot: Awaited<ReturnType<typeof fetchRadioBrowserCatalogSnapshot>>;
   try {

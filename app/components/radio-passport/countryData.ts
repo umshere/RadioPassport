@@ -2,7 +2,18 @@ import { applyLiveCatalog } from "~/utils/stationMeta";
 import { rbFetchJson } from "~/utils/radioBrowser";
 import { normalizeStations } from "~/utils/stations";
 import { normalizeLanguages } from "~/utils/languages";
+import {
+  curatedStationsForCountry,
+  curatedStationsForCountryAndLanguage,
+} from "~/utils/curatedStations";
+import {
+  rankAndMergeStations,
+  regionChipsFromStations,
+  stationMatchesRegion,
+} from "~/utils/stationRanking";
 import type { Station } from "~/types/radio";
+
+export { regionChipsFromStations, stationMatchesRegion };
 
 export const COUNTRY_CATALOG_LIMIT = 1000;
 export const COUNTRY_LANGUAGE_LIMIT = 400;
@@ -29,10 +40,9 @@ export async function fetchCountryDrilldown(
   if (!Array.isArray(raw)) {
     throw new Error("Radio Browser did not return a country catalog.");
   }
-  return applyLiveCatalog(normalizeStations(raw)).slice(
-    0,
-    COUNTRY_CATALOG_LIMIT
-  );
+  const remote = applyLiveCatalog(normalizeStations(raw));
+  const curated = curatedStationsForCountry(country);
+  return rankAndMergeStations([remote, curated]).slice(0, COUNTRY_CATALOG_LIMIT);
 }
 
 export function stationSpeaksLanguage(station: Station, language: string) {
@@ -89,10 +99,9 @@ export async function fetchStationsByCountryLanguage(
   if (!Array.isArray(raw)) {
     throw new Error("Radio Browser did not return a language catalog.");
   }
-  return applyLiveCatalog(normalizeStations(raw)).slice(
-    0,
-    COUNTRY_LANGUAGE_LIMIT
-  );
+  const remote = applyLiveCatalog(normalizeStations(raw));
+  const curated = curatedStationsForCountryAndLanguage(country, language);
+  return rankAndMergeStations([remote, curated]).slice(0, COUNTRY_LANGUAGE_LIMIT);
 }
 
 export function countryCacheWith(

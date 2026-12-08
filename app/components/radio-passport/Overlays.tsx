@@ -10,8 +10,12 @@ import {
   languageChipsFromStations,
   languageCounts,
   mergeStationLists,
+  regionChipsFromStations,
+  stationMatchesRegion,
   stationSpeaksLanguage,
 } from "./countryData";
+import { curatedStationsForCountry, curatedStationsForCountryAndLanguage } from "~/utils/curatedStations";
+import { rankAndMergeStations } from "~/utils/stationRanking";
 import { CountryFlag } from "~/components/CountryFlag";
 import { FlipBoard } from "~/components/radio-passport/FlipBoard";
 import { StationRow, stationLocation } from "./StationRow";
@@ -241,6 +245,7 @@ export function CountryOverlay({
     };
   }, [audioElement]);
   const [languageFilter, setLanguageFilter] = useState<string | null>(initialLanguageFilter);
+  const [regionFilter, setRegionFilter] = useState<string | null>(null);
   const scrollRestored = useRef(false);
   const [languageStations, setLanguageStations] = useState<Station[] | null>(
     null
@@ -249,7 +254,12 @@ export function CountryOverlay({
   const [languageStatus, setLanguageStatus] = useState<
     "idle" | "loading" | "ready"
   >("idle");
-  const languages = languageChipsFromStations(stations);
+  const failedIds = new Set(Object.keys(failuresById));
+  const mergedCountryStations = rankAndMergeStations(
+    [stations, curatedStationsForCountry(country)],
+    failedIds
+  );
+  const languages = languageChipsFromStations(mergedCountryStations);
   useEffect(() => {
     if (!returnScrollTop || scrollRestored.current || drilldown?.status !== "ready" ||
       (languageFilter && languageStatus !== "ready")) return;
@@ -262,14 +272,24 @@ export function CountryOverlay({
     return () => window.cancelAnimationFrame(frame);
   }, [drilldown?.status, languageFilter, languageStatus, returnScrollTop]);
   useEffect(() => {
+    setRegionFilter(null);
+  }, [country]);
+  useEffect(() => {
     if (!languageFilter) {
       setLanguageStations(null);
       setLanguageResultsKey(null);
       setLanguageStatus("idle");
       return;
     }
-    const local = stations.filter((station) =>
-      stationSpeaksLanguage(station, languageFilter)
+    const curatedLang = curatedStationsForCountryAndLanguage(country, languageFilter);
+    const local = rankAndMergeStations(
+      [
+        mergedCountryStations.filter((station) =>
+          stationSpeaksLanguage(station, languageFilter)
+        ),
+        curatedLang,
+      ],
+      failedIds
     );
     const key = `${countryCacheKey(country)}:${languageFilter.toLocaleLowerCase()}`;
     let cancelled = false;
@@ -279,10 +299,15 @@ export function CountryOverlay({
     void fetchStationsByCountryLanguage(country, languageFilter)
       .then((found) => {
         if (cancelled) return;
-        setLanguageStations(mergeStationLists(
-          found.filter((station) => stationSpeaksLanguage(station, languageFilter)),
-          local,
-        ));
+        setLanguageStations(
+          rankAndMergeStations(
+            [
+              found.filter((station) => stationSpeaksLanguage(station, languageFilter)),
+              local,
+            ],
+            failedIds
+          )
+        );
         setLanguageResultsKey(key);
         setLanguageStatus("ready");
       })
@@ -299,23 +324,30 @@ export function CountryOverlay({
   const activeLanguageKey = languageFilter
     ? `${countryCacheKey(country)}:${languageFilter.toLocaleLowerCase()}`
     : null;
-  const visibleStations = languageFilter
+  const languageScopedStations = languageFilter
     ? languageResultsKey === activeLanguageKey && languageStations
       ? languageStations
-      :
-    stations.filter((station) =>
-      stationSpeaksLanguage(station, languageFilter)
-    )
-    : stations;
-  const catalogLive = applyLiveCatalog(visibleStations);
+      : mergedCountryStations.filter((station) =>
+          stationSpeaksLanguage(station, languageFilter)
+        )
+    : mergedCountryStations;
+  const regions = regionChipsFromStations(languageScopedStations);
+  const visibleStations = regionFilter
+    ? languageScopedStations.filter((station) =>
+        stationMatchesRegion(station, regionFilter)
+      )
+    : languageScopedStations;
+  const catalogLive = rankAndMergeStations([applyLiveCatalog(visibleStations)], failedIds);
   const liveStations = useShelfProbe(
     catalogLive,
-    `${country}:${languageFilter ?? "all"}`
+    `${country}:${languageFilter ?? "all"}:${regionFilter ?? "all"}`
   );
   // Each language ticket's count: its live stations among those loaded, and
   // for the language picked, the full list the sheet now shows.
-  const languageCount = languageCounts(applyLiveCatalog(stations), languages);
-  if (languageFilter && languageStatus !== "loading") languageCount[languageFilter] = liveStations.length;
+  const languageCount = languageCounts(applyLiveCatalog(mergedCountryStations), languages);
+  if (languageFilter && !regionFilter && languageStatus !== "loading") {
+    languageCount[languageFilter] = liveStations.length;
+  }
   const grouped = new Map<string, Station[]>();
   const maxGroups = languageFilter ? Number.POSITIVE_INFINITY : 16;
   const maxPerGroup = languageFilter ? Number.POSITIVE_INFINITY : 8;
@@ -362,6 +394,7 @@ export function CountryOverlay({
             ? "LOADING LIVE STATIONS"
             : `${liveStations.length.toLocaleString()} LIVE`}
           {languageFilter ? ` · ${languageFilter.toUpperCase()}` : ""}
+          {regionFilter ? ` · ${regionFilter.toUpperCase()}` : ""}
         </Eyebrow>
       </header>
       {!drilldown || drilldown.status === "loading" ? (
@@ -375,7 +408,7 @@ export function CountryOverlay({
             Retry live catalog →
           </Button>
         </div>
-      ) : stations.length === 0 && !languageFilter ? (
+      ) : mergedCountryStations.length === 0 && !languageFilter ? (
         <p className="mt-8 text-sm text-muted" role="status">
           No currently playable stations are available for this country.
         </p>
@@ -397,6 +430,26 @@ export function CountryOverlay({
                 >
                   {language}
                   {languageCount[language] ? <b>{languageCount[language]}</b> : null}
+                </button>
+              ))}
+            </div>
+          )}
+          {(regions.length > 1 || regionFilter) && (
+            <div className="ew-lang-row" role="group" aria-label="Region">
+              {regions.map(({ label, count }) => (
+                <button
+                  type="button"
+                  className="ew-lang-ticket"
+                  aria-pressed={regionFilter === label}
+                  onClick={() =>
+                    setRegionFilter((current) =>
+                      current === label ? null : label
+                    )
+                  }
+                  key={label}
+                >
+                  {label}
+                  <b>{count}</b>
                 </button>
               ))}
             </div>
