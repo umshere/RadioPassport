@@ -56,7 +56,7 @@ function makeStation(overrides: Partial<Station> & Pick<Station, "uuid" | "name"
 
 describe("curated regional catalog", () => {
   it("keeps live HTTPS streams and strict city-level coordinates", () => {
-    expect(CURATED_STATIONS.length).toBeGreaterThanOrEqual(14);
+    expect(CURATED_STATIONS.length).toBeGreaterThanOrEqual(30);
     for (const station of CURATED_STATIONS) {
       expect(station.url.startsWith("https://")).toBe(true);
       expect(station.streamUrl?.startsWith("https://")).toBe(true);
@@ -64,11 +64,15 @@ describe("curated regional catalog", () => {
         expect(station.city).toBeTruthy();
       }
     }
-    expect(curatedStationsForCountry("India").length).toBeGreaterThanOrEqual(9);
-    expect(curatedStationsForCountryAndLanguage("India", "Malayalam").length).toBeGreaterThanOrEqual(9);
+    expect(curatedStationsForCountry("India").length).toBeGreaterThanOrEqual(24);
+    expect(curatedStationsForCountryAndLanguage("India", "Malayalam").length).toBeGreaterThanOrEqual(18);
     expect(curatedStationsMatchingQuery(["trivandrum", "thiruvananthapuram"])[0]?.city).toBe(
       "Thiruvananthapuram"
     );
+    expect(curatedStationsMatchingQuery(["kozhikode"]).some((s) => s.city === "Kozhikode")).toBe(true);
+    expect(curatedStationsMatchingQuery(["thrissur"]).some((s) => s.city === "Thrissur")).toBe(true);
+    expect(curatedStationsMatchingQuery(["thiruvalla"]).some((s) => s.city === "Thiruvalla")).toBe(true);
+    expect(curatedStationsMatchingQuery(["manjeri"]).some((s) => s.city === "Manjeri")).toBe(true);
   });
 });
 
