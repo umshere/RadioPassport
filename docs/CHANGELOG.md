@@ -6,7 +6,7 @@ Newest first. Sections from 2026-08-16 to 2026-09-27 were written afterwards fro
 
 - Nearby cards are headed by the station name, with city or state under it, instead of the country or a bare state code.
 - The current broadcaster, and repeats of one, are left off the shelf.
-- Built and signed; not yet uploaded to Play. The postcard sentence fix shipped separately on the web (`27782c6`).
+- Uploaded from the command line (keyless, Gradle Play Publisher), published to Internal testing, and submitted for Production review in all countries on 2026-12-08. The postcard sentence fix shipped separately on the web (`27782c6`).
 
 ## 2026-12-08 — Kerala, Malayalam and Gulf stations on Web and Android `1.0.2`
 
