@@ -4,6 +4,7 @@ import android.app.Application
 import androidx.fragment.app.FragmentActivity
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
+import com.elsewheremusic.app.LauncherShortcut
 import com.elsewheremusic.app.audio.CastController
 import com.elsewheremusic.app.audio.PlaybackHopBridge
 import com.elsewheremusic.app.audio.RadioPlayerController
@@ -43,6 +44,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
@@ -295,6 +297,7 @@ class ElsewhereViewModel(application: Application) : AndroidViewModel(applicatio
   private var languageJob: Job? = null
   private var stateJob: Job? = null
   private var nearbyJob: Job? = null
+  private var shortcutJob: Job? = null
   private val countryCache = mutableMapOf<String, List<Station>>()
   private val countryLanguageCache = mutableMapOf<String, List<Station>>()
   private val countryStateCache = mutableMapOf<String, List<Station>>()
@@ -635,6 +638,24 @@ class ElsewhereViewModel(application: Application) : AndroidViewModel(applicatio
       ?: pool.firstOrNull { it.playableUrl != null }
       ?: return
     tune(picked)
+  }
+
+  fun handleLauncherShortcut(shortcut: LauncherShortcut) {
+    shortcutJob?.cancel()
+    shortcutJob = null
+    when (shortcut) {
+      LauncherShortcut.PASSPORT -> openOverlay(ActiveOverlay.PASSPORT)
+      LauncherShortcut.LAST -> {
+        val last = libraryStore.loadLast() ?: return
+        tune(last)
+      }
+      LauncherShortcut.SURPRISE -> {
+        shortcutJob = viewModelScope.launch {
+          _uiState.first { !it.isLoading || it.catalogStations.isNotEmpty() }
+          surpriseMe()
+        }
+      }
+    }
   }
 
   fun onSearchQueryChange(query: String) {

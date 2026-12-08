@@ -46,7 +46,7 @@ class MainActivity : AppCompatActivity() {
       }
     }
 
-    viewModel.handleDeepLinkUri(intent?.dataString)
+    dispatchLaunchIntent(intent, restoredInstance = savedInstanceState != null)
 
     setContent {
       val uiState by viewModel.uiState.collectAsStateWithLifecycle()
@@ -131,7 +131,22 @@ class MainActivity : AppCompatActivity() {
   override fun onNewIntent(intent: Intent) {
     super.onNewIntent(intent)
     setIntent(intent)
-    viewModel.handleDeepLinkUri(intent.dataString)
+    dispatchLaunchIntent(intent, restoredInstance = false)
+  }
+
+  /** Shortcut intents replay on rotation. Run them once, on the original delivery. Web links stay on the deep-link path. */
+  private fun dispatchLaunchIntent(intent: Intent?, restoredInstance: Boolean) {
+    val extra = intent?.getStringExtra(LauncherShortcut.EXTRA_KEY)
+    val dataString = intent?.dataString
+    val shortcut = launcherShortcutToRun(dataString, extra, restoredInstance)
+    if (shortcut != null) {
+      viewModel.handleLauncherShortcut(shortcut)
+      intent?.removeExtra(LauncherShortcut.EXTRA_KEY)
+      intent?.data = null
+      return
+    }
+    if (parseLauncherShortcut(dataString, extra) != null) return
+    viewModel.handleDeepLinkUri(dataString)
   }
 
   private fun shareStationTicket(station: Station) {
