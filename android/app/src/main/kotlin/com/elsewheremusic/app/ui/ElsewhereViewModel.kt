@@ -36,6 +36,7 @@ import com.elsewheremusic.app.data.rankAndMergeStations
 import com.elsewheremusic.app.data.regionChipsFromStations
 import com.elsewheremusic.app.data.stationMatchesRegion
 import com.elsewheremusic.app.data.stationSpeaksLanguage
+import com.elsewheremusic.app.data.toggleKeptList
 import java.time.Instant
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
@@ -199,6 +200,10 @@ data class HallUiState(
 
   val stampedStations: List<Station>
     get() = resolvedPassportRecords.map { it.station }
+
+  /** Hearts show kept state, never stamped state. */
+  val keptIds: Set<String>
+    get() = keptStations.mapTo(HashSet()) { it.uuid }
 }
 
 class ElsewhereViewModel(application: Application) : AndroidViewModel(application) {
@@ -977,37 +982,12 @@ class ElsewhereViewModel(application: Application) : AndroidViewModel(applicatio
     _uiState.update { it.copy(activeOverlay = ActiveOverlay.NONE) }
   }
 
-  fun toggleStamp(station: Station) {
-    var added = false
+  /** The heart. Keeps or un-keeps a station; it never adds or removes a passport stamp. */
+  fun toggleKept(station: Station) {
     _uiState.update { state ->
-      val nextIds = state.stampedIds.toMutableSet()
-      added = nextIds.add(station.uuid)
-      val nextRecords = if (added) {
-        val dateStamp = Instant.now().toString().take(10)
-        val postcard = if (roomState.value.station?.uuid == station.uuid) state.keeperPostcard?.fact else null
-        listOf(StampedStationRecord(station = station, stampedAt = dateStamp, postcardFact = postcard)) +
-          state.stampedRecords.filterNot { it.station.uuid == station.uuid }
-      } else {
-        nextIds.remove(station.uuid)
-        state.stampedRecords.filterNot { it.station.uuid == station.uuid }
-      }
-      stampStore.saveStampedIds(nextIds)
-      stampStore.saveStampedRecords(nextRecords)
-      state.copy(
-        stampedIds = nextIds,
-        stampedRecords = nextRecords,
-        keeperNotice = if (added) "Stamped. ${station.primaryCity} is in your passport now." else null,
-      )
-    }
-    if (added) {
-      val now = System.currentTimeMillis()
-      _uiState.update {
-        it.copy(
-          keeperPokeTick = it.keeperPokeTick + 1,
-          keeperDelightUntilMs = now + 4500L,
-        )
-      }
-      triggerStampToast(station)
+      val next = toggleKeptList(state.keptStations, station)
+      libraryStore.saveKept(next)
+      state.copy(keptStations = next)
     }
   }
 

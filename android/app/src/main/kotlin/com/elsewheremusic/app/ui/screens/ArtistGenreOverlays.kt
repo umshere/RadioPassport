@@ -641,11 +641,11 @@ fun ArtistOverlay(
   isLoading: Boolean,
   errorMessage: String?,
   roomState: RoomState,
-  stampedIds: Set<String>,
+  keptIds: Set<String>,
   onClose: () -> Unit,
   onTuneStation: (Station) -> Unit,
   onTogglePlayPause: () -> Unit,
-  onToggleStamp: (Station) -> Unit,
+  onToggleKeep: (Station) -> Unit,
   onOpenGenre: (String) -> Unit,
   onSelectArtist: (String) -> Unit,
 ) {
@@ -660,7 +660,7 @@ fun ArtistOverlay(
 
   val isOurs = station != null && roomState.station?.uuid == station.uuid
   val isPlaying = isOurs && (roomState.signal == SignalState.LIVE || roomState.signal == SignalState.BUFFERING)
-  val isKept = station != null && station.uuid in stampedIds
+  val isKept = station != null && station.uuid in keptIds
   val solar = station?.solarSky()
 
   Column(
@@ -815,7 +815,7 @@ fun ArtistOverlay(
             modifier = Modifier
               .border(1.dp, if (isKept) ew.foil else ew.rule)
               .background(if (isKept) ew.foilWash else ew.ink)
-              .clickable { onToggleStamp(station) }
+              .clickable { onToggleKeep(station) }
               .padding(horizontal = 16.dp, vertical = 12.dp),
             contentAlignment = Alignment.Center,
           ) {
@@ -1552,7 +1552,7 @@ fun AboutOverlay(
     "Elsewhere" to "The Departures Hall. Pick an hour, an artist, a sound, or search the live board.",
     "Atlas" to "Browse countries and open local departures by place.",
     "Desk" to "What’s on the air right now: the city clock, tags, and my notebook.",
-    "Passport" to "Your stamps: every city where you’ve stayed for sixty seconds.",
+    "Passport" to "Your stamps: every city where you’ve stayed for sixty seconds. Below them, the stations you’ve kept with the heart.",
   )
 
   Column(

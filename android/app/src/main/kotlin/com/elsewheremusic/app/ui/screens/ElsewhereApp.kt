@@ -125,7 +125,7 @@ fun ElsewhereApp(
   onTuneStation: (Station) -> Unit,
   onTogglePlayPause: () -> Unit,
   onStopPlayback: () -> Unit,
-  onToggleStamp: (Station) -> Unit,
+  onToggleKeep: (Station) -> Unit,
   onToggleAtmosphere: () -> Unit,
   onDealFreshBoard: () -> Unit,
   onSurpriseMe: () -> Unit,
@@ -233,7 +233,7 @@ fun ElsewhereApp(
             onOpenArtist = onOpenArtist,
             onOpenGenre = onOpenGenre,
             onTuneStation = onTuneStation,
-            onToggleStamp = onToggleStamp,
+            onToggleKeep = onToggleKeep,
             onToggleAtmosphere = onToggleAtmosphere,
             onDealFreshBoard = onDealFreshBoard,
             onSurpriseMe = onSurpriseMe,
@@ -266,7 +266,6 @@ fun ElsewhereApp(
                 onClose = onCloseOverlay,
                 onTogglePlayPause = onTogglePlayPause,
                 onStop = onStopPlayback,
-                onToggleStamp = { onToggleStamp(activeStation) },
                 onShareTicket = { onShareTicket(activeStation) },
                 onAnotherPostcard = onAnotherPostcard,
                 onAskKeeper = onAskKeeper,
@@ -289,24 +288,26 @@ fun ElsewhereApp(
               isLoadingCountry = uiState.isLoadingCountry || uiState.isLoadingLanguage || uiState.isLoadingState,
               countryError = uiState.countryError,
               activeStationId = activeStation?.uuid,
-              stampedIds = uiState.stampedIds,
+              keptIds = uiState.keptIds,
               onSelectCountry = onSelectCountry,
               onSelectLanguage = onSelectCountryLanguage,
               onSelectState = onSelectCountryState,
               onTuneStation = onTuneStation,
-              onToggleStamp = onToggleStamp,
+              onToggleKeep = onToggleKeep,
               onClose = onCloseOverlay,
             )
           }
           ActiveOverlay.PASSPORT -> {
             PassportOverlay(
               stampedRecords = uiState.resolvedPassportRecords,
+              keptStations = uiState.keptStations,
+              keptIds = uiState.keptIds,
               activeStationId = activeStation?.uuid,
               onTuneStation = { station ->
                 onTuneStation(station)
                 onCloseOverlay()
               },
-              onToggleStamp = onToggleStamp,
+              onToggleKeep = onToggleKeep,
               onClose = onCloseOverlay,
             )
           }
@@ -317,11 +318,11 @@ fun ElsewhereApp(
               isLoading = uiState.isLoadingArtist,
               errorMessage = uiState.artistError,
               roomState = roomState,
-              stampedIds = uiState.stampedIds,
+              keptIds = uiState.keptIds,
               onClose = onCloseOverlay,
               onTuneStation = onTuneStation,
               onTogglePlayPause = onTogglePlayPause,
-              onToggleStamp = onToggleStamp,
+              onToggleKeep = onToggleKeep,
               onOpenGenre = onOpenGenre,
               onSelectArtist = onOpenArtist,
             )
@@ -408,9 +409,10 @@ fun ElsewhereApp(
         PlayerDock(
           roomState = roomState,
           isStamped = activeStation.uuid in uiState.stampedIds,
+          isKept = activeStation.uuid in uiState.keptIds,
           includeBottomNavPadding = isWideLayout,
           onTogglePlayPause = onTogglePlayPause,
-          onToggleStamp = { onToggleStamp(activeStation) },
+          onToggleKeep = { onToggleKeep(activeStation) },
           onHopStation = onHopStation,
           onStartSleepTimer = onStartSleepTimer,
           onCancelSleepTimer = onCancelSleepTimer,
@@ -679,7 +681,7 @@ private fun DeparturesHall(
   onOpenArtist: (String) -> Unit,
   onOpenGenre: (String) -> Unit,
   onTuneStation: (Station) -> Unit,
-  onToggleStamp: (Station) -> Unit,
+  onToggleKeep: (Station) -> Unit,
   onToggleAtmosphere: () -> Unit,
   onDealFreshBoard: () -> Unit,
   onSurpriseMe: () -> Unit,
@@ -791,7 +793,7 @@ private fun DeparturesHall(
             onDealFreshBoard = onDealFreshBoard,
             onRefresh = onRefresh,
             onTuneStation = onTuneStation,
-            onToggleStamp = onToggleStamp,
+            onToggleKeep = onToggleKeep,
           )
         }
       }
@@ -881,7 +883,7 @@ private fun DeparturesHall(
           onDealFreshBoard = onDealFreshBoard,
           onRefresh = onRefresh,
           onTuneStation = onTuneStation,
-          onToggleStamp = onToggleStamp,
+          onToggleKeep = onToggleKeep,
         )
       }
     }
@@ -1084,7 +1086,7 @@ private fun LazyListScope.departuresBoardItems(
   onDealFreshBoard: () -> Unit,
   onRefresh: () -> Unit,
   onTuneStation: (Station) -> Unit,
-  onToggleStamp: (Station) -> Unit,
+  onToggleKeep: (Station) -> Unit,
 ) {
   item(key = "board_head") {
     val ew = LocalElsewhereColors.current
@@ -1230,9 +1232,9 @@ private fun LazyListScope.departuresBoardItems(
         DepartureRow(
           station = station,
           isActive = station.uuid == activeId,
-          isStamped = station.uuid in uiState.stampedIds,
+          isKept = station.uuid in uiState.keptIds,
           onClick = { onTuneStation(station) },
-          onToggleStamp = { onToggleStamp(station) },
+          onToggleKeep = { onToggleKeep(station) },
         )
       }
     }
@@ -1243,9 +1245,9 @@ private fun LazyListScope.departuresBoardItems(
 private fun DepartureRow(
   station: Station,
   isActive: Boolean,
-  isStamped: Boolean,
+  isKept: Boolean,
   onClick: () -> Unit,
-  onToggleStamp: () -> Unit,
+  onToggleKeep: () -> Unit,
 ) {
   val ew = LocalElsewhereColors.current
   val solar = station.solarSky()
@@ -1300,11 +1302,11 @@ private fun DepartureRow(
           maxChars = 5,
         )
       }
-      IconButton(onClick = onToggleStamp) {
+      IconButton(onClick = onToggleKeep) {
         Icon(
-          imageVector = if (isStamped) Icons.Default.Favorite else Icons.Default.FavoriteBorder,
-          contentDescription = if (isStamped) "Remove stamp" else "Stamp station",
-          tint = if (isStamped) ew.lacquer else ew.dust,
+          imageVector = if (isKept) Icons.Default.Favorite else Icons.Default.FavoriteBorder,
+          contentDescription = if (isKept) "Un-keep ${station.name}" else "Keep ${station.name}",
+          tint = if (isKept) ew.lacquer else ew.dust,
           modifier = Modifier.size(18.dp),
         )
       }
@@ -1366,9 +1368,10 @@ private fun FreshStampToast(
 private fun PlayerDock(
   roomState: RoomState,
   isStamped: Boolean,
+  isKept: Boolean,
   includeBottomNavPadding: Boolean,
   onTogglePlayPause: () -> Unit,
-  onToggleStamp: () -> Unit,
+  onToggleKeep: () -> Unit,
   onHopStation: (Int) -> Unit,
   onStartSleepTimer: (Int) -> Unit,
   onCancelSleepTimer: () -> Unit,
@@ -1413,12 +1416,12 @@ private fun PlayerDock(
             }
           }
 
-          DockCell(label = "KEEP", isOn = isStamped) {
-            IconButton(onClick = onToggleStamp) {
+          DockCell(label = if (isKept) "KEPT" else "KEEP", isOn = isKept) {
+            IconButton(onClick = onToggleKeep) {
               Icon(
-                imageVector = if (isStamped) Icons.Default.Favorite else Icons.Default.FavoriteBorder,
-                contentDescription = if (isStamped) "Remove stamp" else "Keep station",
-                tint = if (isStamped) ew.foil else ew.dust,
+                imageVector = if (isKept) Icons.Default.Favorite else Icons.Default.FavoriteBorder,
+                contentDescription = if (isKept) "Un-keep station" else "Keep station",
+                tint = if (isKept) ew.foil else ew.dust,
                 modifier = Modifier.size(22.dp),
               )
             }
@@ -1749,7 +1752,6 @@ private fun DeskOverlay(
   onClose: () -> Unit,
   onTogglePlayPause: () -> Unit,
   onStop: () -> Unit,
-  onToggleStamp: () -> Unit,
   onShareTicket: () -> Unit,
   onAnotherPostcard: () -> Unit,
   onAskKeeper: (String) -> Unit,
@@ -1925,17 +1927,17 @@ private fun DeskOverlay(
         )
       }
 
+      // A status, not a toggle: stamps are only earned by a minute of listening.
       Box(
         modifier = Modifier
-          .border(1.dp, ew.foilLine)
-          .clickable(onClick = onToggleStamp)
+          .border(1.dp, if (isStamped) ew.foilLine else ew.rule)
           .padding(horizontal = 16.dp, vertical = 12.dp),
         contentAlignment = Alignment.Center,
       ) {
         Text(
-          text = if (isStamped) "STAMPED" else "STAMP",
+          text = if (isStamped) "STAMPED" else "STAMP · ${(60 - roomState.listenSeconds).coerceAtLeast(0)}S",
           style = MaterialTheme.typography.labelLarge,
-          color = ew.foil,
+          color = if (isStamped) ew.foil else ew.dust,
         )
       }
 
@@ -2338,12 +2340,12 @@ fun AtlasOverlay(
   isLoadingCountry: Boolean = false,
   countryError: String? = null,
   activeStationId: String? = null,
-  stampedIds: Set<String> = emptySet(),
+  keptIds: Set<String> = emptySet(),
   onSelectCountry: (String?) -> Unit,
   onSelectLanguage: (String?) -> Unit = {},
   onSelectState: (String?) -> Unit = {},
   onTuneStation: (Station) -> Unit = {},
-  onToggleStamp: (Station) -> Unit = {},
+  onToggleKeep: (Station) -> Unit = {},
   onClose: () -> Unit,
 ) {
   val ew = LocalElsewhereColors.current
@@ -2574,9 +2576,9 @@ fun AtlasOverlay(
               DepartureRow(
                 station = station,
                 isActive = station.uuid == activeStationId,
-                isStamped = station.uuid in stampedIds,
+                isKept = station.uuid in keptIds,
                 onClick = { onTuneStation(station) },
-                onToggleStamp = { onToggleStamp(station) },
+                onToggleKeep = { onToggleKeep(station) },
               )
             }
           }
@@ -2698,9 +2700,11 @@ fun AtlasOverlay(
 @Composable
 private fun PassportOverlay(
   stampedRecords: List<StampedStationRecord>,
+  keptStations: List<Station>,
+  keptIds: Set<String>,
   activeStationId: String?,
   onTuneStation: (Station) -> Unit,
-  onToggleStamp: (Station) -> Unit,
+  onToggleKeep: (Station) -> Unit,
   onClose: () -> Unit,
 ) {
   val ew = LocalElsewhereColors.current
@@ -2762,28 +2766,24 @@ private fun PassportOverlay(
 
     HorizontalDivider(thickness = 1.dp, color = ew.rule)
 
-    if (stampedRecords.isEmpty()) {
-      Box(
-        modifier = Modifier
-          .fillMaxSize()
-          .padding(32.dp),
-        contentAlignment = Alignment.Center,
-      ) {
-        Text(
-          text = "No stamps yet. Land somewhere and stay a minute.",
-          fontFamily = NewsreaderFamily,
-          fontStyle = FontStyle.Italic,
-          fontSize = 18.sp,
-          color = ew.dust,
-        )
-      }
-    } else {
-      LazyColumn(
-        modifier = Modifier.fillMaxSize(),
-        contentPadding = PaddingValues(16.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp),
-      ) {
-        items(stampedRecords, key = { it.station.uuid }) { record ->
+    LazyColumn(
+      modifier = Modifier.fillMaxSize(),
+      contentPadding = PaddingValues(16.dp),
+      verticalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+      if (stampedRecords.isEmpty()) {
+        item(key = "stamps-empty") {
+          Text(
+            text = "No stamps yet. Land somewhere and stay a minute.",
+            fontFamily = NewsreaderFamily,
+            fontStyle = FontStyle.Italic,
+            fontSize = 18.sp,
+            color = ew.dust,
+            modifier = Modifier.padding(vertical = 16.dp),
+          )
+        }
+      } else {
+        items(stampedRecords, key = { "stamp-${it.station.uuid}" }) { record ->
           val station = record.station
           val isActive = station.uuid == activeStationId
           Box(
@@ -2846,14 +2846,83 @@ private fun PassportOverlay(
                   )
                 }
               }
-              IconButton(onClick = { onToggleStamp(station) }) {
+              val isKept = station.uuid in keptIds
+              IconButton(onClick = { onToggleKeep(station) }) {
                 Icon(
-                  imageVector = Icons.Default.Favorite,
-                  contentDescription = "Remove stamp",
-                  tint = ew.lacquer,
+                  imageVector = if (isKept) Icons.Default.Favorite else Icons.Default.FavoriteBorder,
+                  contentDescription = if (isKept) "Un-keep ${station.name}" else "Keep ${station.name}",
+                  tint = if (isKept) ew.lacquer else ew.passportInk2,
                   modifier = Modifier.size(18.dp),
                 )
               }
+            }
+          }
+        }
+      }
+
+      item(key = "kept-head") {
+        Column(
+          modifier = Modifier.padding(top = 12.dp),
+          verticalArrangement = Arrangement.spacedBy(6.dp),
+        ) {
+          HorizontalDivider(thickness = 1.dp, color = ew.rule)
+          Text(
+            text = "KEPT SIGNALS · ${String.format("%02d", keptStations.size)}",
+            style = MaterialTheme.typography.labelLarge,
+            color = ew.foil,
+            modifier = Modifier.padding(top = 6.dp),
+          )
+        }
+      }
+
+      if (keptStations.isEmpty()) {
+        item(key = "kept-empty") {
+          Text(
+            text = "Nothing kept yet. Tap the heart on a station to keep it here. Keeping is not a stamp.",
+            fontFamily = NewsreaderFamily,
+            fontStyle = FontStyle.Italic,
+            fontSize = 15.sp,
+            lineHeight = 20.sp,
+            color = ew.dust,
+          )
+        }
+      } else {
+        items(keptStations, key = { "kept-${it.uuid}" }) { station ->
+          val isActive = station.uuid == activeStationId
+          Row(
+            modifier = Modifier
+              .fillMaxWidth()
+              .background(if (isActive) ew.hide else ew.ink)
+              .border(1.dp, if (isActive) ew.lacquer else ew.rule)
+              .clickable { onTuneStation(station) }
+              .padding(start = 12.dp, top = 6.dp, bottom = 6.dp),
+            verticalAlignment = Alignment.CenterVertically,
+          ) {
+            StationPlate(faviconUrl = station.favicon, size = 36.dp)
+            Spacer(modifier = Modifier.width(12.dp))
+            Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+              Text(
+                text = station.name,
+                style = MaterialTheme.typography.titleSmall,
+                color = if (isActive) ew.lacquerText else ew.bone,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+              )
+              Text(
+                text = station.placeLabel,
+                style = MaterialTheme.typography.bodySmall,
+                color = ew.dust,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+              )
+            }
+            IconButton(onClick = { onToggleKeep(station) }) {
+              Icon(
+                imageVector = Icons.Default.Favorite,
+                contentDescription = "Un-keep ${station.name}",
+                tint = ew.lacquer,
+                modifier = Modifier.size(18.dp),
+              )
             }
           }
         }

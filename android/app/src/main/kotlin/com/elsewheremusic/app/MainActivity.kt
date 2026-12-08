@@ -100,7 +100,7 @@ class MainActivity : AppCompatActivity() {
             onStopPlayback = viewModel::stopPlayback,
             onRetryPlayback = viewModel::retryCurrentStation,
             onTryNextStation = viewModel::tryNextNearbyLiveStation,
-            onToggleStamp = viewModel::toggleStamp,
+            onToggleKeep = viewModel::toggleKept,
             onToggleAtmosphere = viewModel::toggleAtmosphere,
             onDealFreshBoard = viewModel::dealFreshBoard,
             onSurpriseMe = viewModel::surpriseMe,
