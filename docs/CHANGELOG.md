@@ -2,6 +2,12 @@
 
 Newest first. Sections from 2026-08-16 to 2026-09-27 were written afterwards from the commit log; earlier ones were written at the time. The current feature list is [FEATURES.md](./FEATURES.md).
 
+## 2026-12-08 — Kerala, Malayalam and Gulf stations on Web and Android `1.0.2`
+
+- **Web (`9b10aca`):** `curatedStations.ts` grows to 32 live-checked HTTPS streams: Akashvani Kerala centers (Kozhikode, Calicut, Manjeri, Thrissur, Devikulam, Kavaratti, FM Rainbow Kochi, VB Malayalam, Raagam Classical), Radio Mango, Radio Macfast 90.4 FM, four Luminous Radio feeds, and Radio Suno 91.7 / Radio Olive 106.3 in Doha. `qatar` aliases to `qa`. A `malayalam` catalog query now returns 80 stations. `assetlinks.json` carries both signing fingerprints.
+- **Android `3 (1.0.2)` (`android/native-app` `647f067`):** the same 32 streams in `CuratedStations.kt`, Luminous Radio gets Thiruvananthapuram coordinates, `17/17` unit tests, published to Play Internal testing (`421 KB` update).
+- Streams that failed the live check (Club FM UAE, Hit 96.7, Radio DC, Gold 101.3, Luminous Urdu) were left out.
+
 ## 2026-12-07 — Native Android app on Play Console Internal testing + catalog, region & failover upgrades
 
 - **Play Console Organization & Internal testing (`1 (1.0)`):** Set up `Elsewhere` (`com.elsewheremusic.app`, App ID `4976210409344652220`) under verified organization **Mirai Seasons Group LLC** (Developer ID `6371021912164004314`). Completed `12/12` app setup tasks (Store settings `Music & Audio`, Privacy policy, App Content declarations, IARC ratings `ESRB 10+` / `Play 3+`, Main store listing with all 6 graphics). Added Play App Signing SHA-256 (`B6:52:...`) alongside the Upload Key SHA-256 (`52:F7:...`) in `public/.well-known/assetlinks.json`. Published Internal testing release `1 (1.0)` (`5.06 MB` phone install size) to `Mirai Internal Testers` (`https://play.google.com/apps/internaltest/4699525775740189031`) and verified on Pixel 10 and Samsung Galaxy S9.
