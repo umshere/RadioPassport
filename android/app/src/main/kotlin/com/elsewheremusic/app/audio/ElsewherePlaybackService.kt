@@ -179,6 +179,8 @@ class ElsewherePlaybackService : MediaSessionService() {
     exoPlayer.setMediaItem(item)
     exoPlayer.prepare()
     exoPlayer.play()
+    // Put a running fade back on the new station at once, not on the next tick.
+    enforceSleepTimer(exoPlayer)
   }
 
   override fun onGetSession(controllerInfo: MediaSession.ControllerInfo): MediaSession? = mediaSession

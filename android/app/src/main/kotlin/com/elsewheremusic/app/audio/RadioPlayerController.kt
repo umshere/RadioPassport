@@ -92,7 +92,7 @@ class RadioPlayerController(
         val current = _roomState.value
         val activeStation = current.station
         val activeController = controller
-        if (activeStation != null && current.signal == SignalState.ERROR && activeController != null) {
+        if (activeStation != null && current.signal == SignalState.ERROR && activeController?.playWhenReady == true) {
           reconnectJob?.cancel()
           _roomState.update {
             it.copy(
@@ -144,6 +144,14 @@ class RadioPlayerController(
       val current = _roomState.value
       val activeStation = current.station
       val activeController = controller
+      // Paused, by the listener or the sleep timer: retrying would start audio unasked.
+      if (activeController?.playWhenReady == false) {
+        reconnectJob?.cancel()
+        _roomState.update {
+          it.copy(signal = SignalState.ERROR, isReconnecting = false, errorMessage = formatPlaybackError(error))
+        }
+        return
+      }
       if (activeStation != null && activeController != null && current.retryAttempt < MAX_AUTO_RETRIES) {
         val nextAttempt = current.retryAttempt + 1
         _roomState.update {
@@ -158,7 +166,7 @@ class RadioPlayerController(
         reconnectJob = scope.launch {
           delay(reconnectDelayMs(nextAttempt))
           val latest = _roomState.value
-          if (latest.station?.uuid == activeStation.uuid && latest.isReconnecting) {
+          if (latest.station?.uuid == activeStation.uuid && latest.isReconnecting && activeController.playWhenReady) {
             playOnController(activeController, activeStation, recordAttemptStart = false)
           }
         }
