@@ -724,4 +724,34 @@ class ElsewhereModelsTest {
       japanBase.copy(selectedLanguage = "Japanese", selectedState = "Tokyo").countryVisibleStations.map { it.uuid },
     )
   }
+
+  @Test
+  fun nearbyLeavesOutTheCurrentBroadcasterAndKeepsSisterChannels() {
+    fun station(uuid: String, name: String, city: String? = null) = Station(
+      uuid = uuid,
+      name = name,
+      url = "https://example.com/$uuid",
+      streamUrl = "https://example.com/$uuid",
+      country = "United States",
+      countryCode = "US",
+      state = "Washington",
+      city = city,
+      latitude = 47.62,
+      longitude = -122.35,
+    )
+    val kexp = station("a", "KEXP 90.3 FM", "Seattle")
+    val pool = listOf(
+      station("b", "KEXP"),
+      station("c", "KEXP 90.3 FM Seattle, WA"),
+      station("d", "Classical KING FM"),
+      station("e", "Classical King FM - Evergreen Channel"),
+    )
+
+    val names = com.elsewheremusic.app.data.nearbyStations(kexp, pool).map { it.name }
+
+    org.junit.Assert.assertEquals(
+      setOf("Classical KING FM", "Classical King FM - Evergreen Channel"),
+      names.toSet(),
+    )
+  }
 }

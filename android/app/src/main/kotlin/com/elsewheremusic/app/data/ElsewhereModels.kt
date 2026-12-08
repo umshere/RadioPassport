@@ -73,6 +73,10 @@ data class Station(
       }
     }
 
+  /** City or state only: a nearby card already shares the country. */
+  val localityLabel: String?
+    get() = city?.takeIf { it.isNotBlank() } ?: state?.takeIf { it.isNotBlank() }
+
   val hasCoordinates: Boolean
     get() = latitude != null && longitude != null
 

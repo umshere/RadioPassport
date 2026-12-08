@@ -346,6 +346,47 @@ fun formatDistanceLabel(km: Double): String {
   }
 }
 
+private val TRAILING_REGION = Regex(""",\s*[a-z]{2}\s*$""")
+private val CODEC_NOTE = Regex("""[(\[][^)\]]*(?:\d+\s*k|aac|mp3|opus|ogg)[^)\]]*[)\]]""")
+private val DIAL_POSITION = Regex("""\b\d{2,3}[.,]\d\s*(?:fm|mhz)?\b""")
+private val FM_WORD = Regex("""\bfm\b""")
+private val NOT_A_WORD = Regex("""[^\p{L}\p{M}\p{N}]+""")
+
+private fun words(text: String): List<String> = text.split(NOT_A_WORD).filter { it.isNotEmpty() }
+
+/** A station's name without its dial position, codec or trailing place. */
+private fun broadcasterName(station: Station, places: Set<String>): String {
+  val cleaned = station.name.lowercase()
+    .replace(TRAILING_REGION, "")
+    .replace(CODEC_NOTE, " ")
+    .replace(DIAL_POSITION, " ")
+    .replace(FM_WORD, " ")
+  val kept = words(cleaned).toMutableList()
+  while (kept.size > 1 && kept.last() in places) kept.removeAt(kept.lastIndex)
+  return kept.joinToString(" ")
+}
+
+/** The same broadcaster listed twice, usually on another stream address. */
+fun sameBroadcaster(a: Station, b: Station): Boolean {
+  val codeA = a.countryCode.orEmpty()
+  val codeB = b.countryCode.orEmpty()
+  if (codeA.isNotBlank() && codeB.isNotBlank() && !codeA.equals(codeB, ignoreCase = true)) return false
+  val latA = a.latitude
+  val lonA = a.longitude
+  val latB = b.latitude
+  val lonB = b.longitude
+  if (latA != null && lonA != null && latB != null && lonB != null &&
+    distanceKm(latA, lonA, latB, lonB) > 50
+  ) {
+    return false
+  }
+  val places = listOfNotNull(a.city, a.state, b.city, b.state)
+    .flatMap { words(it.lowercase()) }
+    .toSet()
+  val name = broadcasterName(a, places)
+  return name.isNotEmpty() && name == broadcasterName(b, places)
+}
+
 /**
  * Finds stations near [target] from [pool], excluding [target] and deduplicating by
  * stream key. Stations in [failedIds] are skipped unless needed as a last resort.
@@ -372,7 +413,7 @@ fun nearbyStations(
 
   pool.forEach { station ->
     val uuid = station.uuid.trim()
-    if (uuid.isEmpty() || uuid == targetUuid) return@forEach
+    if (uuid.isEmpty() || uuid == targetUuid || sameBroadcaster(station, target)) return@forEach
 
     val streamKey = normalizeStreamKey(station.playableUrl)
     if (targetStreamKey.isNotEmpty() && streamKey == targetStreamKey) return@forEach
@@ -401,6 +442,7 @@ fun nearbyStations(
     val key = normalizeStreamKey(station.playableUrl)
     if (station.uuid in pickedUuids) return false
     if (key.isNotEmpty() && key in pickedKeys) return false
+    if (result.any { sameBroadcaster(it, station) }) return false
     result.add(station)
     pickedUuids.add(station.uuid)
     if (key.isNotEmpty()) pickedKeys.add(key)

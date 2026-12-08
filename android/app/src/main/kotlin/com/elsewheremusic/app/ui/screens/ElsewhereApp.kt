@@ -1993,7 +1993,7 @@ private fun DeskOverlay(
               verticalArrangement = Arrangement.spacedBy(3.dp),
             ) {
               Text(
-                text = candidate.primaryCity,
+                text = candidate.name,
                 fontFamily = NewsreaderFamily,
                 fontStyle = FontStyle.Italic,
                 fontSize = 13.sp,
@@ -2001,14 +2001,16 @@ private fun DeskOverlay(
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
               )
-              Text(
-                text = candidate.name,
-                fontFamily = SchibstedGroteskFamily,
-                fontSize = 12.sp,
-                color = ew.dust,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-              )
+              candidate.localityLabel?.let { locality ->
+                Text(
+                  text = locality,
+                  fontFamily = SchibstedGroteskFamily,
+                  fontSize = 12.sp,
+                  color = ew.dust,
+                  maxLines = 1,
+                  overflow = TextOverflow.Ellipsis,
+                )
+              }
               Text(
                 text = distanceLabel ?: candidate.placeLabel,
                 fontFamily = AzeretMonoFamily,
