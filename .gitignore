@@ -78,3 +78,5 @@ android/play-service-account*.json
 *play-service-account*.json
 android/*.p12
 android/*.pem
+# Store listing graphics pulled by bootstrapListing; Play Console is the source for these
+android/app/src/main/play/listings/*/graphics/
