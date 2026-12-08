@@ -450,6 +450,7 @@ class RadioPlayerController(
   }
 
   fun stop() {
+    SleepTimer.cancel()
     nowPlayingPollJob?.cancel()
     reconnectJob?.cancel()
     pendingStation = null
