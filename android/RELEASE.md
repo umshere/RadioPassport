@@ -69,6 +69,7 @@ Both the Google **Play App Signing SHA-256** (`B6:52:0A:7C:7A:78:37:B0:22:89:39:
      - **12 of 12** initial app setup tasks checked on `/app-dashboard` (Store settings = `Music & Audio` + `hello@miraiseasonsgroup.com` + `https://elsewheremusic.com/`, all App Content declarations with 0 needing attention, IARC Content rating ESRB 10+ / Play 3+, Main store listing copy + all 6 graphics saved).
      - **Internal testing track:** **`3 (1.0.2)`** is **Active** on `Mirai Internal Testers` (`https://play.google.com/apps/internaltest/4699525775740189031`; published Dec 8 12:17 AM, `Available to internal testers`). Release `3 (1.0.2)` (`app-release.aab`, `10,325,991` bytes, `5.1 MB` new / `421 KB` update) expands `CuratedStations.kt` to **32 live-verified HTTPS stations** (adding missing Akashvani Kerala/Lakshadweep centers, Radio Mango, Radio Macfast 90.4 FM, Luminous Radio feeds, Radio Suno 91.7 FM, and Radio Olive 106.3 FM) was parsed with 0 blocking errors (1 non-blocking native debug symbols warning) and published. Testers tap **Update** on Google Play.
    - **Pending:**
+     - **Upload `4 (1.0.3)` to Internal testing:** built and signed at `android/app/build/outputs/bundle/release/app-release.aab` (nearby shelf fixes). Not uploaded yet.
      - **Production rollout:** re-check *App content* if `FOREGROUND_SERVICE_MEDIA_PLAYBACK` surfaces when promoting to Production and submit Production review (`assetlinks.json` is already live on `https://elsewheremusic.com/.well-known/assetlinks.json`).
 
 ## Review Timelines, Production Release & Fast CLI Publishing

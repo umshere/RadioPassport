@@ -2,6 +2,12 @@
 
 Newest first. Sections from 2026-08-16 to 2026-09-27 were written afterwards from the commit log; earlier ones were written at the time. The current feature list is [FEATURES.md](./FEATURES.md).
 
+## 2026-12-08 — Android 1.0.3 (4): nearby shelf fixes
+
+- Nearby cards are headed by the station name, with city or state under it, instead of the country or a bare state code.
+- The current broadcaster, and repeats of one, are left off the shelf.
+- Built and signed; not yet uploaded to Play. The postcard sentence fix shipped separately on the web (`27782c6`).
+
 ## 2026-12-08 — Kerala, Malayalam and Gulf stations on Web and Android `1.0.2`
 
 - **Web (`9b10aca`):** `curatedStations.ts` grows to 32 live-checked HTTPS streams: Akashvani Kerala centers (Kozhikode, Calicut, Manjeri, Thrissur, Devikulam, Kavaratti, FM Rainbow Kochi, VB Malayalam, Raagam Classical), Radio Mango, Radio Macfast 90.4 FM, four Luminous Radio feeds, and Radio Suno 91.7 / Radio Olive 106.3 in Doha. `qatar` aliases to `qa`. A `malayalam` catalog query now returns 80 stations. `assetlinks.json` carries both signing fingerprints.
