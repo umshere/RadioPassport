@@ -9,6 +9,12 @@ description: >
 
 Full facts are in `android/RELEASE.md`. The code is on branch `android/native-app`. Web deploys are a different skill (`elsewhere-deploy`).
 
+## Accounts
+
+- Play Console: `developer@miraiseasonsgroup.com`.
+- Google Cloud and the CLI login: `hello@miraiseasonsgroup.com`. It is not stale, and `developer@` cannot open the Cloud project.
+- Details in the accounts table in `android/RELEASE.md`.
+
 ## Every release
 
 1. Bump `versionCode` and `versionName` in `android/app/build.gradle.kts`.
@@ -32,4 +38,4 @@ cd android && JAVA_HOME=/Users/umeshmc/.local/jdk-17/Contents/Home ./gradlew tes
 
 ## Console only
 
-App content declarations (such as foreground service) and country selection are done in Play Console. The Mirai account is signed in on the second Chrome connected to Claude ("Browser 2"): `list_connected_browsers`, then `select_browser`.
+App content declarations (such as foreground service) and country selection are done in Play Console. The `developer@` account is signed in on the second Chrome connected to Claude ("Browser 2"): `list_connected_browsers`, then `select_browser`.

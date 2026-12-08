@@ -15,6 +15,17 @@
 - **Upload Key Certificate Owner:** `CN=Vineetha Umesh, OU=Elsewhere, O=Mirai Seasons Group LLC, ST=Illinois, C=US`
 - **Upload Key SHA-256:** `52:F7:DF:98:94:0E:3E:7D:20:78:9B:45:D0:26:7E:29:B0:CD:E0:95:26:93:8C:18:09:77:7F:78:08:3D:59:26`
 
+## Accounts: which one does what (checked 2026-12-08)
+Both accounts are in use. Signing in with the wrong one looks like missing access.
+
+| Account | Use it for | Does not have |
+|---|---|---|
+| `developer@miraiseasonsgroup.com` | Play Console (account owner): releases, App content, countries, users. Its Drive holds the declaration video. | Access to the Cloud project |
+| `hello@miraiseasonsgroup.com` | Google Cloud project `project-f41bb4af-cf01-4832-942` ("My First Project"): Owner, and Service Account Token Creator on the publisher account. Sign in with this one for the CLI login. Also the public support email. | A Play Console user seat |
+| `elsewhere-play-publisher@project-f41bb4af-cf01-4832-942.iam.gserviceaccount.com` | CLI releases (impersonated, no key). Admin on Elsewhere only. | Account admin |
+
+In the Chrome connected to Claude as "Browser 2", `hello@` is `authuser=0` and `developer@` is `/u/3/`. These numbers change if accounts are signed out.
+
 ## Signing & Keystore Setup
 Release builds (`assembleRelease` / `bundleRelease`) use `android/keystore.properties` (gitignored) or CI environment variables:
 
@@ -89,7 +100,7 @@ Both the Google **Play App Signing SHA-256** (`B6:52:0A:7C:7A:78:37:B0:22:89:39:
     1. Google Cloud project `project-f41bb4af-cf01-4832-942`: enable **Google Play Android Developer API**, create service account `elsewhere-play-publisher`, no Cloud roles.
     2. Service account > **Principals with access > Grant access**: add `hello@miraiseasonsgroup.com` with **Service Account Token Creator**.
     3. Play Console > **Users and permissions > Invite new users**: invite `elsewhere-play-publisher@project-f41bb4af-cf01-4832-942.iam.gserviceaccount.com`, **Elsewhere only**, with the app permissions the owner chooses. As of 2026-12-08 it has **Admin (all permissions)** on Elsewhere only (not account admin), which includes production releases and inviting users.
-    4. Log in once as that Google account: `gcloud auth application-default login --impersonate-service-account=elsewhere-play-publisher@project-f41bb4af-cf01-4832-942.iam.gserviceaccount.com`. The login is saved in a separate folder so your other gcloud login is untouched. Before each release run `export CLOUDSDK_CONFIG=$HOME/.config/gcloud-elsewhere GOOGLE_APPLICATION_CREDENTIALS=$HOME/.config/gcloud-elsewhere/application_default_credentials.json` (prefix the login command in step 4 with `CLOUDSDK_CONFIG=$HOME/.config/gcloud-elsewhere`). Gradle then uses short-lived tokens; nothing secret is stored in the repo.
+    4. Log in once as `hello@miraiseasonsgroup.com`: `gcloud auth application-default login --impersonate-service-account=elsewhere-play-publisher@project-f41bb4af-cf01-4832-942.iam.gserviceaccount.com`. The login is saved in a separate folder so your other gcloud login is untouched. Before each release run `export CLOUDSDK_CONFIG=$HOME/.config/gcloud-elsewhere GOOGLE_APPLICATION_CREDENTIALS=$HOME/.config/gcloud-elsewhere/application_default_credentials.json` (prefix the login command in step 4 with `CLOUDSDK_CONFIG=$HOME/.config/gcloud-elsewhere`). Gradle then uses short-lived tokens; nothing secret is stored in the repo.
     5. The upload key stays in gitignored `android/keystore.properties` or the `ELSEWHERE_KEYSTORE_*` env vars (see the signing section above).
   - **Config:** track `internal`, app bundles by default, `releaseStatus = DRAFT` until the app is published (switch to `COMPLETED` in `app/build.gradle.kts` afterwards). Verified 2026-12-08: `publishReleaseBundle` uploaded `4 (1.0.3)` as `Draft release: 1.0.3` on Internal testing; open Internal testing > Releases > **Edit release** and click **Save and publish** (or switch to `COMPLETED`) so testers get it. (`4 (1.0.3)` was published to testers the same day. Checked 2026-12-08: the impersonated login can read both tracks through the API.)
   - **Release notes:** `app/src/main/play/release-notes/en-US/default.txt` (500 characters max). Store listing text lives under `app/src/main/play/listings/` after `./gradlew bootstrapListing --app-details --listings --release-notes` (name the flags; the in-app products step fails because the app has none). Listing graphics are gitignored.
