@@ -553,6 +553,7 @@ class ElsewhereUiTest {
       language = "hindi",
     )
     var selectedLang: String? = null
+    var selectedRegion: String? = null
     val state = HallUiState(
       isLoading = false,
       catalogStations = listOf(nyStation, malOne),
@@ -561,6 +562,9 @@ class ElsewhereUiTest {
       selectedCountry = "India",
       countryStations = listOf(malOne, malTwo, hindiOne),
     )
+    val expectedLiveCount = state.countryVisibleStations.size
+    val malayalamCount = state.availableCountryLanguages.first { it.first == "Malayalam" }.second
+    val keralaCount = state.availableCountryStates.first { it.first == "Kerala" }.second
 
     composeRule.setContent {
       ElsewhereTheme(darkTheme = true) {
@@ -571,6 +575,7 @@ class ElsewhereUiTest {
           onToggleHour = {},
           onSelectCountry = {},
           onSelectCountryLanguage = { selectedLang = it },
+          onSelectCountryState = { selectedRegion = it },
           onOpenOverlay = {},
           onCloseOverlay = {},
           onTuneStation = {},
@@ -595,13 +600,99 @@ class ElsewhereUiTest {
     composeRule.onNodeWithText("← ALL COUNTRIES").assertIsDisplayed()
     composeRule.onAllNodesWithText("India").onFirst().assertIsDisplayed()
     composeRule.onNodeWithText("Filter stations in India…").assertIsDisplayed()
-    composeRule.onNodeWithText("3 LIVE").assertIsDisplayed()
-    composeRule.onNodeWithText("MALAYALAM · 2").assertIsDisplayed()
-    composeRule.onAllNodesWithText("AR RADIO").onFirst().assertIsDisplayed()
-    composeRule.onNodeWithText("Radio Digital Malayali").assertIsDisplayed()
+    composeRule.onNodeWithText("$expectedLiveCount LIVE").assertIsDisplayed()
+    composeRule.onNodeWithText("MALAYALAM · $malayalamCount").assertIsDisplayed()
+    composeRule.onNodeWithText("KERALA · $keralaCount").assertIsDisplayed()
 
-    composeRule.onNodeWithText("MALAYALAM · 2").performClick()
+    composeRule.onNodeWithText("MALAYALAM · $malayalamCount").performClick()
     assertEquals("Malayalam", selectedLang)
+
+    composeRule.onNodeWithText("KERALA · $keralaCount").performClick()
+    assertEquals("Kerala", selectedRegion)
+  }
+
+  @Test
+  fun dockErrorRecoveryAndDeskNearbyStationsWork() {
+    val activeStation = Station(
+      uuid = "tv-1",
+      name = "AIR Malayalam",
+      url = "https://example.com/air-malayalam.m3u8",
+      country = "India",
+      state = "Kerala",
+      city = "Thiruvananthapuram",
+      latitude = 8.5241,
+      longitude = 76.9366,
+      language = "Malayalam",
+    )
+    val kochiNearby = Station(
+      uuid = "kc-1",
+      name = "Akashvani Kochi",
+      url = "https://example.com/akashvani-kochi.m3u8",
+      country = "India",
+      state = "Kerala",
+      city = "Kochi",
+      latitude = 9.9312,
+      longitude = 76.2673,
+      language = "Malayalam",
+    )
+    var retried = false
+    var triedNext = false
+    var tunedNearby: Station? = null
+
+    val state = HallUiState(
+      isLoading = false,
+      catalogStations = listOf(activeStation, kochiNearby),
+      arrivalStation = activeStation,
+      activeOverlay = ActiveOverlay.DESK,
+      nearbyStations = listOf(kochiNearby),
+    )
+    val errorRoom = RoomState(
+      station = activeStation,
+      signal = SignalState.ERROR,
+      errorMessage = "Station unreachable right now.",
+      isReconnecting = false,
+    )
+
+    composeRule.setContent {
+      ElsewhereTheme(darkTheme = true) {
+        ElsewhereApp(
+          uiState = state,
+          roomState = errorRoom,
+          onSearchQueryChange = {},
+          onToggleHour = {},
+          onSelectCountry = {},
+          onOpenOverlay = {},
+          onCloseOverlay = {},
+          onTuneStation = { tunedNearby = it },
+          onTogglePlayPause = {},
+          onStopPlayback = {},
+          onToggleStamp = {},
+          onToggleAtmosphere = {},
+          onDealFreshBoard = {},
+          onSurpriseMe = {},
+          onRefresh = {},
+          onAskKeeper = {},
+          onAnotherPostcard = {},
+          onShareTicket = {},
+          onHopStation = {},
+          onStartSleepTimer = {},
+          onCancelSleepTimer = {},
+          onDismissStampToast = {},
+          onRetryPlayback = { retried = true },
+          onTryNextStation = { triedNext = true },
+        )
+      }
+    }
+
+    composeRule.onNodeWithText("RETRY").assertIsDisplayed().performClick()
+    assertEquals(true, retried)
+
+    composeRule.onNodeWithText("NEXT NEARBY →").assertIsDisplayed().performClick()
+    assertEquals(true, triedNext)
+
+    composeRule.onNodeWithText("NEARBY STATIONS").performScrollTo().assertIsDisplayed()
+    composeRule.onNodeWithText("Akashvani Kochi").performScrollTo().performClick()
+    assertEquals("kc-1", tunedNearby?.uuid)
   }
 
   @Test

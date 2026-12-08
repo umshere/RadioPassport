@@ -12,6 +12,7 @@ import com.elsewheremusic.app.audio.SignalState
 import com.elsewheremusic.app.data.ARTIST_CHIPS
 import com.elsewheremusic.app.data.ArtistPageResponse
 import com.elsewheremusic.app.data.CountryItem
+import com.elsewheremusic.app.data.CuratedStations
 import com.elsewheremusic.app.data.ElsewhereApi
 import com.elsewheremusic.app.data.GenrePageResponse
 import com.elsewheremusic.app.data.GenreTile
@@ -21,6 +22,7 @@ import com.elsewheremusic.app.data.KeeperAskHour
 import com.elsewheremusic.app.data.KeeperAskRequest
 import com.elsewheremusic.app.data.KeeperAskStation
 import com.elsewheremusic.app.data.KeeperAskTrack
+import com.elsewheremusic.app.data.SearchAliases
 import com.elsewheremusic.app.data.StampStore
 import com.elsewheremusic.app.data.StampedStationRecord
 import com.elsewheremusic.app.data.Station
@@ -28,7 +30,10 @@ import com.elsewheremusic.app.data.extractArtistId
 import com.elsewheremusic.app.data.extractGenreSlug
 import com.elsewheremusic.app.data.extractTicketUuid
 import com.elsewheremusic.app.data.languageChipsFromStations
-import com.elsewheremusic.app.data.mergeStationsDeduped
+import com.elsewheremusic.app.data.nearbyStations
+import com.elsewheremusic.app.data.rankAndMergeStations
+import com.elsewheremusic.app.data.regionChipsFromStations
+import com.elsewheremusic.app.data.stationMatchesRegion
 import com.elsewheremusic.app.data.stationSpeaksLanguage
 import java.time.Instant
 import kotlinx.coroutines.Job
@@ -125,26 +130,43 @@ data class HallUiState(
   val tourStep: Int? = null,
   val hasSeenTour: Boolean = true,
   val stampToast: StampToast? = null,
+  val selectedState: String? = null,
+  val isLoadingState: Boolean = false,
+  val failedStationIds: Set<String> = emptySet(),
+  val nearbyStations: List<Station> = emptyList(),
 ) {
   val isAnyLoading: Boolean
-    get() = isLoading || isSearching || isLoadingArtist || isLoadingGenre || isAskingKeeper || isLoadingCountry || isLoadingLanguage
+    get() = isLoading || isSearching || isLoadingArtist || isLoadingGenre || isAskingKeeper || isLoadingCountry || isLoadingLanguage || isLoadingState
 
   val activeCountryPool: List<Station>
     get() {
       val selected = selectedCountry ?: return emptyList()
-      return countryStations.ifEmpty {
-        catalogStations.filter { it.country.equals(selected, ignoreCase = true) }
+      val curated = CuratedStations.forCountry(selected)
+      val catalogMatches = catalogStations.filter { it.country.equals(selected, ignoreCase = true) }
+      return if (countryStations.isNotEmpty()) {
+        rankAndMergeStations(countryStations, curated, catalogMatches, failedIds = failedStationIds)
+      } else {
+        rankAndMergeStations(catalogMatches, curated, failedIds = failedStationIds)
       }
     }
 
   val availableCountryLanguages: List<Pair<String, Int>>
     get() = languageChipsFromStations(activeCountryPool)
 
+  val availableCountryStates: List<Pair<String, Int>>
+    get() {
+      val base = activeCountryPool
+      val lang = selectedLanguage
+      val scoped = if (lang != null) base.filter { stationSpeaksLanguage(it, lang) } else base
+      return regionChipsFromStations(scoped)
+    }
+
   val countryVisibleStations: List<Station>
     get() {
       val base = activeCountryPool
-      val lang = selectedLanguage ?: return base
-      return base.filter { stationSpeaksLanguage(it, lang) }
+      val afterLang = selectedLanguage?.let { lang -> base.filter { stationSpeaksLanguage(it, lang) } } ?: base
+      val afterState = selectedState?.let { region -> afterLang.filter { stationMatchesRegion(it, region) } } ?: afterLang
+      return rankAndMergeStations(afterState, failedIds = failedStationIds)
     }
 
   val visibleStations: List<Station>
@@ -257,13 +279,31 @@ class ElsewhereViewModel(application: Application) : AndroidViewModel(applicatio
   private var genreJob: Job? = null
   private var countryJob: Job? = null
   private var languageJob: Job? = null
+  private var stateJob: Job? = null
+  private var nearbyJob: Job? = null
   private val countryCache = mutableMapOf<String, List<Station>>()
   private val countryLanguageCache = mutableMapOf<String, List<Station>>()
+  private val countryStateCache = mutableMapOf<String, List<Station>>()
   private var postcardCycleIndex: Int = 0
   private var pokeLineIndex: Int = 0
 
   init {
     PlaybackHopBridge.onHopRequest = { delta -> hopStation(delta) }
+    viewModelScope.launch {
+      playerController.failedStationIds.collect { failed ->
+        val activeStation = roomState.value.station
+        _uiState.update { state ->
+          state.copy(
+            failedStationIds = failed,
+            nearbyStations = if (activeStation != null) {
+              computeNearbyFor(activeStation, state, failedIds = failed)
+            } else {
+              state.nearbyStations
+            },
+          )
+        }
+      }
+    }
     migrateLegacyStamps(_uiState.value.catalogStations)
     refreshCatalog()
   }
@@ -526,18 +566,27 @@ class ElsewhereViewModel(application: Application) : AndroidViewModel(applicatio
   }
 
   fun hopStation(delta: Int) {
-    val pool = _uiState.value.visibleStations
-      .ifEmpty { _uiState.value.catalogStations }
+    val state = _uiState.value
+    val pool = state.visibleStations
+      .ifEmpty { state.catalogStations }
       .filter { it.playableUrl != null }
     if (pool.isEmpty()) return
-    val currentId = roomState.value.station?.uuid ?: _uiState.value.arrivalStation?.uuid
+    val currentId = roomState.value.station?.uuid ?: state.arrivalStation?.uuid
     val idx = pool.indexOfFirst { it.uuid == currentId }
-    val nextIdx = if (idx == -1) {
+    val startIdx = if (idx == -1) {
       0
     } else {
       ((idx + delta) % pool.size + pool.size) % pool.size
     }
-    tune(pool[nextIdx])
+    val step = if (delta >= 0) 1 else -1
+    val failedIds = state.failedStationIds
+    val preferred = (0 until pool.size)
+      .asSequence()
+      .map { offset -> pool[((startIdx + offset * step) % pool.size + pool.size) % pool.size] }
+      .firstOrNull { candidate ->
+        candidate.uuid !in failedIds && (pool.size == 1 || candidate.uuid != currentId)
+      }
+    tune(preferred ?: pool[startIdx])
   }
 
   fun startSleepTimer(minutes: Int) = playerController.startSleepTimer(minutes)
@@ -576,6 +625,7 @@ class ElsewhereViewModel(application: Application) : AndroidViewModel(applicatio
     if (trimmed.length >= 2) {
       countryJob?.cancel()
       languageJob?.cancel()
+      stateJob?.cancel()
       _uiState.update {
         it.copy(
           searchQuery = query,
@@ -583,9 +633,11 @@ class ElsewhereViewModel(application: Application) : AndroidViewModel(applicatio
           selectedHour = null,
           selectedCountry = null,
           selectedLanguage = null,
+          selectedState = null,
           countryStations = emptyList(),
           isLoadingCountry = false,
           isLoadingLanguage = false,
+          isLoadingState = false,
           countryError = null,
         )
       }
@@ -596,17 +648,33 @@ class ElsewhereViewModel(application: Application) : AndroidViewModel(applicatio
     searchJob = viewModelScope.launch {
       delay(350L)
       _uiState.update { it.copy(isSearching = true) }
-      api.fetchCatalog(query = trimmed)
-        .onSuccess { response ->
+      val expandedTerms = SearchAliases.expandSearchTerms(trimmed)
+      val curatedMatches = CuratedStations.matchingQuery(expandedTerms)
+      api.searchStations(query = trimmed)
+        .onSuccess { fetched ->
+          val failedIds = _uiState.value.failedStationIds
+          val merged = rankAndMergeStations(curatedMatches, fetched, failedIds = failedIds)
+          val ranked = SearchAliases.fuzzyRankSearchResults(trimmed, merged, failedIds = failedIds)
           _uiState.update {
             it.copy(
-              searchResults = response.stations,
+              searchResults = ranked,
               isSearching = false,
             )
           }
         }
         .onFailure {
-          _uiState.update { it.copy(isSearching = false) }
+          val failedIds = _uiState.value.failedStationIds
+          val fallback = if (curatedMatches.isNotEmpty()) {
+            SearchAliases.fuzzyRankSearchResults(trimmed, curatedMatches, failedIds = failedIds)
+          } else {
+            null
+          }
+          _uiState.update { state ->
+            state.copy(
+              searchResults = fallback ?: state.searchResults,
+              isSearching = false,
+            )
+          }
         }
     }
   }
@@ -631,15 +699,18 @@ class ElsewhereViewModel(application: Application) : AndroidViewModel(applicatio
   fun selectCountry(countryName: String?) {
     countryJob?.cancel()
     languageJob?.cancel()
+    stateJob?.cancel()
     val trimmed = countryName?.trim()?.takeIf { it.isNotBlank() }
     if (trimmed == null) {
       _uiState.update {
         it.copy(
           selectedCountry = null,
           selectedLanguage = null,
+          selectedState = null,
           countryStations = emptyList(),
           isLoadingCountry = false,
           isLoadingLanguage = false,
+          isLoadingState = false,
           countryError = null,
         )
       }
@@ -647,19 +718,27 @@ class ElsewhereViewModel(application: Application) : AndroidViewModel(applicatio
     }
 
     val cacheKey = trimmed.lowercase()
+    val failedIds = _uiState.value.failedStationIds
+    val curatedForCountry = CuratedStations.forCountry(trimmed)
     val cached = countryCache[cacheKey]
     val fallbackStations = _uiState.value.catalogStations.filter {
       it.country.equals(trimmed, ignoreCase = true)
     }
-    val initialStations = cached ?: fallbackStations
+    val initialStations = if (cached != null) {
+      rankAndMergeStations(cached, curatedForCountry, failedIds = failedIds)
+    } else {
+      rankAndMergeStations(fallbackStations, curatedForCountry, failedIds = failedIds)
+    }
 
     _uiState.update { state ->
       state.copy(
         selectedCountry = trimmed,
         selectedLanguage = null,
+        selectedState = null,
         countryStations = initialStations,
         isLoadingCountry = cached == null,
         isLoadingLanguage = false,
+        isLoadingState = false,
         countryError = null,
         arrivalStation = initialStations.firstOrNull { it.hasCoordinates }
           ?: initialStations.firstOrNull()
@@ -673,7 +752,12 @@ class ElsewhereViewModel(application: Application) : AndroidViewModel(applicatio
     countryJob = viewModelScope.launch {
       api.fetchCountryStations(trimmed)
         .onSuccess { fetched ->
-          val merged = mergeStationsDeduped(fetched, fallbackStations)
+          val merged = rankAndMergeStations(
+            fetched,
+            curatedForCountry,
+            fallbackStations,
+            failedIds = _uiState.value.failedStationIds,
+          )
           countryCache[cacheKey] = merged
           _uiState.update { state ->
             if (state.selectedCountry.equals(trimmed, ignoreCase = true)) {
@@ -725,9 +809,15 @@ class ElsewhereViewModel(application: Application) : AndroidViewModel(applicatio
 
     val cacheKey = country.trim().lowercase()
     val langKey = "$cacheKey|${nextLanguage.lowercase()}"
+    val curatedForLang = CuratedStations.forCountryAndLanguage(country, nextLanguage)
     val cached = countryLanguageCache[langKey]
     if (cached != null) {
-      val merged = mergeStationsDeduped(_uiState.value.countryStations, cached)
+      val merged = rankAndMergeStations(
+        _uiState.value.countryStations,
+        cached,
+        curatedForLang,
+        failedIds = _uiState.value.failedStationIds,
+      )
       countryCache[cacheKey] = merged
       _uiState.update {
         it.copy(
@@ -739,12 +829,32 @@ class ElsewhereViewModel(application: Application) : AndroidViewModel(applicatio
       return
     }
 
-    _uiState.update { it.copy(selectedLanguage = nextLanguage, isLoadingLanguage = true) }
+    val immediateMerged = if (curatedForLang.isNotEmpty()) {
+      rankAndMergeStations(
+        _uiState.value.countryStations,
+        curatedForLang,
+        failedIds = _uiState.value.failedStationIds,
+      )
+    } else {
+      _uiState.value.countryStations
+    }
+    _uiState.update {
+      it.copy(
+        selectedLanguage = nextLanguage,
+        countryStations = immediateMerged,
+        isLoadingLanguage = true,
+      )
+    }
     languageJob = viewModelScope.launch {
       api.fetchCountryLanguageStations(country, nextLanguage)
         .onSuccess { fetched ->
           countryLanguageCache[langKey] = fetched
-          val merged = mergeStationsDeduped(_uiState.value.countryStations, fetched)
+          val merged = rankAndMergeStations(
+            _uiState.value.countryStations,
+            fetched,
+            curatedForLang,
+            failedIds = _uiState.value.failedStationIds,
+          )
           countryCache[cacheKey] = merged
           _uiState.update { state ->
             if (state.selectedCountry.equals(country, ignoreCase = true)) {
@@ -759,6 +869,88 @@ class ElsewhereViewModel(application: Application) : AndroidViewModel(applicatio
         }
         .onFailure {
           _uiState.update { it.copy(isLoadingLanguage = false) }
+        }
+    }
+  }
+
+  fun selectCountryState(stateName: String?) {
+    stateJob?.cancel()
+    val country = _uiState.value.selectedCountry ?: return
+    val normalizedTarget = stateName?.trim()?.takeIf { it.isNotBlank() }
+    val currentlySelected = _uiState.value.selectedState
+    val nextState = if (normalizedTarget != null && normalizedTarget.equals(currentlySelected, ignoreCase = true)) {
+      null
+    } else {
+      normalizedTarget
+    }
+
+    if (nextState == null) {
+      _uiState.update { it.copy(selectedState = null, isLoadingState = false) }
+      return
+    }
+
+    val cacheKey = country.trim().lowercase()
+    val stateKey = "$cacheKey|${nextState.lowercase()}"
+    val curatedForState = CuratedStations.forCountry(country).filter { stationMatchesRegion(it, nextState) }
+    val cached = countryStateCache[stateKey]
+    if (cached != null) {
+      val merged = rankAndMergeStations(
+        _uiState.value.countryStations,
+        cached,
+        curatedForState,
+        failedIds = _uiState.value.failedStationIds,
+      )
+      countryCache[cacheKey] = merged
+      _uiState.update {
+        it.copy(
+          selectedState = nextState,
+          countryStations = merged,
+          isLoadingState = false,
+        )
+      }
+      return
+    }
+
+    val immediateMerged = if (curatedForState.isNotEmpty()) {
+      rankAndMergeStations(
+        _uiState.value.countryStations,
+        curatedForState,
+        failedIds = _uiState.value.failedStationIds,
+      )
+    } else {
+      _uiState.value.countryStations
+    }
+    _uiState.update {
+      it.copy(
+        selectedState = nextState,
+        countryStations = immediateMerged,
+        isLoadingState = true,
+      )
+    }
+    stateJob = viewModelScope.launch {
+      api.fetchCountryStateStations(country, nextState)
+        .onSuccess { fetched ->
+          countryStateCache[stateKey] = fetched
+          val merged = rankAndMergeStations(
+            _uiState.value.countryStations,
+            fetched,
+            curatedForState,
+            failedIds = _uiState.value.failedStationIds,
+          )
+          countryCache[cacheKey] = merged
+          _uiState.update { state ->
+            if (state.selectedCountry.equals(country, ignoreCase = true)) {
+              state.copy(
+                countryStations = merged,
+                isLoadingState = false,
+              )
+            } else {
+              state
+            }
+          }
+        }
+        .onFailure {
+          _uiState.update { it.copy(isLoadingState = false) }
         }
     }
   }
@@ -866,11 +1058,38 @@ class ElsewhereViewModel(application: Application) : AndroidViewModel(applicatio
     }
   }
 
+  private fun computeNearbyFor(
+    station: Station,
+    state: HallUiState = _uiState.value,
+    failedIds: Set<String> = state.failedStationIds,
+  ): List<Station> {
+    val cachedCountry = station.country.trim().lowercase()
+      .takeIf { it.isNotEmpty() }
+      ?.let { countryCache[it] }
+      .orEmpty()
+    val pool = rankAndMergeStations(
+      cachedCountry,
+      state.countryStations,
+      state.catalogStations,
+      CuratedStations.all,
+      failedIds = failedIds,
+    )
+    return nearbyStations(
+      target = station,
+      pool = pool,
+      limit = 8,
+      failedIds = failedIds,
+    )
+  }
+
   fun tune(station: Station) {
     postcardCycleIndex = 0
+    nearbyJob?.cancel()
+    val initialNearby = computeNearbyFor(station)
     _uiState.update {
       it.copy(
         arrivalStation = station,
+        nearbyStations = initialNearby,
         keeperNotice = "Landed in ${station.primaryCity}. Papers in order.",
         keeperPostcard = null,
         keeperHistory = emptyList(),
@@ -890,6 +1109,50 @@ class ElsewhereViewModel(application: Application) : AndroidViewModel(applicatio
     }
     loadKeeperPostcard(station, cycleOffset = 0)
     startMurmurLoop(station)
+
+    val stationCountry = station.country.trim()
+    val countryKey = stationCountry.lowercase()
+    if (stationCountry.isNotBlank() && countryCache[countryKey] == null) {
+      nearbyJob = viewModelScope.launch {
+        api.fetchCountryStations(stationCountry)
+          .onSuccess { fetched ->
+            val merged = rankAndMergeStations(
+              fetched,
+              CuratedStations.forCountry(stationCountry),
+              failedIds = _uiState.value.failedStationIds,
+            )
+            countryCache[countryKey] = merged
+            if (roomState.value.station?.uuid == station.uuid) {
+              _uiState.update { state ->
+                if (roomState.value.station?.uuid == station.uuid) {
+                  state.copy(nearbyStations = computeNearbyFor(station, state))
+                } else {
+                  state
+                }
+              }
+            }
+          }
+      }
+    }
+  }
+
+  fun retryCurrentStation() {
+    val station = roomState.value.station ?: return
+    playerController.clearStationFailure(station.uuid)
+    tune(station)
+  }
+
+  fun tryNextNearbyLiveStation() {
+    val state = _uiState.value
+    val next = state.nearbyStations.firstOrNull { candidate ->
+      candidate.uuid !in state.failedStationIds && candidate.playableUrl != null
+    }
+    if (next != null) {
+      tune(next)
+      _uiState.update { it.copy(keeperNotice = "Trying nearby: ${next.name}.") }
+    } else {
+      hopStation(+1)
+    }
   }
 
   fun openCastPicker(activity: FragmentActivity) {
@@ -1100,6 +1363,7 @@ class ElsewhereViewModel(application: Application) : AndroidViewModel(applicatio
     postcardJob?.cancel()
     toastJob?.cancel()
     murmurJob?.cancel()
+    nearbyJob?.cancel()
     if (castController.isConnected) {
       castController.stopRemote()
     }
@@ -1107,6 +1371,7 @@ class ElsewhereViewModel(application: Application) : AndroidViewModel(applicatio
     _uiState.update {
       it.copy(
         activeOverlay = if (it.activeOverlay == ActiveOverlay.DESK) ActiveOverlay.NONE else it.activeOverlay,
+        nearbyStations = emptyList(),
         keeperNotice = null,
         keeperPostcard = null,
         keeperHistory = emptyList(),

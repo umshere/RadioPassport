@@ -1,9 +1,11 @@
 package com.elsewheremusic.app
 
 import com.elsewheremusic.app.audio.RadioPlayerController
+import com.elsewheremusic.app.audio.StreamHealthTracker
 import com.elsewheremusic.app.audio.buildCastStreamPlan
 import com.elsewheremusic.app.data.ARTIST_CHIPS
 import com.elsewheremusic.app.data.CatalogResponse
+import com.elsewheremusic.app.data.CuratedStations
 import com.elsewheremusic.app.data.GENRE_SLUGS
 import com.elsewheremusic.app.data.HourBucket
 import com.elsewheremusic.app.data.KeeperAskResponse
@@ -13,23 +15,33 @@ import com.elsewheremusic.app.data.RadioBrowserRawStation
 import com.elsewheremusic.app.data.SkyPoint
 import com.elsewheremusic.app.data.StampedStationRecord
 import com.elsewheremusic.app.data.Station
+import com.elsewheremusic.app.data.distanceKm
+import com.elsewheremusic.app.data.expandSearchTerms
 import com.elsewheremusic.app.data.extractArtistId
 import com.elsewheremusic.app.data.extractGenreSlug
 import com.elsewheremusic.app.data.extractTicketUuid
+import com.elsewheremusic.app.data.formatDistanceLabel
+import com.elsewheremusic.app.data.fuzzyRankSearchResults
 import com.elsewheremusic.app.data.genreSleeveKind
 import com.elsewheremusic.app.data.languageChipsFromStations
 import com.elsewheremusic.app.data.mergeStationsDeduped
+import com.elsewheremusic.app.data.nearbyStations
 import com.elsewheremusic.app.data.normalizeLanguages
+import com.elsewheremusic.app.data.normalizeStreamKey
+import com.elsewheremusic.app.data.rankAndMergeStations
+import com.elsewheremusic.app.data.regionChipsFromStations
 import com.elsewheremusic.app.data.skyX
 import com.elsewheremusic.app.data.skyY
 import com.elsewheremusic.app.data.soundIconPath
 import com.elsewheremusic.app.data.spreadLights
+import com.elsewheremusic.app.data.stationMatchesRegion
 import com.elsewheremusic.app.data.stationSpeaksLanguage
 import com.elsewheremusic.app.data.tagGenreSlug
 import com.elsewheremusic.app.ui.HallUiState
 import java.time.Instant
 import kotlinx.serialization.json.Json
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
@@ -329,6 +341,379 @@ class ElsewhereModelsTest {
       searchResults = listOf(malOnly),
     )
     assertEquals(1, state.visibleStations.size)
-    assertEquals(2, state.countryVisibleStations.size)
+    assertTrue(state.countryVisibleStations.size >= 2)
+    assertTrue(state.countryVisibleStations.all { stationSpeaksLanguage(it, "Malayalam") })
+    assertTrue(state.countryVisibleStations.any { it.uuid == "ml-1" })
+  }
+
+  @Test
+  fun curatedStationsHaveValidHttpsAndCityOnlyCoordinates() {
+    assertTrue(CuratedStations.all.size >= 10)
+    assertTrue(
+      CuratedStations.all.all { station ->
+        station.playableUrl?.startsWith("https://") == true &&
+          station.url.startsWith("https://") &&
+          (!station.hasCoordinates || !station.city.isNullOrBlank()) &&
+          (station.city != null || !station.hasCoordinates)
+      },
+    )
+
+    val india = CuratedStations.forCountry("India")
+    assertTrue(india.isNotEmpty())
+    assertTrue(
+      india.any { station ->
+        station.state.equals("Kerala", ignoreCase = true) &&
+          stationSpeaksLanguage(station, "Malayalam")
+      },
+    )
+
+    val tvmMatches = CuratedStations.matchingQuery(listOf("trivandrum", "thiruvananthapuram"))
+    assertTrue(tvmMatches.isNotEmpty())
+    assertTrue(tvmMatches.any { it.city.equals("Thiruvananthapuram", ignoreCase = true) })
+  }
+
+  @Test
+  fun stationRankingDeduplicatesUrlsAndDemotesFailedStreams() {
+    assertEquals(
+      "stream.example.com/live/radio.mp3",
+      normalizeStreamKey("https://Stream.Example.COM:443/live/radio.mp3/?nocache=123&icy=1&utm_source=app"),
+    )
+    assertEquals(
+      normalizeStreamKey("https://stream.example.com:443/live/radio.mp3?cb=999"),
+      normalizeStreamKey("http://stream.example.com:80/live/radio.mp3/"),
+    )
+
+    val lowBitrateHttp = Station(
+      uuid = "dup-low",
+      name = "Kochi Waves",
+      url = "http://stream.kochi.example:80/live.mp3?nocache=1",
+      country = "India",
+      city = "Kochi",
+      bitrate = 64,
+      codec = "MP3",
+    )
+    val highBitrateHttps = Station(
+      uuid = "dup-high",
+      name = "Kochi Waves HD",
+      url = "https://stream.kochi.example:443/live.mp3?icy=1",
+      country = "India",
+      city = "Kochi",
+      state = "Kerala",
+      bitrate = 192,
+      codec = "AAC",
+    )
+    val deadHighQuality = Station(
+      uuid = "dead-1",
+      name = "Offline High Bitrate FM",
+      url = "https://dead.example.com/stream.aac",
+      country = "India",
+      city = "Mumbai",
+      state = "Maharashtra",
+      bitrate = 320,
+      codec = "AAC",
+      clickCount = 50_000,
+    )
+    val workingStation = Station(
+      uuid = "ok-1",
+      name = "Working Kerala FM",
+      url = "https://ok.example.com/stream.mp3",
+      country = "India",
+      city = "Kannur",
+      state = "Kerala",
+      bitrate = 128,
+      codec = "MP3",
+    )
+
+    val ranked = rankAndMergeStations(
+      listOf(deadHighQuality, lowBitrateHttp),
+      listOf(highBitrateHttps, workingStation),
+      failedIds = setOf("dead-1"),
+    )
+    assertEquals(3, ranked.size)
+    assertTrue(ranked.any { it.uuid == "dup-high" })
+    assertFalse(ranked.any { it.uuid == "dup-low" })
+    assertEquals("dead-1", ranked.last().uuid)
+  }
+
+  @Test
+  fun regionChipsAndNearbyStationsPrioritizeClosestWorkingStreams() {
+    val tvm = Station(
+      uuid = "tvm-1",
+      name = "AIR Malayalam",
+      url = "https://air.example.com/tvm.m3u8",
+      country = "India",
+      state = "Kerala",
+      city = "Thiruvananthapuram",
+      latitude = 8.5241,
+      longitude = 76.9366,
+      language = "Malayalam",
+      bitrate = 96,
+      codec = "AAC",
+    )
+    val kochiWorking = Station(
+      uuid = "kochi-ok",
+      name = "Akashvani Kochi",
+      url = "https://air.example.com/kochi.m3u8",
+      country = "India",
+      state = "Kerala",
+      city = "Kochi",
+      latitude = 9.9312,
+      longitude = 76.2673,
+      language = "Malayalam",
+      bitrate = 96,
+      codec = "AAC",
+    )
+    val kochiFailed = Station(
+      uuid = "kochi-dead",
+      name = "Broken Kochi FM",
+      url = "https://dead.example.com/kochi.mp3",
+      country = "India",
+      state = "Kerala",
+      city = "Kochi",
+      latitude = 9.9312,
+      longitude = 76.2673,
+      language = "Malayalam",
+      bitrate = 320,
+      codec = "AAC",
+    )
+    val kannurWorking = Station(
+      uuid = "kannur-ok",
+      name = "Akashvani Kannur",
+      url = "https://air.example.com/kannur.m3u8",
+      country = "India",
+      state = "Kerala",
+      city = "Kannur",
+      latitude = 11.8745,
+      longitude = 75.3704,
+      language = "Malayalam",
+      bitrate = 96,
+      codec = "AAC",
+    )
+    val mumbai1 = Station(
+      uuid = "bom-1",
+      name = "Vividh Bharati",
+      url = "https://air.example.com/mumbai1.m3u8",
+      country = "India",
+      state = "Maharashtra",
+      city = "Mumbai",
+      latitude = 19.0760,
+      longitude = 72.8777,
+      language = "Hindi",
+    )
+    val mumbai2 = Station(
+      uuid = "bom-2",
+      name = "Mumbai Gold",
+      url = "https://air.example.com/mumbai2.m3u8",
+      country = "India",
+      state = "Maharashtra",
+      city = "Mumbai",
+      latitude = 19.0760,
+      longitude = 72.8777,
+      language = "Hindi",
+    )
+    val noisyRegion = Station(
+      uuid = "noise-1",
+      name = "Online Mix",
+      url = "https://online.example.com/mix.mp3",
+      country = "India",
+      state = "Unknown",
+      city = null,
+    )
+
+    val chips = regionChipsFromStations(listOf(tvm, kochiWorking, mumbai1, mumbai2, noisyRegion))
+    assertEquals(listOf("Kerala" to 2, "Maharashtra" to 2), chips)
+
+    assertTrue(stationMatchesRegion(tvm, "kerala"))
+    assertTrue(stationMatchesRegion(kochiWorking, "Kochi"))
+    assertFalse(stationMatchesRegion(mumbai1, "Kerala"))
+
+    val tvmToKochiKm = distanceKm(8.5241, 76.9366, 9.9312, 76.2673)
+    assertTrue("Expected ~173 km between Thiruvananthapuram and Kochi, got $tvmToKochiKm", tvmToKochiKm in 165.0..185.0)
+    assertEquals("< 5 km", formatDistanceLabel(2.4))
+    assertEquals("173 km", formatDistanceLabel(tvmToKochiKm))
+
+    val nearby = nearbyStations(
+      target = tvm,
+      pool = listOf(tvm, kannurWorking, kochiFailed, kochiWorking, mumbai1),
+      limit = 2,
+      failedIds = setOf("kochi-dead"),
+    )
+    assertEquals(listOf("kochi-ok", "kannur-ok"), nearby.map { it.uuid })
+  }
+
+  @Test
+  fun searchAliasesExpandIndianAndGlobalVariantsAndRankFuzzy() {
+    assertTrue(expandSearchTerms("Trivandrum").any { it.equals("thiruvananthapuram", ignoreCase = true) })
+    assertTrue(expandSearchTerms("Cochin").any { it.equals("kochi", ignoreCase = true) })
+    assertTrue(expandSearchTerms("malaylam").any { it.equals("malayalam", ignoreCase = true) })
+    assertTrue(expandSearchTerms("nyc").any { it.equals("new york", ignoreCase = true) })
+
+    val exactName = Station(
+      uuid = "exact-1",
+      name = "Kochi",
+      url = "https://example.com/exact.aac",
+      country = "India",
+      bitrate = 128,
+    )
+    val stateCityMatch = Station(
+      uuid = "city-1",
+      name = "Malabar Melodies",
+      url = "https://example.com/city.aac",
+      country = "India",
+      state = "Kerala",
+      city = "Kochi",
+      bitrate = 128,
+    )
+    val countryTagMatch = Station(
+      uuid = "tag-1",
+      name = "All India Beats",
+      url = "https://example.com/tag.aac",
+      country = "India",
+      tags = "kochi,hits",
+      bitrate = 128,
+    )
+    val failedExact = Station(
+      uuid = "failed-exact",
+      name = "Kochi",
+      url = "https://example.com/failed.aac",
+      country = "India",
+      bitrate = 320,
+      clickCount = 10_000,
+    )
+
+    val ranked = fuzzyRankSearchResults(
+      query = "Cochin",
+      stations = listOf(failedExact, countryTagMatch, stateCityMatch, exactName),
+      failedIds = setOf("failed-exact"),
+    )
+    assertEquals(listOf("exact-1", "city-1", "tag-1", "failed-exact"), ranked.map { it.uuid })
+  }
+
+  @Test
+  fun streamHealthTrackerTracksLatencyAndClearsFailureOnLive() {
+    var nowMs = 1_000L
+    val tracker = StreamHealthTracker(clock = { nowMs })
+
+    tracker.recordFailure("st-1")
+    assertTrue("st-1" in tracker.failedIds.value)
+    assertTrue(tracker.isFailed("st-1"))
+    assertEquals(1, tracker.recordFor("st-1")?.failures)
+
+    nowMs = 2_000L
+    tracker.recordAttemptStart("st-1")
+    nowMs = 2_420L
+    val connectMs = tracker.recordLive("st-1")
+
+    assertNotNull(connectMs)
+    assertTrue(connectMs!! >= 0L)
+    assertEquals(420L, connectMs)
+    assertFalse("st-1" in tracker.failedIds.value)
+    assertFalse(tracker.isFailed("st-1"))
+    assertEquals(1, tracker.recordFor("st-1")?.successes)
+    assertEquals(420L, tracker.recordFor("st-1")?.lastConnectMs)
+  }
+
+  @Test
+  fun hallUiStateCombinesCountryLanguageAndStateFilters() {
+    val keralaMal1 = Station(
+      uuid = "kl-ml-1",
+      name = "AIR Malayalam",
+      url = "https://example.com/kl-ml-1.m3u8",
+      country = "India",
+      state = "Kerala",
+      city = "Thiruvananthapuram",
+      language = "Malayalam",
+    )
+    val keralaMal2 = Station(
+      uuid = "kl-ml-2",
+      name = "Radio Kochi",
+      url = "https://example.com/kl-ml-2.m3u8",
+      country = "India",
+      state = "Kerala",
+      city = "Kochi",
+      language = "Malayalam",
+    )
+    val keralaEng = Station(
+      uuid = "kl-en-1",
+      name = "Kochi English FM",
+      url = "https://example.com/kl-en-1.mp3",
+      country = "India",
+      state = "Kerala",
+      city = "Kochi",
+      language = "English",
+    )
+    val mahaMal = Station(
+      uuid = "mh-ml-1",
+      name = "Mumbai Malayali",
+      url = "https://example.com/mh-ml-1.mp3",
+      country = "India",
+      state = "Maharashtra",
+      city = "Mumbai",
+      language = "Malayalam",
+    )
+    val mahaHindi = Station(
+      uuid = "mh-hi-1",
+      name = "Vividh Bharati",
+      url = "https://example.com/mh-hi-1.m3u8",
+      country = "India",
+      state = "Maharashtra",
+      city = "Mumbai",
+      language = "Hindi",
+    )
+
+    val allIndia = listOf(keralaMal1, keralaMal2, keralaEng, mahaMal, mahaHindi)
+
+    val baseState = HallUiState(
+      isLoading = false,
+      selectedCountry = "India",
+      countryStations = allIndia,
+    )
+    val stateCounts = baseState.availableCountryStates.toMap()
+    assertTrue((stateCounts["Kerala"] ?: 0) >= 3)
+    assertTrue((stateCounts["Maharashtra"] ?: 0) >= 2)
+    assertTrue(baseState.countryVisibleStations.size >= allIndia.size)
+
+    val keralaMalState = baseState.copy(
+      selectedLanguage = "Malayalam",
+      selectedState = "Kerala",
+    )
+    val keralaMalIds = keralaMalState.countryVisibleStations.map { it.uuid }.toSet()
+    assertTrue("kl-ml-1" in keralaMalIds)
+    assertTrue("kl-ml-2" in keralaMalIds)
+    assertFalse("kl-en-1" in keralaMalIds)
+    assertFalse("mh-ml-1" in keralaMalIds)
+    assertFalse("mh-hi-1" in keralaMalIds)
+    assertTrue(
+      keralaMalState.countryVisibleStations.all { station ->
+        stationSpeaksLanguage(station, "Malayalam") && stationMatchesRegion(station, "Kerala")
+      },
+    )
+
+    val mahaOnlyState = baseState.copy(
+      selectedLanguage = null,
+      selectedState = "Maharashtra",
+    )
+    val mahaIds = mahaOnlyState.countryVisibleStations.map { it.uuid }.toSet()
+    assertTrue("mh-ml-1" in mahaIds)
+    assertTrue("mh-hi-1" in mahaIds)
+    assertFalse("kl-ml-1" in mahaIds)
+    assertFalse("kl-en-1" in mahaIds)
+    assertTrue(mahaOnlyState.countryVisibleStations.all { stationMatchesRegion(it, "Maharashtra") })
+
+    val japanBase = HallUiState(
+      isLoading = false,
+      selectedCountry = "Japan",
+      countryStations = listOf(
+        Station(uuid = "jp-1", name = "Tokyo Wave", url = "https://example.com/jp1.aac", country = "Japan", state = "Tokyo", language = "Japanese"),
+        Station(uuid = "jp-2", name = "Tokyo Jazz", url = "https://example.com/jp2.aac", country = "Japan", state = "Tokyo", language = "English"),
+        Station(uuid = "jp-3", name = "Osaka FM", url = "https://example.com/jp3.aac", country = "Japan", state = "Osaka", language = "Japanese"),
+        Station(uuid = "jp-4", name = "Osaka Groove", url = "https://example.com/jp4.aac", country = "Japan", state = "Osaka", language = "Japanese"),
+      ),
+    )
+    assertEquals(listOf("Osaka" to 2, "Tokyo" to 2), japanBase.availableCountryStates)
+    assertEquals(
+      listOf("jp-1"),
+      japanBase.copy(selectedLanguage = "Japanese", selectedState = "Tokyo").countryVisibleStations.map { it.uuid },
+    )
   }
 }

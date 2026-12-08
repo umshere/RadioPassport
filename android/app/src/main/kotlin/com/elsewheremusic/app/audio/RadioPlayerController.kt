@@ -60,16 +60,19 @@ class RadioPlayerController(
   private val api: ElsewhereApi,
   private val scope: CoroutineScope,
   private val onAutoStampReached: (Station) -> Unit = {},
+  private val healthTracker: StreamHealthTracker = StreamHealthTracker(),
 ) {
   private val appContext = context.applicationContext
   private val mainExecutor = ContextCompat.getMainExecutor(appContext)
   private val _roomState = MutableStateFlow(RoomState())
   val roomState: StateFlow<RoomState> = _roomState.asStateFlow()
+  val failedStationIds: StateFlow<Set<String>> = healthTracker.failedIds
 
   private var nowPlayingPollJob: Job? = null
   private var stampTickerJob: Job? = null
   private var reconnectJob: Job? = null
   private var autoStampedStationId: String? = null
+  private var recordedLiveForCurrentTune = false
 
   private var controller: MediaController? = null
   private var pendingStation: Station? = null
@@ -152,15 +155,17 @@ class RadioPlayerController(
           delay(reconnectDelayMs(nextAttempt))
           val latest = _roomState.value
           if (latest.station?.uuid == activeStation.uuid && latest.isReconnecting) {
-            playOnController(activeController, activeStation)
+            playOnController(activeController, activeStation, recordAttemptStart = false)
           }
         }
       } else {
+        recordedLiveForCurrentTune = false
+        activeStation?.let { healthTracker.recordFailure(it.uuid) }
         _roomState.update {
           it.copy(
             signal = SignalState.ERROR,
             isReconnecting = false,
-            errorMessage = error.localizedMessage ?: "Signal lost",
+            errorMessage = formatPlaybackError(error),
           )
         }
       }
@@ -178,7 +183,7 @@ class RadioPlayerController(
             connected.addListener(listener)
             pendingStation?.let { queued ->
               pendingStation = null
-              playOnController(connected, queued)
+              playOnController(connected, queued, recordAttemptStart = false)
             } ?: updateSignalFromPlayer()
           }
           .onFailure { err ->
@@ -200,11 +205,15 @@ class RadioPlayerController(
     startStampTicker()
   }
 
+  fun clearStationFailure(uuid: String) = healthTracker.clearFailure(uuid)
+
   fun tune(station: Station) {
     reconnectJob?.cancel()
     val streamUrl = station.playableUrl
     val current = _roomState.value
     if (streamUrl == null) {
+      recordedLiveForCurrentTune = false
+      healthTracker.recordFailure(station.uuid)
       _roomState.value = RoomState(
         station = station,
         signal = SignalState.ERROR,
@@ -219,6 +228,8 @@ class RadioPlayerController(
     if (!isSameStation) {
       autoStampedStationId = null
     }
+    recordedLiveForCurrentTune = false
+    healthTracker.recordAttemptStart(station.uuid)
     _roomState.value = RoomState(
       station = station,
       signal = SignalState.BUFFERING,
@@ -239,7 +250,7 @@ class RadioPlayerController(
     val activeController = controller
     if (activeController != null) {
       activeController.volume = 1f
-      playOnController(activeController, station)
+      playOnController(activeController, station, recordAttemptStart = false)
     } else {
       pendingStation = station
     }
@@ -254,6 +265,8 @@ class RadioPlayerController(
     val streamUrl = station.playableUrl
     val current = _roomState.value
     if (streamUrl == null) {
+      recordedLiveForCurrentTune = false
+      healthTracker.recordFailure(station.uuid)
       _roomState.value = RoomState(
         station = station,
         signal = SignalState.ERROR,
@@ -267,6 +280,8 @@ class RadioPlayerController(
     if (!isSameStation) {
       autoStampedStationId = null
     }
+    recordedLiveForCurrentTune = false
+    healthTracker.recordAttemptStart(station.uuid)
     _roomState.value = RoomState(
       station = station,
       signal = SignalState.BUFFERING,
@@ -297,6 +312,11 @@ class RadioPlayerController(
   }
 
   fun syncRemoteSignal(isPlaying: Boolean) {
+    val active = _roomState.value.station
+    if (isPlaying && active != null && _roomState.value.castStatus == CastStatus.CONNECTED && !recordedLiveForCurrentTune) {
+      recordedLiveForCurrentTune = true
+      healthTracker.recordLive(active.uuid)
+    }
     _roomState.update { current ->
       if (current.station == null || current.castStatus != CastStatus.CONNECTED) current
       else current.copy(
@@ -306,8 +326,16 @@ class RadioPlayerController(
     }
   }
 
-  private fun playOnController(mediaController: MediaController, station: Station) {
+  private fun playOnController(
+    mediaController: MediaController,
+    station: Station,
+    recordAttemptStart: Boolean = true,
+  ) {
     val streamUrl = station.playableUrl ?: return
+    if (recordAttemptStart) {
+      recordedLiveForCurrentTune = false
+      healthTracker.recordAttemptStart(station.uuid)
+    }
     val metadata = MediaMetadata.Builder()
       .setTitle(station.name)
       .setArtist(station.placeLabel)
@@ -378,6 +406,7 @@ class RadioPlayerController(
       it.clearMediaItems()
     }
     autoStampedStationId = null
+    recordedLiveForCurrentTune = false
     val current = _roomState.value
     _roomState.value = RoomState(
       castStatus = current.castStatus,
@@ -461,6 +490,10 @@ class RadioPlayerController(
       activeController.playbackState == Player.STATE_IDLE -> SignalState.IDLE
       else -> _roomState.value.signal
     }
+    if (nextSignal == SignalState.LIVE && !recordedLiveForCurrentTune) {
+      recordedLiveForCurrentTune = true
+      healthTracker.recordLive(active.uuid)
+    }
     _roomState.update {
       if (it.station?.uuid == active.uuid) {
         it.copy(
@@ -515,6 +548,30 @@ class RadioPlayerController(
       if (remainingMs >= fadeMs) return 1f
       if (remainingMs <= 0L) return 0f
       return (remainingMs.toFloat() / fadeMs.toFloat()).coerceIn(0f, 1f)
+    }
+
+    fun formatPlaybackError(error: PlaybackException): String = when (error.errorCode) {
+      PlaybackException.ERROR_CODE_IO_NETWORK_CONNECTION_FAILED -> "No network connection right now."
+      PlaybackException.ERROR_CODE_IO_NETWORK_CONNECTION_TIMEOUT -> "Station timed out. Try again shortly."
+      PlaybackException.ERROR_CODE_IO_BAD_HTTP_STATUS,
+      PlaybackException.ERROR_CODE_IO_FILE_NOT_FOUND,
+      -> "Station stream is offline right now."
+      PlaybackException.ERROR_CODE_IO_CLEARTEXT_NOT_PERMITTED -> "Stream blocked by security policy."
+      PlaybackException.ERROR_CODE_PARSING_CONTAINER_UNSUPPORTED,
+      PlaybackException.ERROR_CODE_PARSING_CONTAINER_MALFORMED,
+      PlaybackException.ERROR_CODE_PARSING_MANIFEST_MALFORMED,
+      PlaybackException.ERROR_CODE_DECODING_FORMAT_UNSUPPORTED,
+      -> "Unsupported stream format."
+      else -> {
+        val raw = error.localizedMessage?.trim()
+        val isGeneric = raw.isNullOrBlank() ||
+          raw.equals("Source error", ignoreCase = true) ||
+          raw.equals("Playback failed", ignoreCase = true) ||
+          raw.equals("Unexpected runtime error", ignoreCase = true) ||
+          raw.startsWith("ERROR_CODE_") ||
+          raw.length > 80
+        if (isGeneric) "Station unreachable right now." else raw
+      }
     }
   }
 }

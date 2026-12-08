@@ -84,6 +84,8 @@ import com.elsewheremusic.app.data.CountryItem
 import com.elsewheremusic.app.data.HourBucket
 import com.elsewheremusic.app.data.StampedStationRecord
 import com.elsewheremusic.app.data.Station
+import com.elsewheremusic.app.data.distanceKm
+import com.elsewheremusic.app.data.formatDistanceLabel
 import com.elsewheremusic.app.ui.ActiveOverlay
 import com.elsewheremusic.app.ui.HallUiState
 import com.elsewheremusic.app.ui.KeeperExchange
@@ -145,6 +147,9 @@ fun ElsewhereApp(
   onToggleKeeperHush: () -> Unit = {},
   onOpenCastPicker: () -> Unit = {},
   onSelectCountryLanguage: (String?) -> Unit = {},
+  onSelectCountryState: (String?) -> Unit = {},
+  onRetryPlayback: () -> Unit = {},
+  onTryNextStation: () -> Unit = {},
 ) {
   val ew = LocalElsewhereColors.current
   val activeStation = roomState.station
@@ -213,6 +218,7 @@ fun ElsewhereApp(
             onToggleHour = onToggleHour,
             onClearCountry = { onSelectCountry(null) },
             onClearLanguage = { onSelectCountryLanguage(null) },
+            onClearState = { onSelectCountryState(null) },
             onOpenAtlas = { onOpenOverlay(ActiveOverlay.ATLAS) },
             onOpenDesk = { onOpenOverlay(ActiveOverlay.DESK) },
             onOpenAbout = { onOpenOverlay(ActiveOverlay.ABOUT) },
@@ -263,6 +269,8 @@ fun ElsewhereApp(
                 onAnotherPostcard = onAnotherPostcard,
                 onAskKeeper = onAskKeeper,
                 onOpenCastPicker = onOpenCastPicker,
+                nearbyStations = uiState.nearbyStations,
+                onTuneStation = onTuneStation,
               )
             }
           }
@@ -273,13 +281,16 @@ fun ElsewhereApp(
               countryStations = uiState.countryVisibleStations,
               availableLanguages = uiState.availableCountryLanguages,
               selectedLanguage = uiState.selectedLanguage,
+              availableStates = uiState.availableCountryStates,
+              selectedState = uiState.selectedState,
               isLoading = uiState.isLoading,
-              isLoadingCountry = uiState.isLoadingCountry || uiState.isLoadingLanguage,
+              isLoadingCountry = uiState.isLoadingCountry || uiState.isLoadingLanguage || uiState.isLoadingState,
               countryError = uiState.countryError,
               activeStationId = activeStation?.uuid,
               stampedIds = uiState.stampedIds,
               onSelectCountry = onSelectCountry,
               onSelectLanguage = onSelectCountryLanguage,
+              onSelectState = onSelectCountryState,
               onTuneStation = onTuneStation,
               onToggleStamp = onToggleStamp,
               onClose = onCloseOverlay,
@@ -407,6 +418,8 @@ fun ElsewhereApp(
             if (uiState.activeOverlay == ActiveOverlay.DESK) onCloseOverlay()
             else onOpenOverlay(ActiveOverlay.DESK)
           },
+          onRetryPlayback = onRetryPlayback,
+          onTryNextStation = onTryNextStation,
         )
       }
 
@@ -651,6 +664,7 @@ private fun DeparturesHall(
   onToggleHour: (HourBucket) -> Unit,
   onClearCountry: () -> Unit,
   onClearLanguage: () -> Unit,
+  onClearState: () -> Unit = {},
   onOpenAtlas: () -> Unit,
   onOpenDesk: () -> Unit,
   onOpenAbout: () -> Unit,
@@ -712,6 +726,8 @@ private fun DeparturesHall(
             onToggleHour = onToggleHour,
             onClearCountry = onClearCountry,
             onClearLanguage = onClearLanguage,
+            selectedState = uiState.selectedState,
+            onClearState = onClearState,
             onOpenAtlas = onOpenAtlas,
           )
         }
@@ -806,6 +822,8 @@ private fun DeparturesHall(
             onToggleHour = onToggleHour,
             onClearCountry = onClearCountry,
             onClearLanguage = onClearLanguage,
+            selectedState = uiState.selectedState,
+            onClearState = onClearState,
             onOpenAtlas = onOpenAtlas,
           )
         }
@@ -868,6 +886,8 @@ private fun GatesBand(
   onToggleHour: (HourBucket) -> Unit,
   onClearCountry: () -> Unit,
   onClearLanguage: () -> Unit = {},
+  selectedState: String? = null,
+  onClearState: () -> Unit = {},
   onOpenAtlas: () -> Unit,
 ) {
   val ew = LocalElsewhereColors.current
@@ -906,31 +926,33 @@ private fun GatesBand(
       }
     }
 
-    if (uiState.selectedCountry != null) {
+    if (uiState.selectedCountry != null || uiState.selectedLanguage != null || selectedState != null) {
       Row(
         modifier = Modifier.horizontalScroll(rememberScrollState()),
         horizontalArrangement = Arrangement.spacedBy(8.dp),
         verticalAlignment = Alignment.CenterVertically,
       ) {
-        Row(
-          modifier = Modifier
-            .border(1.dp, ew.foilLine)
-            .background(ew.foilWash)
-            .clickable(onClick = onClearCountry)
-            .padding(horizontal = 10.dp, vertical = 7.dp),
-          verticalAlignment = Alignment.CenterVertically,
-          horizontalArrangement = Arrangement.spacedBy(8.dp),
-        ) {
-          Text(
-            text = uiState.selectedCountry.uppercase(),
-            style = MaterialTheme.typography.labelSmall,
-            color = ew.foil,
-          )
-          Text(
-            text = "×",
-            style = MaterialTheme.typography.labelSmall,
-            color = ew.dust,
-          )
+        if (uiState.selectedCountry != null) {
+          Row(
+            modifier = Modifier
+              .border(1.dp, ew.foilLine)
+              .background(ew.foilWash)
+              .clickable(onClick = onClearCountry)
+              .padding(horizontal = 10.dp, vertical = 7.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+          ) {
+            Text(
+              text = uiState.selectedCountry.uppercase(),
+              style = MaterialTheme.typography.labelSmall,
+              color = ew.foil,
+            )
+            Text(
+              text = "×",
+              style = MaterialTheme.typography.labelSmall,
+              color = ew.dust,
+            )
+          }
         }
         if (uiState.selectedLanguage != null) {
           Row(
@@ -951,6 +973,21 @@ private fun GatesBand(
               text = "×",
               style = MaterialTheme.typography.labelSmall,
               color = ew.dust,
+            )
+          }
+        }
+        if (selectedState != null) {
+          Box(
+            modifier = Modifier
+              .border(1.dp, ew.etherLine)
+              .background(ew.ether.copy(alpha = 0.12f))
+              .clickable(onClick = onClearState)
+              .padding(horizontal = 10.dp, vertical = 7.dp),
+          ) {
+            Text(
+              text = "${selectedState.uppercase()} ×",
+              style = MaterialTheme.typography.labelSmall,
+              color = ew.ether,
             )
           }
         }
@@ -1270,6 +1307,8 @@ private fun PlayerDock(
   onOpenPassport: () -> Unit,
   onOpenCastPicker: () -> Unit,
   onOpenDesk: () -> Unit,
+  onRetryPlayback: () -> Unit = {},
+  onTryNextStation: () -> Unit = {},
 ) {
   val station = roomState.station ?: return
   val ew = LocalElsewhereColors.current
@@ -1404,6 +1443,60 @@ private fun PlayerDock(
           }
         }
 
+        HorizontalDivider(thickness = 1.dp, color = ew.rule)
+      }
+    }
+
+    if (roomState.signal == SignalState.ERROR && !roomState.isReconnecting) {
+      Column(
+        modifier = Modifier
+          .fillMaxWidth()
+          .background(ew.leather),
+      ) {
+        Row(
+          modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 16.dp, vertical = 8.dp),
+          horizontalArrangement = Arrangement.spacedBy(8.dp),
+          verticalAlignment = Alignment.CenterVertically,
+        ) {
+          Text(
+            text = roomState.errorMessage ?: "Station unreachable",
+            style = MaterialTheme.typography.bodySmall,
+            color = ew.lacquerText,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.weight(1f),
+          )
+          Box(
+            modifier = Modifier
+              .border(1.dp, ew.rule)
+              .background(ew.ink)
+              .clickable(onClick = onRetryPlayback)
+              .padding(horizontal = 9.dp, vertical = 5.dp),
+            contentAlignment = Alignment.Center,
+          ) {
+            Text(
+              text = "RETRY",
+              style = MaterialTheme.typography.labelSmall,
+              color = ew.bone,
+            )
+          }
+          Box(
+            modifier = Modifier
+              .border(1.dp, ew.foilLine)
+              .background(ew.foilWash)
+              .clickable(onClick = onTryNextStation)
+              .padding(horizontal = 9.dp, vertical = 5.dp),
+            contentAlignment = Alignment.Center,
+          ) {
+            Text(
+              text = "NEXT NEARBY →",
+              style = MaterialTheme.typography.labelSmall,
+              color = ew.foil,
+            )
+          }
+        }
         HorizontalDivider(thickness = 1.dp, color = ew.rule)
       }
     }
@@ -1593,6 +1686,8 @@ private fun DeskOverlay(
   onAnotherPostcard: () -> Unit,
   onAskKeeper: (String) -> Unit,
   onOpenCastPicker: () -> Unit,
+  nearbyStations: List<Station> = emptyList(),
+  onTuneStation: (Station) -> Unit = {},
 ) {
   val station = roomState.station ?: return
   val ew = LocalElsewhereColors.current
@@ -1853,6 +1948,81 @@ private fun DeskOverlay(
       }
     }
 
+    // Nearby stations strip
+    if (nearbyStations.isNotEmpty()) {
+      Column(
+        modifier = Modifier.fillMaxWidth(),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
+      ) {
+        Text(
+          text = "NEARBY STATIONS",
+          style = MaterialTheme.typography.labelSmall,
+          color = ew.foil,
+        )
+        Row(
+          modifier = Modifier
+            .fillMaxWidth()
+            .horizontalScroll(rememberScrollState()),
+          horizontalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+          nearbyStations.forEach { candidate ->
+            val distanceLabel = if (
+              station.latitude != null &&
+              station.longitude != null &&
+              candidate.latitude != null &&
+              candidate.longitude != null
+            ) {
+              formatDistanceLabel(
+                distanceKm(
+                  station.latitude,
+                  station.longitude,
+                  candidate.latitude,
+                  candidate.longitude,
+                ),
+              ).takeIf { it.isNotBlank() }
+            } else {
+              null
+            }
+            Column(
+              modifier = Modifier
+                .width(168.dp)
+                .border(1.dp, ew.rule)
+                .background(ew.leather)
+                .clickable { onTuneStation(candidate) }
+                .padding(10.dp),
+              verticalArrangement = Arrangement.spacedBy(3.dp),
+            ) {
+              Text(
+                text = candidate.primaryCity,
+                fontFamily = NewsreaderFamily,
+                fontStyle = FontStyle.Italic,
+                fontSize = 13.sp,
+                color = ew.bone,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+              )
+              Text(
+                text = candidate.name,
+                fontFamily = SchibstedGroteskFamily,
+                fontSize = 12.sp,
+                color = ew.dust,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+              )
+              Text(
+                text = distanceLabel ?: candidate.placeLabel,
+                fontFamily = AzeretMonoFamily,
+                fontSize = 10.sp,
+                color = if (distanceLabel != null) ew.foil else ew.dust,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+              )
+            }
+          }
+        }
+      }
+    }
+
     // 2. Postcards from <City> (warm paper, strictly labeled as Keeper's notebook)
     Column(
       modifier = Modifier
@@ -2092,6 +2262,8 @@ fun AtlasOverlay(
   countryStations: List<Station> = emptyList(),
   availableLanguages: List<Pair<String, Int>> = emptyList(),
   selectedLanguage: String? = null,
+  availableStates: List<Pair<String, Int>> = emptyList(),
+  selectedState: String? = null,
   isLoading: Boolean,
   isLoadingCountry: Boolean = false,
   countryError: String? = null,
@@ -2099,6 +2271,7 @@ fun AtlasOverlay(
   stampedIds: Set<String> = emptySet(),
   onSelectCountry: (String?) -> Unit,
   onSelectLanguage: (String?) -> Unit = {},
+  onSelectState: (String?) -> Unit = {},
   onTuneStation: (Station) -> Unit = {},
   onToggleStamp: (Station) -> Unit = {},
   onClose: () -> Unit,
@@ -2229,6 +2402,46 @@ fun AtlasOverlay(
               ) {
                 Text(
                   text = "${lang.uppercase()} · $count",
+                  style = MaterialTheme.typography.labelSmall,
+                  color = if (isSelected) ew.foil else ew.bone,
+                )
+              }
+            }
+          }
+        }
+
+        if (availableStates.isNotEmpty()) {
+          Row(
+            modifier = Modifier
+              .fillMaxWidth()
+              .horizontalScroll(rememberScrollState()),
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
+          ) {
+            val allRegionsSelected = selectedState == null
+            Box(
+              modifier = Modifier
+                .border(1.dp, if (allRegionsSelected) ew.foil else ew.rule)
+                .background(if (allRegionsSelected) ew.foilWash else ew.leather)
+                .clickable { onSelectState(null) }
+                .padding(horizontal = 9.dp, vertical = 5.dp),
+            ) {
+              Text(
+                text = "ALL REGIONS",
+                style = MaterialTheme.typography.labelSmall,
+                color = if (allRegionsSelected) ew.foil else ew.dust,
+              )
+            }
+            availableStates.forEach { (state, count) ->
+              val isSelected = selectedState.equals(state, ignoreCase = true)
+              Box(
+                modifier = Modifier
+                  .border(1.dp, if (isSelected) ew.foil else ew.rule)
+                  .background(if (isSelected) ew.foilWash else ew.leather)
+                  .clickable { onSelectState(state) }
+                  .padding(horizontal = 9.dp, vertical = 5.dp),
+              ) {
+                Text(
+                  text = "${state.uppercase()} · $count",
                   style = MaterialTheme.typography.labelSmall,
                   color = if (isSelected) ew.foil else ew.bone,
                 )
