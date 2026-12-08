@@ -101,3 +101,7 @@ Codex: this file plus the `docs/` runbooks. Same steps. Do not invent a second d
 ## Docs
 
 Index: `docs/README.md`. Old handoffs and plans are in `docs/archive/`: history only, never a source of truth.
+
+## Android app
+
+The native Android app lives on branch `android/native-app`, not on `main`. Release steps and which Google account does what: `.claude/skills/elsewhere-android-release/SKILL.md`.
