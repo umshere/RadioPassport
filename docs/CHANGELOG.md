@@ -2,6 +2,11 @@
 
 Newest first. Sections from 2026-08-16 to 2026-09-27 were written afterwards from the commit log; earlier ones were written at the time. The current feature list is [FEATURES.md](./FEATURES.md).
 
+## 2026-12-08 — Whole sentences, one KEXP
+
+- **Postcards and Keeper answers** no longer cut a sentence at an abbreviation: "most populous city in the U.S. state of Washington" had been shown as "in the U.S.". One splitter (`app/utils/sentences.ts`) now serves facts, answers and artist cards.
+- **Nearby stations** leaves out the current broadcaster, and repeats of one, when they are listed under another stream address.
+
 ## 2026-10-18 — Mobile playback, HLS, server guards
 
 - **Playback on phones.** Removed the forced CORS mode so streams without `Access-Control-Allow-Origin` play; a progress watchdog retries a silent stall after 10s and again on `online`; bfcache restores resume; clearing a source calls `load()` so the old connection stops; autoplay and abort rejections no longer mark a station dead.

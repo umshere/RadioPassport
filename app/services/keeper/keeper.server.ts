@@ -1,3 +1,4 @@
+import { splitSentences } from "~/utils/sentences";
 import { json } from "@remix-run/node";
 import {
   answerLocally,
@@ -209,8 +210,13 @@ export function clampWords(text: string, max = KEEPER_ANSWER_WORDS) {
   if (words.length <= max) return words.join(" ");
   const cut = words.slice(0, max).join(" ");
   // Prefer ending on a whole sentence over a mid-thought ellipsis.
-  const sentenceEnd = Math.max(cut.lastIndexOf(". "), cut.lastIndexOf("! "), cut.lastIndexOf("? "));
-  if (sentenceEnd > cut.length * 0.4) return cut.slice(0, sentenceEnd + 1);
+  let whole = "";
+  for (const sentence of splitSentences(words.join(" "))) {
+    const next = whole ? `${whole} ${sentence}` : sentence;
+    if (next.split(" ").length > max) break;
+    whole = next;
+  }
+  if (whole.length > cut.length * 0.4) return whole;
   return `${cut.replace(/[,;:]$/, "")}…`;
 }
 

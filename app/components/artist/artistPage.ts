@@ -1,4 +1,5 @@
 import type { KeeperGroup, KeeperRoute } from "~/components/home/keeperRoute";
+import { splitSentences } from "~/utils/sentences";
 
 /**
  * The artist page: one page per artist chip, the same template for every
@@ -53,8 +54,7 @@ export function displayTags(tags: readonly string[], artist: string, max = 8): s
  */
 export function notebookCards(extract: string | null | undefined, max = 3, maxWords = 40): string[] {
   if (!extract) return [];
-  const sentences = (extract.replace(/\s+/g, " ").match(/[^.!?]+[.!?]+(?=\s|$)/g) ?? [])
-    .map((s) => s.trim())
+  const sentences = splitSentences(extract)
     .filter((s) => s.split(" ").length >= 5 && s.split(" ").length <= maxWords);
   return sentences.slice(0, max);
 }

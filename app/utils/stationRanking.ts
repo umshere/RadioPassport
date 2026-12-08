@@ -218,6 +218,37 @@ export function formatDistanceLabel(km: number): string {
   return `${Math.round(km)} km`;
 }
 
+/** A station's name without its dial position, codec or trailing place. */
+function broadcasterName(station: Station, places: string[]): string {
+  const words = station.name
+    .toLowerCase()
+    .replace(/,\s*[a-z]{2}\s*$/, "")
+    .replace(/[([][^)\]]*(?:\d+\s*k|aac|mp3|opus|ogg)[^)\]]*[)\]]/g, " ")
+    .replace(/\b\d{2,3}[.,]\d\s*(?:fm|mhz)?\b/g, " ")
+    .replace(/\bfm\b/g, " ")
+    .split(/[^\p{L}\p{M}\p{N}]+/u)
+    .filter(Boolean);
+  while (words.length > 1 && places.includes(words[words.length - 1]!)) words.pop();
+  return words.join(" ");
+}
+
+/** The same broadcaster listed twice, usually on another stream address. */
+export function sameBroadcaster(a: Station, b: Station): boolean {
+  if (a.countryCode && b.countryCode && a.countryCode !== b.countryCode) return false;
+  if (
+    stationHasCoordinates(a) &&
+    stationHasCoordinates(b) &&
+    distanceKm(a.latitude!, a.longitude!, b.latitude!, b.longitude!) > 50
+  ) {
+    return false;
+  }
+  const places = [a.city, a.state, b.city, b.state].flatMap((place) =>
+    (place ?? "").toLowerCase().split(/[^\p{L}\p{M}\p{N}]+/u).filter(Boolean)
+  );
+  const name = broadcasterName(a, places);
+  return name !== "" && name === broadcasterName(b, places);
+}
+
 /**
  * Finds working nearby stations around `target`, prioritizing stations with
  * coordinates within 600 km (closest first), then same state/city, same country+language,
@@ -232,7 +263,7 @@ export function nearbyStations(
   if (limit <= 0) return [];
   const targetStreamKey = normalizeStreamKey(playableStreamUrl(target));
   const candidates = rankAndMergeStations([pool], failedIds).filter((station) => {
-    if (station.uuid === target.uuid) return false;
+    if (station.uuid === target.uuid || sameBroadcaster(station, target)) return false;
     if (!playableStreamUrl(station)) return false;
     const key = normalizeStreamKey(playableStreamUrl(station));
     return !(targetStreamKey && key === targetStreamKey);
@@ -246,7 +277,7 @@ export function nearbyStations(
   const addAll = (items: Station[]) => {
     for (const item of items) {
       if (picked.length >= limit) break;
-      if (pickedIds.has(item.uuid)) continue;
+      if (pickedIds.has(item.uuid) || picked.some((other) => sameBroadcaster(other, item))) continue;
       pickedIds.add(item.uuid);
       picked.push(item);
     }

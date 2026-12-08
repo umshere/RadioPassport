@@ -1,4 +1,5 @@
 import type { KeeperTopicKind } from "~/components/keeper/keeperTopic";
+import { splitSentences } from "~/utils/sentences";
 import { foldName } from "~/components/keeper/keeperAliases";
 
 export const KNOWLEDGE_SNIPPET_MS = 1500;
@@ -103,7 +104,7 @@ export async function fetchKnowledgeSnippet(
 
 /** The opening sentences of a snippet, at most `maxWords` — a grounded answer with no model. */
 export function leadSentences(text: string, maxWords = 55): string {
-  const sentences = text.match(/[^.!?]+[.!?](?=\s|$)/g) ?? [text];
+  const sentences = splitSentences(text);
   let out = "";
   for (const sentence of sentences) {
     const next = `${out}${out ? " " : ""}${sentence.trim()}`;
@@ -116,8 +117,7 @@ export function leadSentences(text: string, maxWords = 55): string {
 
 /** First sentence of a snippet — the safe answer when the model's is rejected. */
 export function firstSentence(text: string): string {
-  const match = text.match(/^.+?[.!?](?=\s|$)/);
-  return (match ? match[0] : text).trim();
+  return splitSentences(text)[0] ?? text.trim();
 }
 
 const PERSON_OR_GROUP =
@@ -141,7 +141,7 @@ const FACT_WORDS = /\b(award|awards|won|honou?r|honou?red|first|known|born|recor
 /** Sentences from an article's opening that read like trivia; no model, every word Wikipedia's. */
 export function pickFacts(extract: string, lead: string, max = 3): string[] {
   const text = extract.replace(/\s*\([^)]*\)/g, "").replace(/\s+/g, " ");
-  const sentences = text.match(/[^.!?]+[.!?](?=\s|$)/g) ?? [];
+  const sentences = splitSentences(text);
   const leadKey = lead.slice(0, 40).toLowerCase();
   const scored = sentences
     .map((sentence, index) => ({ sentence: sentence.trim(), index }))
