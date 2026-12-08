@@ -45,6 +45,9 @@
                     android:host="elsewheremusic.com"
                     android:pathPrefix="/genre/" />
             </intent-filter>
+            <meta-data
+                android:name="android.app.shortcuts"
+                android:resource="@xml/shortcuts" />
         </activity>
 
         <service

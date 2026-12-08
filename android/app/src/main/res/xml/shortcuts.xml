@@ -1,0 +1,51 @@
+<?xml version="1.0" encoding="utf-8"?>
+<shortcuts xmlns:android="http://schemas.android.com/apk/res/android">
+    <shortcut
+        android:shortcutId="surprise"
+        android:enabled="true"
+        android:icon="@drawable/ic_shortcut_surprise"
+        android:shortcutShortLabel="@string/shortcut_surprise"
+        android:shortcutLongLabel="@string/shortcut_surprise">
+        <intent
+            android:action="android.intent.action.VIEW"
+            android:data="elsewhere://shortcut/surprise"
+            android:targetPackage="com.elsewheremusic.app"
+            android:targetClass="com.elsewheremusic.app.MainActivity">
+            <extra
+                android:name="com.elsewheremusic.app.launcher_shortcut"
+                android:value="surprise" />
+        </intent>
+    </shortcut>
+    <shortcut
+        android:shortcutId="last"
+        android:enabled="true"
+        android:icon="@drawable/ic_shortcut_last"
+        android:shortcutShortLabel="@string/shortcut_last"
+        android:shortcutLongLabel="@string/shortcut_last">
+        <intent
+            android:action="android.intent.action.VIEW"
+            android:data="elsewhere://shortcut/last"
+            android:targetPackage="com.elsewheremusic.app"
+            android:targetClass="com.elsewheremusic.app.MainActivity">
+            <extra
+                android:name="com.elsewheremusic.app.launcher_shortcut"
+                android:value="last" />
+        </intent>
+    </shortcut>
+    <shortcut
+        android:shortcutId="passport"
+        android:enabled="true"
+        android:icon="@drawable/ic_shortcut_passport"
+        android:shortcutShortLabel="@string/shortcut_passport"
+        android:shortcutLongLabel="@string/shortcut_passport">
+        <intent
+            android:action="android.intent.action.VIEW"
+            android:data="elsewhere://shortcut/passport"
+            android:targetPackage="com.elsewheremusic.app"
+            android:targetClass="com.elsewheremusic.app.MainActivity">
+            <extra
+                android:name="com.elsewheremusic.app.launcher_shortcut"
+                android:value="passport" />
+        </intent>
+    </shortcut>
+</shortcuts>
