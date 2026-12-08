@@ -2,6 +2,15 @@
 
 Newest first. Sections from 2026-08-16 to 2026-09-27 were written afterwards from the commit log; earlier ones were written at the time. The current feature list is [FEATURES.md](./FEATURES.md).
 
+## 2026-12-07 — Native Android app on Play Console Internal testing + catalog, region & failover upgrades
+
+- **Play Console Organization & Internal testing (`1 (1.0)`):** Set up `Elsewhere` (`com.elsewheremusic.app`, App ID `4976210409344652220`) under verified organization **Mirai Seasons Group LLC** (Developer ID `6371021912164004314`). Completed `12/12` app setup tasks (Store settings `Music & Audio`, Privacy policy, App Content declarations, IARC ratings `ESRB 10+` / `Play 3+`, Main store listing with all 6 graphics). Added Play App Signing SHA-256 (`B6:52:...`) alongside the Upload Key SHA-256 (`52:F7:...`) in `public/.well-known/assetlinks.json`. Published Internal testing release `1 (1.0)` (`5.06 MB` phone install size) to `Mirai Internal Testers` (`https://play.google.com/apps/internaltest/4699525775740189031`) and verified on Pixel 10 and Samsung Galaxy S9.
+- **Android catalog, search, regional drilldown & stream failover (`android/native-app` `80a29f2`):**
+  - Added 14 live-verified curated HTTPS regional & global streams (`CuratedStations.kt`, including Kerala/Malayalam feeds) merged automatically across country, language, and search views.
+  - Added stream URL deduplication, HTTPS/bitrate quality scoring, failed-stream demotion, State/City region chip extraction, and Haversine `nearbyStations` ranking (`StationRanking.kt`).
+  - Added Indian & global spelling/typo aliases (`SearchAliases.kt`) and concurrent 5-endpoint Radio Browser search with 5s timeouts, `fetchCountryStateStations`, and a 10-minute TTL cache in `ElsewhereApi.kt` (fixing the `stations=8000` 15-second timeout via a safe `stations=250` fallback).
+  - Added session stream health/latency tracking (`StreamHealthTracker.kt`), Atlas region chips, Desk `NEARBY STATIONS` shelf, and inline `RETRY` / `NEXT NEARBY →` Dock failover (`17/17` unit tests in `ElsewhereModelsTest` + signed R8 `bundleRelease` passing).
+
 ## 2026-12-04 — Trance, subgenres and compact listening pages
 
 - **Trance** joins the illustrated By sound shelf and has its own page at `/genre/trance` (`c8009e1`). Exact catalog tags add subgenres across all 16 genre definitions. A subgenre appears only when at least one matching station passed the directory's last stream check. Counts reflect the stations returned to the page (`c4d7016`).

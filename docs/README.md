@@ -11,6 +11,7 @@ Elsewhere (repo heritage name: Radio Passport). Live radio from someone else's n
 | [FEATURES.md](./FEATURES.md) | Every feature, where the code is, key constraints, API routes, stores |
 | [ROADMAP.md](./ROADMAP.md) | Done, next, deferred |
 | [ANTIGRAVITY.md](./ANTIGRAVITY.md) | Open this checkout in Google Antigravity and resume work |
+| [HANDOFF_ANTIGRAVITY_2026-12-07.md](./HANDOFF_ANTIGRAVITY_2026-12-07.md) | Android work handoff, Play Console status, and endpoint contract |
 
 ## The product
 
@@ -42,6 +43,7 @@ Elsewhere (repo heritage name: Radio Passport). Live radio from someone else's n
 | [DEPLOY.md](./DEPLOY.md) | `npm run ship`, verify, env changes |
 | [DOMAINS.md](./DOMAINS.md) | Hosts, DNS, Vercel, Cloudflare |
 | [TROUBLESHOOTING.md](./TROUBLESHOOTING.md) | Site down, DNS, iOS quirks, CSS, keeper, tickets |
+| [../android/RELEASE.md](../android/RELEASE.md) | Android signing, Play Console status, review timelines, and CLI publishing |
 
 Skills that wrap the runbooks: `.claude/skills/elsewhere-deploy`, `.claude/skills/elsewhere-troubleshoot` (mirrored in `.agents/skills` and `.grok/skills`).
 

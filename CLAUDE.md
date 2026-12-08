@@ -2,6 +2,8 @@
 
 Read **AGENTS.md** first, then `docs/README.md` (index) and `docs/FEATURES.md`. Domain / deploy / breaks: `docs/DOMAINS.md`, `docs/DEPLOY.md`, `docs/TROUBLESHOOTING.md`. Skills under `.claude/skills/`.
 
+Native Android (`com.elsewheremusic.app`, Jetpack Compose + Media3) lives in `android/` on branch `android/native-app`. Play Store release, signing (`B6:52:...` Play App Signing + `public/.well-known/assetlinks.json`), review timelines, and CLI publishing live in `android/RELEASE.md` and `docs/HANDOFF_ANTIGRAVITY_2026-12-07.md` (Play Console App ID `4976210409344652220`).
+
 Deploy is `npm run ship` only. Claude may ship on its own judgment once tests pass (owner-approved 2026-10-11); ships run one after another, never overlapping, and never a second ship of the same commit. Old handoffs are in `docs/archive/` (history, not truth).
 
 For AFK worker dispatch and Google AI Pro capabilities on this Mac (`agy`, `gemini-api`, `gemini`, alongside `grok` and `codex`), use `~/.claude/skills/agent-worker/SKILL.md` (pre-approved in `~/.claude/settings.json`) and see `docs/ANTIGRAVITY.md`:

@@ -20,6 +20,7 @@ Heritage repo name: Radio Passport. Product name: **Elsewhere**. Tagline: You ar
 - Anything the station did not say is the Keeper's notebook, and is labelled.
 - Never `AbortController.abort()` a Remix fetch on the server (use `Promise.race`).
 - Do not commit `.env`. Keys are set by the owner in Vercel; never ask for or paste them in chat.
+- Never commit `.jks`, `.keystore`, `android/keystore.properties`, or `android/local.properties` (upload keystore lives at `~/.android/elsewhere-upload.jks`).
 - Keep `public/FTS.jpeg` (404 wallpaper).
 - No streaks, XP, scores.
 - **Deploy = `npm run ship` only.** The owner has authorised shipping without asking each time (2026-10-11): ship when tests pass and the change is ready. Ships go one at a time (wait for each to finish before the next), never twice for the same commit, never `vercel --prod` after a push, never raw `git push` to deploy. Push identity is `umshere` (see `docs/DEPLOY.md`).
@@ -36,6 +37,7 @@ npm test             # vitest, tests/unit
 npm run typecheck
 npm run lint
 npm run sync:skills  # copy .claude skills onto .grok
+cd android && JAVA_HOME=/Users/umeshmc/.local/jdk-17/Contents/Home ./gradlew testDebugUnitTest assembleDebug bundleRelease
 ```
 
 Node 22 is what the project was verified on. Details: `docs/TESTING_GUIDE.md`.
@@ -66,6 +68,7 @@ Remix 2 + Vite, React 18, Tailwind 3 plus hand-written CSS, Zustand-lite stores 
 | `app/state/roomStore.ts` | The Room: current station's caption, signal, plate, dossier |
 | `app/services/` | Server code: `ai/`, `keeper/`, `ticket/`, `home/`, `artist/`, `genre/`, `station/`, `trivia/` |
 | `app/styles/` | The cascade (below) |
+| `android/` | Native Android app (Jetpack Compose + Media3 + Cast); Play Store guide in `android/RELEASE.md` |
 
 ## CSS
 

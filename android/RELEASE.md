@@ -72,3 +72,22 @@ Both the Google **Play App Signing SHA-256** (`B6:52:0A:7C:7A:78:37:B0:22:89:39:
    - **Pending:**
      - **Next Play Console release (`versionCode` bump):** bump `versionCode` to `2` (`versionName` `"1.0.1"`) in `android/app/build.gradle.kts`, rebuild `bundleRelease`, and upload when ready to roll out the catalog/region/failover upgrade to Internal testing or Production (re-check *App content* if `FOREGROUND_SERVICE_MEDIA_PLAYBACK` surfaces on Production promotion).
      - **Web deploy for App Links:** deploy updated `public/.well-known/assetlinks.json` via `npm run ship` (when ready to go live on Play Store).
+
+## Review Timelines, Production Release & Fast CLI Publishing
+- **Review timelines (Mirai Seasons Group LLC — verified Organization account):**
+  - Because `MIRAI SEASONS GROUP LLC` is a verified Organization account, there is no 14-day / 12-tester personal-account gate.
+  - **Internal testing:** live in ~1–5 minutes with no human review.
+  - **First Production review:** typically **2–7 days**.
+  - **Subsequent Production updates (`1.0.1`, `1.0.2`, ...):** typically **a few hours to 1–2 days**.
+- **Production release flow:**
+  1. Bump `versionCode` and `versionName` in `android/app/build.gradle.kts` and run `JAVA_HOME=/Users/umeshmc/.local/jdk-17/Contents/Home ./gradlew testDebugUnitTest bundleRelease`.
+  2. Deploy `public/.well-known/assetlinks.json` via `npm run ship` on the web repo so Google Play App Signing (`B6:52:...`) auto-verifies `/t/*`, `/artist/*`, and `/genre/*` deep links on Play Store installs.
+  3. In Play Console under **Production → Countries/regions**, select target countries, upload or promote the signed `.aab`, re-check **App content** for any `FOREGROUND_SERVICE_MEDIA_PLAYBACK` prompt, and submit for review.
+- **Fast CLI publishing (now available because initial `.aab` `1 (1.0)` was uploaded via the console):**
+  - **One-time Google Cloud + Play Console link (~5 minutes):**
+    1. In Google Cloud Console, enable **Google Play Android Developer API** on the linked project.
+    2. Create a Service Account, download its JSON key to `~/.android/play-publisher.json` (never commit keys into git), and invite that service account email under Play Console → **Users and permissions** with Release Manager permissions.
+  - **Option A (recommended) — Gradle Play Publisher (`com.github.triplet.play`):**
+    `JAVA_HOME=/Users/umeshmc/.local/jdk-17/Contents/Home ./gradlew publishReleaseBundle` uploads the `.aab` and release notes to `internal`, `alpha`, or `production` in ~15 seconds.
+  - **Option B — `fastlane supply`:**
+    `fastlane supply --aab android/app/build/outputs/bundle/release/app-release.aab --track internal --json_key ~/.android/play-publisher.json` (switch `--track` to `production` when promoting).

@@ -20,6 +20,13 @@ The live release was `0cff671` on `main` at [elsewheremusic.com](https://elsewhe
 - The console mockups informed spacing and layout. Use the current templates and shared player as the implementation baseline. The reference images did not add a second player, an audio waveform analyzer or a new tuning dial.
 - Browser checks covered cover, unfolded and desktop widths. Physical hinge behavior, AirPlay and Cast need suitable devices for hardware verification.
 
+## Android & Play Console baseline (December 7, 2026)
+
+- **Branch:** `android/native-app` (`80a29f2`), **JDK 17:** `JAVA_HOME=/Users/umeshmc/.local/jdk-17/Contents/Home`.
+- **Android verification:** `./gradlew testDebugUnitTest compileDebugAndroidTestKotlin assembleDebug bundleRelease` (**17/17** unit tests passing; signed R8 `.aab` at `android/app/build/outputs/bundle/release/app-release.aab`).
+- **Play Console (`MIRAI SEASONS GROUP LLC`, Developer ID `6371021912164004314`):** App `Elsewhere` (`com.elsewheremusic.app`, App ID `4976210409344652220`), **12/12** setup complete, Internal testing **Active** on release `1 (1.0)` at `https://play.google.com/apps/internaltest/4699525775740189031`.
+- **Guides:** [android/RELEASE.md](../android/RELEASE.md) (signing, Play App Signing SHA-256 `B6:52:...`, review timelines, Gradle Play Publisher / `fastlane supply`) and [HANDOFF_ANTIGRAVITY_2026-12-07.md](./HANDOFF_ANTIGRAVITY_2026-12-07.md).
+
 ## Release ownership
 
 Use [DEPLOY.md](./DEPLOY.md) and the existing `npm run ship` workflow for production. It pushes `main` as **umshere** and watches the Git-triggered build for that exact commit. Use one release at a time, and verify the canonical site after the build succeeds. If a push happened and only the watch failed, use `npm run ship -- --watch`. A fresh Antigravity session may need its own terminal and browser permissions. Verify account access in that session before relying on it.

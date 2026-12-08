@@ -2,7 +2,7 @@
 
 Product face: **Elsewhere**. Repo heritage name: Radio Passport. Positioning: live radio from someone else's now. Rule that never moves: **never charge to hear radio**. Public streams stay public.
 
-Shipped status updated December 4, 2026. What exists is in [FEATURES.md](./FEATURES.md); dated history is in [CHANGELOG.md](./CHANGELOG.md).
+Shipped status updated December 7, 2026. What exists is in [FEATURES.md](./FEATURES.md); dated history is in [CHANGELOG.md](./CHANGELOG.md).
 
 ## Done
 
@@ -22,11 +22,11 @@ Shipped status updated December 4, 2026. What exists is in [FEATURES.md](./FEATU
 - Lock-screen track metadata, AirPlay, Cast and a sleep timer.
 - CSS split into 17 files imported in cascade order; token cleanup; UI primitives; one button-state grammar.
 - Single-build deploy (`npm run ship`).
-- Native Android app built in `android/` (`com.elsewheremusic.app`, Jetpack Compose + Media3): Departures Hall, Book Spread & bottom `BandNav`, hour-driven Room Light foliage canopy, 48 Artist pages, 24-hour Genre Skies, animated Keeper (murmurs, counter sheet, 5-step tour), 60-second offline Passport stamps, sleep timer, Google Cast (Default Media Receiver), Wax Seal EW icon, verified deep links (`/t/*`, `/artist/*`, `/genre/*`), and signed R8 Play Store `.aab` under Mirai Seasons Group LLC.
+- Native Android app built in `android/` (`com.elsewheremusic.app`, Jetpack Compose + Media3): Departures Hall, Book Spread & bottom `BandNav`, hour-driven Room Light foliage canopy, 48 Artist pages, 24-hour Genre Skies, animated Keeper (murmurs, counter sheet, 5-step tour), 60-second offline Passport stamps, sleep timer, Google Cast (Default Media Receiver), Wax Seal EW icon, verified deep links (`/t/*`, `/artist/*`, `/genre/*`), signed R8 Play Store `.aab` under Mirai Seasons Group LLC, Play Console Internal testing release `1 (1.0)` active (`12/12` setup complete, tested on Pixel 10 & Samsung Galaxy S9), plus curated regional stations, URL deduplication, State/City region chips, Haversine `NEARBY STATIONS`, search aliases, and Dock `RETRY` / `NEXT NEARBY →` failover (`17/17` unit tests).
 
 ## Next
 
-1. **Google Play release of the Android app** under Mirai Seasons Group LLC (see `android/RELEASE.md`): upload `android/app/build/outputs/bundle/release/app-release.aab`, complete Store Listing / Data Safety / `mediaPlayback` foreground service declaration, add Play App Signing SHA-256 into `public/.well-known/assetlinks.json`, and roll out Internal testing → Production.
+1. **Promote Android app to Production (`1.0.1`):** bump `versionCode = 2` (`versionName = "1.0.1"`) in `android/app/build.gradle.kts`, optionally wire CLI publishing (`Gradle Play Publisher` `./gradlew publishReleaseBundle` or `fastlane supply` with `~/.android/play-publisher.json`), deploy `public/.well-known/assetlinks.json` via `npm run ship`, push `android/native-app`, re-check `App content` for `FOREGROUND_SERVICE_MEDIA_PLAYBACK`, and submit Production review (`android/RELEASE.md`).
 2. **Refresh the Claude Design System artifact** (https://claude.ai/artifact/KKCEZDJp8YyEuvQhSjaJEg, now v21). It does not yet cover the home Departures Hall, tickets, the environment light or the How-it-works card. This is manual work in the artifact, not repo code.
 3. **Dead-code cleanup**. Historical candidates below need to be checked against the current tree before changing anything:
    - unmounted components: `ParticleGlobe`, `TusiField`, `GalaxyBackdrop`, `CoverStrip`, `StationBoard`, `motionField.ts` (and their tests), `useRadioPlayer`, `usePlayerCards`;
