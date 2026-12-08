@@ -26,17 +26,24 @@ fun parseLauncherShortcut(dataString: String?, extra: String?): LauncherShortcut
 }
 
 /**
- * Cold start and onNewIntent pass restoredInstance = false.
- * Recreation replays the same intent; that replay must not run the shortcut again.
+ * Hands a shortcut from [ShortcutTrampolineActivity] to MainActivity inside this process.
+ * Nothing travels in an intent, so another app cannot forge a shortcut action.
  */
-fun launcherShortcutToRun(
-  dataString: String?,
-  extra: String?,
-  restoredInstance: Boolean,
-): LauncherShortcut? {
-  if (restoredInstance) return null
-  return parseLauncherShortcut(dataString, extra)
+object LauncherShortcutHandoff {
+  private val pending = java.util.concurrent.atomic.AtomicReference<LauncherShortcut?>(null)
+
+  fun post(shortcut: LauncherShortcut) = pending.set(shortcut)
+
+  /** Returns the waiting shortcut once; later calls get null. */
+  fun take(): LauncherShortcut? = pending.getAndSet(null)
 }
+
+/**
+ * Web links run only on a genuinely new intent. Recreation (rotation, process restore) and a relaunch
+ * from Recents replay the old intent; replaying it would start audio again.
+ */
+fun shouldHandleWebDeepLink(restoredInstance: Boolean, launchedFromHistory: Boolean): Boolean =
+  !restoredInstance && !launchedFromHistory
 
 private fun parseShortcutData(dataString: String): LauncherShortcut? {
   val path = dataString.substringBefore('?').substringBefore('#').trim()

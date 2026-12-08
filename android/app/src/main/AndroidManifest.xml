@@ -50,6 +50,15 @@
                 android:resource="@xml/shortcuts" />
         </activity>
 
+        <!-- Launcher shortcuts land here, never on the exported MainActivity. -->
+        <activity
+            android:name=".ShortcutTrampolineActivity"
+            android:exported="false"
+            android:taskAffinity=""
+            android:noHistory="true"
+            android:excludeFromRecents="true"
+            android:theme="@android:style/Theme.NoDisplay" />
+
         <service
             android:name=".audio.ElsewherePlaybackService"
             android:exported="true"

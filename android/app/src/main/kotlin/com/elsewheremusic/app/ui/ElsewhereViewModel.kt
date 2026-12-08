@@ -217,6 +217,19 @@ class ElsewhereViewModel(application: Application) : AndroidViewModel(applicatio
     api = api,
     scope = viewModelScope,
     onAutoStampReached = { station -> markStamped(station, fromAutoStamp = true) },
+    onStationLive = { station -> recordListened(station) },
+    resolveStation = { uuid ->
+      val state = _uiState.value
+      RadioPlayerController.resolveStationById(
+        uuid,
+        state.recentStations,
+        state.keptStations,
+        state.catalogStations,
+        state.stampedRecords.map { it.station },
+        CuratedStations.all,
+        ARTIST_CHIPS.map { it.station },
+      )
+    },
   )
 
   private val castController: CastController = CastController(
@@ -411,7 +424,6 @@ class ElsewhereViewModel(application: Application) : AndroidViewModel(applicatio
     val genreSlug = extractGenreSlug(uriString)
     val uuid = extractTicketUuid(uriString)
     if (artistId == null && genreSlug == null && uuid == null) return
-    _uiState.update { it.copy(resumeStation = null) }
     if (artistId != null) {
       openArtist(artistId, autoPlay = true)
       return
@@ -1096,17 +1108,24 @@ class ElsewhereViewModel(application: Application) : AndroidViewModel(applicatio
     )
   }
 
+  /** History only holds stations that actually played; a dead stream never replaces the last station. */
+  private fun recordListened(station: Station) {
+    if (station.playableUrl == null) return
+    val updatedRecent = libraryStore.recordBoarding(station, _uiState.value.recentStations)
+    _uiState.update { it.copy(recentStations = updatedRecent) }
+  }
+
   fun tune(station: Station) {
+    // A newer choice wins over a Surprise me still waiting for the catalog.
+    shortcutJob?.cancel()
+    shortcutJob = null
     postcardCycleIndex = 0
     nearbyJob?.cancel()
     val initialNearby = computeNearbyFor(station)
-    val recent = _uiState.value.recentStations
-    val updatedRecent = if (station.playableUrl != null) libraryStore.recordBoarding(station, recent) else recent
     _uiState.update {
       it.copy(
         arrivalStation = station,
         resumeStation = null,
-        recentStations = updatedRecent,
         nearbyStations = initialNearby,
         keeperNotice = "Landed in ${station.primaryCity}. Papers in order.",
         keeperPostcard = null,
@@ -1370,6 +1389,8 @@ class ElsewhereViewModel(application: Application) : AndroidViewModel(applicatio
   }
 
   fun togglePlayPause() {
+    shortcutJob?.cancel()
+    shortcutJob = null
     if (castController.isConnected) {
       castController.togglePlayPause(roomState.value.station)
     } else {

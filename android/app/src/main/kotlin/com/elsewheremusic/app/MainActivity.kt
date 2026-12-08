@@ -134,19 +134,19 @@ class MainActivity : AppCompatActivity() {
     dispatchLaunchIntent(intent, restoredInstance = false)
   }
 
-  /** Shortcut intents replay on rotation. Run them once, on the original delivery. Web links stay on the deep-link path. */
+  /**
+   * Shortcuts arrive only through [LauncherShortcutHandoff], never from this activity's own intent:
+   * MainActivity is exported, so shortcut-looking data or extras here are ignored.
+   */
   private fun dispatchLaunchIntent(intent: Intent?, restoredInstance: Boolean) {
-    val extra = intent?.getStringExtra(LauncherShortcut.EXTRA_KEY)
-    val dataString = intent?.dataString
-    val shortcut = launcherShortcutToRun(dataString, extra, restoredInstance)
+    val shortcut = LauncherShortcutHandoff.take()
     if (shortcut != null) {
       viewModel.handleLauncherShortcut(shortcut)
-      intent?.removeExtra(LauncherShortcut.EXTRA_KEY)
-      intent?.data = null
       return
     }
-    if (parseLauncherShortcut(dataString, extra) != null) return
-    viewModel.handleDeepLinkUri(dataString)
+    val launchedFromHistory = (intent?.flags ?: 0) and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY != 0
+    if (!shouldHandleWebDeepLink(restoredInstance, launchedFromHistory)) return
+    viewModel.handleDeepLinkUri(intent?.dataString)
   }
 
   private fun shareStationTicket(station: Station) {

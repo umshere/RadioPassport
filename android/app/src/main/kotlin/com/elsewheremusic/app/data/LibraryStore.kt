@@ -49,7 +49,23 @@ class LibraryStore(context: Context) {
 
   private fun write(file: File, stations: List<Station>) {
     runCatching {
-      file.writeText(json.encodeToString(ListSerializer(Station.serializer()), stations), Charsets.UTF_8)
+      writeTextAtomically(file, json.encodeToString(ListSerializer(Station.serializer()), stations))
     }
+  }
+}
+
+/** Writes beside the file, then renames over it: a failed save leaves the previous list intact. */
+internal fun writeTextAtomically(file: File, text: String) {
+  val temp = File(file.parentFile, "${file.name}.tmp")
+  try {
+    temp.outputStream().use { out ->
+      out.write(text.toByteArray(Charsets.UTF_8))
+      out.flush()
+      out.fd.sync()
+    }
+    if (!temp.renameTo(file)) throw java.io.IOException("Could not replace ${file.name}")
+  } catch (e: Exception) {
+    temp.delete()
+    throw e
   }
 }

@@ -18,11 +18,15 @@ import androidx.media3.session.MediaSession
 import androidx.media3.session.MediaSessionService
 import com.elsewheremusic.app.MainActivity
 import com.elsewheremusic.app.data.LibraryStore
+import com.elsewheremusic.app.data.Station
 import com.elsewheremusic.app.data.StampStore
 
 class ElsewherePlaybackService : MediaSessionService() {
   private var mediaSession: MediaSession? = null
   private val mainHandler = Handler(Looper.getMainLooper())
+
+  /** A station hopped to from the notification; it joins history only once it actually plays. */
+  private var hopAwaitingLive: Station? = null
 
   @OptIn(UnstableApi::class)
   override fun onCreate() {
@@ -37,6 +41,20 @@ class ElsewherePlaybackService : MediaSessionService() {
       )
       .setHandleAudioBecomingNoisy(true)
       .build()
+    exoPlayer.addListener(
+      object : Player.Listener {
+        override fun onIsPlayingChanged(isPlaying: Boolean) {
+          val hopped = hopAwaitingLive ?: return
+          if (!isPlaying || exoPlayer.currentMediaItem?.mediaId != hopped.uuid) return
+          hopAwaitingLive = null
+          LibraryStore(this@ElsewherePlaybackService).recordBoarding(hopped)
+        }
+
+        override fun onMediaItemTransition(mediaItem: MediaItem?, reason: Int) {
+          if (mediaItem?.mediaId != hopAwaitingLive?.uuid) hopAwaitingLive = null
+        }
+      },
+    )
 
     val hoppingPlayer = object : ForwardingPlayer(exoPlayer) {
       override fun getAvailableCommands(): Player.Commands =
@@ -98,6 +116,7 @@ class ElsewherePlaybackService : MediaSessionService() {
   private fun hopFromService(exoPlayer: ExoPlayer, delta: Int) {
     val activeHandler = PlaybackHopBridge.onHopRequest
     if (activeHandler != null) {
+      hopAwaitingLive = null
       mainHandler.post { activeHandler(delta) }
       return
     }
@@ -113,7 +132,7 @@ class ElsewherePlaybackService : MediaSessionService() {
     val nextIdx = if (idx == -1) 0 else ((idx + delta) % stations.size + stations.size) % stations.size
     val station = stations[nextIdx]
     val streamUrl = station.playableUrl ?: return
-    LibraryStore(this).recordBoarding(station)
+    hopAwaitingLive = station
 
     val metadata = MediaMetadata.Builder()
       .setTitle(station.name)

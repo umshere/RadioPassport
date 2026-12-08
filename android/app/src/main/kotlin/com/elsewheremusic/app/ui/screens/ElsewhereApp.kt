@@ -238,6 +238,7 @@ fun ElsewhereApp(
             onDealFreshBoard = onDealFreshBoard,
             onSurpriseMe = onSurpriseMe,
             onRefresh = onRefresh,
+            onTogglePlayPause = onTogglePlayPause,
           )
         }
 
@@ -686,6 +687,7 @@ private fun DeparturesHall(
   onDealFreshBoard: () -> Unit,
   onSurpriseMe: () -> Unit,
   onRefresh: () -> Unit,
+  onTogglePlayPause: () -> Unit,
 ) {
   val ew = LocalElsewhereColors.current
   val visible = uiState.visibleStations
@@ -693,6 +695,15 @@ private fun DeparturesHall(
   val seeking = uiState.searchQuery.trim().length >= 2
   val resumeStation = uiState.resumeStation?.takeIf { activeId == null }
   val arrivalStation = resumeStation ?: uiState.arrivalStation
+  val resumesPlayer = arrivalResumesPlayer(roomState)
+  val onLand: () -> Unit = {
+    if (resumesPlayer) {
+      onTogglePlayPause()
+    } else {
+      val target = arrivalStation ?: visible.firstOrNull()
+      if (target != null) onTuneStation(target)
+    }
+  }
   val recentlyPlayed = recentlyPlayedStations(uiState.recentStations, roomState)
 
   BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
@@ -713,10 +724,7 @@ private fun DeparturesHall(
             roomState = roomState,
             searchQuery = uiState.searchQuery,
             keeperNotice = uiState.keeperNotice,
-            onLand = {
-              val target = arrivalStation ?: visible.firstOrNull()
-              if (target != null) onTuneStation(target)
-            },
+            onLand = onLand,
             onOpenDesk = onOpenDesk,
             onSurpriseMe = onSurpriseMe,
             onToggleAtmosphere = onToggleAtmosphere,
@@ -726,7 +734,7 @@ private fun DeparturesHall(
             onOpenAbout = onOpenAbout,
             onOpenKeeperSheet = onOpenKeeperSheet,
             onPokeKeeper = onPokeKeeper,
-            canResume = resumeStation != null,
+            canResume = resumeStation != null || resumesPlayer,
           )
           GatesBand(
             uiState = uiState,
@@ -808,10 +816,7 @@ private fun DeparturesHall(
             roomState = roomState,
             searchQuery = uiState.searchQuery,
             keeperNotice = uiState.keeperNotice,
-            onLand = {
-              val target = arrivalStation ?: visible.firstOrNull()
-              if (target != null) onTuneStation(target)
-            },
+            onLand = onLand,
             onOpenDesk = onOpenDesk,
             onSurpriseMe = onSurpriseMe,
             onToggleAtmosphere = onToggleAtmosphere,
@@ -821,7 +826,7 @@ private fun DeparturesHall(
             onOpenAbout = onOpenAbout,
             onOpenKeeperSheet = onOpenKeeperSheet,
             onPokeKeeper = onPokeKeeper,
-            canResume = resumeStation != null,
+            canResume = resumeStation != null || resumesPlayer,
           )
         }
 
@@ -889,6 +894,10 @@ private fun DeparturesHall(
     }
   }
 }
+
+/** The arrival button shows the station paused in the player: it resumes that stream instead of reloading it. */
+internal fun arrivalResumesPlayer(room: RoomState): Boolean =
+  room.station != null && room.signal == SignalState.PAUSED
 
 internal fun recentlyPlayedStations(recent: List<Station>, room: RoomState): List<Station> =
   when (room.signal) {

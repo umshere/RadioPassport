@@ -60,6 +60,10 @@ class RadioPlayerController(
   private val api: ElsewhereApi,
   private val scope: CoroutineScope,
   private val onAutoStampReached: (Station) -> Unit = {},
+  /** Called once per tune, when the stream actually goes live. The one place listening history is recorded. */
+  private val onStationLive: (Station) -> Unit = {},
+  /** Finds a station by uuid, so a new controller can adopt what the playback service is already playing. */
+  private val resolveStation: (String) -> Station? = { null },
   private val healthTracker: StreamHealthTracker = StreamHealthTracker(),
 ) {
   private val appContext = context.applicationContext
@@ -184,7 +188,10 @@ class RadioPlayerController(
             pendingStation?.let { queued ->
               pendingStation = null
               playOnController(connected, queued, recordAttemptStart = false)
-            } ?: updateSignalFromPlayer()
+            } ?: run {
+              adoptSessionItem(connected)
+              updateSignalFromPlayer()
+            }
           }
           .onFailure { err ->
             _roomState.update {
@@ -206,6 +213,30 @@ class RadioPlayerController(
   }
 
   fun clearStationFailure(uuid: String) = healthTracker.clearFailure(uuid)
+
+  /**
+   * The activity can be recreated while the service keeps playing. Take over the session's
+   * current station and play state as they are: nothing is restarted or started.
+   */
+  private fun adoptSessionItem(connected: MediaController) {
+    val item = connected.currentMediaItem ?: return
+    if (!shouldAdoptSessionItem(_roomState.value.station?.uuid, item.mediaId)) return
+    val station = resolveStation(item.mediaId) ?: stationFromMediaItem(item)
+    autoStampedStationId = null
+    // Already live means history was recorded when it started; otherwise record when it does.
+    recordedLiveForCurrentTune = connected.isPlaying
+    _roomState.update {
+      it.copy(
+        station = station,
+        signal = SignalState.IDLE,
+        errorMessage = null,
+        listenSeconds = 0,
+        isReconnecting = false,
+        retryAttempt = 0,
+      )
+    }
+    station.playableUrl?.let(::startNowPlayingPoll)
+  }
 
   fun tune(station: Station) {
     reconnectJob?.cancel()
@@ -314,8 +345,7 @@ class RadioPlayerController(
   fun syncRemoteSignal(isPlaying: Boolean) {
     val active = _roomState.value.station
     if (isPlaying && active != null && _roomState.value.castStatus == CastStatus.CONNECTED && !recordedLiveForCurrentTune) {
-      recordedLiveForCurrentTune = true
-      healthTracker.recordLive(active.uuid)
+      markLive(active)
     }
     _roomState.update { current ->
       if (current.station == null || current.castStatus != CastStatus.CONNECTED) current
@@ -349,6 +379,7 @@ class RadioPlayerController(
       .setUri(streamUrl)
       .setMediaId(station.uuid)
       .setMediaMetadata(metadata)
+      .setRequestMetadata(MediaItem.RequestMetadata.Builder().setMediaUri(Uri.parse(streamUrl)).build())
       .build()
 
     mediaController.volume = 1f
@@ -491,8 +522,7 @@ class RadioPlayerController(
       else -> _roomState.value.signal
     }
     if (nextSignal == SignalState.LIVE && !recordedLiveForCurrentTune) {
-      recordedLiveForCurrentTune = true
-      healthTracker.recordLive(active.uuid)
+      markLive(active)
     }
     _roomState.update {
       if (it.station?.uuid == active.uuid) {
@@ -506,6 +536,12 @@ class RadioPlayerController(
         it
       }
     }
+  }
+
+  private fun markLive(station: Station) {
+    recordedLiveForCurrentTune = true
+    healthTracker.recordLive(station.uuid)
+    onStationLive(station)
   }
 
   private fun startNowPlayingPoll(streamUrl: String) {
@@ -534,6 +570,26 @@ class RadioPlayerController(
   }
 
   companion object {
+    /** Adopt only when this controller has nothing of its own and the session holds a real item. */
+    fun shouldAdoptSessionItem(currentStationId: String?, sessionMediaId: String?): Boolean =
+      currentStationId == null && !sessionMediaId.isNullOrBlank()
+
+    /** First match by uuid across the pools, in order. */
+    fun resolveStationById(uuid: String, vararg pools: List<Station>): Station? =
+      pools.asSequence().flatten().firstOrNull { it.uuid.equals(uuid, ignoreCase = true) }
+
+    /** Last resort when no list knows the station: enough to show it and control the stream. */
+    fun stationFromMediaItem(item: MediaItem): Station {
+      val metadata = item.mediaMetadata
+      val uri = item.localConfiguration?.uri ?: item.requestMetadata.mediaUri
+      return Station(
+        uuid = item.mediaId,
+        name = metadata.station?.toString() ?: metadata.title?.toString().orEmpty(),
+        url = uri?.toString().orEmpty(),
+        favicon = metadata.artworkUri?.toString().orEmpty(),
+      )
+    }
+
     val SLEEP_CHOICES = listOf(15, 30, 60)
     const val SLEEP_FADE_MS = 30_000L
     const val MAX_AUTO_RETRIES = 2

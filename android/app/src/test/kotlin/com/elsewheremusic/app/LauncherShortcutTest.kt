@@ -1,7 +1,9 @@
 package com.elsewheremusic.app
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class LauncherShortcutTest {
@@ -27,13 +29,19 @@ class LauncherShortcutTest {
   }
 
   @Test
-  fun recreationDoesNotRunTheSameShortcutAgain() {
-    assertEquals(
-      LauncherShortcut.PASSPORT,
-      launcherShortcutToRun("elsewhere://shortcut/passport", null, restoredInstance = false),
-    )
-    assertNull(launcherShortcutToRun("elsewhere://shortcut/passport", "passport", restoredInstance = true))
-    assertNull(launcherShortcutToRun(null, "last", restoredInstance = true))
-    assertEquals(LauncherShortcut.SURPRISE, launcherShortcutToRun(null, "surprise", restoredInstance = false))
+  fun handoffDeliversAShortcutExactlyOnce() {
+    LauncherShortcutHandoff.take()
+    assertNull(LauncherShortcutHandoff.take())
+    LauncherShortcutHandoff.post(LauncherShortcut.SURPRISE)
+    LauncherShortcutHandoff.post(LauncherShortcut.LAST)
+    assertEquals(LauncherShortcut.LAST, LauncherShortcutHandoff.take())
+    assertNull(LauncherShortcutHandoff.take())
+  }
+
+  @Test
+  fun webLinksRunOnlyOnAGenuinelyNewIntent() {
+    assertTrue(shouldHandleWebDeepLink(restoredInstance = false, launchedFromHistory = false))
+    assertFalse(shouldHandleWebDeepLink(restoredInstance = true, launchedFromHistory = false))
+    assertFalse(shouldHandleWebDeepLink(restoredInstance = false, launchedFromHistory = true))
   }
 }

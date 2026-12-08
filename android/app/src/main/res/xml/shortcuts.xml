@@ -10,7 +10,7 @@
             android:action="android.intent.action.VIEW"
             android:data="elsewhere://shortcut/surprise"
             android:targetPackage="com.elsewheremusic.app"
-            android:targetClass="com.elsewheremusic.app.MainActivity">
+            android:targetClass="com.elsewheremusic.app.ShortcutTrampolineActivity">
             <extra
                 android:name="com.elsewheremusic.app.launcher_shortcut"
                 android:value="surprise" />
@@ -26,7 +26,7 @@
             android:action="android.intent.action.VIEW"
             android:data="elsewhere://shortcut/last"
             android:targetPackage="com.elsewheremusic.app"
-            android:targetClass="com.elsewheremusic.app.MainActivity">
+            android:targetClass="com.elsewheremusic.app.ShortcutTrampolineActivity">
             <extra
                 android:name="com.elsewheremusic.app.launcher_shortcut"
                 android:value="last" />
@@ -42,7 +42,7 @@
             android:action="android.intent.action.VIEW"
             android:data="elsewhere://shortcut/passport"
             android:targetPackage="com.elsewheremusic.app"
-            android:targetClass="com.elsewheremusic.app.MainActivity">
+            android:targetClass="com.elsewheremusic.app.ShortcutTrampolineActivity">
             <extra
                 android:name="com.elsewheremusic.app.launcher_shortcut"
                 android:value="passport" />
