@@ -56,6 +56,7 @@ import com.elsewheremusic.app.ui.night.SectionLabel
 import com.elsewheremusic.app.ui.night.SettleEasing
 import com.elsewheremusic.app.ui.night.foilText
 import com.elsewheremusic.app.ui.theme.LocalElsewhereColors
+import com.elsewheremusic.app.ui.theme.NewsreaderFamily
 
 internal val AtlasCorner = RoundedCornerShape(2.dp)
 
@@ -134,6 +135,8 @@ internal fun RegisterSearch(
     modifier = modifier
       .fillMaxWidth()
       .padding(start = 16.dp, top = 14.dp, end = 16.dp)
+      .background(colors.hide)
+      .border(1.dp, if (focused) colors.foil else colors.rule)
       .onFocusChanged { focused = it.isFocused }
       .semantics { contentDescription = "Search countries" },
     textStyle = MaterialTheme.typography.bodyLarge.copy(color = colors.bone),
@@ -146,7 +149,8 @@ internal fun RegisterSearch(
         Row(
           modifier = Modifier
             .fillMaxWidth()
-            .heightIn(min = 48.dp),
+            .heightIn(min = 48.dp)
+            .padding(start = 12.dp),
           verticalAlignment = Alignment.CenterVertically,
         ) {
           Icon(
@@ -161,8 +165,11 @@ internal fun RegisterSearch(
           ) {
             if (query.isEmpty()) {
               Text(
-                text = "Country or code",
-                style = MaterialTheme.typography.bodyLarge,
+                text = "A country or its code",
+                style = MaterialTheme.typography.bodyLarge.copy(
+                  fontFamily = NewsreaderFamily,
+                  fontStyle = androidx.compose.ui.text.font.FontStyle.Italic,
+                ),
                 color = colors.dust,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
@@ -176,12 +183,6 @@ internal fun RegisterSearch(
             }
           }
         }
-        Box(
-          Modifier
-            .fillMaxWidth()
-            .height(1.dp)
-            .background(if (focused) colors.foil else colors.rule),
-        )
       }
     },
   )

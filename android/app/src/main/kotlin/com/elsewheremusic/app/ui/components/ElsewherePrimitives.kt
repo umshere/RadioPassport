@@ -919,6 +919,9 @@ fun RoomLightOverlay(
   reducedMotion: Boolean = false,
   gestureActive: Boolean = false,
   topStage: Boolean = false,
+  bandTop: androidx.compose.ui.unit.Dp = (-24).dp,
+  bandScale: Float = 1f,
+  beamScale: Float = 0.6f,
 ) {
   val ew = LocalElsewhereColors.current
   val hourTint = when (hour) {
@@ -992,8 +995,8 @@ fun RoomLightOverlay(
   val tint = ColorFilter.tint(tintColor, BlendMode.SrcIn)
   // Dark 0.20 keeps dust ≥ 4.6:1 on a midday wash at the 1.5 landing bloom, under the 0.55 scrim.
   // topStage is the Hall: the band hangs from the top edge behind the header and the card, at the design's strength.
-  val bandAlpha = if (topStage) (if (ew.isDark) 0.36f else 0.22f) else if (ew.isDark) 0.20f else 0.11f
-  val beamAlpha = if (topStage) bandAlpha * 0.6f else if (ew.isDark) 0.12f else 0.045f
+  val bandAlpha = if (topStage) (if (ew.isDark) 0.36f else 0.22f) * bandScale else if (ew.isDark) 0.20f else 0.11f
+  val beamAlpha = if (topStage) (if (ew.isDark) 0.36f else 0.22f) * beamScale else if (ew.isDark) 0.12f else 0.045f
 
   val angle = { if (reducedMotion) targetAngle else lean.value }
   val intensity = { if (reducedMotion) 1f else bloom.value }
@@ -1034,7 +1037,7 @@ fun RoomLightOverlay(
           scaleX = breathe
           scaleY = breathe
           translationX = (sway.value * liveMotion() * 4f).dp.toPx()
-          translationY = if (topStage) (-24).dp.toPx() else -0.62f * size.height
+          translationY = if (topStage) bandTop.toPx() else -0.62f * size.height
         },
     )
   }

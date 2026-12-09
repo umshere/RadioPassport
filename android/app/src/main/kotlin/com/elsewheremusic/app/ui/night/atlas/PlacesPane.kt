@@ -17,6 +17,8 @@ import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
@@ -78,7 +80,21 @@ internal fun PlacesPane(
       }
     }
   }
-  val sections = remember(filtered) { groupPlaces(filtered) }
+  var region by rememberSaveable { mutableStateOf(PopularChip) }
+  val searching = query.isNotBlank()
+  // Popular and the regions read by station count, busiest first. Only "All" keeps the A-to-Z continent sections.
+  val flat = remember(filtered, region, searching) {
+    val byCount = compareByDescending<CountryItem> { it.stationcount }.thenBy { it.shortName() }
+    when {
+      searching -> filtered.sortedWith(byCount)
+      region == PopularChip -> filtered.sortedWith(byCount).take(24)
+      region == AllChip -> emptyList()
+      else -> filtered.filter { regionOf(it.isoCode) == region }.sortedWith(byCount)
+    }
+  }
+  val sections = remember(filtered, region, searching) {
+    if (!searching && region == AllChip) groupPlaces(filtered) else emptyList()
+  }
   val peak = remember(filtered) { filtered.maxOfOrNull { it.stationcount.coerceAtLeast(0) } ?: 0 }
 
   LazyColumn(
@@ -87,6 +103,17 @@ internal fun PlacesPane(
   ) {
     item(key = "search", contentType = "search") {
       RegisterSearch(query = query, onQueryChange = { query = it })
+    }
+    item(key = "regions", contentType = "chips") {
+      Row(
+        Modifier.fillMaxWidth().horizontalScroll(rememberScrollState())
+          .padding(start = 16.dp, end = 16.dp, top = 14.dp, bottom = 6.dp),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+      ) {
+        RegionChips.forEach { chip ->
+          AtlasChip(chip, selected = !searching && region == chip, onClick = { region = chip; query = "" })
+        }
+      }
     }
     when {
       countries.isEmpty() && isLoading -> {
@@ -116,6 +143,20 @@ internal fun PlacesPane(
             )
           }
         } else {
+          items(
+            items = flat,
+            key = { country -> "f-${country.isoCode}-${country.name}" },
+            contentType = { "country" },
+          ) { country ->
+            CountryRegisterRow(
+              country = country,
+              peak = peak,
+              onOpen = {
+                val catalogName = country.name.trim()
+                if (catalogName.isNotEmpty()) onSelectCountry(catalogName)
+              },
+            )
+          }
           sections.forEach { section ->
             stickyHeader(key = "head-${section.key}", contentType = "heading") {
               PlaceHeading(section.title, section.countries.size)
@@ -139,6 +180,19 @@ internal fun PlacesPane(
       }
     }
   }
+}
+
+private const val PopularChip = "Popular"
+private const val AllChip = "All"
+private val RegionChips = listOf(PopularChip, "Europe", "Americas", "Asia and the Gulf", "Africa", "Oceania", AllChip)
+
+private fun regionOf(isoCode: String): String? = when (continentOf(isoCode)) {
+  "Europe" -> "Europe"
+  "North America", "South America" -> "Americas"
+  "Asia" -> "Asia and the Gulf"
+  "Africa" -> "Africa"
+  "Australia" -> "Oceania"
+  else -> null
 }
 
 @Composable
@@ -192,7 +246,7 @@ private fun CountryRegisterRow(country: CountryItem, peak: Int, onOpen: () -> Un
     Row(
       modifier = Modifier
         .fillMaxWidth()
-        .heightIn(min = 64.dp)
+        .heightIn(min = 56.dp)
         .pressScale(scale)
         .clickable(
           interactionSource = interaction,
@@ -234,35 +288,10 @@ private fun CountryRegisterRow(country: CountryItem, peak: Int, onOpen: () -> Un
           maxLines = 1,
           overflow = TextOverflow.Ellipsis,
         )
-        if (cue != null && hourTint != null) {
-          Row(
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(6.dp),
-          ) {
-            Canvas(Modifier.size(8.dp)) { drawCircle(hourTint) }
-            Text(
-              text = cue.bucket.word,
-              color = hourTint,
-              style = MaterialTheme.typography.bodyMedium.copy(
-                fontFamily = NewsreaderFamily,
-                fontStyle = FontStyle.Italic,
-                fontSize = 14.sp,
-                lineHeight = 16.sp,
-              ),
-              maxLines = 1,
-              overflow = TextOverflow.Ellipsis,
-            )
-          }
-        }
-        // Square root keeps a small country visible beside the busiest one. The number is exact.
-        CountBar(
-          share = sqrt(countShare(country.stationcount, peak)),
-          tint = hourTint ?: colors.dust,
-        )
       }
       Text(
-        text = stationCountNumber(country.stationcount),
-        modifier = Modifier.width(72.dp),
+        text = count,
+        modifier = Modifier.padding(start = 8.dp),
         color = colors.dust,
         textAlign = TextAlign.End,
         style = MaterialTheme.typography.bodySmall.copy(

@@ -131,6 +131,7 @@ fun NightRoot(uiState: HallUiState, roomState: RoomState, actions: NightActions)
   var lastTab by rememberSaveable { mutableStateOf(NightTab.HALL) }
   var returnToDesk by rememberSaveable { mutableStateOf(false) }
   var settingsOpen by rememberSaveable { mutableStateOf(false) }
+  var searchTick by rememberSaveable { mutableStateOf(0) }
   var tourRequested by rememberSaveable { mutableStateOf(false) }
   val tourStep = uiState.tourStep.takeIf { tourRequested }
   var peekStation by remember { mutableStateOf<Station?>(null) }
@@ -253,7 +254,8 @@ fun NightRoot(uiState: HallUiState, roomState: RoomState, actions: NightActions)
   ) {
     Box(Modifier.fillMaxSize().background(colors.ink)) {
       RoomBand(
-        topStage = overlay == ActiveOverlay.NONE,
+        topStage = overlay == ActiveOverlay.NONE || overlay == ActiveOverlay.ATLAS,
+        atlas = overlay == ActiveOverlay.ATLAS,
         fallbackHour = skyHour,
         isPlaying = roomState.signal == SignalState.LIVE,
         reducedMotion = reducedMotion,
@@ -261,8 +263,8 @@ fun NightRoot(uiState: HallUiState, roomState: RoomState, actions: NightActions)
       // Dust on the brightest midday wash stays above 4.5:1 at these scrims
       // (about 4.6:1 in the dark at the landing bloom, about 4.6:1 in the day).
       val inkScrim = if (colors.isDark) 0.55f else 0.88f
-      if (overlay == ActiveOverlay.NONE) {
-        // The Hall lets the band show: clear in the top half, closing to ink toward the list.
+      if (overlay == ActiveOverlay.NONE || overlay == ActiveOverlay.ATLAS) {
+        // The Hall and the Atlas lets the band show: clear in the top half, closing to ink toward the list.
         Box(
           Modifier.matchParentSize().background(
             Brush.verticalGradient(
@@ -308,13 +310,14 @@ fun NightRoot(uiState: HallUiState, roomState: RoomState, actions: NightActions)
               } else if (!showDesk) {
                 Column(Modifier.fillMaxSize()) {
                   NightHeader(
+                    onSearch = { navigate(ActiveOverlay.NONE); searchTick++ },
                     onSettings = { settingsOpen = true },
                   )
                   Box(Modifier.weight(1f).fillMaxWidth()) {
                     tabState.SaveableStateProvider(tab.name) {
                       val modifier = Modifier.fillMaxSize()
                       when (tab) {
-                        NightTab.HALL -> HallScreen(uiState, roomState, actions, onPeek, modifier)
+                        NightTab.HALL -> HallScreen(uiState, roomState, actions, onPeek, modifier, searchTick)
                         NightTab.ATLAS -> AtlasScreen(uiState, roomState, actions, onPeek, modifier)
                         NightTab.PASSPORT -> PassportScreen(uiState, roomState, actions, onPeek, modifier)
                       }
@@ -415,7 +418,7 @@ fun NightRoot(uiState: HallUiState, roomState: RoomState, actions: NightActions)
 }
 
 @Composable
-private fun RoomBand(topStage: Boolean, fallbackHour: HourBucket?, isPlaying: Boolean, reducedMotion: Boolean) {
+private fun RoomBand(topStage: Boolean, atlas: Boolean, fallbackHour: HourBucket?, isPlaying: Boolean, reducedMotion: Boolean) {
   val pageHour = LocalHallFocusHour.current?.hour
   val gesturing = LocalRoomGestures.current.depth > 0
   RoomLightOverlay(
@@ -424,11 +427,14 @@ private fun RoomBand(topStage: Boolean, fallbackHour: HourBucket?, isPlaying: Bo
     gestureActive = gesturing,
     reducedMotion = reducedMotion,
     topStage = topStage,
+    bandTop = if (atlas) 300.dp else (-24).dp,
+    bandScale = if (atlas) 0.45f else 1f,
+    beamScale = if (atlas) 0.35f else 0.6f,
   )
 }
 
 @Composable
-private fun NightHeader(onSettings: () -> Unit) {
+private fun NightHeader(onSearch: () -> Unit, onSettings: () -> Unit) {
   val colors = LocalElsewhereColors.current
   Row(
     modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)
@@ -447,6 +453,9 @@ private fun NightHeader(onSettings: () -> Unit) {
       maxLines = 1,
       overflow = TextOverflow.Ellipsis,
     )
+    IconButton(onClick = onSearch, modifier = Modifier.size(48.dp)) {
+      Icon(Icons.Filled.Search, "Search stations", tint = colors.bone)
+    }
     IconButton(onClick = onSettings, modifier = Modifier.size(48.dp)) {
       Icon(Icons.Outlined.Tune, "Settings", tint = colors.bone)
     }

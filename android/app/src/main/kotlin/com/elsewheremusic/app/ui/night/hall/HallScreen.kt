@@ -43,6 +43,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.SolidColor
@@ -81,6 +82,7 @@ fun HallScreen(
   actions: NightActions,
   onPeek: (Station) -> Unit,
   modifier: Modifier = Modifier,
+  searchTick: Int = 0,
 ) {
   val now = LocalNightClock.current ?: Instant.now()
   val reducedMotion = LocalReducedMotion.current
@@ -130,7 +132,18 @@ fun HallScreen(
   }
   val keptIds = remember(uiState.keptStations) { uiState.keptIds }
 
-  LazyColumn(modifier = modifier, contentPadding = PaddingValues(bottom = 28.dp)) {
+  val listState = androidx.compose.foundation.lazy.rememberLazyListState()
+  val searchFocus = remember { androidx.compose.ui.focus.FocusRequester() }
+  val searchIndex = (if (!seeking && places.isNotEmpty()) 1 else 0) + (if (!seeking) 1 else 0)
+  // The header search icon lands here: bring the field into view and open the keyboard.
+  androidx.compose.runtime.LaunchedEffect(searchTick) {
+    if (searchTick > 0) {
+      listState.scrollToItem(searchIndex)
+      runCatching { searchFocus.requestFocus() }
+    }
+  }
+
+  LazyColumn(state = listState, modifier = modifier, contentPadding = PaddingValues(bottom = 28.dp)) {
     if (!seeking && places.isNotEmpty()) {
       item(key = "place-pager") {
         HallPlacePager(places, now, roomState, uiState.stampedIds, actions, onPeek, selectedHour to country)
@@ -139,7 +152,7 @@ fun HallScreen(
     if (!seeking) {
       item(key = "hours") { HallHourRail(selectedHour, counts, actions.onToggleHour) }
     }
-    item(key = "search") { HallSearch(uiState.searchQuery, actions.onSearchQueryChange) }
+    item(key = "search") { HallSearch(uiState.searchQuery, actions.onSearchQueryChange, searchFocus) }
     if (country != null || uiState.selectedLanguage != null || uiState.selectedState != null) {
       item(key = "filters") { HallFilters(uiState, actions) }
     }
@@ -322,7 +335,7 @@ private fun HourGlyph(hour: HourBucket, modifier: Modifier) {
 }
 
 @Composable
-private fun HallSearch(query: String, onQueryChange: (String) -> Unit) {
+private fun HallSearch(query: String, onQueryChange: (String) -> Unit, focusRequester: androidx.compose.ui.focus.FocusRequester) {
   val colors = LocalElsewhereColors.current
   val focus = LocalFocusManager.current
   Row(
@@ -334,7 +347,7 @@ private fun HallSearch(query: String, onQueryChange: (String) -> Unit) {
     BasicTextField(
       value = query,
       onValueChange = onQueryChange,
-      modifier = Modifier.weight(1f).semantics { contentDescription = "Search stations" },
+      modifier = Modifier.weight(1f).focusRequester(focusRequester).semantics { contentDescription = "Search stations" },
       textStyle = MaterialTheme.typography.bodyMedium.copy(color = colors.bone),
       cursorBrush = SolidColor(colors.foilText),
       singleLine = true,

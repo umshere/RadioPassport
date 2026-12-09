@@ -231,6 +231,16 @@ private fun AtlasHeader() {
       style = MaterialTheme.typography.displaySmall.copy(fontSize = 34.sp, lineHeight = 42.sp),
       modifier = Modifier.semantics { heading() },
     )
+    Text(
+      text = "PLACES · SOUNDS · ARTISTS",
+      color = colors.dust,
+      style = MaterialTheme.typography.labelSmall.copy(
+        fontFamily = com.elsewheremusic.app.ui.theme.AzeretMonoFamily,
+        fontSize = 11.sp,
+        letterSpacing = 2.sp,
+      ),
+      modifier = Modifier.padding(bottom = 8.dp).semantics { hideFromAccessibility() },
+    )
   }
 }
 
