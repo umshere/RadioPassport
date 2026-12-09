@@ -199,13 +199,6 @@ private fun AtlasHeader() {
       style = MaterialTheme.typography.displaySmall.copy(fontSize = 34.sp, lineHeight = 42.sp),
       modifier = Modifier.semantics { heading() },
     )
-    Text(
-      text = "Places · sounds · artists",
-      color = colors.dust,
-      style = MaterialTheme.typography.labelLarge.copy(letterSpacing = 0.4.sp),
-      maxLines = 1,
-      overflow = TextOverflow.Ellipsis,
-    )
   }
 }
 
