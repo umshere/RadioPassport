@@ -84,9 +84,9 @@ import com.elsewheremusic.app.ui.night.desk.StationSlip
 import com.elsewheremusic.app.ui.night.hall.HallScreen
 import com.elsewheremusic.app.ui.night.passport.PassportScreen
 import com.elsewheremusic.app.ui.night.passport.SettingsSheet
-import com.elsewheremusic.app.ui.screens.AboutOverlay
-import com.elsewheremusic.app.ui.screens.ArtistOverlay
-import com.elsewheremusic.app.ui.screens.GenreSkyOverlay
+import com.elsewheremusic.app.ui.night.pages.AboutPage
+import com.elsewheremusic.app.ui.night.pages.ArtistPage
+import com.elsewheremusic.app.ui.night.pages.GenrePage
 import com.elsewheremusic.app.ui.theme.LocalElsewhereColors
 import java.time.Instant
 import kotlinx.coroutines.delay
@@ -374,7 +374,7 @@ private fun NightLegacyOverlay(
 ) {
   when (uiState.activeOverlay) {
     ActiveOverlay.ARTIST -> {
-      ArtistOverlay(
+      ArtistPage(
         artistId = uiState.selectedArtistId ?: uiState.artistPage?.route?.id.orEmpty(),
         artistPage = uiState.artistPage,
         isLoading = uiState.isLoadingArtist,
@@ -390,7 +390,7 @@ private fun NightLegacyOverlay(
       )
     }
     ActiveOverlay.GENRE -> {
-      GenreSkyOverlay(
+      GenrePage(
         slug = uiState.selectedGenreSlug ?: uiState.genrePage?.genre?.slug.orEmpty(),
         genrePage = uiState.genrePage,
         isLoading = uiState.isLoadingGenre,
@@ -402,7 +402,7 @@ private fun NightLegacyOverlay(
       )
     }
     ActiveOverlay.ABOUT -> {
-      AboutOverlay(
+      AboutPage(
         isDarkAtmosphere = uiState.isDarkAtmosphere,
         onToggleAtmosphere = actions.onToggleAtmosphere,
         onStartTour = onStartTour,
