@@ -13,6 +13,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.State
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
@@ -37,19 +38,38 @@ import kotlin.math.sin
 import kotlin.random.Random
 import kotlinx.coroutines.delay
 
+internal const val AuroraNightAlpha = 0.38f
+internal const val AuroraDayAlpha = 0.24f
+internal const val AuroraMidpointAlpha = 0.32f
+internal const val AuroraDriftX = 0.055f
+internal const val AuroraDriftY = 0.04f
+
+// Radius and travel are fractions of the short edge, so the light stays round on folds.
+internal class AuroraWash(val x: Float, val y: Float, val radius: Float, val phase: Double, val speed: Int = 1) {
+  fun centerX(width: Float, shortSide: Float, angle: Double) =
+    x * width + cos(angle * speed + phase).toFloat() * shortSide * AuroraDriftX
+  fun centerY(height: Float, shortSide: Float, angle: Double) =
+    y * height + sin(angle * speed + phase).toFloat() * shortSide * AuroraDriftY
+}
+internal val AuroraLeft = AuroraWash(0.07f, 0.26f, 0.75f, 0.0)
+internal val AuroraRight = AuroraWash(0.89f, 0.57f, 0.77f, 2.1)
+internal val AuroraLower = AuroraWash(0.15f, 0.87f, 0.75f, 4.2)
+internal val AuroraAccent = AuroraWash(0.91f, 0.045f, 0.41f, 1.3, speed = 2)
+
 @Composable
 fun AuroraBackdrop(bucket: HourBucket, isPlaying: Boolean, reducedMotion: Boolean, modifier: Modifier) {
   val theme = LocalElsewhereColors.current
   val palette = remember(bucket, theme.isDark) { auroraPalette(bucket, theme.isDark) }
   val lifecycle by LocalLifecycleOwner.current.lifecycle.currentStateAsState()
-  val canAnimate = !reducedMotion && lifecycle.isAtLeast(Lifecycle.State.STARTED)
-  val left by washColor(palette.left, canAnimate)
-  val right by washColor(palette.right, canAnimate)
-  val lower by washColor(palette.lower, canAnimate)
-  val alpha = if (theme.isDark) 0.20f else 0.14f
+  val canAnimate = isPlaying && !reducedMotion && lifecycle.isAtLeast(Lifecycle.State.STARTED)
+  val left by washColor(palette.left, canAnimate, theme.isDark)
+  val right by washColor(palette.right, canAnimate, theme.isDark)
+  val lower by washColor(palette.lower, canAnimate, theme.isDark)
+  val accent by washColor(palette.accent, canAnimate, theme.isDark)
+  val alpha = if (theme.isDark) AuroraNightAlpha else AuroraDayAlpha
 
   var elapsed by remember { mutableLongStateOf(0L) }
-  if (canAnimate && isPlaying) {
+  if (canAnimate) {
     LaunchedEffect(Unit) {
       var previous = SystemClock.uptimeMillis()
       while (true) {
@@ -68,27 +88,28 @@ fun AuroraBackdrop(bucket: HourBucket, isPlaying: Boolean, reducedMotion: Boolea
   Canvas(modifier) {
     val phase = elapsed * (2.0 * PI / 32_000.0)
     val shortSide = size.minDimension
-    val radius = 0.62f * shortSide
     drawIntoCanvas { canvas ->
       val native = canvas.nativeCanvas
       native.drawRect(0f, 0f, size.width, size.height, ink)
-      fun wash(color: Color, x: Float, y: Float, angle: Double) {
-        val cx = x * size.width + cos(angle).toFloat() * shortSide * 0.035f
-        val cy = y * size.height + sin(angle).toFloat() * shortSide * 0.025f
+      fun wash(color: Color, wash: AuroraWash) {
+        val radius = shortSide * wash.radius
+        val cx = wash.centerX(size.width, shortSide, phase)
+        val cy = wash.centerY(size.height, shortSide, phase)
         bounds.set(cx - radius, cy - radius, cx + radius, cy + radius)
         paint.color = color.copy(alpha = alpha).toArgb()
         native.drawBitmap(mask, null, bounds, paint)
       }
-      wash(left, 0.10f, 0.28f, phase)
-      wash(right, 0.84f, 0.48f, phase + 2.1)
-      wash(lower, 0.22f, 0.86f, phase + 4.2)
+      wash(left, AuroraLeft)
+      wash(right, AuroraRight)
+      wash(lower, AuroraLower)
+      wash(accent, AuroraAccent)
     }
   }
 }
 
 @Composable
-private fun washColor(target: Color, animate: Boolean): State<Color> =
-  if (animate) animateColorAsState(target, tween(900), label = "hour wash")
+private fun washColor(target: Color, animate: Boolean, dark: Boolean): State<Color> =
+  if (animate) key(dark) { animateColorAsState(target, tween(900), label = "hour wash") }
   else rememberUpdatedState(target)
 
 // ALPHA_8 takes its colour from the drawing paint, even during an hour crossover.
@@ -96,7 +117,7 @@ private fun radialMask(): Bitmap {
   val radius = 128f
   val brush = Brush.radialGradient(
     0f to Color.White,
-    0.5f to Color.White.copy(alpha = 0.32f),
+    0.5f to Color.White.copy(alpha = AuroraMidpointAlpha),
     1f to Color.White.copy(alpha = 0f),
     center = Offset(radius, radius),
     radius = radius,

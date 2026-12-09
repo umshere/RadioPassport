@@ -62,16 +62,16 @@ val EwPaperHourNight = Color(0xFF4F42A8)
 val EwPostcardDay = Color(0xFFFBF6EC)
 val EwPostcardEdgeDay = Color(0xFFD8C7A4)
 
-// Three washes in spatial order. The Day endpoints keep the lightness of the paper.
-internal data class AuroraPalette(val left: Color, val right: Color, val lower: Color)
+// Spatial order: left, right, lower, upper-right accent.
+internal data class AuroraPalette(val left: Color, val right: Color, val lower: Color, val accent: Color)
 
 internal fun auroraPalette(bucket: HourBucket, dark: Boolean): AuroraPalette = when (bucket) {
-  HourBucket.DAWN -> if (dark) AuroraPalette(Color(0xFFA06C80), Color(0xFFAA8152), Color(0xFF867399))
-    else AuroraPalette(Color(0xFFFFD9DF), Color(0xFFFAE5C0), Color(0xFFEEE0FC))
-  HourBucket.MIDDAY -> if (dark) AuroraPalette(Color(0xFFA58250), Color(0xFF60938C), Color(0xFF758D9C))
-    else AuroraPalette(Color(0xFFFFE5B5), Color(0xFFCEEFE5), Color(0xFFD6EBFA))
-  HourBucket.DUSK -> if (dark) AuroraPalette(Color(0xFF9D5C83), Color(0xFFAB7452), Color(0xFF656894))
-    else AuroraPalette(Color(0xFFFAD8E9), Color(0xFFFFE1CC), Color(0xFFE4DFFF))
-  HourBucket.NIGHT -> if (dark) AuroraPalette(Color(0xFF535C89), Color(0xFF477E7D), Color(0xFF79658D))
-    else AuroraPalette(Color(0xFFDAE1FF), Color(0xFFD0EBE7), Color(0xFFEDDEF6))
+  HourBucket.DAWN -> if (dark) AuroraPalette(Color(0xFFAB0764), Color(0xFF953F00), Color(0xFF710DDF), Color(0xFF9B0867))
+    else AuroraPalette(Color(0xFFFFDBE4), Color(0xFFFFE855), Color(0xFFE8DCFF), Color(0xFFFFE2A7))
+  HourBucket.MIDDAY -> if (dark) AuroraPalette(Color(0xFF774300), Color(0xFF006257), Color(0xFF004E98), Color(0xFF075364))
+    else AuroraPalette(Color(0xFFFFEA4C), Color(0xFF8BFFDF), Color(0xFFBDEAFF), Color(0xFFB6FBFF))
+  HourBucket.DUSK -> if (dark) AuroraPalette(Color(0xFFA10697), Color(0xFFA63200), Color(0xFF402ACD), Color(0xFF9B135D))
+    else AuroraPalette(Color(0xFFFFDAF5), Color(0xFFFFE0A4), Color(0xFFDADFFF), Color(0xFFFFDECF))
+  HourBucket.NIGHT -> if (dark) AuroraPalette(Color(0xFF4629DB), Color(0xFF00625F), Color(0xFF8117C0), Color(0xFF0F4B9D))
+    else AuroraPalette(Color(0xFFD5E1FF), Color(0xFF93FCE3), Color(0xFFECDEFF), Color(0xFFA3F6FF))
 }

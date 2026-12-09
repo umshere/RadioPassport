@@ -1,14 +1,5 @@
 package com.elsewheremusic.app.ui.night.atlas
 
-import androidx.activity.compose.BackHandler
-import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.EnterTransition
-import androidx.compose.animation.ExitTransition
-import androidx.compose.animation.core.AnimationSpec
-import androidx.compose.animation.core.snap
-import androidx.compose.animation.core.tween
-import androidx.compose.animation.slideInHorizontally
-import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -19,125 +10,93 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.pager.HorizontalPager
-import androidx.compose.foundation.pager.PagerDefaults
-import androidx.compose.foundation.pager.PagerState
-import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.hideFromAccessibility
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.elsewheremusic.app.audio.RoomState
-import com.elsewheremusic.app.audio.SignalState
-import com.elsewheremusic.app.data.Station
 import com.elsewheremusic.app.ui.HallUiState
 import com.elsewheremusic.app.ui.night.LocalReducedMotion
-import com.elsewheremusic.app.ui.night.LocalRoomGestures
 import com.elsewheremusic.app.ui.night.NightActions
-import com.elsewheremusic.app.ui.night.ReportRoomGesture
-import com.elsewheremusic.app.ui.night.SettleEasing
-import com.elsewheremusic.app.ui.night.predictiveTravel
-import com.elsewheremusic.app.ui.night.rememberPredictiveTravel
+import com.elsewheremusic.app.ui.night.NightPageStack
+import com.elsewheremusic.app.ui.night.NightTravel
+import com.elsewheremusic.app.ui.night.NightTravelContent
+import com.elsewheremusic.app.ui.night.PredictiveNightBack
+import com.elsewheremusic.app.ui.night.TravelMove
+import com.elsewheremusic.app.ui.night.TravelStyle
+import com.elsewheremusic.app.ui.night.nightSwipe
+import com.elsewheremusic.app.ui.night.nightSwipeEdges
 import com.elsewheremusic.app.ui.theme.LocalElsewhereColors
-import kotlinx.coroutines.launch
-import java.util.Locale
 
 private val AtlasTabs = listOf("Places", "Sounds", "Artists")
 
-/** Reads pager scroll in this leaf so the Atlas screen does not recompose on every fling edge. */
 @Composable
-private fun AtlasPagerMotion(pagerState: PagerState) {
-  ReportRoomGesture(pagerState.isScrollInProgress)
-}
-
-@Composable
-fun AtlasScreen(
+internal fun AtlasScreen(
   uiState: HallUiState,
   roomState: RoomState,
   actions: NightActions,
-  onPeek: (Station) -> Unit,
+  panes: NightPageStack<Int>,
+  active: Boolean,
+  onSelectPane: (Int) -> Unit,
+  onBack: () -> Unit,
   modifier: Modifier = Modifier,
 ) {
   val reduced = LocalReducedMotion.current
-  val pagerState = rememberPagerState(pageCount = { AtlasTabs.size })
-  val scope = rememberCoroutineScope()
-  val country = uiState.selectedCountry
-  val snapSpec: AnimationSpec<Float> = if (reduced) snap() else tween(420, easing = SettleEasing)
-  val fling = PagerDefaults.flingBehavior(state = pagerState, snapAnimationSpec = snapSpec)
-  val liveCountry = country?.let { name ->
-    OpenCountry(
-      name = name,
-      stations = uiState.countryVisibleStations,
-      languages = uiState.availableCountryLanguages,
-      selectedLanguage = uiState.selectedLanguage,
-      regions = uiState.availableCountryStates,
-      selectedRegion = uiState.selectedState,
-      isLoading = uiState.isLoadingCountry || uiState.isLoadingLanguage || uiState.isLoadingState,
-      errorMessage = uiState.countryError,
-    )
-  }
-  var retainedCountry by remember { mutableStateOf<OpenCountry?>(null) }
-  // Stays set through the dismiss so the exit spec does not flip back to a slide.
-  var gestureDismiss by remember { mutableStateOf(false) }
-  var countryWasOpen by remember { mutableStateOf(false) }
-  SideEffect {
-    if (liveCountry != null) retainedCountry = liveCountry
-    val open = country != null
-    if (open && !countryWasOpen) gestureDismiss = false
-    countryWasOpen = open
-  }
-  val shownCountry = liveCountry ?: retainedCountry
-  val countryTravel = rememberPredictiveTravel(
-    enabled = country != null && !reduced,
-    gestures = LocalRoomGestures.current,
-  ) {
-    gestureDismiss = true
-    actions.onSelectCountry(null)
-  }
-  BackHandler(enabled = country != null && reduced) {
-    actions.onSelectCountry(null)
-  }
+  val selected = panes.top ?: 0
+  val previous = panes.previous
+  val travel = remember { NightTravel(selected) }
+  val edges = nightSwipeEdges()
+  val paneState = rememberSaveableStateHolder()
+  var previousDepth by remember { mutableIntStateOf(panes.entries.size) }
 
-  Box(modifier.fillMaxSize()) {
-    AtlasPagerMotion(pagerState)
-    Column(
-      Modifier
-        .fillMaxSize()
-        .then(if (country != null) Modifier.semantics { hideFromAccessibility() } else Modifier),
-    ) {
-      AtlasHeader()
-      AtlasTabRow(pagerState) { page ->
-        scope.launch {
-          if (reduced) pagerState.scrollToPage(page) else pagerState.animateScrollToPage(page, animationSpec = snapSpec)
-        }
-      }
-      HorizontalPager(
-        state = pagerState,
-        modifier = Modifier.weight(1f).fillMaxWidth(),
-        beyondViewportPageCount = 1,
-        flingBehavior = fling,
-        userScrollEnabled = country == null,
-        key = { it },
-      ) { page ->
+  PredictiveNightBack(active && previous != null, reduced, travel, previous ?: selected, onBack)
+  Column(modifier.fillMaxSize()) {
+    AtlasHeader()
+    AtlasTabRow(selected, travel, onSelectPane)
+    NightTravelContent(
+      travel = travel,
+      destination = selected,
+      reduced = reduced,
+      moveTo = { next ->
+        val popping = panes.entries.size < previousDepth
+        previousDepth = panes.entries.size
+        if (popping) TravelMove(next, 1, TravelStyle.POP)
+        else TravelMove(next, if (next > travel.current) -1 else 1, TravelStyle.PAGER)
+      },
+      modifier = Modifier.weight(1f).fillMaxWidth().nightSwipe(
+        travel = travel,
+        enabled = active,
+        reduced = reduced,
+        destination = { x, width, direction ->
+          when {
+            edges.left(x) && direction > 0 && previous != null -> TravelMove(previous, 1, TravelStyle.POP)
+            edges.left(x) || edges.right(x, width) -> null
+            else -> (selected - direction).takeIf { it in AtlasTabs.indices }
+              ?.let { TravelMove(it, direction, TravelStyle.PAGER) }
+          }
+        },
+        onCommit = { move ->
+          if (move.style == TravelStyle.POP) onBack() else onSelectPane(move.destination)
+        },
+      ),
+    ) { page ->
+      paneState.SaveableStateProvider(page) {
         when (page) {
           0 -> PlacesPane(
             countries = uiState.countries,
@@ -163,57 +122,8 @@ fun AtlasScreen(
         }
       }
     }
-
-    val enter = if (reduced) EnterTransition.None else slideInHorizontally(tween(400, easing = SettleEasing)) { it }
-    val exit = if (reduced || gestureDismiss) {
-      ExitTransition.None
-    } else {
-      slideOutHorizontally(tween(400, easing = SettleEasing)) { it }
-    }
-    AnimatedVisibility(
-      visible = liveCountry != null,
-      modifier = Modifier.fillMaxSize().predictiveTravel(countryTravel),
-      enter = enter,
-      exit = exit,
-    ) {
-      val open = shownCountry
-      if (open != null) {
-        CountryRegister(
-          countryName = open.name,
-          countries = uiState.countries,
-          stations = open.stations,
-          languages = open.languages,
-          selectedLanguage = open.selectedLanguage,
-          regions = open.regions,
-          selectedRegion = open.selectedRegion,
-          isLoading = open.isLoading,
-          errorMessage = open.errorMessage,
-          keptIds = uiState.keptIds,
-          playingId = roomState.station?.uuid,
-          isLive = roomState.signal == SignalState.LIVE,
-          onBack = { actions.onSelectCountry(null) },
-          onSelectLanguage = actions.onSelectCountryLanguage,
-          onSelectRegion = actions.onSelectCountryState,
-          onTune = actions.onTuneStation,
-          onPeek = onPeek,
-          onRetry = { actions.onSelectCountry(open.name) },
-          modifier = Modifier.fillMaxSize(),
-        )
-      }
-    }
   }
 }
-
-private data class OpenCountry(
-  val name: String,
-  val stations: List<Station>,
-  val languages: List<Pair<String, Int>>,
-  val selectedLanguage: String?,
-  val regions: List<Pair<String, Int>>,
-  val selectedRegion: String?,
-  val isLoading: Boolean,
-  val errorMessage: String?,
-)
 
 @Composable
 private fun AtlasHeader() {
@@ -245,7 +155,7 @@ private fun AtlasHeader() {
 }
 
 @Composable
-private fun AtlasTabRow(pagerState: PagerState, onSelect: (Int) -> Unit) {
+private fun AtlasTabRow(selectedPage: Int, travel: NightTravel<Int>, onSelect: (Int) -> Unit) {
   val colors = LocalElsewhereColors.current
   Box(Modifier.fillMaxWidth().padding(horizontal = 16.dp)) {
     Row(
@@ -255,7 +165,7 @@ private fun AtlasTabRow(pagerState: PagerState, onSelect: (Int) -> Unit) {
         .selectableGroup(),
     ) {
       AtlasTabs.forEachIndexed { index, label ->
-        val selected = pagerState.currentPage == index
+        val selected = selectedPage == index
         Box(
           modifier = Modifier
             .weight(1f)
@@ -283,18 +193,21 @@ private fun AtlasTabRow(pagerState: PagerState, onSelect: (Int) -> Unit) {
         .height(1.dp)
         .background(colors.rule),
     )
-    TabIndicator(pagerState, Modifier.align(Alignment.BottomStart))
+    TabIndicator(travel, Modifier.align(Alignment.BottomStart))
   }
 }
 
 @Composable
-private fun TabIndicator(pagerState: PagerState, modifier: Modifier = Modifier) {
+private fun TabIndicator(travel: NightTravel<Int>, modifier: Modifier = Modifier) {
   Box(
     modifier
       .fillMaxWidth(1f / AtlasTabs.size)
       .height(2.dp)
       .graphicsLayer {
-        val fraction = pagerState.currentPage + pagerState.currentPageOffsetFraction
+        val frame = travel.frame
+        val fraction = if (frame == null) travel.current.toFloat() else {
+          frame.from + (frame.move.destination - frame.from) * travel.progress
+        }
         translationX = fraction * size.width
       }
       .background(LocalElsewhereColors.current.foil),

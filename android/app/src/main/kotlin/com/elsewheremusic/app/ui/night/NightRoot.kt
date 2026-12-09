@@ -57,6 +57,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.listSaver
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.runtime.setValue
@@ -97,8 +98,12 @@ import com.elsewheremusic.app.ui.night.hall.HallScreen
 import com.elsewheremusic.app.ui.night.passport.PassportScreen
 import com.elsewheremusic.app.ui.night.passport.SettingsSheet
 import com.elsewheremusic.app.ui.night.pages.AboutPage
-import com.elsewheremusic.app.ui.night.pages.ArtistPage
-import com.elsewheremusic.app.ui.night.pages.GenrePage
+import com.elsewheremusic.app.ui.night.pages.DetailContent
+import com.elsewheremusic.app.ui.night.pages.DetailKind
+import com.elsewheremusic.app.ui.night.pages.NightDetail
+import com.elsewheremusic.app.ui.night.pages.NightDetailPage
+import com.elsewheremusic.app.ui.night.pages.detailContent
+import com.elsewheremusic.app.ui.night.pages.overlayDetail
 import com.elsewheremusic.app.ui.theme.LocalElsewhereColors
 import java.time.Instant
 import java.time.ZoneId
@@ -112,7 +117,12 @@ private enum class NightTab(val label: String, val overlay: ActiveOverlay, val i
   PASSPORT("Passport", ActiveOverlay.PASSPORT, Icons.Outlined.Badge),
 }
 
-private enum class BackLayer { DESK, OVERLAY, TOUR }
+private enum class BackLayer { DESK, SLIP, SETTINGS, DETAIL, OVERLAY, ATLAS_PANE, TOUR, TAB }
+
+private val AtlasPaneStackSaver = listSaver<NightPageStack<Int>, Int>(
+  save = { it.entries },
+  restore = { NightPageStack(it) },
+)
 
 @OptIn(ExperimentalSharedTransitionApi::class)
 @Composable
@@ -139,13 +149,15 @@ fun NightRoot(uiState: HallUiState, roomState: RoomState, actions: NightActions)
   val tourStep = uiState.tourStep.takeIf { tourRequested }
   var peekStation by remember { mutableStateOf<Station?>(null) }
   val tab = selectedTab ?: lastTab
-  val hasLegacyOverlay = selectedTab == null && overlay != ActiveOverlay.DESK
+  val hasLegacyOverlay = overlay == ActiveOverlay.ABOUT || overlay == ActiveOverlay.KEEPER_SHEET
+  val routeOverlay = overlay == ActiveOverlay.ARTIST || overlay == ActiveOverlay.GENRE
+  val coversDesk = hasLegacyOverlay || routeOverlay
   val deskOpen = roomState.station != null &&
-    (overlay == ActiveOverlay.DESK || (hasLegacyOverlay && returnToDesk))
+    (overlay == ActiveOverlay.DESK || (coversDesk && returnToDesk))
 
   SideEffect {
     if (selectedTab != null) lastTab = selectedTab
-    if (!hasLegacyOverlay) returnToDesk = deskOpen
+    if (!coversDesk) returnToDesk = deskOpen
   }
 
   fun navigate(target: ActiveOverlay) {
@@ -153,12 +165,72 @@ fun NightRoot(uiState: HallUiState, roomState: RoomState, actions: NightActions)
   }
 
   fun closeOverlay() {
-    if (hasLegacyOverlay && returnToDesk && roomState.station != null) {
+    if (coversDesk && returnToDesk && roomState.station != null) {
       navigate(ActiveOverlay.DESK)
     } else {
       navigate(if (selectedTab != null) ActiveOverlay.NONE else lastTab.overlay)
     }
   }
+
+  val externalDetail = uiState.overlayDetail()
+  var pages by remember {
+    mutableStateOf(NightPageStack(listOfNotNull(externalDetail)))
+  }
+  var atlasPanes by rememberSaveable(stateSaver = AtlasPaneStackSaver) {
+    mutableStateOf(NightPageStack(listOf(0)))
+  }
+  val detailTravel = remember { NightTravel<NightDetail?>(pages.top) }
+  val tabTravel = remember { NightTravel(tab) }
+  val swipeEdges = nightSwipeEdges()
+  // The loader exposes one response per type. Keep previous responses with their
+  // destination so Back can reveal them without replaying an artist's tune action.
+  val retainedDetails = remember { mutableMapOf<NightDetail, DetailContent>() }
+  val detailStates = rememberSaveableStateHolder()
+  val transition = detailTravel.frame
+  val retainedPages = pages.entries.toSet() + listOfNotNull(
+    detailTravel.current, transition?.from, transition?.move?.destination,
+  )
+  SideEffect {
+    val removed = retainedDetails.keys - retainedPages
+    removed.forEach { page ->
+      retainedDetails.remove(page)
+      detailStates.removeState(page.saveKey)
+    }
+    retainedPages.forEach { page ->
+      uiState.detailContent(page)?.let { retainedDetails[page] = it }
+    }
+  }
+  // Deep links and launcher shortcuts can change the ViewModel directly.
+  LaunchedEffect(overlay, externalDetail) {
+    if (externalDetail != null) {
+      pages = pages.push(externalDetail)
+    } else if (selectedTab != NightTab.ATLAS || pages.top?.kind != DetailKind.COUNTRY) {
+      if (pages.entries.any { it.kind == DetailKind.COUNTRY }) actions.onSelectCountry(null)
+      pages = NightPageStack()
+    }
+  }
+
+  fun closePage() {
+    val closing = pages.top ?: return
+    pages = pages.pop()
+    if (closing.kind == DetailKind.COUNTRY) actions.onSelectCountry(null)
+    if (pages.top == null && routeOverlay) closeOverlay()
+  }
+
+  val pageActions = actions.copy(
+    onOpenArtist = { id ->
+      pages = pages.push(NightDetail(DetailKind.ARTIST, id))
+      actions.onOpenArtist(id)
+    },
+    onOpenGenre = { slug ->
+      pages = pages.push(NightDetail(DetailKind.GENRE, slug))
+      actions.onOpenGenre(slug)
+    },
+    onSelectCountry = { name ->
+      if (name != null) pages = pages.push(NightDetail(DetailKind.COUNTRY, name))
+      actions.onSelectCountry(name)
+    },
+  )
 
   val onPeek: (Station) -> Unit = { peekStation = it }
   val gestures = remember { RoomGestures() }
@@ -173,29 +245,42 @@ fun NightRoot(uiState: HallUiState, roomState: RoomState, actions: NightActions)
       if (reducedMotion) snap() else tween(480, easing = SettleEasing),
     )
   }
-  // Sheets are dialogs: Material follows the finger once predictive back is enabled.
-  // This handler steps aside while one is open so it does not take the gesture.
+  // Dialog windows (slip, settings) own Back while visible. The Activity
+  // registers only one eligible layer below them, including during exit motion.
   val backLayer = when {
-    reducedMotion || peekStation != null || settingsOpen -> null
+    peekStation != null -> BackLayer.SLIP
+    settingsOpen -> BackLayer.SETTINGS
+    overlay == ActiveOverlay.DESK && deskOpen -> BackLayer.DESK
     hasLegacyOverlay -> BackLayer.OVERLAY
-    deskOpen -> BackLayer.DESK
-    tourStep != null -> BackLayer.TOUR
+    pages.top != null -> BackLayer.DETAIL
+    tab == NightTab.ATLAS && atlasPanes.previous != null -> BackLayer.ATLAS_PANE
+    tab == NightTab.HALL && tourStep != null -> BackLayer.TOUR
+    tab != NightTab.HALL || overlay != ActiveOverlay.NONE -> BackLayer.TAB
     else -> null
   }
+  fun dismissTour() {
+    tourRequested = false
+    actions.onDismissTour()
+  }
+
   val layerTravel = rememberPredictiveTravel(
-    enabled = backLayer == BackLayer.OVERLAY || backLayer == BackLayer.TOUR,
+    enabled = !reducedMotion && (backLayer == BackLayer.OVERLAY || backLayer == BackLayer.TOUR),
     gestures = gestures,
   ) {
     when (backLayer) {
       BackLayer.OVERLAY -> closeOverlay()
-      BackLayer.TOUR -> {
-        tourRequested = false
-        actions.onDismissTour()
-      }
+      BackLayer.TOUR -> dismissTour()
       else -> Unit
     }
   }
-  PredictiveBackHandler(enabled = backLayer == BackLayer.DESK) { progress: Flow<BackEventCompat> ->
+  PredictiveNightBack(
+    enabled = backLayer == BackLayer.DETAIL,
+    reduced = reducedMotion,
+    travel = detailTravel,
+    previous = pages.previous,
+    onCommit = ::closePage,
+  )
+  PredictiveBackHandler(enabled = backLayer == BackLayer.DESK && !reducedMotion) { progress: Flow<BackEventCompat> ->
     gestureOwnsDesk = true
     gestures.begin()
     var committed = false
@@ -224,19 +309,10 @@ fun NightRoot(uiState: HallUiState, roomState: RoomState, actions: NightActions)
     }
   }
   BackHandler(
-    enabled = backLayer == null &&
-      (peekStation != null || settingsOpen || overlay != ActiveOverlay.NONE || tourStep != null),
+    enabled = backLayer == BackLayer.TAB || (reducedMotion &&
+      (backLayer == BackLayer.DESK || backLayer == BackLayer.OVERLAY || backLayer == BackLayer.TOUR)),
   ) {
-    when {
-      peekStation != null -> peekStation = null
-      settingsOpen -> settingsOpen = false
-      hasLegacyOverlay || deskOpen -> closeOverlay()
-      tourStep != null -> {
-        tourRequested = false
-        actions.onDismissTour()
-      }
-      else -> closeOverlay()
-    }
+    if (backLayer == BackLayer.TOUR) dismissTour() else closeOverlay()
   }
 
   val haptic = LocalHapticFeedback.current
@@ -247,6 +323,7 @@ fun NightRoot(uiState: HallUiState, roomState: RoomState, actions: NightActions)
   val skyStation = roomState.station ?: uiState.resumeStation ?: uiState.arrivalStation
   val skyHour = uiState.selectedHour ?: skyStation?.solarSky(clock)?.bucket
   val tabState = rememberSaveableStateHolder()
+  var previousPageDepth by remember { mutableStateOf(pages.entries.size) }
 
   CompositionLocalProvider(
     LocalReducedMotion provides reducedMotion,
@@ -289,73 +366,142 @@ fun NightRoot(uiState: HallUiState, roomState: RoomState, actions: NightActions)
           Modifier
         }
 
-        SharedTransitionLayout(underlyingModifier.fillMaxSize()) {
-          val sharedScope = this
-          deskTransition.AnimatedContent(
-            modifier = Modifier.fillMaxSize(),
-            transitionSpec = {
-              val enter = when {
-                reducedMotion -> EnterTransition.None
-                targetState -> fadeIn(tween(240, delayMillis = 100, easing = SettleEasing)) +
-                  slideInVertically(tween(380, delayMillis = 100, easing = SettleEasing)) { deskRise }
-                else -> fadeIn(tween(240, easing = SettleEasing))
-              }
-              val exit = if (reducedMotion) ExitTransition.None else fadeOut(tween(220, easing = SettleEasing))
-              (enter togetherWith exit).using(null)
+        NightTravelContent(
+          travel = detailTravel,
+          destination = pages.top,
+          reduced = reducedMotion,
+          moveTo = { next ->
+            val popping = pages.entries.size < previousPageDepth
+            previousPageDepth = pages.entries.size
+            TravelMove(next, 1, if (popping) TravelStyle.POP else TravelStyle.PUSH)
+          },
+          modifier = underlyingModifier.fillMaxSize().nightSwipe(
+            travel = detailTravel,
+            enabled = backLayer == BackLayer.DETAIL,
+            reduced = reducedMotion,
+            destination = { x, _, direction ->
+              if (direction > 0 && swipeEdges.left(x)) TravelMove(pages.previous, 1, TravelStyle.POP) else null
             },
-          ) { showDesk ->
-            CompositionLocalProvider(
-              LocalSharedTransitionScope provides if (reducedMotion) null else sharedScope,
-              LocalAnimatedVisibilityScope provides if (reducedMotion) null else this,
-            ) {
-              if (showDesk && roomState.station != null) {
-                DeskScreen(uiState, roomState, actions, ::closeOverlay, onPeek, Modifier.fillMaxSize())
-              } else if (!showDesk) {
-                Column(Modifier.fillMaxSize()) {
-                  NightHeader(
-                    onSearch = { navigate(ActiveOverlay.NONE); searchTick++ },
-                    onSettings = { settingsOpen = true },
-                  )
-                  Box(Modifier.weight(1f).fillMaxWidth()) {
-                    tabState.SaveableStateProvider(tab.name) {
-                      val modifier = Modifier.fillMaxSize()
-                      when (tab) {
-                        NightTab.HALL -> HallScreen(uiState, roomState, actions, onPeek, modifier, searchTick)
-                        NightTab.ATLAS -> AtlasScreen(uiState, roomState, actions, onPeek, modifier)
-                        NightTab.PASSPORT -> PassportScreen(uiState, roomState, actions, onPeek, modifier)
-                      }
-                    }
-                    if (tab == NightTab.HALL && tourStep != null) {
-                      Box(if (backLayer == BackLayer.TOUR) Modifier.predictiveTravel(layerTravel) else Modifier) {
-                      TourCard(
-                        step = tourStep,
-                        artistPick = ARTIST_CHIPS.firstOrNull(),
-                        genrePick = uiState.genres.firstOrNull(),
-                        onBoardArtist = { actions.onOpenArtist(it.id) },
-                        onOpenGenre = { actions.onOpenGenre(it.slug) },
-                        onStartListening = {
-                          (uiState.arrivalStation ?: uiState.visibleStations.firstOrNull())?.let(actions.onTuneStation)
+            onCommit = { closePage() },
+          ),
+        ) { page ->
+          if (page != null) {
+            detailStates.SaveableStateProvider(page.saveKey) {
+              NightDetailPage(
+                page = page,
+                content = uiState.detailContent(page) ?: retainedDetails[page],
+                uiState = uiState,
+                roomState = roomState,
+                actions = pageActions,
+                onClose = ::closePage,
+                onPeek = onPeek,
+              )
+            }
+          } else {
+            SharedTransitionLayout(Modifier.fillMaxSize()) {
+              val sharedScope = this
+              deskTransition.AnimatedContent(
+                modifier = Modifier.fillMaxSize(),
+                transitionSpec = {
+                  val enter = when {
+                    reducedMotion -> EnterTransition.None
+                    targetState -> fadeIn(tween(240, delayMillis = 100, easing = SettleEasing)) +
+                      slideInVertically(tween(380, delayMillis = 100, easing = SettleEasing)) { deskRise }
+                    else -> fadeIn(tween(240, easing = SettleEasing))
+                  }
+                  val exit = if (reducedMotion) ExitTransition.None else fadeOut(tween(220, easing = SettleEasing))
+                  (enter togetherWith exit).using(null)
+                },
+              ) { showDesk ->
+                CompositionLocalProvider(
+                  LocalSharedTransitionScope provides if (reducedMotion) null else sharedScope,
+                  LocalAnimatedVisibilityScope provides if (reducedMotion) null else this,
+                ) {
+                  if (showDesk && roomState.station != null) {
+                    DeskScreen(uiState, roomState, actions, ::closeOverlay, onPeek, Modifier.fillMaxSize())
+                  } else if (!showDesk) {
+                    Column(
+                      Modifier.fillMaxSize().nightSwipe(
+                        travel = tabTravel,
+                        enabled = pages.top == null && !coversDesk && !deskOpen &&
+                          peekStation == null && !settingsOpen && tourStep == null,
+                        reduced = reducedMotion,
+                        destination = { x, width, direction ->
+                          val fromEdge = if (direction > 0) swipeEdges.left(x) else swipeEdges.right(x, width)
+                          if (fromEdge) {
+                            val next = NightTab.entries[wrapTabIndex(tab.ordinal, -direction, NightTab.entries.size)]
+                            TravelMove(next, direction, TravelStyle.PAGER)
+                          } else null
                         },
-                        onNext = actions.onNextTourStep,
-                        onPrev = actions.onPrevTourStep,
-                        onDismiss = {
-                          tourRequested = false
-                          actions.onDismissTour()
-                        },
+                        onCommit = { navigate(it.destination.overlay) },
+                      ),
+                    ) {
+                      NightHeader(
+                        onSearch = { navigate(ActiveOverlay.NONE); searchTick++ },
+                        onSettings = { settingsOpen = true },
                       )
+                      Box(Modifier.weight(1f).fillMaxWidth()) {
+                        NightTravelContent(
+                          travel = tabTravel,
+                          destination = tab,
+                          reduced = reducedMotion,
+                          moveTo = { next ->
+                            TravelMove(next, if (next.ordinal > tabTravel.current.ordinal) -1 else 1, TravelStyle.PAGER)
+                          },
+                          modifier = Modifier.fillMaxSize(),
+                        ) { shownTab ->
+                          tabState.SaveableStateProvider(shownTab.name) {
+                            val modifier = Modifier.fillMaxSize()
+                            when (shownTab) {
+                              NightTab.HALL -> HallScreen(uiState, roomState, pageActions, onPeek, modifier, searchTick)
+                              NightTab.ATLAS -> AtlasScreen(
+                                uiState = uiState,
+                                roomState = roomState,
+                                actions = pageActions,
+                                panes = atlasPanes,
+                                active = tab == NightTab.ATLAS && pages.top == null && !coversDesk && !deskOpen &&
+                                  peekStation == null && !settingsOpen,
+                                onSelectPane = { atlasPanes = atlasPanes.push(it) },
+                                onBack = { atlasPanes = atlasPanes.pop() },
+                                modifier = modifier,
+                              )
+                              NightTab.PASSPORT -> PassportScreen(uiState, roomState, actions, onPeek, modifier)
+                            }
+                          }
+                        }
+                        if (tab == NightTab.HALL && tourStep != null) {
+                          Box(if (backLayer == BackLayer.TOUR) Modifier.predictiveTravel(layerTravel) else Modifier) {
+                          TourCard(
+                            step = tourStep,
+                            artistPick = ARTIST_CHIPS.firstOrNull(),
+                            genrePick = uiState.genres.firstOrNull(),
+                            onBoardArtist = { pageActions.onOpenArtist(it.id) },
+                            onOpenGenre = { pageActions.onOpenGenre(it.slug) },
+                            onStartListening = {
+                              (uiState.arrivalStation ?: uiState.visibleStations.firstOrNull())?.let(actions.onTuneStation)
+                            },
+                            onNext = actions.onNextTourStep,
+                            onPrev = actions.onPrevTourStep,
+                            onDismiss = {
+                              tourRequested = false
+                              actions.onDismissTour()
+                            },
+                          )
+                          }
+                        }
                       }
+                      if (roomState.station != null) {
+                        MiniPlayer(
+                          uiState = uiState,
+                          roomState = roomState,
+                          actions = actions,
+                          onOpen = { navigate(ActiveOverlay.DESK) },
+                          modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 6.dp),
+                        )
+                      }
+                      NightTabs(tab) { navigate(it.overlay) }
                     }
                   }
-                  if (roomState.station != null) {
-                    MiniPlayer(
-                      uiState = uiState,
-                      roomState = roomState,
-                      actions = actions,
-                      onOpen = { navigate(ActiveOverlay.DESK) },
-                      modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 6.dp),
-                    )
-                  }
-                  NightTabs(tab) { navigate(it.overlay) }
                 }
               }
             }
@@ -512,34 +658,6 @@ private fun NightLegacyOverlay(
   onStartTour: () -> Unit,
 ) {
   when (uiState.activeOverlay) {
-    ActiveOverlay.ARTIST -> {
-      ArtistPage(
-        artistId = uiState.selectedArtistId ?: uiState.artistPage?.route?.id.orEmpty(),
-        artistPage = uiState.artistPage,
-        isLoading = uiState.isLoadingArtist,
-        errorMessage = uiState.artistError,
-        roomState = roomState,
-        keptIds = uiState.keptIds,
-        onClose = onClose,
-        onTuneStation = actions.onTuneStation,
-        onTogglePlayPause = actions.onTogglePlayPause,
-        onToggleKeep = actions.onToggleKeep,
-        onOpenGenre = actions.onOpenGenre,
-        onSelectArtist = actions.onOpenArtist,
-      )
-    }
-    ActiveOverlay.GENRE -> {
-      GenrePage(
-        slug = uiState.selectedGenreSlug ?: uiState.genrePage?.genre?.slug.orEmpty(),
-        genrePage = uiState.genrePage,
-        isLoading = uiState.isLoadingGenre,
-        errorMessage = uiState.genreError,
-        roomState = roomState,
-        onClose = onClose,
-        onTuneStation = actions.onTuneStation,
-        onOpenGenre = actions.onOpenGenre,
-      )
-    }
     ActiveOverlay.ABOUT -> {
       AboutPage(
         isDarkAtmosphere = uiState.isDarkAtmosphere,
