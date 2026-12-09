@@ -400,9 +400,9 @@ private fun PlaceSky(sky: SolarSkyInfo, modifier: Modifier) {
     }
     val y = when (sky.bucket) {
       HourBucket.DAWN -> 188f
-      HourBucket.MIDDAY -> 52f
+      HourBucket.MIDDAY -> 68f
       HourBucket.DUSK -> 184f
-      HourBucket.NIGHT -> 58f
+      HourBucket.NIGHT -> 66f
     }
     val body = point(x, y)
     val radius = when (sky.bucket) {
@@ -431,16 +431,34 @@ private fun PlaceSky(sky: SolarSkyInfo, modifier: Modifier) {
       }
       Path.combine(PathOperation.Difference, disk, cut)
     } else null
+    val halo = Brush.radialGradient(
+      listOf(tint.copy(alpha = if (colors.isDark) 0.34f else 0.2f), tint.copy(alpha = 0f)),
+      center = body,
+      radius = radius * 3.6f,
+    )
+    // Lit from the upper left: a pale core falling to the hour colour, so the disc reads as a lamp, not a sticker.
+    val lit = lerp(tint, Color.White, if (colors.isDark) 0.62f else 0.35f)
+    val discBrush = Brush.radialGradient(
+      0f to lit,
+      0.55f to tint,
+      1f to lerp(tint, colors.ink, 0.35f),
+      center = body + Offset(-radius * 0.28f, -radius * 0.3f),
+      radius = radius * 1.35f,
+    )
     onDrawBehind {
       drawRect(glow)
+      drawCircle(halo, radius * 3.6f, body)
       clipRect(bottom = horizon) {
         if (moon != null) {
+          drawCircle(tint.copy(alpha = 0.10f), radius, body)
+          drawCircle(tint.copy(alpha = 0.28f), radius, body, style = Stroke(0.75.dp.toPx()))
           drawPath(moon, tint)
+          drawCircle(tint.copy(alpha = 0.22f), radius * 2.1f, body, style = Stroke(0.75.dp.toPx()))
           for ((starX, starY) in listOf(196f to 34f, 230f to 88f, 330f to 104f, 250f to 22f, 168f to 96f, 320f to 20f)) {
             drawCircle(colors.bone.copy(alpha = 0.72f), radius = 1.1.dp.toPx(), center = point(starX, starY))
           }
         } else {
-          drawCircle(tint, radius, body)
+          drawCircle(discBrush, radius, body)
           if (sky.bucket == HourBucket.DUSK) {
             val cutout = Path().apply { addOval(Rect(body, radius)) }
             clipPath(cutout) {
@@ -450,8 +468,20 @@ private fun PlaceSky(sky: SolarSkyInfo, modifier: Modifier) {
               }
             }
           } else {
-            drawCircle(tint.copy(alpha = 0.30f), radius * 1.55f, body, style = Stroke(1.dp.toPx()))
-            drawCircle(tint.copy(alpha = 0.14f), radius * 2.15f, body, style = Stroke(1.dp.toPx()))
+            drawCircle(tint.copy(alpha = 0.34f), radius * 1.5f, body, style = Stroke(0.75.dp.toPx()))
+            // Dial ticks, like an instrument bezel: every 15 degrees, longer on the quarters.
+            for (i in 0 until 24) {
+              val a = Math.toRadians(i * 15.0)
+              val long = i % 6 == 0
+              val r1 = radius * 2.0f
+              val r2 = r1 + radius * (if (long) 0.34f else 0.16f)
+              drawLine(
+                tint.copy(alpha = if (long) 0.5f else 0.28f),
+                body + Offset((Math.cos(a) * r1).toFloat(), (Math.sin(a) * r1).toFloat()),
+                body + Offset((Math.cos(a) * r2).toFloat(), (Math.sin(a) * r2).toFloat()),
+                0.75.dp.toPx(),
+              )
+            }
           }
         }
       }
