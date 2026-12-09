@@ -64,6 +64,11 @@ import coil.compose.AsyncImage
 import com.elsewheremusic.app.data.HourBucket
 import com.elsewheremusic.app.data.Station
 import com.elsewheremusic.app.ui.theme.ElsewherePalette
+import com.elsewheremusic.app.ui.theme.EwPaperHourDawn
+import com.elsewheremusic.app.ui.theme.EwPaperHourDusk
+import com.elsewheremusic.app.ui.theme.EwPaperHourMidday
+import com.elsewheremusic.app.ui.theme.EwPaperHourNight
+import com.elsewheremusic.app.ui.theme.EwPaperMute
 import com.elsewheremusic.app.ui.theme.LocalElsewhereColors
 import java.time.Instant
 import java.util.Locale
@@ -285,6 +290,17 @@ internal fun ElsewherePalette.hourColor(hour: HourBucket) = when (hour) {
   HourBucket.DUSK -> hourDusk
   HourBucket.NIGHT -> hourNight
 }
+
+/** Hour colour darkened for passport paper. The room's hour tokens fail contrast on this page. */
+internal fun ElsewherePalette.paperHourColor(hour: HourBucket) = when (hour) {
+  HourBucket.DAWN -> EwPaperHourDawn
+  HourBucket.MIDDAY -> EwPaperHourMidday
+  HourBucket.DUSK -> EwPaperHourDusk
+  HourBucket.NIGHT -> EwPaperHourNight
+}
+
+internal val ElsewherePalette.paperMuted: Color
+  get() = EwPaperMute
 
 internal val ElsewherePalette.foilText: Color
   get() = if (isDark) foil else lerp(foil, bone, 0.25f)

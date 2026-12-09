@@ -88,7 +88,7 @@ fun SettingsSheet(
         .verticalScroll(rememberScrollState()),
     ) {
       HorizontalDivider(thickness = 1.dp, color = colors.foilLine)
-      Column(Modifier.padding(start = 16.dp, end = 8.dp, bottom = 28.dp)) {
+      Column(Modifier.padding(horizontal = 16.dp).padding(bottom = 28.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
           Column(Modifier.weight(1f).padding(end = 8.dp)) {
             Text(
@@ -98,17 +98,25 @@ fun SettingsSheet(
               maxLines = 2,
               overflow = TextOverflow.Ellipsis,
             )
-            SectionLabel("One place", color = colors.dust)
+            SectionLabel("One place", Modifier.padding(top = 2.dp), color = colors.dust)
           }
           IconButton(onClick = onDismiss, modifier = Modifier.size(48.dp)) {
             Icon(Icons.Filled.Close, contentDescription = "Close settings", tint = colors.bone)
           }
         }
+        Box(
+          Modifier
+            .padding(top = 12.dp)
+            .fillMaxWidth()
+            .height(1.dp)
+            .background(colors.foil),
+        )
         SegmentedChoice(
           label = "Day or night",
           hint = "Night is the house style",
           options = listOf("Night", "Day"),
           selectedIndex = if (uiState.isDarkAtmosphere) 0 else 1,
+          leadRule = false,
           onSelect = { index ->
             val wantNight = index == 0
             if (wantNight != uiState.isDarkAtmosphere) actions.onToggleAtmosphere()
@@ -125,7 +133,13 @@ fun SettingsSheet(
           },
         )
         SleepChoice(roomState, actions)
-        HorizontalDivider(thickness = 1.dp, color = colors.rule)
+        Box(
+          Modifier
+            .padding(top = 20.dp, bottom = 6.dp)
+            .fillMaxWidth()
+            .height(1.dp)
+            .background(colors.foil),
+        )
         SettingsLink(
           title = "About",
           hint = "How it works",
@@ -144,7 +158,7 @@ fun SettingsSheet(
         )
         SectionLabel(
           text = if (version.isNullOrBlank()) "Always free" else "$version · Always free",
-          modifier = Modifier.padding(top = 12.dp, start = 8.dp),
+          modifier = Modifier.padding(top = 16.dp),
           color = colors.dust,
         )
       }
@@ -189,6 +203,7 @@ private fun SegmentedChoice(
   options: List<String>,
   selectedIndex: Int,
   onSelect: (Int) -> Unit,
+  leadRule: Boolean = true,
 ) {
   val colors = LocalElsewhereColors.current
   val reduced = LocalReducedMotion.current
@@ -197,10 +212,10 @@ private fun SegmentedChoice(
     animationSpec = if (reduced || selectedIndex < 0) snap() else tween(350, easing = SettleEasing),
     label = "segment",
   )
-  Column(Modifier.fillMaxWidth().padding(top = 4.dp)) {
-    HorizontalDivider(thickness = 1.dp, color = colors.rule)
+  Column(Modifier.fillMaxWidth().padding(top = if (leadRule) 14.dp else 16.dp)) {
+    if (leadRule) HorizontalDivider(thickness = 1.dp, color = colors.rule)
     Row(
-      Modifier.fillMaxWidth().padding(top = 12.dp, bottom = 8.dp),
+      Modifier.fillMaxWidth().padding(top = if (leadRule) 14.dp else 0.dp, bottom = 8.dp),
       verticalAlignment = Alignment.CenterVertically,
     ) {
       Text(
@@ -225,7 +240,7 @@ private fun SegmentedChoice(
     Box(
       Modifier
         .fillMaxWidth()
-        .background(colors.leather)
+        .background(colors.hide)
         .border(1.dp, colors.foilLine),
     ) {
       if (selectedIndex >= 0) {

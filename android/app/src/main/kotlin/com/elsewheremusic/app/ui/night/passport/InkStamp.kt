@@ -32,6 +32,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.text.drawText
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.semantics.Role
@@ -70,7 +71,7 @@ import kotlinx.coroutines.launch
 
 internal enum class StampShape { Round, Rect, Oval }
 
-private val stampRotations = floatArrayOf(-6f, 4f, -3f, 7f, -8f, 2f, 5f, -4f)
+internal val stampRotations = floatArrayOf(-6f, 4f, -3f, 7f, -8f, 2f, 5f, -4f)
 private val easeOut = androidx.compose.animation.core.CubicBezierEasing(0f, 0f, 0.2f, 1f)
 private const val RestAlpha = 0.92f
 
@@ -133,6 +134,8 @@ internal fun StampCell(
   val date = remember(record.stampedAt) { formatStampDate(record.stampedAt) }
   val fact = record.postcardFact?.trim()?.takeIf { it.isNotEmpty() }
   val (shape, rotation, ink) = faceFor(index, count, colors)
+  val nudgeX = if (index % 2 == 0) -2.dp else 2.dp
+  val nudgeY = if (index % 3 == 0) 1.dp else (-1).dp
   val description = remember(city, country, stationName, date, fact, fresh, listeningLabel) {
     buildString {
       if (fresh) append("New stamp. ")
@@ -271,6 +274,8 @@ internal fun StampCell(
           scaleX = scale.value * p
           scaleY = scale.value * p
           rotationZ = rotation + extraRot.value
+          translationX = nudgeX.toPx()
+          translationY = nudgeY.toPx()
           alpha = fade.value
         },
       )
@@ -378,7 +383,12 @@ private fun DrawScope.drawRoughStamp(
 ) {
   val outer = stampPath(shape, size.width, size.height, inset = 2.dp.toPx(), seed = seed, wobble = 0.028f)
   val inner = stampPath(shape, size.width, size.height, inset = 6.dp.toPx(), seed = seed + 19, wobble = 0.02f)
-  drawPath(outer, color = ink.copy(alpha = 0.28f), style = Stroke(width = 4.2.dp.toPx()))
+  val stain = stampPath(shape, size.width, size.height, inset = 1.dp.toPx(), seed = seed + 5, wobble = 0.04f)
+  drawPath(stain, color = ink.copy(alpha = 0.12f), style = Stroke(width = 7.dp.toPx()))
+  translate(left = 0.9.dp.toPx(), top = 0.55.dp.toPx()) {
+    drawPath(outer, color = ink.copy(alpha = 0.22f), style = Stroke(width = 3.4.dp.toPx()))
+  }
+  drawPath(inner, color = ink.copy(alpha = 0.07f))
   drawPath(outer, color = ink, style = Stroke(width = 2.2.dp.toPx()))
   drawPath(inner, color = ink.copy(alpha = 0.85f), style = Stroke(width = 1.1.dp.toPx()))
   repeat(8) { i ->
@@ -430,10 +440,14 @@ private fun DrawScope.drawRoughStamp(
   if (dateLayout != null) {
     y += stationLayout.size.height + ruleGap
     val rule = innerWidth * 0.62f
+    val ruleStart = Offset((size.width - rule) / 2f, y)
+    val ruleEnd = Offset((size.width + rule) / 2f, y)
+    drawLine(color = ink.copy(alpha = 0.8f), start = ruleStart, end = ruleEnd, strokeWidth = 1.dp.toPx())
+    val bleed = Offset(0.7.dp.toPx(), 1.1.dp.toPx())
     drawLine(
-      color = ink.copy(alpha = 0.8f),
-      start = Offset((size.width - rule) / 2f, y),
-      end = Offset((size.width + rule) / 2f, y),
+      color = ink.copy(alpha = 0.28f),
+      start = ruleStart + bleed,
+      end = ruleEnd + bleed,
       strokeWidth = 1.dp.toPx(),
     )
     drawInk(dateLayout, y + 3.dp.toPx())

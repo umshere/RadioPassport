@@ -51,5 +51,12 @@ val EwPassportPaperEdge = Color(0xFFC0AB82)
 val EwPassportInk0 = Color(0xFF294959)
 val EwPassportInk1 = Color(0xFF375345)
 val EwPassportInk2 = Color(0xFF783F38)
+
+// Text on passport paper. Night hour tokens are for the dark room and fall under 4.5:1 here.
+val EwPaperMute = Color(0xFF5E5446)
+val EwPaperHourDawn = Color(0xFF7A4E0E)
+val EwPaperHourMidday = Color(0xFF6B5A3A)
+val EwPaperHourDusk = Color(0xFF8E3B16)
+val EwPaperHourNight = Color(0xFF4F42A8)
 val EwPostcardDay = Color(0xFFFBF6EC)
 val EwPostcardEdgeDay = Color(0xFFD8C7A4)
