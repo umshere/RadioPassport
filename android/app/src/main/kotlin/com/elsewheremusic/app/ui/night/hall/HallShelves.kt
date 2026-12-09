@@ -28,12 +28,10 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.scale
 import androidx.compose.ui.graphics.drawscope.translate
-import androidx.compose.ui.graphics.vector.PathParser
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
@@ -45,10 +43,10 @@ import coil.compose.AsyncImage
 import com.elsewheremusic.app.data.ARTIST_CHIPS
 import com.elsewheremusic.app.data.GenreTile
 import com.elsewheremusic.app.data.genreSleeveKind
-import com.elsewheremusic.app.data.soundIconPath
 import com.elsewheremusic.app.ui.night.LocalReducedMotion
 import com.elsewheremusic.app.ui.night.SectionLabel
 import com.elsewheremusic.app.ui.night.foilText
+import com.elsewheremusic.app.ui.screens.GenreSleeveArtwork
 import com.elsewheremusic.app.ui.theme.LocalElsewhereColors
 import kotlinx.coroutines.launch
 
@@ -152,33 +150,10 @@ internal fun HallArrow(label: String, forward: Boolean, enabled: Boolean, onClic
 
 @Composable
 private fun GenreSleeve(genre: GenreTile) {
-  val colors = LocalElsewhereColors.current
-  val shape = RoundedCornerShape(2.dp)
-  val kind = genreSleeveKind(genre.slug)
-  val icon = remember(genre.slug) { soundIconPath(genre.slug)?.let { PathParser().parsePathString(it).toPath() } }
-  val tint = listOf(colors.foilText, colors.passportInk0, colors.passportInk1)[kind.ordinal % 3]
-  Canvas(Modifier.size(132.dp).clip(shape).background(colors.hide).border(1.dp, colors.foilLine, shape)) {
-    val disc = size.minDimension
-    val sleeveLight = Brush.radialGradient(
-      listOf(tint.copy(alpha = 0.42f), colors.leather),
-      center = Offset(size.width * 0.22f, size.height * 0.16f),
-      radius = disc,
-    )
-    drawRect(sleeveLight)
-    drawCircle(colors.ink, radius = disc * 0.41f)
-    for (groove in 0..6) {
-      drawCircle(colors.rule, radius = disc * (0.22f + groove * 0.029f), style = Stroke(1.dp.toPx()))
-    }
-    drawCircle(colors.hide, radius = disc * 0.18f)
-    drawCircle(colors.foilLine, radius = disc * 0.18f, style = Stroke(1.dp.toPx()))
-    if (icon != null) {
-      translate(center.x, center.y) {
-        scale(disc / 180f, pivot = Offset.Zero) {
-          drawPath(icon, colors.foilText, style = Stroke(width = 1.8f, cap = StrokeCap.Round))
-        }
-      }
-    } else {
-      drawCircle(colors.foilText, radius = 2.dp.toPx())
-    }
-  }
+  GenreSleeveArtwork(
+    kind = genreSleeveKind(genre.slug),
+    slug = genre.slug,
+    liveCount = genre.count,
+    modifier = Modifier.size(132.dp).clip(RoundedCornerShape(2.dp)),
+  )
 }
