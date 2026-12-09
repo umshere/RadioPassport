@@ -40,6 +40,10 @@ android {
   }
 
   buildTypes {
+    debug {
+      // ./gradlew installDebug -Ppreview installs next to the Play app (own id, own data).
+      if (project.hasProperty("preview")) applicationIdSuffix = ".preview"
+    }
     release {
       isMinifyEnabled = true
       isShrinkResources = true
