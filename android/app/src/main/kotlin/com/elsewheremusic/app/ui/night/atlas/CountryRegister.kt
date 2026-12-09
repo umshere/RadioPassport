@@ -108,14 +108,13 @@ internal fun CountryRegister(
   val label = shortCountryLabel(countryName, countries)
   val iso = countries.firstOrNull { it.name.equals(countryName, ignoreCase = true) }?.isoCode
     ?: stations.firstNotNullOfOrNull { it.countryCode?.takeIf { code -> code.isNotBlank() } }
-  val catalogCount = countries.firstOrNull { it.name.equals(countryName, ignoreCase = true) }?.stationcount ?: 0
+  val catalogCount = countries.firstOrNull { it.name.equals(countryName, ignoreCase = true) }?.stationcount
   val shownCount = when {
     stations.isNotEmpty() -> stations.size
-    isLoading -> catalogCount
+    isLoading || !errorMessage.isNullOrBlank() -> catalogCount
     else -> 0
   }
   val layout = remember(stations, label) { layoutCountry(label, stations) }
-  val note = if (stations.isNotEmpty()) countryNote(layout, stations.size) else null
 
   Box(
     modifier
@@ -131,26 +130,15 @@ internal fun CountryRegister(
         RegisterHeader(
           name = label,
           iso = iso,
-          countLabel = stationCountLabel(shownCount),
+          countLabel = shownCount?.let(::stationCountLabel),
           headerZone = if (stations.isNotEmpty()) layout.headerZone else null,
           isLoading = isLoading,
           onBack = onBack,
         )
       }
-      if (note != null) {
-        item(key = "note", contentType = "note") {
-          Text(
-            text = note,
-            color = colors.dust,
-            style = MaterialTheme.typography.bodyMedium.copy(fontSize = 13.sp, lineHeight = 18.sp),
-            modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp),
-          )
-        }
-      }
       if (languages.isNotEmpty()) {
         item(key = "languages", contentType = "chips") {
           FilterStrip(
-            title = "Language",
             allLabel = "All languages",
             allSelected = selectedLanguage == null,
             onAll = { onSelectLanguage(null) },
@@ -163,7 +151,6 @@ internal fun CountryRegister(
       if (regions.isNotEmpty()) {
         item(key = "regions", contentType = "chips") {
           FilterStrip(
-            title = "Region",
             allLabel = "All regions",
             allSelected = selectedRegion == null,
             onAll = { onSelectRegion(null) },
@@ -225,7 +212,7 @@ internal fun CountryRegister(
 private fun RegisterHeader(
   name: String,
   iso: String?,
-  countLabel: String,
+  countLabel: String?,
   headerZone: ZoneId?,
   isLoading: Boolean,
   onBack: () -> Unit,
@@ -235,7 +222,7 @@ private fun RegisterHeader(
     Modifier
       .fillMaxWidth()
       .background(colors.ink)
-      .padding(start = 4.dp, end = 16.dp, top = 4.dp, bottom = 8.dp),
+      .padding(start = 4.dp, end = 16.dp, top = 2.dp, bottom = 4.dp),
   ) {
     Row(verticalAlignment = Alignment.CenterVertically) {
       IconButton(onClick = onBack, modifier = Modifier.size(48.dp)) {
@@ -246,7 +233,7 @@ private fun RegisterHeader(
         Text(
           text = name,
           color = colors.bone,
-          style = MaterialTheme.typography.headlineMedium.copy(fontSize = 30.sp, lineHeight = 36.sp),
+          style = MaterialTheme.typography.headlineMedium.copy(fontSize = 24.sp, lineHeight = 28.sp),
           maxLines = 1,
           overflow = TextOverflow.Ellipsis,
           modifier = Modifier.semantics { heading() },
@@ -256,7 +243,7 @@ private fun RegisterHeader(
           verticalArrangement = Arrangement.spacedBy(2.dp),
           itemVerticalAlignment = Alignment.CenterVertically,
         ) {
-          Text(
+          if (countLabel != null) Text(
             text = countLabel.uppercase(Locale.ROOT),
             color = colors.dust,
             style = MaterialTheme.typography.labelLarge,
@@ -309,7 +296,6 @@ private fun TravellingFlag(code: String?) {
 
 @Composable
 private fun FilterStrip(
-  title: String,
   allLabel: String,
   allSelected: Boolean,
   onAll: () -> Unit,
@@ -317,31 +303,22 @@ private fun FilterStrip(
   selected: String?,
   onSelect: (String) -> Unit,
 ) {
-  val colors = LocalElsewhereColors.current
-  Column(Modifier.fillMaxWidth().padding(top = 12.dp)) {
-    Text(
-      text = title.uppercase(Locale.ROOT),
-      color = colors.foilText,
-      style = MaterialTheme.typography.labelLarge,
-      modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp),
-    )
-    Row(
-      modifier = Modifier
-        .fillMaxWidth()
-        .horizontalScroll(rememberScrollState())
-        .padding(horizontal = 16.dp)
-        .padding(bottom = 4.dp),
-      horizontalArrangement = Arrangement.spacedBy(6.dp),
-      verticalAlignment = Alignment.CenterVertically,
-    ) {
-      AtlasChip(label = allLabel, selected = allSelected, onClick = onAll)
-      chips.forEach { (name, count) ->
-        AtlasChip(
-          label = "$name · $count",
-          selected = selected.equals(name, ignoreCase = true),
-          onClick = { onSelect(name) },
-        )
-      }
+  Row(
+    modifier = Modifier
+      .fillMaxWidth()
+      .horizontalScroll(rememberScrollState())
+      .padding(horizontal = 16.dp)
+      .padding(bottom = 4.dp),
+    horizontalArrangement = Arrangement.spacedBy(6.dp),
+    verticalAlignment = Alignment.CenterVertically,
+  ) {
+    AtlasChip(label = allLabel, selected = allSelected, onClick = onAll)
+    chips.forEach { (name, count) ->
+      AtlasChip(
+        label = "$name · $count",
+        selected = selected.equals(name, ignoreCase = true),
+        onClick = { onSelect(name) },
+      )
     }
   }
 }

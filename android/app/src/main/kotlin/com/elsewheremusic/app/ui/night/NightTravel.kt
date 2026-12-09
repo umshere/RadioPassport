@@ -2,6 +2,7 @@ package com.elsewheremusic.app.ui.night
 
 import androidx.activity.BackEventCompat
 import androidx.activity.compose.PredictiveBackHandler
+import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animate
 import androidx.compose.animation.core.spring
@@ -31,7 +32,8 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.input.pointer.positionChange
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
-import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.hideFromAccessibility
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.zIndex
 import kotlinx.coroutines.CancellationException
@@ -41,6 +43,7 @@ internal enum class TravelStyle { PUSH, POP, PAGER }
 
 internal data class TravelMove<T>(
   val destination: T,
+  // Sign of the horizontal motion: -1 moves left, +1 moves right.
   val direction: Int,
   val style: TravelStyle,
 )
@@ -51,6 +54,10 @@ private const val TravelDuration = 360
 private const val FadeDuration = 140
 private const val SwipeThreshold = 0.28f
 private const val UnderPageTravel = 0.13f
+private val GestureSettle = spring<Float>(
+  dampingRatio = Spring.DampingRatioNoBouncy,
+  stiffness = Spring.StiffnessMediumLow,
+)
 
 /** A scene pair changes at the start or end of travel. Only its layers read frame progress. */
 internal class NightTravel<T>(initial: T) {
@@ -78,17 +85,19 @@ internal class NightTravel<T>(initial: T) {
 
   suspend fun show(move: TravelMove<T>, reduced: Boolean) {
     if (current == move.destination) return
-    val active = frame
-    if (active != null && active.move.destination == move.destination && progress == 1f) {
-      current = move.destination
-      frame = null
-      return
+    val preview = frame?.takeIf { it.move.destination == move.destination }
+    // Take ownership of a matching preview at its current progress, even if it was rolling back.
+    val transition = if (preview == null) begin(move) else {
+      TravelFrame(preview.from, preview.move).also { frame = it }
     }
-
-    val transition = begin(move)
+    val spec = when {
+      reduced -> tween(FadeDuration, easing = LinearEasing)
+      preview != null -> GestureSettle
+      else -> tween(TravelDuration, easing = SettleEasing)
+    }
     current = move.destination
     try {
-      animate(0f, 1f, animationSpec = tween(if (reduced) FadeDuration else TravelDuration, easing = SettleEasing)) { value, _ ->
+      animate(progress, 1f, animationSpec = spec) { value, _ ->
         seek(transition, value)
       }
     } finally {
@@ -96,21 +105,12 @@ internal class NightTravel<T>(initial: T) {
     }
   }
 
-  suspend fun settle(active: TravelFrame<T>, commit: Boolean): Boolean {
-    if (frame !== active) return false
-    val end = if (commit) 1f else 0f
+  suspend fun rollback(active: TravelFrame<T>) {
+    if (frame !== active) return
     try {
-      animate(
-        initialValue = progress,
-        targetValue = end,
-        animationSpec = spring(dampingRatio = Spring.DampingRatioNoBouncy, stiffness = Spring.StiffnessMediumLow),
-      ) { value, _ -> seek(active, value) }
-      if (frame !== active) return false
-      if (commit) seek(active, 1f) else cancel(active)
-      return commit
-    } catch (cancelled: CancellationException) {
+      animate(progress, 0f, animationSpec = GestureSettle) { value, _ -> seek(active, value) }
+    } finally {
       cancel(active)
-      throw cancelled
     }
   }
 }
@@ -136,7 +136,7 @@ internal fun <T> NightTravelContent(
         val obscured = scene != destination
         val layer = if (frame == null) Modifier else {
           Modifier
-            .zIndex(if (incoming == (frame.move.style != TravelStyle.POP)) 1f else 0f)
+            .zIndex(if (incoming == (reduced || frame.move.style != TravelStyle.POP)) 1f else 0f)
             .graphicsLayer {
               val p = travel.progress
               val direction = frame.move.direction
@@ -144,20 +144,20 @@ internal fun <T> NightTravelContent(
                 alpha = if (incoming) p else 1f - p
               } else {
                 translationX = direction * size.width * when (frame.move.style) {
-                  TravelStyle.PUSH -> if (incoming) 1f - p else -UnderPageTravel * p
+                  TravelStyle.PUSH -> if (incoming) p - 1f else UnderPageTravel * p
                   TravelStyle.POP -> if (incoming) -UnderPageTravel * (1f - p) else p
                   TravelStyle.PAGER -> if (incoming) p - 1f else p
                 }
                 alpha = when (frame.move.style) {
-                  TravelStyle.PUSH -> if (incoming) 0.5f + 0.5f * p else 1f
-                  TravelStyle.POP -> if (incoming) 1f else 1f - 0.25f * p
+                  TravelStyle.PUSH -> if (incoming) 0.55f + 0.45f * p else 1f - p
+                  TravelStyle.POP -> if (incoming) (3f * p).coerceAtMost(1f) else 1f - 0.25f * p
                   TravelStyle.PAGER -> 1f
                 }
               }
             }
         }
         Box(Modifier.fillMaxSize().then(layer).then(
-          if (obscured) Modifier.clearAndSetSemantics { } else Modifier,
+          if (obscured) Modifier.semantics { hideFromAccessibility() } else Modifier,
         )) {
           content(scene)
         }
@@ -179,37 +179,43 @@ internal fun <T> PredictiveNightBack(
   enabled: Boolean,
   reduced: Boolean,
   travel: NightTravel<T>,
+  destination: T,
   previous: T,
+  gestures: RoomGestures,
   onCommit: () -> Unit,
 ) {
   val scope = rememberCoroutineScope()
   val enabledNow by rememberUpdatedState(enabled)
+  val destinationNow by rememberUpdatedState(destination)
+  val previousNow by rememberUpdatedState(previous)
   val commit by rememberUpdatedState(onCommit)
-  val gestures = LocalRoomGestures.current
   PredictiveBackHandler(enabled) { events ->
     if (!enabledNow) return@PredictiveBackHandler
+    val source = destinationNow
+    val target = previousNow
+    fun isCurrent() = enabledNow && destinationNow == source && previousNow == target
     var active: TravelFrame<T>? = null
     gestures.begin()
     try {
       events.collect { event ->
-        if (!reduced) {
+        if (!reduced && isCurrent() && travel.current == source) {
           val direction = if (event.swipeEdge == BackEventCompat.EDGE_RIGHT) -1 else 1
-          val frame = active ?: travel.begin(TravelMove(previous, direction, TravelStyle.POP)).also { active = it }
+          val frame = active ?: travel.begin(TravelMove(target, direction, TravelStyle.POP)).also { active = it }
           travel.seek(frame, event.progress)
         }
       }
+      if (isCurrent() && (active == null || travel.frame === active)) {
+        // Button Back and accessibility Back can complete without any progress events.
+        commit()
+      } else {
+        active?.let(travel::cancel)
+      }
     } catch (cancelled: CancellationException) {
       // The Activity may cancel its collection job. Settle in the surviving composition scope.
-      active?.let { frame -> scope.launch { travel.settle(frame, commit = false) } }
+      active?.let { frame -> scope.launch { travel.rollback(frame) } }
       throw cancelled
     } finally {
       gestures.end()
-    }
-    val frame = active
-    if (!enabledNow) {
-      frame?.let(travel::cancel)
-    } else if (frame == null || travel.settle(frame, commit = true)) {
-      commit()
     }
   }
 }
@@ -250,43 +256,44 @@ internal fun <T> Modifier.nightSwipe(
   return pointerInput(travel, reduced) {
     awaitEachGesture {
       val down = awaitFirstDown(requireUnconsumed = false)
+      val source = travel.current
+      var move: TravelMove<T>? = null
       var active: TravelFrame<T>? = null
       var distance = 0f
       var released = false
       try {
         val drag = awaitHorizontalTouchSlopOrCancellation(down.id) { change, overSlop ->
           val direction = if (overSlop > 0f) 1 else -1
-          val move = if (travel.frame == null) findMove(down.position.x, size.width, direction) else null
-          if (move != null && size.width > 0) {
-            active = travel.begin(move)
+          val next = if (travel.frame == null && travel.current == source) {
+            findMove(down.position.x, size.width, direction)
+          } else null
+          if (next != null && size.width > 0) {
+            move = next
+            if (!reduced) active = travel.begin(next)
             gestures.begin()
             distance = change.position.x - down.position.x
             change.consume()
           }
         }
-        val frame = active
-        if (drag != null && frame != null) {
-          val direction = frame.move.direction
-          if (!reduced) travel.seek(frame, distance * direction / size.width)
+        val next = move
+        if (drag != null && next != null) {
+          val direction = next.direction
+          active?.let { travel.seek(it, distance * direction / size.width) }
           released = horizontalDrag(drag.id) { change ->
             distance += change.positionChange().x
-            if (!reduced) travel.seek(frame, distance * direction / size.width)
+            active?.let { travel.seek(it, distance * direction / size.width) }
             change.consume()
           }
         }
       } finally {
-        active?.let { frame ->
+        move?.let { next ->
           gestures.end()
-          val accepted = released && enabledNow && distance * frame.move.direction >= size.width * SwipeThreshold
-          if (reduced) {
-            travel.cancel(frame)
-            if (accepted) commit(frame.move)
+          val accepted = released && enabledNow && travel.current == source && travel.frame === active &&
+            distance * next.direction >= size.width * SwipeThreshold
+          if (accepted) {
+            commit(next)
           } else {
-            scope.launch {
-              if (travel.settle(frame, commit = accepted)) {
-                if (enabledNow) commit(frame.move) else travel.cancel(frame)
-              }
-            }
+            active?.let { frame -> scope.launch { travel.rollback(frame) } }
           }
         }
       }

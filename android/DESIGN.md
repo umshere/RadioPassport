@@ -94,3 +94,9 @@ Any "yes" is a finding. Items marked * were taken from [NI3singh/android-compose
 12. *Titles, data and body so close in size and weight that rank is not readable at a glance?
 13. *Changing numbers that shift as they tick? Use Azeret Mono or tabular figures.
 14. *Loading, empty, offline, failed-stream or first-run state left plain or missing?
+
+## Standing rules for every screen and page
+
+- **Mini player:** every screen except the Desk shows the mini player (previous, play or pause, next) while a station is loaded. Pages opened from the Atlas (Sound, Artist, Country) and the Passport pages are not exceptions. A new page must be checked for this before it ships.
+- **Back:** every page supports the system back swipe and returns to the screen it came from.
+- **Quiet by default:** keep the soul in one or two spots per screen; drop labels that only restate what is on screen; secondary actions are text links, not outlined buttons.

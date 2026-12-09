@@ -11,9 +11,7 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.grid.GridCells
-import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.material3.MaterialTheme
@@ -55,7 +53,6 @@ internal fun ArtistsPane(
     AtlasMessage(message = "No artist streams in the catalog.", modifier = modifier)
     return
   }
-  val colors = LocalElsewhereColors.current
   LazyVerticalGrid(
     columns = GridCells.Fixed(3),
     modifier = modifier.fillMaxSize(),
@@ -74,18 +71,7 @@ internal fun ArtistsPane(
         onOpen = { onOpenArtist(artist.id) },
       )
     }
-    item(
-      key = "credit",
-      span = { GridItemSpan(maxLineSpan) },
-      contentType = "credit",
-    ) {
-      Text(
-        text = "Each face opens that artist's stream. No photo, a letter.",
-        color = colors.dust,
-        style = MaterialTheme.typography.bodySmall.copy(fontSize = 12.sp, lineHeight = 16.sp),
-        modifier = Modifier.padding(top = 4.dp),
-      )
-    }
+
   }
 }
 

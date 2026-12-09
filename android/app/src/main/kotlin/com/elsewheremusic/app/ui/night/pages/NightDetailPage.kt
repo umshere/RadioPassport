@@ -20,6 +20,7 @@ internal data class NightDetail(val kind: DetailKind, val id: String) {
 }
 
 internal fun HallUiState.overlayDetail(): NightDetail? = when (activeOverlay) {
+  ActiveOverlay.ATLAS -> selectedCountry?.let { NightDetail(DetailKind.COUNTRY, it) }
   ActiveOverlay.ARTIST -> (selectedArtistId ?: artistPage?.route?.id)?.let { NightDetail(DetailKind.ARTIST, it) }
   ActiveOverlay.GENRE -> (selectedGenreSlug ?: genrePage?.genre?.slug)?.let { NightDetail(DetailKind.GENRE, it) }
   else -> null

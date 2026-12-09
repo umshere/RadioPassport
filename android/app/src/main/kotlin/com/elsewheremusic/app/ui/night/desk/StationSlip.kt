@@ -1,11 +1,9 @@
 package com.elsewheremusic.app.ui.night.desk
 
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -96,7 +94,6 @@ fun StationSlip(
       Row(horizontalArrangement = Arrangement.spacedBy(14.dp), verticalAlignment = Alignment.CenterVertically) {
         StationPlate(station, 76.dp)
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-          SectionLabel("Station slip")
           Text(
             station.name, style = MaterialTheme.typography.titleMedium, fontSize = 22.sp,
             lineHeight = 26.sp, color = colors.bone,
@@ -117,14 +114,7 @@ fun StationSlip(
         }
       }
       if (facts.isNotEmpty()) {
-        FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-          facts.forEach { fact ->
-            Text(
-              fact, Modifier.border(1.dp, colors.rule).padding(horizontal = 9.dp, vertical = 5.dp),
-              style = MaterialTheme.typography.bodySmall, color = colors.dust,
-            )
-          }
-        }
+        Text(facts.joinToString(" · "), style = MaterialTheme.typography.bodySmall, color = colors.dust)
       }
       if (isCurrent) StationTitle(roomState.nowPlayingTitle)
       val tuning = isCurrent && roomState.isTuning

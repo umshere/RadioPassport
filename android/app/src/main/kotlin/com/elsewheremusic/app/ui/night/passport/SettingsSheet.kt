@@ -5,7 +5,6 @@ import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.snap
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -26,7 +25,6 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -47,13 +45,13 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import com.elsewheremusic.app.audio.RadioPlayerController
 import com.elsewheremusic.app.audio.RoomState
 import com.elsewheremusic.app.ui.ActiveOverlay
 import com.elsewheremusic.app.ui.HallUiState
 import com.elsewheremusic.app.ui.night.LocalReducedMotion
 import com.elsewheremusic.app.ui.night.NightActions
+import com.elsewheremusic.app.ui.night.foilText
 import com.elsewheremusic.app.ui.night.SectionLabel
 import com.elsewheremusic.app.ui.night.SettleEasing
 import com.elsewheremusic.app.ui.theme.LocalElsewhereColors
@@ -89,36 +87,17 @@ fun SettingsSheet(
         .heightIn(max = sheetCap)
         .verticalScroll(rememberScrollState()),
     ) {
-      HorizontalDivider(thickness = 1.dp, color = colors.foilLine)
       Column(Modifier.padding(horizontal = 16.dp).padding(bottom = 28.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-          Column(Modifier.weight(1f).padding(end = 8.dp)) {
-            Text(
-              text = "Settings",
-              style = MaterialTheme.typography.headlineMedium.copy(fontSize = 30.sp, lineHeight = 36.sp),
-              color = colors.bone,
-              maxLines = 2,
-              overflow = TextOverflow.Ellipsis,
-            )
-            SectionLabel("One place", Modifier.padding(top = 2.dp), color = colors.dust)
-          }
+          Text("Settings", Modifier.weight(1f), style = MaterialTheme.typography.headlineSmall, color = colors.bone)
           IconButton(onClick = onDismiss, modifier = Modifier.size(48.dp)) {
             Icon(Icons.Filled.Close, contentDescription = "Close settings", tint = colors.bone)
           }
         }
-        Box(
-          Modifier
-            .padding(top = 12.dp)
-            .fillMaxWidth()
-            .height(1.dp)
-            .background(colors.foil),
-        )
         SegmentedChoice(
-          label = "Day or night",
-          hint = "Night is the house style",
+          label = "Appearance",
           options = listOf("Night", "Day"),
           selectedIndex = if (uiState.isDarkAtmosphere) 0 else 1,
-          leadRule = false,
           onSelect = { index ->
             val wantNight = index == 0
             if (wantNight != uiState.isDarkAtmosphere) actions.onToggleAtmosphere()
@@ -126,7 +105,6 @@ fun SettingsSheet(
         )
         SegmentedChoice(
           label = "The Keeper",
-          hint = "He never touches playback",
           options = listOf("Speaks", "Quiet"),
           selectedIndex = if (uiState.keeperHushed) 1 else 0,
           onSelect = { index ->
@@ -142,16 +120,8 @@ fun SettingsSheet(
           selectedIndex = if (motionReduced) 1 else 0,
           onSelect = { index -> onMotionReduced(index == 1) },
         )
-        Box(
-          Modifier
-            .padding(top = 20.dp, bottom = 6.dp)
-            .fillMaxWidth()
-            .height(1.dp)
-            .background(colors.foil),
-        )
         SettingsLink(
           title = "About",
-          hint = "How it works",
           onClick = {
             onDismiss()
             actions.onOpenOverlay(ActiveOverlay.ABOUT)
@@ -159,17 +129,14 @@ fun SettingsSheet(
         )
         SettingsLink(
           title = "Show me around",
-          hint = "A short tour, on the hall",
           onClick = {
             onDismiss()
             actions.onStartTour()
           },
         )
-        SectionLabel(
-          text = if (version.isNullOrBlank()) "Always free" else "$version · Always free",
-          modifier = Modifier.padding(top = 16.dp),
-          color = colors.dust,
-        )
+        if (!version.isNullOrBlank()) {
+          SectionLabel(version, Modifier.padding(top = 8.dp), color = colors.dust)
+        }
       }
     }
   }
@@ -192,7 +159,7 @@ private fun SleepChoice(roomState: RoomState, actions: NightActions) {
   val left = roomState.sleepMinutesLeft
   SegmentedChoice(
     label = "Sleep timer",
-    hint = if (left != null) "$left min left" else "Fades out, then stops",
+    hint = left?.let { "$it min left" },
     options = minutes.map { if (it == null) "Off" else "$it min" },
     selectedIndex = minutes.indexOf(roomState.sleepMinutesSelected),
     onSelect = { index ->
@@ -208,11 +175,10 @@ private fun SleepChoice(roomState: RoomState, actions: NightActions) {
 @Composable
 private fun SegmentedChoice(
   label: String,
-  hint: String,
+  hint: String? = null,
   options: List<String>,
   selectedIndex: Int,
   onSelect: (Int) -> Unit,
-  leadRule: Boolean = true,
 ) {
   val colors = LocalElsewhereColors.current
   val reduced = LocalReducedMotion.current
@@ -221,10 +187,9 @@ private fun SegmentedChoice(
     animationSpec = if (reduced || selectedIndex < 0) snap() else tween(350, easing = SettleEasing),
     label = "segment",
   )
-  Column(Modifier.fillMaxWidth().padding(top = if (leadRule) 14.dp else 16.dp)) {
-    if (leadRule) HorizontalDivider(thickness = 1.dp, color = colors.rule)
+  Column(Modifier.fillMaxWidth().padding(top = 12.dp)) {
     Row(
-      Modifier.fillMaxWidth().padding(top = if (leadRule) 14.dp else 0.dp, bottom = 8.dp),
+      Modifier.fillMaxWidth().padding(bottom = 4.dp),
       verticalAlignment = Alignment.CenterVertically,
     ) {
       Text(
@@ -236,7 +201,7 @@ private fun SegmentedChoice(
         maxLines = 2,
         overflow = TextOverflow.Ellipsis,
       )
-      Text(
+      if (hint != null) Text(
         text = hint,
         modifier = Modifier.widthIn(max = 168.dp).padding(start = 12.dp),
         style = MaterialTheme.typography.bodySmall,
@@ -249,8 +214,7 @@ private fun SegmentedChoice(
     Box(
       Modifier
         .fillMaxWidth()
-        .background(colors.hide)
-        .border(1.dp, colors.foilLine),
+        .background(colors.hide),
     ) {
       if (selectedIndex >= 0) {
         Box(Modifier.matchParentSize()) {
@@ -259,7 +223,7 @@ private fun SegmentedChoice(
               .fillMaxHeight()
               .fillMaxWidth(1f / options.size)
               .graphicsLayer { translationX = fraction.value * size.width }
-              .background(colors.foil),
+              .background(colors.foilWash),
           )
         }
       }
@@ -275,7 +239,6 @@ private fun SegmentedChoice(
                 role = Role.RadioButton,
                 onClick = { onSelect(index) },
               )
-              .then(if (selected) Modifier.background(colors.foil) else Modifier)
               .padding(horizontal = 2.dp),
             contentAlignment = Alignment.Center,
           ) {
@@ -283,7 +246,7 @@ private fun SegmentedChoice(
               text = option,
               style = MaterialTheme.typography.bodyMedium,
               fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
-              color = if (selected) colors.ink else colors.dust,
+              color = if (selected) colors.foilText else colors.dust,
               textAlign = TextAlign.Center,
               maxLines = 2,
               overflow = TextOverflow.Ellipsis,
@@ -296,7 +259,7 @@ private fun SegmentedChoice(
 }
 
 @Composable
-private fun SettingsLink(title: String, hint: String, onClick: () -> Unit) {
+private fun SettingsLink(title: String, onClick: () -> Unit) {
   val colors = LocalElsewhereColors.current
   Row(
     Modifier
@@ -306,23 +269,7 @@ private fun SettingsLink(title: String, hint: String, onClick: () -> Unit) {
       .padding(vertical = 8.dp),
     verticalAlignment = Alignment.CenterVertically,
   ) {
-    Column(Modifier.weight(1f)) {
-      Text(
-        text = title,
-        style = MaterialTheme.typography.titleSmall,
-        fontWeight = FontWeight.SemiBold,
-        color = colors.bone,
-        maxLines = 1,
-        overflow = TextOverflow.Ellipsis,
-      )
-      Text(
-        text = hint,
-        style = MaterialTheme.typography.bodySmall,
-        color = colors.dust,
-        maxLines = 2,
-        overflow = TextOverflow.Ellipsis,
-      )
-    }
+    Text(title, Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium, color = colors.foilText)
     Text(
       text = "→",
       modifier = Modifier.padding(start = 8.dp).clearAndSetSemantics {},

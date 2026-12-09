@@ -1,6 +1,5 @@
 package com.elsewheremusic.app.ui.night.atlas
 
-import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -41,7 +40,6 @@ import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.onClick
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -50,12 +48,9 @@ import com.elsewheremusic.app.data.CountryItem
 import com.elsewheremusic.app.ui.night.CountryFlag
 import com.elsewheremusic.app.ui.night.LocalNightClock
 import com.elsewheremusic.app.ui.night.SectionLabel
-import com.elsewheremusic.app.ui.night.hourColor
 import com.elsewheremusic.app.ui.theme.AzeretMonoFamily
 import com.elsewheremusic.app.ui.theme.LocalElsewhereColors
-import com.elsewheremusic.app.ui.theme.NewsreaderFamily
 import java.time.Instant
-import kotlin.math.sqrt
 
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
@@ -95,7 +90,6 @@ internal fun PlacesPane(
   val sections = remember(filtered, region, searching) {
     if (!searching && region == AllChip) groupPlaces(filtered) else emptyList()
   }
-  val peak = remember(filtered) { filtered.maxOfOrNull { it.stationcount.coerceAtLeast(0) } ?: 0 }
 
   LazyColumn(
     modifier = modifier.fillMaxSize().imePadding(),
@@ -125,7 +119,6 @@ internal fun PlacesPane(
             message = errorMessage ?: "No countries in this register.",
             actionLabel = "Try again",
             onAction = onRetry,
-            kicker = "Register",
           )
         }
       }
@@ -138,8 +131,7 @@ internal fun PlacesPane(
         if (filtered.isEmpty()) {
           item(key = "no-match", contentType = "message") {
             AtlasMessage(
-              message = "No country by that name in this register yet.",
-              kicker = "No match",
+              message = "No countries match this search.",
             )
           }
         } else {
@@ -150,7 +142,6 @@ internal fun PlacesPane(
           ) { country ->
             CountryRegisterRow(
               country = country,
-              peak = peak,
               onOpen = {
                 val catalogName = country.name.trim()
                 if (catalogName.isNotEmpty()) onSelectCountry(catalogName)
@@ -168,7 +159,6 @@ internal fun PlacesPane(
             ) { country ->
               CountryRegisterRow(
                 country = country,
-                peak = peak,
                 onOpen = {
                   val catalogName = country.name.trim()
                   if (catalogName.isNotEmpty()) onSelectCountry(catalogName)
@@ -206,15 +196,7 @@ private fun PlaceHeading(title: String, count: Int) {
     horizontalArrangement = Arrangement.SpaceBetween,
     verticalAlignment = Alignment.Bottom,
   ) {
-    Column(Modifier.weight(1f)) {
-      Box(Modifier.size(width = 22.dp, height = 1.dp).background(colors.foil))
-      SectionLabel(
-        title,
-        Modifier
-          .padding(top = 6.dp)
-          .semantics { heading() },
-      )
-    }
+    SectionLabel(title, Modifier.weight(1f).semantics { heading() })
     Text(
       text = stationCountNumber(count),
       color = colors.dust,
@@ -233,7 +215,7 @@ private fun PlaceHeading(title: String, count: Int) {
 }
 
 @Composable
-private fun CountryRegisterRow(country: CountryItem, peak: Int, onOpen: () -> Unit) {
+private fun CountryRegisterRow(country: CountryItem, onOpen: () -> Unit) {
   val colors = LocalElsewhereColors.current
   val now = LocalNightClock.current ?: Instant.now()
   val cue = remember(country.isoCode, now.epochSecond / 60L) { countryHourCue(country.isoCode, now) }
@@ -241,7 +223,6 @@ private fun CountryRegisterRow(country: CountryItem, peak: Int, onOpen: () -> Un
   val count = stationCountLabel(country.stationcount)
   val interaction = remember { MutableInteractionSource() }
   val scale = rememberPressScaleState(interaction)
-  val hourTint = cue?.let { colors.hourColor(it.bucket) }
   Column(Modifier.fillMaxWidth()) {
     Row(
       modifier = Modifier

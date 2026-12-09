@@ -343,7 +343,7 @@ private fun TransportCell(label: String, hint: String, icon: ImageVector, modifi
     horizontalAlignment = Alignment.CenterHorizontally,
     verticalArrangement = Arrangement.spacedBy(4.dp),
   ) {
-    Box(Modifier.size(48.dp).background(colors.leather).border(1.dp, colors.rule), contentAlignment = Alignment.Center) {
+    Box(Modifier.size(48.dp), contentAlignment = Alignment.Center) {
       Icon(icon, null, tint = colors.bone, modifier = Modifier.size(21.dp))
     }
     Text(label, style = MaterialTheme.typography.bodySmall, color = colors.dust, textAlign = TextAlign.Center)
@@ -354,7 +354,7 @@ private fun TransportCell(label: String, hint: String, icon: ImageVector, modifi
 private fun NearbyStations(station: Station, nearby: List<Station>, actions: NightActions) {
   val colors = LocalElsewhereColors.current
   Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-    SectionLabel("Somewhere like this", color = colors.dust)
+    SectionLabel("Nearby stations", color = colors.dust)
     nearby.forEach { candidate ->
       val distance = remember(station, candidate) {
         val lat = station.latitude

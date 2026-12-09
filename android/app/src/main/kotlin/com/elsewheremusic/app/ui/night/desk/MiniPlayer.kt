@@ -12,7 +12,8 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.KeyboardArrowUp
+import androidx.compose.material.icons.filled.SkipNext
+import androidx.compose.material.icons.filled.SkipPrevious
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -104,9 +105,12 @@ fun MiniPlayer(
           }
         }
       }
+      IconButton(onClick = { actions.onHopStation(-1) }, modifier = Modifier.size(44.dp)) {
+        Icon(Icons.Default.SkipPrevious, "Previous station", tint = colors.bone)
+      }
       PlaySeal(roomState, station.uuid in uiState.stampedIds, actions)
-      IconButton(onClick = onOpen, modifier = Modifier.size(48.dp)) {
-        Icon(Icons.Default.KeyboardArrowUp, "Open the desk", tint = colors.bone)
+      IconButton(onClick = { actions.onHopStation(1) }, modifier = Modifier.size(44.dp)) {
+        Icon(Icons.Default.SkipNext, "Next station", tint = colors.bone)
       }
     }
   }

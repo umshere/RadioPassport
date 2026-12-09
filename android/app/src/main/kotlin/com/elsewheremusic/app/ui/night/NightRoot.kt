@@ -176,11 +176,17 @@ fun NightRoot(uiState: HallUiState, roomState: RoomState, actions: NightActions)
   var pages by remember {
     mutableStateOf(NightPageStack(listOfNotNull(externalDetail)))
   }
+  val hallVisible = overlay == ActiveOverlay.NONE && pages.top == null
+  LaunchedEffect(hallVisible) {
+    // The Hall can be composed during a swipe preview. A past search tap must not reopen its keyboard.
+    if (!hallVisible) searchTick = 0
+  }
   var atlasPanes by rememberSaveable(stateSaver = AtlasPaneStackSaver) {
     mutableStateOf(NightPageStack(listOf(0)))
   }
   val detailTravel = remember { NightTravel<NightDetail?>(pages.top) }
   val tabTravel = remember { NightTravel(tab) }
+  val atlasTravel = remember { NightTravel(atlasPanes.top ?: 0) }
   val swipeEdges = nightSwipeEdges()
   // The loader exposes one response per type. Keep previous responses with their
   // destination so Back can reveal them without replaying an artist's tune action.
@@ -226,11 +232,11 @@ fun NightRoot(uiState: HallUiState, roomState: RoomState, actions: NightActions)
       pages = pages.push(NightDetail(DetailKind.GENRE, slug))
       actions.onOpenGenre(slug)
     },
-    onSelectCountry = { name ->
-      if (name != null) pages = pages.push(NightDetail(DetailKind.COUNTRY, name))
-      actions.onSelectCountry(name)
-    },
   )
+  fun openCountry(name: String) {
+    pages = pages.push(NightDetail(DetailKind.COUNTRY, name))
+    actions.onSelectCountry(name)
+  }
 
   val onPeek: (Station) -> Unit = { peekStation = it }
   val gestures = remember { RoomGestures() }
@@ -277,8 +283,29 @@ fun NightRoot(uiState: HallUiState, roomState: RoomState, actions: NightActions)
     enabled = backLayer == BackLayer.DETAIL,
     reduced = reducedMotion,
     travel = detailTravel,
+    destination = pages.top,
     previous = pages.previous,
+    gestures = gestures,
     onCommit = ::closePage,
+  )
+  PredictiveNightBack(
+    enabled = backLayer == BackLayer.ATLAS_PANE,
+    reduced = reducedMotion,
+    travel = atlasTravel,
+    destination = atlasPanes.top ?: 0,
+    previous = atlasPanes.previous ?: 0,
+    gestures = gestures,
+    onCommit = { atlasPanes = atlasPanes.pop() },
+  )
+  val hasTabBack = backLayer == BackLayer.TAB && selectedTab != null && tab != NightTab.HALL
+  PredictiveNightBack(
+    enabled = hasTabBack,
+    reduced = reducedMotion,
+    travel = tabTravel,
+    destination = tab,
+    previous = NightTab.HALL,
+    gestures = gestures,
+    onCommit = ::closeOverlay,
   )
   PredictiveBackHandler(enabled = backLayer == BackLayer.DESK && !reducedMotion) { progress: Flow<BackEventCompat> ->
     gestureOwnsDesk = true
@@ -309,7 +336,7 @@ fun NightRoot(uiState: HallUiState, roomState: RoomState, actions: NightActions)
     }
   }
   BackHandler(
-    enabled = backLayer == BackLayer.TAB || (reducedMotion &&
+    enabled = (backLayer == BackLayer.TAB && !hasTabBack) || (reducedMotion &&
       (backLayer == BackLayer.DESK || backLayer == BackLayer.OVERLAY || backLayer == BackLayer.TOUR)),
   ) {
     if (backLayer == BackLayer.TOUR) dismissTour() else closeOverlay()
@@ -373,29 +400,45 @@ fun NightRoot(uiState: HallUiState, roomState: RoomState, actions: NightActions)
           moveTo = { next ->
             val popping = pages.entries.size < previousPageDepth
             previousPageDepth = pages.entries.size
-            TravelMove(next, 1, if (popping) TravelStyle.POP else TravelStyle.PUSH)
+            if (popping) TravelMove(next, 1, TravelStyle.POP)
+            else TravelMove(next, -1, TravelStyle.PUSH)
           },
           modifier = underlyingModifier.fillMaxSize().nightSwipe(
             travel = detailTravel,
             enabled = backLayer == BackLayer.DETAIL,
             reduced = reducedMotion,
-            destination = { x, _, direction ->
-              if (direction > 0 && swipeEdges.left(x)) TravelMove(pages.previous, 1, TravelStyle.POP) else null
+            destination = { x, width, direction ->
+              val inward = if (direction > 0) swipeEdges.left(x) else swipeEdges.right(x, width)
+              if (inward) TravelMove(pages.previous, direction, TravelStyle.POP) else null
             },
             onCommit = { closePage() },
           ),
         ) { page ->
           if (page != null) {
             detailStates.SaveableStateProvider(page.saveKey) {
-              NightDetailPage(
-                page = page,
-                content = uiState.detailContent(page) ?: retainedDetails[page],
-                uiState = uiState,
-                roomState = roomState,
-                actions = pageActions,
-                onClose = ::closePage,
-                onPeek = onPeek,
-              )
+              // Rule: every screen except the Desk keeps the mini player while a station is loaded.
+              Column(Modifier.fillMaxSize()) {
+                Box(Modifier.weight(1f).fillMaxWidth()) {
+                  NightDetailPage(
+                    page = page,
+                    content = uiState.detailContent(page) ?: retainedDetails[page],
+                    uiState = uiState,
+                    roomState = roomState,
+                    actions = pageActions,
+                    onClose = ::closePage,
+                    onPeek = onPeek,
+                  )
+                }
+                if (roomState.station != null) {
+                  MiniPlayer(
+                    uiState = uiState,
+                    roomState = roomState,
+                    actions = actions,
+                    onOpen = { navigate(ActiveOverlay.DESK) },
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 6.dp),
+                  )
+                }
+              }
             }
           } else {
             SharedTransitionLayout(Modifier.fillMaxSize()) {
@@ -420,27 +463,29 @@ fun NightRoot(uiState: HallUiState, roomState: RoomState, actions: NightActions)
                   if (showDesk && roomState.station != null) {
                     DeskScreen(uiState, roomState, actions, ::closeOverlay, onPeek, Modifier.fillMaxSize())
                   } else if (!showDesk) {
-                    Column(
-                      Modifier.fillMaxSize().nightSwipe(
-                        travel = tabTravel,
-                        enabled = pages.top == null && !coversDesk && !deskOpen &&
-                          peekStation == null && !settingsOpen && tourStep == null,
-                        reduced = reducedMotion,
-                        destination = { x, width, direction ->
-                          val fromEdge = if (direction > 0) swipeEdges.left(x) else swipeEdges.right(x, width)
-                          if (fromEdge) {
-                            val next = NightTab.entries[wrapTabIndex(tab.ordinal, -direction, NightTab.entries.size)]
-                            TravelMove(next, direction, TravelStyle.PAGER)
-                          } else null
-                        },
-                        onCommit = { navigate(it.destination.overlay) },
-                      ),
-                    ) {
+                    Column(Modifier.fillMaxSize()) {
                       NightHeader(
                         onSearch = { navigate(ActiveOverlay.NONE); searchTick++ },
                         onSettings = { settingsOpen = true },
                       )
-                      Box(Modifier.weight(1f).fillMaxWidth()) {
+                      Box(
+                        Modifier.weight(1f).fillMaxWidth().nightSwipe(
+                          travel = tabTravel,
+                          enabled = pages.top == null && !coversDesk && !deskOpen && peekStation == null &&
+                            !settingsOpen && (tab != NightTab.HALL || tourStep == null),
+                          reduced = reducedMotion,
+                          destination = { x, width, direction ->
+                            // Inward swipes in the 32dp zones inside Android's Back insets.
+                            // The mini player and Desk are outside this detector.
+                            val inward = if (direction > 0) swipeEdges.left(x) else swipeEdges.right(x, width)
+                            if (inward) {
+                              val next = NightTab.entries[wrapTabIndex(tab.ordinal, -direction, NightTab.entries.size)]
+                              TravelMove(next, direction, TravelStyle.PAGER)
+                            } else null
+                          },
+                          onCommit = { navigate(it.destination.overlay) },
+                        ),
+                      ) {
                         NightTravelContent(
                           travel = tabTravel,
                           destination = tab,
@@ -459,10 +504,11 @@ fun NightRoot(uiState: HallUiState, roomState: RoomState, actions: NightActions)
                                 roomState = roomState,
                                 actions = pageActions,
                                 panes = atlasPanes,
+                                travel = atlasTravel,
                                 active = tab == NightTab.ATLAS && pages.top == null && !coversDesk && !deskOpen &&
                                   peekStation == null && !settingsOpen,
                                 onSelectPane = { atlasPanes = atlasPanes.push(it) },
-                                onBack = { atlasPanes = atlasPanes.pop() },
+                                onOpenCountry = ::openCountry,
                                 modifier = modifier,
                               )
                               NightTab.PASSPORT -> PassportScreen(uiState, roomState, actions, onPeek, modifier)

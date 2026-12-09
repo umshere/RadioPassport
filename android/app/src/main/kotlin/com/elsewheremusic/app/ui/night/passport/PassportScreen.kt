@@ -3,16 +3,13 @@ package com.elsewheremusic.app.ui.night.passport
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.tween
-import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -54,13 +51,10 @@ import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
-import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.drawscope.Stroke
-import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.hideFromAccessibility
 import androidx.compose.ui.semantics.semantics
@@ -140,19 +134,14 @@ fun PassportScreen(
       }
       .clipToBounds()
       .drawBehind { drawPassportPaper(colors) }
-      .border(1.dp, colors.passportInk2.copy(alpha = 0.35f))
       .padding(horizontal = 8.dp, vertical = 8.dp),
   ) {
-    Column(Modifier.padding(start = 8.dp, end = 8.dp, top = 4.dp, bottom = 2.dp)) {
-      SectionLabel("Elsewhere · Passport", Modifier.padding(bottom = 6.dp), color = colors.passportInk2)
-      Text(
-        text = "Where you’ve listened",
-        style = ledgerStyle(22.sp, 28.sp),
-        color = paper,
-        maxLines = 2,
-        overflow = TextOverflow.Ellipsis,
-      )
-    }
+    Text(
+      text = "Passport",
+      modifier = Modifier.padding(horizontal = 8.dp),
+      style = ledgerStyle(22.sp, 28.sp),
+      color = paper,
+    )
     PassportTabs(pagerState, paper, colors.paperMuted, reduced)
     PassportPagerMotion(pagerState)
     HorizontalPager(
@@ -283,17 +272,12 @@ private fun StampsPane(
       line = when {
         savedCount > 0 && stillLoading -> "Stamps are saved on this device. Station names are still arriving."
         savedCount > 0 -> "Stamps are saved on this device. Those stations aren’t in the catalogue here yet."
-        else -> "No stamps yet. Stay a minute. No scores."
+        else -> "Listen for a minute to receive your first stamp."
       },
-      ghosts = savedCount == 0,
     )
     return
   }
   val columns = if (LocalDensity.current.fontScale >= 1.4f) 1 else 2
-  val note = buildString {
-    append("Stay a minute and I stamp the city. No scores.")
-    if (savedCount > records.size) append(" Some saved stamps have no station on this device yet.")
-  }
   LazyVerticalGrid(
     columns = GridCells.Fixed(columns),
     modifier = Modifier.fillMaxSize(),
@@ -301,12 +285,10 @@ private fun StampsPane(
     horizontalArrangement = Arrangement.spacedBy(2.dp),
     verticalArrangement = Arrangement.spacedBy(2.dp),
   ) {
-    item(
-      key = "stamp-note",
-      span = { GridItemSpan(maxLineSpan) },
-      contentType = "note",
-    ) {
-      LedgerBody(note, Modifier.padding(start = 10.dp, end = 10.dp, top = 12.dp, bottom = 4.dp))
+    if (savedCount > records.size) {
+      item(key = "stamp-note", span = { GridItemSpan(maxLineSpan) }, contentType = "note") {
+        LedgerBody("Some saved stamps are missing station details.", Modifier.padding(10.dp))
+      }
     }
     gridItemsIndexed(
       items = records,
@@ -326,52 +308,6 @@ private fun StampsPane(
         onLandingFinished = { if (id.isNotBlank()) onLandingFinished(id) },
       )
     }
-    val openSlots = (4 - records.size).coerceAtLeast(0)
-    if (openSlots > 0) {
-      items(
-        count = openSlots,
-        key = { offset -> "ghost-slot-${records.size + offset}" },
-        contentType = { "ghost" },
-      ) { offset ->
-        GhostStampSlot(records.size + offset)
-      }
-    }
-  }
-}
-
-/** A dashed frame in a cell the next stamp has not landed in yet. Static draw. */
-@Composable
-private fun GhostStampSlot(index: Int) {
-  val colors = LocalElsewhereColors.current
-  val ink = when (index % 3) {
-    0 -> colors.passportInk0
-    1 -> colors.passportInk2
-    else -> colors.passportInk1
-  }
-  val rotation = stampRotations[index % stampRotations.size]
-  Box(
-    Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 10.dp).clearAndSetSemantics {},
-    contentAlignment = Alignment.TopCenter,
-  ) {
-    Canvas(
-      Modifier
-        .fillMaxWidth(0.86f)
-        .aspectRatio(1f)
-        .graphicsLayer { rotationZ = rotation },
-    ) {
-      val dash = PathEffect.dashPathEffect(floatArrayOf(6.dp.toPx(), 5.dp.toPx()))
-      val stroke = Stroke(width = 1.5.dp.toPx(), pathEffect = dash)
-      drawRect(color = ink.copy(alpha = 0.5f), style = stroke)
-      val inset = 6.dp.toPx()
-      if (size.width > inset * 2 && size.height > inset * 2) {
-        drawRect(
-          color = ink.copy(alpha = 0.32f),
-          topLeft = Offset(inset, inset),
-          size = Size(size.width - inset * 2, size.height - inset * 2),
-          style = stroke,
-        )
-      }
-    }
   }
 }
 
@@ -383,19 +319,13 @@ private fun KeptPane(
   onPeek: (Station) -> Unit,
 ) {
   if (kept.isEmpty()) {
-    EmptyLedger(line = "Nothing kept yet. The heart on a station keeps it here. Keeping is not a stamp.")
+    EmptyLedger(line = "Choose Keep on a station to save it here.")
     return
   }
   LazyColumn(
     modifier = Modifier.fillMaxSize(),
     contentPadding = PaddingValues(bottom = 28.dp),
   ) {
-    item(key = "kept-note", contentType = "note") {
-      LedgerBody(
-        "Signals you kept, newest first. Keeping is not a stamp.",
-        Modifier.padding(start = 12.dp, end = 12.dp, top = 14.dp, bottom = 8.dp),
-      )
-    }
     items(kept, key = { it.uuid.ifBlank { it.name } }, contentType = { "kept" }) { station ->
       KeptRow(station, listeningLabel(roomState, station), onOpen = { onPeek(station) }, onUnkeep = { actions.onToggleKeep(station) })
     }
@@ -477,65 +407,8 @@ private fun KeptRow(
 }
 
 @Composable
-private fun EmptyLedger(line: String, ghosts: Boolean = false) {
-  val colors = LocalElsewhereColors.current
-  val columns = if (LocalDensity.current.fontScale >= 1.4f) 1 else 2
-  Column(Modifier.fillMaxSize().padding(horizontal = 16.dp, vertical = 18.dp)) {
-    LedgerBody(line)
-    Box(
-      Modifier
-        .padding(top = 14.dp)
-        .fillMaxWidth()
-        .height(1.dp)
-        .background(colors.foil),
-    )
-    if (ghosts) {
-      GhostStampSpread(columns, Modifier.padding(top = 8.dp).weight(1f).fillMaxWidth())
-    }
-  }
-}
-
-/** Dashed frames where the first stamps land. Drawn once; nothing here animates. */
-@Composable
-private fun GhostStampSpread(columns: Int, modifier: Modifier = Modifier) {
-  val colors = LocalElsewhereColors.current
-  val inks = listOf(colors.passportInk0, colors.passportInk2, colors.passportInk1, colors.passportInk0)
-  Canvas(modifier.clearAndSetSemantics {}) {
-    val count = 4
-    val gap = 12.dp.toPx()
-    val colW = (size.width - gap * (columns - 1).coerceAtLeast(0)) / columns
-    val boxW = colW * 0.74f
-    val boxH = boxW * 0.68f
-    val rowGap = 16.dp.toPx()
-    val dash = PathEffect.dashPathEffect(floatArrayOf(6.dp.toPx(), 5.dp.toPx()))
-    val stroke = Stroke(width = 1.5.dp.toPx(), pathEffect = dash)
-    repeat(count) { index ->
-      val col = index % columns
-      val row = index / columns
-      val cx = col * (colW + gap) + colW / 2f
-      val cy = 8.dp.toPx() + row * (boxH + rowGap) + boxH / 2f
-      if (cy + boxH / 2f > size.height) return@repeat
-      rotate(stampRotations[index % stampRotations.size], Offset(cx, cy)) {
-        val left = cx - boxW / 2f
-        val top = cy - boxH / 2f
-        drawRect(
-          color = inks[index].copy(alpha = 0.55f),
-          topLeft = Offset(left, top),
-          size = Size(boxW, boxH),
-          style = stroke,
-        )
-        val inset = 5.dp.toPx()
-        if (boxW > inset * 2 && boxH > inset * 2) {
-          drawRect(
-            color = inks[index].copy(alpha = 0.34f),
-            topLeft = Offset(left + inset, top + inset),
-            size = Size(boxW - inset * 2, boxH - inset * 2),
-            style = stroke,
-          )
-        }
-      }
-    }
-  }
+private fun EmptyLedger(line: String) {
+  LedgerBody(line, Modifier.padding(horizontal = 16.dp, vertical = 18.dp))
 }
 
 @Composable

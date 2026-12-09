@@ -12,7 +12,6 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -60,7 +59,6 @@ import com.elsewheremusic.app.ui.night.LocalAnimatedVisibilityScope
 import com.elsewheremusic.app.ui.night.LocalReducedMotion
 import com.elsewheremusic.app.ui.night.LocalSharedTransitionScope
 import com.elsewheremusic.app.ui.night.NightActions
-import com.elsewheremusic.app.ui.night.SectionLabel
 import com.elsewheremusic.app.ui.night.SettleEasing
 import com.elsewheremusic.app.ui.night.StationPlate
 import com.elsewheremusic.app.ui.theme.LocalElsewhereColors
@@ -178,12 +176,12 @@ internal fun DeskButton(
   icon: ImageVector? = null,
   enabled: Boolean = true,
   tint: Color = LocalElsewhereColors.current.bone,
-  line: Color = LocalElsewhereColors.current.foilLine,
-  fill: Color = LocalElsewhereColors.current.foilWash,
+  line: Color? = null,
+  fill: Color = Color.Transparent,
 ) {
   Row(
     modifier = modifier.widthIn(min = 48.dp).heightIn(min = 48.dp)
-      .background(fill).border(1.dp, line)
+      .background(fill).then(if (line != null) Modifier.border(1.dp, line) else Modifier)
       .clickable(enabled = enabled, role = Role.Button, onClick = onClick)
       .padding(horizontal = 8.dp, vertical = 8.dp),
     horizontalArrangement = Arrangement.spacedBy(6.dp, Alignment.CenterHorizontally),

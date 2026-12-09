@@ -17,7 +17,6 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
@@ -48,7 +47,6 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.drawscope.Stroke
-import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
@@ -56,7 +54,6 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.ImeAction
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.elsewheremusic.app.audio.RoomState
@@ -438,11 +435,10 @@ private fun HallTextButton(label: String, modifier: Modifier = Modifier, onClick
   val colors = LocalElsewhereColors.current
   Box(
     modifier.heightIn(min = 48.dp)
-      .background(colors.hide).border(1.dp, colors.foilLine)
-      .clickable(role = Role.Button, onClick = onClick).padding(horizontal = 14.dp),
+      .clickable(role = Role.Button, onClick = onClick).padding(end = 12.dp),
     contentAlignment = Alignment.Center,
   ) {
-    SectionLabel(label)
+    Text(label, style = MaterialTheme.typography.bodyMedium, color = colors.foilText)
   }
 }
 

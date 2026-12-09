@@ -52,7 +52,6 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.elsewheremusic.app.ui.night.LocalReducedMotion
-import com.elsewheremusic.app.ui.night.SectionLabel
 import com.elsewheremusic.app.ui.night.SettleEasing
 import com.elsewheremusic.app.ui.night.foilText
 import com.elsewheremusic.app.ui.theme.LocalElsewhereColors
@@ -202,8 +201,7 @@ internal fun AtlasChip(
     modifier = modifier
       .heightIn(min = 48.dp)
       .pressScale(scale)
-      .border(1.dp, if (selected) colors.foil else colors.rule, AtlasCorner)
-      .background(if (selected) colors.foil else colors.ink, AtlasCorner)
+      .background(if (selected) colors.hide else colors.ink, AtlasCorner)
       .clickable(
         interactionSource = interaction,
         indication = null,
@@ -216,7 +214,7 @@ internal fun AtlasChip(
   ) {
     Text(
       text = label,
-      color = if (selected) colors.ink else colors.dust,
+      color = if (selected) colors.foilText else colors.dust,
       style = MaterialTheme.typography.bodyMedium.copy(
         fontSize = 13.sp,
         lineHeight = 16.sp,
@@ -234,27 +232,21 @@ internal fun AtlasMessage(
   modifier: Modifier = Modifier,
   actionLabel: String? = null,
   onAction: (() -> Unit)? = null,
-  kicker: String? = null,
 ) {
   val colors = LocalElsewhereColors.current
   Column(
     modifier = modifier.padding(horizontal = 16.dp, vertical = 24.dp),
     verticalArrangement = Arrangement.spacedBy(12.dp),
   ) {
-    if (kicker != null) {
-      Box(Modifier.size(width = 22.dp, height = 1.dp).background(colors.foil))
-      SectionLabel(kicker)
-    }
     Text(
       text = message,
-      color = if (kicker != null) colors.bone else colors.dust,
+      color = colors.dust,
       style = MaterialTheme.typography.headlineSmall.copy(fontSize = 16.sp, lineHeight = 22.sp),
     )
     if (actionLabel != null && onAction != null) {
       Box(
         modifier = Modifier
           .heightIn(min = 48.dp)
-          .border(1.dp, colors.foilLine, AtlasCorner)
           .clickable(onClick = onAction, role = Role.Button)
           .padding(horizontal = 16.dp),
         contentAlignment = Alignment.Center,

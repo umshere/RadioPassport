@@ -37,7 +37,6 @@ import com.elsewheremusic.app.ui.night.NightActions
 import com.elsewheremusic.app.ui.night.NightPageStack
 import com.elsewheremusic.app.ui.night.NightTravel
 import com.elsewheremusic.app.ui.night.NightTravelContent
-import com.elsewheremusic.app.ui.night.PredictiveNightBack
 import com.elsewheremusic.app.ui.night.TravelMove
 import com.elsewheremusic.app.ui.night.TravelStyle
 import com.elsewheremusic.app.ui.night.nightSwipe
@@ -52,20 +51,18 @@ internal fun AtlasScreen(
   roomState: RoomState,
   actions: NightActions,
   panes: NightPageStack<Int>,
+  travel: NightTravel<Int>,
   active: Boolean,
   onSelectPane: (Int) -> Unit,
-  onBack: () -> Unit,
+  onOpenCountry: (String) -> Unit,
   modifier: Modifier = Modifier,
 ) {
   val reduced = LocalReducedMotion.current
   val selected = panes.top ?: 0
-  val previous = panes.previous
-  val travel = remember { NightTravel(selected) }
   val edges = nightSwipeEdges()
   val paneState = rememberSaveableStateHolder()
   var previousDepth by remember { mutableIntStateOf(panes.entries.size) }
 
-  PredictiveNightBack(active && previous != null, reduced, travel, previous ?: selected, onBack)
   Column(modifier.fillMaxSize()) {
     AtlasHeader()
     AtlasTabRow(selected, travel, onSelectPane)
@@ -77,23 +74,18 @@ internal fun AtlasScreen(
         val popping = panes.entries.size < previousDepth
         previousDepth = panes.entries.size
         if (popping) TravelMove(next, 1, TravelStyle.POP)
-        else TravelMove(next, if (next > travel.current) -1 else 1, TravelStyle.PAGER)
+        else TravelMove(next, if (next > travel.current) -1 else 1, TravelStyle.PUSH)
       },
       modifier = Modifier.weight(1f).fillMaxWidth().nightSwipe(
         travel = travel,
         enabled = active,
         reduced = reduced,
         destination = { x, width, direction ->
-          when {
-            edges.left(x) && direction > 0 && previous != null -> TravelMove(previous, 1, TravelStyle.POP)
-            edges.left(x) || edges.right(x, width) -> null
-            else -> (selected - direction).takeIf { it in AtlasTabs.indices }
-              ?.let { TravelMove(it, direction, TravelStyle.PAGER) }
-          }
+          if (edges.left(x) || edges.right(x, width)) null
+          else (selected - direction).takeIf { it in AtlasTabs.indices }
+            ?.let { TravelMove(it, direction, TravelStyle.PUSH) }
         },
-        onCommit = { move ->
-          if (move.style == TravelStyle.POP) onBack() else onSelectPane(move.destination)
-        },
+        onCommit = { onSelectPane(it.destination) },
       ),
     ) { page ->
       paneState.SaveableStateProvider(page) {
@@ -102,7 +94,7 @@ internal fun AtlasScreen(
             countries = uiState.countries,
             isLoading = uiState.isLoading,
             errorMessage = uiState.errorMessage,
-            onSelectCountry = { actions.onSelectCountry(it) },
+            onSelectCountry = onOpenCountry,
             onRetry = actions.onRefresh,
             modifier = Modifier.fillMaxSize(),
           )
@@ -199,13 +191,14 @@ private fun AtlasTabRow(selectedPage: Int, travel: NightTravel<Int>, onSelect: (
 
 @Composable
 private fun TabIndicator(travel: NightTravel<Int>, modifier: Modifier = Modifier) {
+  val reduced = LocalReducedMotion.current
   Box(
     modifier
       .fillMaxWidth(1f / AtlasTabs.size)
       .height(2.dp)
       .graphicsLayer {
         val frame = travel.frame
-        val fraction = if (frame == null) travel.current.toFloat() else {
+        val fraction = if (frame == null || reduced) travel.current.toFloat() else {
           frame.from + (frame.move.destination - frame.from) * travel.progress
         }
         translationX = fraction * size.width
