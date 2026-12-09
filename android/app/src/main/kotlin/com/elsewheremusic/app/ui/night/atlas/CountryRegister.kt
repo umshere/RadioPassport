@@ -64,7 +64,6 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.elsewheremusic.app.data.CountryItem
-import com.elsewheremusic.app.data.HourBucket
 import com.elsewheremusic.app.data.Station
 import com.elsewheremusic.app.ui.night.CountryFlag
 import com.elsewheremusic.app.ui.night.LocalNightClock
@@ -377,12 +376,7 @@ private fun ZoneClock(zone: ZoneId, withWord: Boolean, modifier: Modifier = Modi
   val colors = LocalElsewhereColors.current
   val now = LocalNightClock.current ?: Instant.now()
   val local = now.atZone(zone)
-  val bucket = when (local.hour) {
-    in 5..8 -> HourBucket.DAWN
-    in 9..16 -> HourBucket.MIDDAY
-    in 17..20 -> HourBucket.DUSK
-    else -> HourBucket.NIGHT
-  }
+  val bucket = hourBucketFor(zone, now)
   val clock = ClockFormat.format(local)
   val tint = colors.hourColor(bucket)
   Row(
@@ -427,11 +421,11 @@ private fun CountryStationRow(
   val name = station.name.ifBlank { "Name not sent" }
   val codec = station.codec?.trim()?.takeIf { it.isNotEmpty() }
   val interaction = remember { MutableInteractionSource() }
-  val scale = rememberPressScale(interaction)
+  val scale = rememberPressScaleState(interaction)
   val tune = remember(station, onTune) { { onTune(station) } }
   val peek = remember(station, onPeek) { { onPeek(station) } }
   Column(Modifier.fillMaxWidth()) {
-    Box(Modifier.fillMaxWidth().height(1.dp).background(colors.rule))
+    RegisterDivider()
     Row(
       modifier = Modifier
         .fillMaxWidth()
@@ -463,7 +457,7 @@ private fun CountryStationRow(
             }
             onClick(label = "Listen") { tune(); true }
           }
-          .padding(start = 12.dp, top = 8.dp, bottom = 8.dp),
+          .padding(start = 16.dp, top = 8.dp, bottom = 8.dp),
         horizontalArrangement = Arrangement.spacedBy(10.dp),
         verticalAlignment = Alignment.CenterVertically,
       ) {
@@ -517,32 +511,33 @@ private fun CountryStationRow(
 private fun LiveSignal() {
   val reduced = LocalReducedMotion.current
   if (reduced) {
-    SignalBars(phase = 1f)
+    SignalBars { 1f }
   } else {
     val transition = rememberInfiniteTransition(label = "liveBars")
-    val phase by transition.animateFloat(
+    val phase = transition.animateFloat(
       initialValue = 0f,
       targetValue = 1f,
       animationSpec = infiniteRepeatable(tween(900, easing = LinearEasing), RepeatMode.Reverse),
       label = "barPhase",
     )
-    SignalBars(phase = phase)
+    SignalBars { phase.value }
   }
 }
 
 @Composable
-private fun SignalBars(phase: Float) {
+private fun SignalBars(phase: () -> Float) {
   val color = LocalElsewhereColors.current.ether
   Canvas(
     Modifier
       .size(width = 14.dp, height = 12.dp)
       .semantics { contentDescription = "Playing" },
   ) {
+    val current = phase()
     val gap = 2.dp.toPx()
     val barWidth = 2.dp.toPx()
     val bases = floatArrayOf(0.45f, 1f, 0.7f)
     for (index in bases.indices) {
-      val wobble = 0.4f + 0.6f * if (index == 1) phase else 1f - phase
+      val wobble = 0.4f + 0.6f * if (index == 1) current else 1f - current
       val barHeight = size.height * bases[index] * wobble
       drawRect(
         color = color,

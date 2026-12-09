@@ -199,6 +199,13 @@ private fun AtlasHeader() {
       style = MaterialTheme.typography.displaySmall.copy(fontSize = 34.sp, lineHeight = 42.sp),
       modifier = Modifier.semantics { heading() },
     )
+    Text(
+      text = "Places · sounds · artists",
+      color = colors.dust,
+      style = MaterialTheme.typography.labelLarge.copy(letterSpacing = 0.4.sp),
+      maxLines = 1,
+      overflow = TextOverflow.Ellipsis,
+    )
   }
 }
 
@@ -247,12 +254,14 @@ private fun AtlasTabRow(pagerState: PagerState, onSelect: (Int) -> Unit) {
 
 @Composable
 private fun TabIndicator(pagerState: PagerState, modifier: Modifier = Modifier) {
-  val fraction = pagerState.currentPage + pagerState.currentPageOffsetFraction
   Box(
     modifier
       .fillMaxWidth(1f / AtlasTabs.size)
       .height(2.dp)
-      .graphicsLayer { translationX = fraction * size.width }
+      .graphicsLayer {
+        val fraction = pagerState.currentPage + pagerState.currentPageOffsetFraction
+        translationX = fraction * size.width
+      }
       .background(LocalElsewhereColors.current.foil),
   )
 }

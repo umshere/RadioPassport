@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
@@ -29,16 +30,17 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.State
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
@@ -50,27 +52,71 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.elsewheremusic.app.ui.night.LocalReducedMotion
+import com.elsewheremusic.app.ui.night.SectionLabel
 import com.elsewheremusic.app.ui.night.SettleEasing
 import com.elsewheremusic.app.ui.night.foilText
 import com.elsewheremusic.app.ui.theme.LocalElsewhereColors
 
 internal val AtlasCorner = RoundedCornerShape(2.dp)
 
+/** Same inset for every register rule, from the screen edge to the right. */
+internal val RegisterDividerInset = 16.dp
+
 @Composable
-internal fun rememberPressScale(interaction: MutableInteractionSource): Float {
+internal fun rememberPressScaleState(interaction: MutableInteractionSource): State<Float> {
   val pressed by interaction.collectIsPressedAsState()
   val reduced = LocalReducedMotion.current
-  val scale by animateFloatAsState(
+  return animateFloatAsState(
     targetValue = if (pressed && !reduced) 0.97f else 1f,
     animationSpec = if (reduced) snap() else tween(180, easing = SettleEasing),
     label = "press",
   )
-  return scale
 }
+
+@Composable
+internal fun rememberPressScale(interaction: MutableInteractionSource): Float =
+  rememberPressScaleState(interaction).value
 
 internal fun Modifier.pressScale(scale: Float): Modifier = graphicsLayer {
   scaleX = scale
   scaleY = scale
+}
+
+/** Reads the animated scale in draw, so the press does not recompose the row. */
+internal fun Modifier.pressScale(scale: State<Float>): Modifier = graphicsLayer {
+  val value = scale.value
+  scaleX = value
+  scaleY = value
+}
+
+@Composable
+internal fun RegisterDivider(modifier: Modifier = Modifier) {
+  Box(
+    modifier
+      .padding(start = RegisterDividerInset)
+      .fillMaxWidth()
+      .height(1.dp)
+      .background(LocalElsewhereColors.current.rule),
+  )
+}
+
+@Composable
+internal fun CountBar(
+  share: Float,
+  modifier: Modifier = Modifier,
+  tint: Color = LocalElsewhereColors.current.dust,
+) {
+  val fraction = share.coerceIn(0f, 1f)
+  Box(
+    modifier
+      .fillMaxWidth()
+      .height(3.dp)
+      .background(LocalElsewhereColors.current.rule),
+  ) {
+    if (fraction > 0f) {
+      Box(Modifier.fillMaxHeight().fillMaxWidth(fraction).background(tint))
+    }
+  }
 }
 
 @Composable
@@ -87,8 +133,7 @@ internal fun RegisterSearch(
     onValueChange = onQueryChange,
     modifier = modifier
       .fillMaxWidth()
-      .padding(horizontal = 16.dp)
-      .padding(top = 14.dp)
+      .padding(start = 16.dp, top = 14.dp, end = 16.dp)
       .onFocusChanged { focused = it.isFocused }
       .semantics { contentDescription = "Search countries" },
     textStyle = MaterialTheme.typography.bodyLarge.copy(color = colors.bone),
@@ -97,41 +142,46 @@ internal fun RegisterSearch(
     keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
     keyboardActions = KeyboardActions(onSearch = { focus.clearFocus() }),
     decorationBox = { inner ->
-      Row(
-        modifier = Modifier
-          .fillMaxWidth()
-          .heightIn(min = 48.dp)
-          .border(1.dp, if (focused) colors.foil else colors.foilLine, AtlasCorner)
-          .background(lerp(colors.ink, colors.leather, 0.7f))
-          .padding(start = 12.dp, end = 4.dp),
-        verticalAlignment = Alignment.CenterVertically,
-      ) {
-        Icon(
-          Icons.Outlined.Search,
-          contentDescription = null,
-          tint = colors.dust,
-          modifier = Modifier.size(22.dp),
-        )
-        Box(
-          modifier = Modifier.weight(1f).padding(horizontal = 10.dp),
-          contentAlignment = Alignment.CenterStart,
+      Column(Modifier.fillMaxWidth()) {
+        Row(
+          modifier = Modifier
+            .fillMaxWidth()
+            .heightIn(min = 48.dp),
+          verticalAlignment = Alignment.CenterVertically,
         ) {
-          if (query.isEmpty()) {
-            Text(
-              text = "A country",
-              style = MaterialTheme.typography.headlineSmall.copy(fontSize = 16.sp, lineHeight = 20.sp),
-              color = colors.dust,
-              maxLines = 1,
-              overflow = TextOverflow.Ellipsis,
-            )
+          Icon(
+            Icons.Outlined.Search,
+            contentDescription = null,
+            tint = if (focused) colors.foilText else colors.dust,
+            modifier = Modifier.size(20.dp),
+          )
+          Box(
+            modifier = Modifier.weight(1f).padding(horizontal = 10.dp),
+            contentAlignment = Alignment.CenterStart,
+          ) {
+            if (query.isEmpty()) {
+              Text(
+                text = "Country or code",
+                style = MaterialTheme.typography.bodyLarge,
+                color = colors.dust,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+              )
+            }
+            inner()
           }
-          inner()
-        }
-        if (query.isNotEmpty()) {
-          IconButton(onClick = { onQueryChange("") }, modifier = Modifier.size(48.dp)) {
-            Icon(Icons.Outlined.Close, contentDescription = "Clear search", tint = colors.dust)
+          if (query.isNotEmpty()) {
+            IconButton(onClick = { onQueryChange("") }, modifier = Modifier.size(48.dp)) {
+              Icon(Icons.Outlined.Close, contentDescription = "Clear search", tint = colors.dust)
+            }
           }
         }
+        Box(
+          Modifier
+            .fillMaxWidth()
+            .height(1.dp)
+            .background(if (focused) colors.foil else colors.rule),
+        )
       }
     },
   )
@@ -146,7 +196,7 @@ internal fun AtlasChip(
 ) {
   val colors = LocalElsewhereColors.current
   val interaction = remember { MutableInteractionSource() }
-  val scale = rememberPressScale(interaction)
+  val scale = rememberPressScaleState(interaction)
   Box(
     modifier = modifier
       .heightIn(min = 48.dp)
@@ -183,15 +233,20 @@ internal fun AtlasMessage(
   modifier: Modifier = Modifier,
   actionLabel: String? = null,
   onAction: (() -> Unit)? = null,
+  kicker: String? = null,
 ) {
   val colors = LocalElsewhereColors.current
   Column(
     modifier = modifier.padding(horizontal = 16.dp, vertical = 24.dp),
     verticalArrangement = Arrangement.spacedBy(12.dp),
   ) {
+    if (kicker != null) {
+      Box(Modifier.size(width = 22.dp, height = 1.dp).background(colors.foil))
+      SectionLabel(kicker)
+    }
     Text(
       text = message,
-      color = colors.dust,
+      color = if (kicker != null) colors.bone else colors.dust,
       style = MaterialTheme.typography.headlineSmall.copy(fontSize = 16.sp, lineHeight = 22.sp),
     )
     if (actionLabel != null && onAction != null) {
@@ -231,16 +286,15 @@ internal fun RegisterSkeleton(rows: Int, plate: Boolean, modifier: Modifier = Mo
         horizontalArrangement = Arrangement.spacedBy(14.dp),
       ) {
         Box(Modifier.size(mark, markHeight).background(colors.hide))
-        Box(Modifier.weight(1f).height(12.dp).background(colors.hide))
-        Box(Modifier.size(width = 64.dp, height = 12.dp).background(colors.leather))
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+          Box(Modifier.fillMaxWidth(0.62f).height(12.dp).background(colors.hide))
+          if (!plate) {
+            Box(Modifier.fillMaxWidth().height(3.dp).background(colors.rule))
+          }
+        }
+        Box(Modifier.size(width = 48.dp, height = 12.dp).background(colors.leather))
       }
-      Box(
-        Modifier
-          .padding(start = 16.dp)
-          .fillMaxWidth()
-          .height(1.dp)
-          .background(colors.rule),
-      )
+      RegisterDivider()
     }
   }
 }
