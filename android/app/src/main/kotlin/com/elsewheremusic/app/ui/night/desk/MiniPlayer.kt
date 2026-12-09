@@ -3,25 +3,39 @@ package com.elsewheremusic.app.ui.night.desk
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectVerticalDragGestures
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.KeyboardArrowUp
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.elsewheremusic.app.audio.RoomState
 import com.elsewheremusic.app.ui.HallUiState
+import com.elsewheremusic.app.ui.night.CountryFlag
+import com.elsewheremusic.app.ui.night.LocalNightClock
 import com.elsewheremusic.app.ui.night.NightActions
-import com.elsewheremusic.app.ui.night.StationPlate
+import com.elsewheremusic.app.ui.night.hourColor
 import com.elsewheremusic.app.ui.theme.LocalElsewhereColors
+import java.time.Instant
 
-@Suppress("UNUSED_PARAMETER")
 @Composable
 fun MiniPlayer(
   uiState: HallUiState,
@@ -32,14 +46,68 @@ fun MiniPlayer(
 ) {
   val station = roomState.station ?: return
   val colors = LocalElsewhereColors.current
-  Row(
-    modifier.background(colors.hide).border(1.dp, colors.foilLine).heightIn(min = 64.dp)
-      .clickable(role = Role.Button, onClickLabel = "Open Desk", onClick = onOpen)
-      .padding(8.dp),
-    verticalAlignment = Alignment.CenterVertically,
-    horizontalArrangement = Arrangement.spacedBy(12.dp),
+  val time = station.localHourAndClock(LocalNightClock.current ?: Instant.now())
+  val open by rememberUpdatedState(onOpen)
+
+  Box(
+    modifier.pointerInput(station.uuid) {
+      var drag = 0f
+      detectVerticalDragGestures(
+        onDragStart = { drag = 0f },
+        onDragEnd = { if (drag < -32.dp.toPx()) open() },
+        onVerticalDrag = { _, dy -> drag += dy },
+      )
+    },
   ) {
-    StationPlate(station)
-    Text(station.name, style = MaterialTheme.typography.titleSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
+    Box(Modifier.matchParentSize().deskPanelBounds().background(colors.hide).border(1.dp, colors.foilLine))
+    Row(
+      Modifier.padding(end = 2.dp),
+      verticalAlignment = Alignment.CenterVertically,
+    ) {
+      Row(
+        Modifier.weight(1f).heightIn(min = 64.dp)
+          .clickable(role = Role.Button, onClickLabel = "Open the desk", onClick = onOpen)
+          .padding(horizontal = 10.dp, vertical = 6.dp),
+        horizontalArrangement = Arrangement.spacedBy(10.dp),
+        verticalAlignment = Alignment.CenterVertically,
+      ) {
+        DeskPlate(station, 44.dp)
+        Column(Modifier.weight(1f)) {
+          Text(
+            station.name, style = MaterialTheme.typography.titleSmall, color = colors.bone,
+            maxLines = 1, overflow = TextOverflow.Ellipsis,
+          )
+          Row(
+            horizontalArrangement = Arrangement.spacedBy(5.dp),
+            verticalAlignment = Alignment.CenterVertically,
+          ) {
+            if (!station.countryCode.isNullOrBlank()) CountryFlag(station.countryCode)
+            Text(
+              station.primaryCity,
+              modifier = Modifier.weight(1f, fill = false),
+              style = MaterialTheme.typography.bodySmall,
+              color = colors.dust,
+              maxLines = 1, overflow = TextOverflow.Ellipsis,
+            )
+            if (time != null) {
+              Text(
+                time.second, style = MaterialTheme.typography.labelLarge,
+                fontSize = 13.sp, letterSpacing = 0.sp, color = colors.hourColor(time.first),
+              )
+            }
+          }
+          if (roomState.hasFailed || roomState.isTuning) {
+            Text(
+              roomState.signalLabel, style = MaterialTheme.typography.bodySmall,
+              color = if (roomState.hasFailed) colors.lacquerText else colors.dust,
+            )
+          }
+        }
+      }
+      PlaySeal(roomState, station.uuid in uiState.stampedIds, actions)
+      IconButton(onClick = onOpen, modifier = Modifier.size(48.dp)) {
+        Icon(Icons.Default.KeyboardArrowUp, "Open the desk", tint = colors.bone)
+      }
+    }
   }
 }

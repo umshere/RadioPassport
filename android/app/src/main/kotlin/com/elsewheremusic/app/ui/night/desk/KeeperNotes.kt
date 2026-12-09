@@ -1,0 +1,151 @@
+package com.elsewheremusic.app.ui.night.desk
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import com.elsewheremusic.app.data.Station
+import com.elsewheremusic.app.ui.HallUiState
+import com.elsewheremusic.app.ui.night.NightActions
+import com.elsewheremusic.app.ui.night.SectionLabel
+import com.elsewheremusic.app.ui.theme.LocalElsewhereColors
+
+@Composable
+internal fun KeeperPostcardPanel(station: Station, state: HallUiState, actions: NightActions) {
+  val colors = LocalElsewhereColors.current
+  Column(
+    Modifier.fillMaxWidth().background(colors.passportPaper).border(1.dp, colors.passportPaperEdge)
+      .padding(3.dp).border(1.dp, colors.passportPaperEdge).padding(10.dp),
+    verticalArrangement = Arrangement.spacedBy(8.dp),
+  ) {
+    Row(
+      horizontalArrangement = Arrangement.spacedBy(10.dp),
+      verticalAlignment = Alignment.CenterVertically,
+    ) {
+      KeeperPixel(Modifier.size(60.dp))
+      Column(
+        Modifier.weight(1f).semantics { liveRegion = LiveRegionMode.Polite },
+        verticalArrangement = Arrangement.spacedBy(3.dp),
+      ) {
+        SectionLabel("Out of my notebook", color = colors.passportInk2)
+        SectionLabel("Postcards from ${station.primaryCity}", color = colors.passportInk1)
+        Text(
+          when {
+            state.isLoadingPostcard -> "Reading up on ${station.primaryCity}…"
+            else -> state.keeperPostcard?.fact
+              ?: "No postcards from ${station.primaryCity} yet. Ask me something and I’ll go looking."
+          },
+          style = MaterialTheme.typography.headlineSmall,
+          fontSize = 16.sp,
+          lineHeight = 21.sp,
+          color = colors.passportInk0,
+        )
+      }
+    }
+    DeskButton(
+      "Another postcard", actions.onAnotherPostcard, Modifier.align(Alignment.End),
+      enabled = !state.isLoadingPostcard, tint = colors.passportInk1,
+      line = colors.passportPaperEdge, fill = colors.passportPaper,
+    )
+  }
+}
+
+@Composable
+internal fun KeeperQuestionPanel(station: Station, state: HallUiState, actions: NightActions) {
+  val colors = LocalElsewhereColors.current
+  val focus = LocalFocusManager.current
+  var question by rememberSaveable(station.uuid) { mutableStateOf("") }
+  val canAsk = !state.isAskingKeeper && question.isNotBlank()
+  fun ask() {
+    if (!canAsk) return
+    actions.onAskKeeper(question.trim())
+    question = ""
+    focus.clearFocus()
+  }
+
+  Column(
+    Modifier.fillMaxWidth().background(colors.leather).border(1.dp, colors.rule).padding(12.dp),
+    verticalArrangement = Arrangement.spacedBy(10.dp),
+  ) {
+    SectionLabel("Ask the Keeper")
+    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+      listOf("Where is this?", "What’s playing?", "Tell me about ${station.primaryCity}").forEach { prompt ->
+        DeskButton(prompt, { actions.onAskKeeper(prompt) }, enabled = !state.isAskingKeeper)
+      }
+    }
+    Row(
+      Modifier.fillMaxWidth(),
+      horizontalArrangement = Arrangement.spacedBy(8.dp),
+      verticalAlignment = Alignment.CenterVertically,
+    ) {
+      BasicTextField(
+        value = question,
+        onValueChange = { question = it },
+        singleLine = true,
+        textStyle = MaterialTheme.typography.bodyMedium.copy(color = colors.bone),
+        cursorBrush = SolidColor(colors.foil),
+        keyboardOptions = KeyboardOptions(imeAction = ImeAction.Send),
+        keyboardActions = KeyboardActions(onSend = { ask() }),
+        modifier = Modifier.weight(1f).background(colors.ink).border(1.dp, colors.foilLine),
+        decorationBox = { input ->
+          Box(
+            Modifier.fillMaxWidth().heightIn(min = 48.dp).padding(horizontal = 10.dp, vertical = 8.dp),
+            contentAlignment = Alignment.CenterStart,
+          ) {
+            if (question.isEmpty()) Text("Ask me: where, when, who…", style = MaterialTheme.typography.bodyMedium, color = colors.dust)
+            input()
+          }
+        },
+      )
+      DeskButton("Ask", ::ask, enabled = canAsk)
+    }
+    if (state.isAskingKeeper) {
+      Text(
+        "The Keeper is looking…", style = MaterialTheme.typography.bodySmall, color = colors.dust,
+        modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
+      )
+    }
+    Column(Modifier.semantics { liveRegion = LiveRegionMode.Polite }, verticalArrangement = Arrangement.spacedBy(8.dp)) {
+      state.keeperHistory.forEach { exchange ->
+        Column(
+          Modifier.fillMaxWidth().background(colors.hide).border(1.dp, colors.rule).padding(10.dp),
+          verticalArrangement = Arrangement.spacedBy(4.dp),
+        ) {
+          Text(exchange.question, style = MaterialTheme.typography.bodySmall, color = colors.dust)
+          if (exchange.fromNotebook) SectionLabel("Out of my notebook")
+          Text(
+            exchange.answer, style = MaterialTheme.typography.headlineSmall,
+            fontSize = 16.sp, lineHeight = 21.sp, color = colors.bone,
+          )
+        }
+      }
+    }
+  }
+}
