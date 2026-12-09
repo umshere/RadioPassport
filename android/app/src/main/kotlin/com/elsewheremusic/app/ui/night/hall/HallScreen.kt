@@ -1,14 +1,78 @@
 package com.elsewheremusic.app.ui.night.hall
 
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.snap
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListScope
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.Search
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.elsewheremusic.app.audio.RoomState
+import com.elsewheremusic.app.data.HourBucket
 import com.elsewheremusic.app.data.Station
 import com.elsewheremusic.app.ui.HallUiState
+import com.elsewheremusic.app.ui.night.ElsewhereMark
+import com.elsewheremusic.app.ui.night.LocalNightClock
+import com.elsewheremusic.app.ui.night.LocalReducedMotion
 import com.elsewheremusic.app.ui.night.NightActions
 import com.elsewheremusic.app.ui.night.SectionLabel
+import com.elsewheremusic.app.ui.night.SettleEasing
+import com.elsewheremusic.app.ui.night.StationRow
+import com.elsewheremusic.app.ui.night.foilText
+import com.elsewheremusic.app.ui.night.hourColor
+import com.elsewheremusic.app.ui.theme.LocalElsewhereColors
+import java.time.Instant
 
-@Suppress("UNUSED_PARAMETER")
 @Composable
 fun HallScreen(
   uiState: HallUiState,
@@ -17,5 +81,333 @@ fun HallScreen(
   onPeek: (Station) -> Unit,
   modifier: Modifier = Modifier,
 ) {
-  SectionLabel("Hall", modifier)
+  val now = LocalNightClock.current ?: Instant.now()
+  val reducedMotion = LocalReducedMotion.current
+  val seeking = uiState.searchQuery.trim().length >= 2
+  val country = uiState.selectedCountry
+  val board = when {
+    seeking -> uiState.searchResults.orEmpty()
+    country != null -> uiState.countryVisibleStations
+    else -> uiState.catalogStations
+  }
+  val boardHours = remember(board, now) {
+    board.distinctBy(Station::uuid).associateWith { it.localHourAndClock(now)?.first }
+  }
+  val counts = remember(boardHours) { boardHours.values.filterNotNull().groupingBy { it }.eachCount() }
+  val selectedHour = uiState.selectedHour
+  val departures = remember(boardHours, selectedHour, seeking) {
+    boardHours.filterValues { hour -> seeking || selectedHour == null || selectedHour == hour }.keys.toList()
+  }
+  var fullBoard by rememberSaveable(selectedHour, country, uiState.selectedLanguage, uiState.selectedState) {
+    mutableStateOf(false)
+  }
+  val shownDepartures = if (seeking || fullBoard) departures else departures.take(6)
+  val activeId = roomState.station?.uuid
+  val places = remember(uiState.arrivalStation, uiState.resumeStation, uiState.keptStations, uiState.catalogStations, selectedHour, country) {
+    val featured = if (selectedHour == null && country == null) {
+      listOfNotNull(uiState.resumeStation, uiState.arrivalStation)
+    } else {
+      listOfNotNull(uiState.arrivalStation, uiState.resumeStation)
+    }
+    (featured + uiState.keptStations.filter { it.playableUrl != null }.take(2) + uiState.catalogStations)
+      .asSequence()
+      .filter { it.playableUrl != null }
+      .distinctBy(Station::uuid)
+      .take(6)
+      .toList()
+  }
+  val loading = if (seeking) uiState.isSearching else
+    uiState.isLoading || uiState.isLoadingCountry || uiState.isLoadingLanguage || uiState.isLoadingState
+  val error = if (country != null) uiState.countryError else uiState.errorMessage
+  val cachedNotice = uiState.keeperNotice?.takeIf { !seeking && it.startsWith("Offline") }
+  val retry = {
+    when {
+      seeking -> actions.onSearchQueryChange(uiState.searchQuery)
+      country != null -> actions.onSelectCountry(country)
+      else -> actions.onRefresh()
+    }
+  }
+  val keptIds = remember(uiState.keptStations) { uiState.keptIds }
+
+  LazyColumn(modifier = modifier, contentPadding = PaddingValues(bottom = 28.dp)) {
+    if (!seeking && places.isNotEmpty()) {
+      item(key = "place-pager") {
+        HallPlacePager(places, now, roomState, uiState.stampedIds, actions, onPeek, selectedHour to country)
+      }
+    }
+    if (!seeking) {
+      item(key = "hours") { HallHourRail(selectedHour, counts, actions.onToggleHour) }
+    }
+    item(key = "search") { HallSearch(uiState.searchQuery, actions.onSearchQueryChange) }
+    if (country != null || uiState.selectedLanguage != null || uiState.selectedState != null) {
+      item(key = "filters") { HallFilters(uiState, actions) }
+    }
+
+    item(key = "departures-heading") {
+      val heading = if (seeking) "Search results" else "Departures"
+      SectionLabel(
+        if (loading && departures.isEmpty()) heading else "$heading · ${departures.size}",
+        Modifier.padding(start = 16.dp, end = 16.dp, top = 20.dp, bottom = 10.dp),
+      )
+    }
+    if (loading || error != null || cachedNotice != null || departures.isEmpty()) {
+      item(key = "board-status") {
+        when {
+          loading -> HallStatus(if (seeking) "Looking for stations…" else "Checking the departures board…")
+          error != null -> HallStatus("Signal lost", error, retry)
+          cachedNotice != null -> HallStatus("Offline", "Showing your last departures board.", retry)
+          seeking -> HallStatus("No stations found", "Try a station, place or sound.", retry)
+          selectedHour != null -> HallStatus("No departures at this hour", "Choose another hour or clear the filter.")
+          else -> HallStatus("No departures on the board", onRetry = retry)
+        }
+      }
+    }
+    if (!seeking || !loading) {
+      stationItems("departure", shownDepartures, keptIds, activeId, actions.onTuneStation, onPeek, reducedMotion)
+    }
+    if (!seeking) {
+      if (!fullBoard && shownDepartures.size < departures.size) {
+        item(key = "more-departures") {
+          HallTextButton(
+            "All ${departures.size} departures",
+            modifier = Modifier.padding(start = 16.dp, top = 8.dp),
+            onClick = { fullBoard = true },
+          )
+        }
+      }
+      if (uiState.genres.isNotEmpty()) {
+        item(key = "genres") { HallGenres(uiState.genres, actions.onOpenGenre) }
+      }
+      item(key = "artists") { HallArtists(activeId, actions.onOpenArtist) }
+      if (uiState.keptStations.isNotEmpty()) {
+        item(key = "kept-heading") { ShelfHeading("Kept signals") }
+        stationItems("kept", uiState.keptStations, keptIds, activeId, actions.onTuneStation, onPeek, reducedMotion)
+      }
+      if (uiState.recentStations.isNotEmpty()) {
+        item(key = "recent-heading") { ShelfHeading("Recently played") }
+        stationItems("recent", uiState.recentStations, keptIds, activeId, actions.onTuneStation, onPeek, reducedMotion)
+      }
+    }
+  }
+}
+
+private fun LazyListScope.stationItems(
+  section: String,
+  stations: List<Station>,
+  keptIds: Set<String>,
+  activeId: String?,
+  onTune: (Station) -> Unit,
+  onPeek: (Station) -> Unit,
+  reducedMotion: Boolean,
+) {
+  items(stations.distinctBy(Station::uuid), key = { "$section-${it.uuid}" }, contentType = { "station" }) { station ->
+    val motion = if (reducedMotion) Modifier else Modifier.animateItem(
+      fadeInSpec = tween(240, easing = SettleEasing),
+      placementSpec = tween(440, easing = SettleEasing),
+      fadeOutSpec = tween(160, easing = SettleEasing),
+    )
+    StationRow(
+      station = station,
+      kept = station.uuid in keptIds,
+      active = station.uuid == activeId,
+      onClick = { onTune(station) },
+      onPeek = { onPeek(station) },
+      modifier = motion.padding(start = 4.dp, end = 4.dp),
+    )
+  }
+}
+
+@Composable
+private fun HallHourRail(
+  selectedHour: HourBucket?,
+  counts: Map<HourBucket, Int>,
+  onSelect: (HourBucket) -> Unit,
+) {
+  Column(Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 14.dp)) {
+    SectionLabel("Where it is", Modifier.padding(bottom = 10.dp))
+    Row(Modifier.fillMaxWidth().selectableGroup(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+      HourBucket.entries.forEach { hour ->
+        HourTile(hour, counts[hour] ?: 0, selectedHour == hour, { onSelect(hour) }, Modifier.weight(1f))
+      }
+    }
+  }
+}
+
+@Composable
+private fun HourTile(hour: HourBucket, count: Int, selected: Boolean, onSelect: () -> Unit, modifier: Modifier) {
+  val colors = LocalElsewhereColors.current
+  val tint = colors.hourColor(hour)
+  val underline by animateFloatAsState(
+    targetValue = if (selected) 1f else 0f,
+    animationSpec = if (LocalReducedMotion.current) snap() else tween(350, easing = SettleEasing),
+    label = "hourUnderline",
+  )
+  Box(
+    modifier
+      .background(if (selected) lerp(colors.leather, tint, 0.11f) else colors.leather)
+      .border(1.dp, if (selected) tint.copy(alpha = 0.60f) else colors.rule)
+      .selectable(selected = selected, role = Role.Tab, onClick = onSelect),
+  ) {
+    Column(
+      Modifier.fillMaxWidth().heightIn(min = 68.dp).padding(horizontal = 2.dp, vertical = 7.dp),
+      horizontalAlignment = Alignment.CenterHorizontally,
+      verticalArrangement = Arrangement.Center,
+    ) {
+      HourGlyph(hour, Modifier.size(20.dp))
+      Text(hour.label, style = MaterialTheme.typography.bodySmall, color = colors.bone, textAlign = TextAlign.Center)
+      Text(
+        "$count",
+        style = MaterialTheme.typography.labelLarge,
+        letterSpacing = 0.sp,
+        color = colors.dust,
+        modifier = Modifier.semantics { contentDescription = "$count stations" },
+      )
+    }
+    Canvas(Modifier.align(Alignment.BottomCenter).fillMaxWidth().height(2.dp)) {
+      val half = size.width * 0.34f * underline
+      drawLine(tint, Offset(center.x - half, center.y), Offset(center.x + half, center.y), size.height)
+    }
+  }
+}
+
+@Composable
+private fun HourGlyph(hour: HourBucket, modifier: Modifier) {
+  val tint = LocalElsewhereColors.current.hourColor(hour)
+  Canvas(modifier) {
+    val stroke = 1.3.dp.toPx()
+    val r = size.minDimension
+    fun point(x: Float, y: Float) = Offset(r * x, r * y)
+    when (hour) {
+      HourBucket.DAWN, HourBucket.DUSK -> {
+        drawArc(tint, 180f, 180f, false, point(.26f, .43f), Size(r * .48f, r * .48f), style = Stroke(stroke))
+        drawLine(tint, point(.08f, .67f), point(.92f, .67f), stroke)
+        if (hour == HourBucket.DAWN) {
+          drawLine(tint, point(.5f, .17f), point(.5f, .32f), stroke)
+          drawLine(tint, point(.21f, .31f), point(.29f, .39f), stroke)
+          drawLine(tint, point(.79f, .31f), point(.71f, .39f), stroke)
+        } else {
+          drawLine(tint, point(.21f, .83f), point(.79f, .83f), stroke)
+          drawLine(tint, point(.5f, .12f), point(.5f, .33f), stroke)
+        }
+      }
+      HourBucket.MIDDAY -> {
+        drawCircle(tint, r * .21f, style = Stroke(stroke))
+        drawLine(tint, point(.50f, .04f), point(.50f, .19f), stroke)
+        drawLine(tint, point(.50f, .81f), point(.50f, .96f), stroke)
+        drawLine(tint, point(.04f, .50f), point(.19f, .50f), stroke)
+        drawLine(tint, point(.81f, .50f), point(.96f, .50f), stroke)
+      }
+      HourBucket.NIGHT -> {
+        drawArc(tint, 12f, 258f, false, point(.13f, .13f), Size(r * .73f, r * .73f), style = Stroke(stroke))
+        drawArc(tint, 75f, 111f, false, point(.47f, .06f), Size(r * .58f, r * .58f), style = Stroke(stroke))
+      }
+    }
+  }
+}
+
+@Composable
+private fun HallSearch(query: String, onQueryChange: (String) -> Unit) {
+  val colors = LocalElsewhereColors.current
+  val focus = LocalFocusManager.current
+  Row(
+    Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 14.dp)
+      .background(colors.hide).border(1.dp, colors.rule).heightIn(min = 48.dp),
+    verticalAlignment = Alignment.CenterVertically,
+  ) {
+    Icon(Icons.Filled.Search, null, Modifier.padding(horizontal = 12.dp).size(20.dp), tint = colors.foilText)
+    BasicTextField(
+      value = query,
+      onValueChange = onQueryChange,
+      modifier = Modifier.weight(1f).semantics { contentDescription = "Search stations" },
+      textStyle = MaterialTheme.typography.bodyMedium.copy(color = colors.bone),
+      cursorBrush = SolidColor(colors.foilText),
+      singleLine = true,
+      keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
+      keyboardActions = KeyboardActions(onSearch = { focus.clearFocus() }),
+      decorationBox = { input ->
+        Box(Modifier.fillMaxWidth().heightIn(min = 48.dp).padding(end = 8.dp), contentAlignment = Alignment.CenterStart) {
+          if (query.isEmpty()) {
+            Text("Search stations, places or sounds", style = MaterialTheme.typography.bodyMedium, color = colors.dust)
+          }
+          input()
+        }
+      },
+    )
+    if (query.isNotEmpty()) {
+      IconButton(onClick = { onQueryChange("") }, modifier = Modifier.size(48.dp)) {
+        Icon(Icons.Filled.Close, "Clear search", tint = colors.dust)
+      }
+    }
+  }
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun HallFilters(uiState: HallUiState, actions: NightActions) {
+  FlowRow(
+    Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 8.dp),
+    horizontalArrangement = Arrangement.spacedBy(6.dp),
+    verticalArrangement = Arrangement.spacedBy(6.dp),
+  ) {
+    uiState.selectedCountry?.let { FilterChip(it) { actions.onSelectCountry(null) } }
+    uiState.selectedLanguage?.let { FilterChip(it) { actions.onSelectCountryLanguage(null) } }
+    uiState.selectedState?.let { FilterChip(it) { actions.onSelectCountryState(null) } }
+  }
+}
+
+@Composable
+private fun FilterChip(label: String, onClear: () -> Unit) {
+  val colors = LocalElsewhereColors.current
+  Row(
+    Modifier.heightIn(min = 48.dp).background(colors.leather).border(1.dp, colors.foilLine)
+      .clickable(role = Role.Button, onClickLabel = "Remove $label filter", onClick = onClear)
+      .padding(horizontal = 10.dp, vertical = 6.dp),
+    horizontalArrangement = Arrangement.spacedBy(8.dp),
+    verticalAlignment = Alignment.CenterVertically,
+  ) {
+    Text(label, Modifier.weight(1f, fill = false), style = MaterialTheme.typography.bodySmall, color = colors.bone)
+    Icon(Icons.Filled.Close, null, Modifier.size(14.dp), tint = colors.foilText)
+  }
+}
+
+@Composable
+internal fun ShelfHeading(text: String, modifier: Modifier = Modifier) {
+  Text(
+    text, modifier.padding(start = 16.dp, top = 24.dp, bottom = 10.dp),
+    style = MaterialTheme.typography.headlineSmall,
+    color = LocalElsewhereColors.current.bone,
+  )
+}
+
+@Composable
+private fun HallStatus(title: String, detail: String? = null, onRetry: (() -> Unit)? = null) {
+  val colors = LocalElsewhereColors.current
+  Column(
+    Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp)
+      .background(colors.leather).border(1.dp, colors.foilLine)
+      .semantics { liveRegion = LiveRegionMode.Polite }.padding(14.dp),
+    verticalArrangement = Arrangement.spacedBy(6.dp),
+  ) {
+    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+      ElsewhereMark(16.dp)
+      Text(title, style = MaterialTheme.typography.headlineSmall, color = colors.bone)
+    }
+    if (detail != null) Text(detail, style = MaterialTheme.typography.bodyMedium, color = colors.dust)
+    if (onRetry != null) {
+      HallTextButton("Try again", onClick = onRetry)
+    }
+  }
+}
+
+@Composable
+private fun HallTextButton(label: String, modifier: Modifier = Modifier, onClick: () -> Unit) {
+  val colors = LocalElsewhereColors.current
+  Box(
+    modifier.heightIn(min = 48.dp)
+      .background(colors.hide).border(1.dp, colors.foilLine)
+      .clickable(role = Role.Button, onClick = onClick).padding(horizontal = 14.dp),
+    contentAlignment = Alignment.Center,
+  ) {
+    SectionLabel(label)
+  }
 }
