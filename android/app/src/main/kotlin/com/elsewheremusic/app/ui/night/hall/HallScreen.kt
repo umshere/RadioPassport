@@ -17,6 +17,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
@@ -145,10 +146,25 @@ fun HallScreen(
 
     item(key = "departures-heading") {
       val heading = if (seeking) "Search results" else "Departures"
-      SectionLabel(
-        if (loading && departures.isEmpty()) heading else "$heading · ${departures.size}",
-        Modifier.padding(start = 16.dp, end = 16.dp, top = 20.dp, bottom = 10.dp),
-      )
+      Row(
+        Modifier.fillMaxWidth().padding(start = 16.dp, end = 4.dp, top = 12.dp),
+        verticalAlignment = Alignment.CenterVertically,
+      ) {
+        SectionLabel(
+          if (loading && departures.isEmpty()) heading else "$heading · ${departures.size}",
+          Modifier.weight(1f),
+        )
+        if (!seeking) {
+          Text(
+            "Surprise me",
+            style = MaterialTheme.typography.bodySmall,
+            color = LocalElsewhereColors.current.foil,
+            modifier = Modifier.heightIn(min = 48.dp)
+              .clickable(role = Role.Button, onClick = actions.onSurpriseMe)
+              .padding(horizontal = 12.dp).wrapContentHeight(Alignment.CenterVertically),
+          )
+        }
+      }
     }
     if (loading || error != null || cachedNotice != null || departures.isEmpty()) {
       item(key = "board-status") {

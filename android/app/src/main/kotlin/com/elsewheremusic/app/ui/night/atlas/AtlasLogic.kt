@@ -30,7 +30,7 @@ internal fun shortCountryLabel(name: String, countries: List<CountryItem>): Stri
 
 internal fun stationCountLabel(count: Int): String {
   val n = count.coerceAtLeast(0)
-  return if (n == 1) "1 station" else "$n stations"
+  return if (n == 1) "1 station" else "${java.text.NumberFormat.getIntegerInstance().format(n)} stations"
 }
 
 internal data class CityGroup(

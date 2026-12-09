@@ -113,6 +113,7 @@ internal fun HallPlacePager(
         indexLabel = "${index + 1} / ${places.size}",
         signal = signal,
         stampProgress = if (signal == SignalState.LIVE && station.uuid !in stampedIds) room.stampProgress else 0f,
+        roomHasStation = room.station != null,
         onPeek = { onPeek(station) },
         onPlay = {
           when (signal) {
@@ -173,6 +174,7 @@ private fun PlaceCard(
   indexLabel: String,
   signal: SignalState,
   stampProgress: Float,
+  roomHasStation: Boolean,
   onPeek: () -> Unit,
   onPlay: () -> Unit,
 ) {
@@ -254,7 +256,7 @@ private fun PlaceCard(
             }
           }
         }
-        PlaySeal(station.name, signal, stampProgress, onPlay)
+        PlaySeal(station.name, signal, stampProgress, roomHasStation, onPlay)
       }
     }
   }
@@ -299,9 +301,10 @@ private fun Station.offsetAt(now: Instant): String? {
 }
 
 @Composable
-private fun PlaySeal(name: String, signal: SignalState, progress: Float, onPlay: () -> Unit) {
+private fun PlaySeal(name: String, signal: SignalState, progress: Float, roomHasStation: Boolean, onPlay: () -> Unit) {
   val colors = LocalElsewhereColors.current
   val buffering = signal == SignalState.BUFFERING
+  val glyph = if (roomHasStation) colors.bone else colors.onLacquer
   val label = when (signal) {
     SignalState.LIVE -> "Pause $name"
     SignalState.BUFFERING -> "Tuning $name"
@@ -314,9 +317,14 @@ private fun PlaySeal(name: String, signal: SignalState, progress: Float, onPlay:
       .semantics { contentDescription = label },
   ) {
     val r = size.minDimension / 2f
-    drawCircle(colors.lacquer, radius = r * 0.91f)
+    // One red object per view: the mini player owns the lacquer while anything is on.
+    if (roomHasStation) {
+      drawCircle(colors.foilLine, radius = r * 0.91f, style = Stroke(1.5.dp.toPx()))
+    } else {
+      drawCircle(colors.lacquer, radius = r * 0.91f)
+    }
     drawCircle(colors.ink.copy(alpha = 0.30f), radius = r * 0.79f, style = Stroke(2.dp.toPx()))
-    drawCircle(colors.onLacquer.copy(alpha = 0.23f), radius = r * 0.70f, style = Stroke(1.dp.toPx()))
+    drawCircle(glyph.copy(alpha = 0.23f), radius = r * 0.70f, style = Stroke(1.dp.toPx()))
     if (progress > 0f) {
       val inset = 1.dp.toPx()
       drawArc(colors.foil, -90f, progress * 360f, false,
@@ -326,11 +334,11 @@ private fun PlaySeal(name: String, signal: SignalState, progress: Float, onPlay:
     }
     if (buffering) {
       for (x in listOf(-0.25f, 0f, 0.25f)) {
-        drawCircle(colors.onLacquer, radius = 1.5.dp.toPx(), center = center + Offset(r * x, 0f))
+        drawCircle(glyph, radius = 1.5.dp.toPx(), center = center + Offset(r * x, 0f))
       }
     } else if (signal == SignalState.LIVE) {
       for (x in listOf(-0.15f, 0.15f)) {
-        drawLine(colors.onLacquer, center + Offset(r * x, -r * 0.27f), center + Offset(r * x, r * 0.27f), 3.dp.toPx())
+        drawLine(glyph, center + Offset(r * x, -r * 0.27f), center + Offset(r * x, r * 0.27f), 3.dp.toPx())
       }
     } else {
       val triangle = Path().apply {
@@ -339,7 +347,7 @@ private fun PlaySeal(name: String, signal: SignalState, progress: Float, onPlay:
         lineTo(center.x - r * 0.16f, center.y + r * 0.29f)
         close()
       }
-      drawPath(triangle, colors.onLacquer)
+      drawPath(triangle, glyph)
     }
   }
 }

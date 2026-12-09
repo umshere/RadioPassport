@@ -144,7 +144,7 @@ fun DeskScreen(
         ) {
           if (!station.countryCode.isNullOrBlank()) CountryFlag(station.countryCode)
           Column(Modifier.weight(1f)) {
-            Text(station.placeLabel, style = MaterialTheme.typography.titleSmall, color = colors.bone)
+            Text(station.placeLabel, style = MaterialTheme.typography.titleSmall, color = colors.bone, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
             if (time != null) SectionLabel(time.first.label, color = colors.dust)
           }
           if (time != null) {

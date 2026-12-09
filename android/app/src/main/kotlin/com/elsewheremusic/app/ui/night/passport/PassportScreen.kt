@@ -139,7 +139,7 @@ fun PassportScreen(
       .padding(horizontal = 8.dp, vertical = 8.dp),
   ) {
     Column(Modifier.padding(start = 8.dp, end = 8.dp, top = 4.dp, bottom = 2.dp)) {
-      SectionLabel("Elsewhere · Passport", color = colors.passportInk2)
+      SectionLabel("Elsewhere · Passport", Modifier.padding(bottom = 6.dp), color = colors.passportInk2)
       Text(
         text = "Where you’ve listened",
         style = ledgerStyle(22.sp, 28.sp),

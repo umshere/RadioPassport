@@ -143,7 +143,9 @@ fun StationSlip(
         modifier = Modifier.fillMaxWidth(),
         icon = if (pauses) Icons.Default.Pause else Icons.Default.PlayArrow,
         enabled = (station.playableUrl != null || isCurrent) && (!tuning || pauses),
-        tint = colors.onLacquer, line = colors.onLacquer.copy(alpha = 0.18f), fill = colors.lacquer,
+        tint = if (pauses) colors.bone else colors.onLacquer,
+        line = if (pauses) colors.foilLine else colors.onLacquer.copy(alpha = 0.18f),
+        fill = if (pauses) colors.foilWash else colors.lacquer,
       )
       if (station.playableUrl == null && !isCurrent) {
         Text("No stream available", style = MaterialTheme.typography.bodySmall, color = colors.dust)

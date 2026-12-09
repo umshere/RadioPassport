@@ -211,7 +211,6 @@ fun NightRoot(uiState: HallUiState, roomState: RoomState, actions: NightActions)
               } else if (!showDesk) {
                 Column(Modifier.fillMaxSize()) {
                   NightHeader(
-                    onSearch = { navigate(ActiveOverlay.ATLAS) },
                     onSettings = { settingsOpen = true },
                   )
                   Box(Modifier.weight(1f).fillMaxWidth()) {
@@ -310,7 +309,7 @@ fun NightRoot(uiState: HallUiState, roomState: RoomState, actions: NightActions)
 }
 
 @Composable
-private fun NightHeader(onSearch: () -> Unit, onSettings: () -> Unit) {
+private fun NightHeader(onSettings: () -> Unit) {
   val colors = LocalElsewhereColors.current
   Row(
     modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).background(colors.ink)
@@ -328,9 +327,6 @@ private fun NightHeader(onSearch: () -> Unit, onSettings: () -> Unit) {
       maxLines = 1,
       overflow = TextOverflow.Ellipsis,
     )
-    IconButton(onClick = onSearch, modifier = Modifier.size(48.dp)) {
-      Icon(Icons.Default.Search, "Search places and stations", tint = colors.bone)
-    }
     IconButton(onClick = onSettings, modifier = Modifier.size(48.dp)) {
       Icon(Icons.Outlined.Tune, "Settings", tint = colors.bone)
     }
