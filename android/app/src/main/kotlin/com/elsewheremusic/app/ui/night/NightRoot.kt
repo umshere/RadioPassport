@@ -62,6 +62,8 @@ import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalDensity
@@ -251,6 +253,7 @@ fun NightRoot(uiState: HallUiState, roomState: RoomState, actions: NightActions)
   ) {
     Box(Modifier.fillMaxSize().background(colors.ink)) {
       RoomBand(
+        topStage = overlay == ActiveOverlay.NONE,
         fallbackHour = skyHour,
         isPlaying = roomState.signal == SignalState.LIVE,
         reducedMotion = reducedMotion,
@@ -258,7 +261,21 @@ fun NightRoot(uiState: HallUiState, roomState: RoomState, actions: NightActions)
       // Dust on the brightest midday wash stays above 4.5:1 at these scrims
       // (about 4.6:1 in the dark at the landing bloom, about 4.6:1 in the day).
       val inkScrim = if (colors.isDark) 0.55f else 0.88f
-      Box(Modifier.matchParentSize().background(colors.ink.copy(alpha = inkScrim)))
+      if (overlay == ActiveOverlay.NONE) {
+        // The Hall lets the band show: clear in the top half, closing to ink toward the list.
+        Box(
+          Modifier.matchParentSize().background(
+            Brush.verticalGradient(
+              0f to colors.ink.copy(alpha = 0.86f),
+              0.15f to Color.Transparent,
+              0.56f to colors.ink.copy(alpha = if (colors.isDark) 0.35f else 0.6f),
+              0.96f to colors.ink.copy(alpha = 0.86f),
+            ),
+          ),
+        )
+      } else {
+        Box(Modifier.matchParentSize().background(colors.ink.copy(alpha = inkScrim)))
+      }
 
       Box(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing)) {
         val underlyingModifier = if (hasLegacyOverlay || peekStation != null || settingsOpen) {
@@ -398,7 +415,7 @@ fun NightRoot(uiState: HallUiState, roomState: RoomState, actions: NightActions)
 }
 
 @Composable
-private fun RoomBand(fallbackHour: HourBucket?, isPlaying: Boolean, reducedMotion: Boolean) {
+private fun RoomBand(topStage: Boolean, fallbackHour: HourBucket?, isPlaying: Boolean, reducedMotion: Boolean) {
   val pageHour = LocalHallFocusHour.current?.hour
   val gesturing = LocalRoomGestures.current.depth > 0
   RoomLightOverlay(
@@ -406,6 +423,7 @@ private fun RoomBand(fallbackHour: HourBucket?, isPlaying: Boolean, reducedMotio
     isPlaying = isPlaying,
     gestureActive = gesturing,
     reducedMotion = reducedMotion,
+    topStage = topStage,
   )
 }
 
@@ -413,7 +431,8 @@ private fun RoomBand(fallbackHour: HourBucket?, isPlaying: Boolean, reducedMotio
 private fun NightHeader(onSettings: () -> Unit) {
   val colors = LocalElsewhereColors.current
   Row(
-    modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).background(colors.ink)
+    modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)
+      .background(Brush.verticalGradient(0.58f to colors.ink, 1f to Color.Transparent))
       .padding(start = 16.dp, end = 6.dp),
     verticalAlignment = Alignment.CenterVertically,
   ) {

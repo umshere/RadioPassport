@@ -918,6 +918,7 @@ fun RoomLightOverlay(
   modifier: Modifier = Modifier,
   reducedMotion: Boolean = false,
   gestureActive: Boolean = false,
+  topStage: Boolean = false,
 ) {
   val ew = LocalElsewhereColors.current
   val hourTint = when (hour) {
@@ -990,8 +991,9 @@ fun RoomLightOverlay(
 
   val tint = ColorFilter.tint(tintColor, BlendMode.SrcIn)
   // Dark 0.20 keeps dust ≥ 4.6:1 on a midday wash at the 1.5 landing bloom, under the 0.55 scrim.
-  val bandAlpha = if (ew.isDark) 0.20f else 0.11f
-  val beamAlpha = if (ew.isDark) 0.12f else 0.045f
+  // topStage is the Hall: the band hangs from the top edge behind the header and the card, at the design's strength.
+  val bandAlpha = if (topStage) (if (ew.isDark) 0.36f else 0.22f) else if (ew.isDark) 0.20f else 0.11f
+  val beamAlpha = if (topStage) bandAlpha * 0.6f else if (ew.isDark) 0.12f else 0.045f
 
   val angle = { if (reducedMotion) targetAngle else lean.value }
   val intensity = { if (reducedMotion) 1f else bloom.value }
@@ -1013,27 +1015,26 @@ fun RoomLightOverlay(
           scaleY = 1.12f
         },
     )
-    // Full width, low on the screen, so all the players stay in frame on a tall phone.
+    // Full width. On the Hall it hangs from the top edge; elsewhere it sits low so the list stays readable.
     Image(
       painter = painterResource(R.drawable.env_band_near),
       contentDescription = null,
       contentScale = ContentScale.FillWidth,
       colorFilter = tint,
       modifier = Modifier
-        .align(Alignment.BottomCenter)
+        .align(if (topStage) Alignment.TopCenter else Alignment.BottomCenter)
         .fillMaxWidth()
         .aspectRatio(1f)
         .graphicsLayer {
           compositingStrategy = CompositingStrategy.ModulateAlpha
           alpha = (bandAlpha * intensity()).coerceIn(0f, 1f)
-          transformOrigin = TransformOrigin(0.5f, 0.82f)
+          transformOrigin = if (topStage) TransformOrigin(0.5f, 0f) else TransformOrigin(0.5f, 0.82f)
           rotationZ = angle() * 0.35f + sway.value * liveMotion() * 0.9f
-          val breathe = 1.14f + 0.012f * beam.value * liveMotion()
+          val breathe = (if (topStage) 1.44f else 1.14f) + 0.012f * beam.value * liveMotion()
           scaleX = breathe
           scaleY = breathe
           translationX = (sway.value * liveMotion() * 4f).dp.toPx()
-          // The luminous core sits mid-texture. Lift it into the open hall; the list below is opaque.
-          translationY = -0.62f * size.height
+          translationY = if (topStage) (-24).dp.toPx() else -0.62f * size.height
         },
     )
   }

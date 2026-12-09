@@ -241,7 +241,7 @@ internal fun ElsewhereMark(size: Dp, modifier: Modifier = Modifier) {
   Canvas(modifier.size(size)) {
     val radius = this.size.minDimension / 2
     drawCircle(colors.foil, radius = radius - 1.dp.toPx(), style = Stroke(1.dp.toPx()))
-    drawCircle(colors.foil, radius = radius * 0.44f)
+    drawCircle(colors.lacquer, radius = radius * 0.44f)
   }
 }
 

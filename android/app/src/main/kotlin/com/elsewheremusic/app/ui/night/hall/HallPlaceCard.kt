@@ -41,6 +41,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.PathOperation
 import androidx.compose.ui.graphics.drawscope.Stroke
@@ -203,7 +204,14 @@ private fun PlaceCard(
   val statusTint = if (playing) colors.ether else colors.dust
   Box(
     Modifier.fillMaxWidth()
-      .background(Brush.verticalGradient(listOf(colors.leather, colors.hide)))
+      .background(
+        Brush.verticalGradient(
+          0f to Color.Transparent,
+          0.44f to Color.Transparent,
+          0.66f to colors.leather.copy(alpha = 0.8f),
+          1f to colors.hide.copy(alpha = 0.94f),
+        ),
+      )
       .border(1.dp, colors.foilLine),
   ) {
     if (sky != null) {
