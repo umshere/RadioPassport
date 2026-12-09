@@ -78,7 +78,6 @@ internal fun KeeperPostcardPanel(station: Station, state: HallUiState, actions: 
         }
       }
     }
-    SectionLabel("Postcards from ${station.primaryCity}", color = colors.dust)
     Text(
       when {
         state.isLoadingPostcard -> "Reading up on ${station.primaryCity}…"
@@ -91,10 +90,13 @@ internal fun KeeperPostcardPanel(station: Station, state: HallUiState, actions: 
       color = colors.dust,
       modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
     )
-    DeskButton(
-      "Another postcard", actions.onAnotherPostcard, Modifier.align(Alignment.End),
+    androidx.compose.material3.TextButton(
+      onClick = actions.onAnotherPostcard,
       enabled = !state.isLoadingPostcard,
-    )
+      modifier = Modifier.align(Alignment.End).heightIn(min = 48.dp),
+    ) {
+      Text("Another postcard", color = colors.foil, style = MaterialTheme.typography.bodyMedium)
+    }
   }
 }
 
