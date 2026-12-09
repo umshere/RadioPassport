@@ -59,6 +59,9 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.em
+import com.elsewheremusic.app.ui.night.hall.localDateLabel
+import com.elsewheremusic.app.ui.night.hall.offsetAt
 import androidx.compose.ui.unit.sp
 import com.elsewheremusic.app.audio.CastStatus
 import com.elsewheremusic.app.audio.RadioPlayerController
@@ -145,14 +148,31 @@ fun DeskScreen(
           verticalAlignment = Alignment.CenterVertically,
         ) {
           if (!station.countryCode.isNullOrBlank()) CountryFlag(station.countryCode)
+          val deskNow = LocalNightClock.current ?: java.time.Instant.now()
+          val placeName = remember(station) {
+            val city = station.primaryCity
+            val country = station.country.takeIf { it.isNotBlank() }
+            if (country != null && !city.equals(country, ignoreCase = true)) "$city, $country" else station.placeLabel
+          }
+          val dateLine = remember(station, deskNow, time?.first) {
+            listOfNotNull(
+              station.localDateLabel(deskNow)?.uppercase(Locale.ROOT),
+              time?.first?.label?.uppercase(Locale.ROOT),
+              station.offsetAt(deskNow)?.replace("UTC", "UTC")?.replace(":00", ""),
+            ).joinToString(" · ")
+          }
           Column(Modifier.weight(1f)) {
-            Text(station.placeLabel, style = MaterialTheme.typography.titleSmall, color = colors.bone, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
-            if (time != null) SectionLabel(time.first.label, color = colors.dust)
+            Text(placeName, style = MaterialTheme.typography.titleSmall, color = colors.bone, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+            if (dateLine.isNotEmpty()) SectionLabel(dateLine, color = colors.dust)
           }
           if (time != null) {
             Text(
-              time.second, style = MaterialTheme.typography.labelLarge, fontSize = 32.sp,
-              lineHeight = 38.sp, letterSpacing = 0.sp, color = colors.hourColor(time.first),
+              time.second,
+              style = MaterialTheme.typography.bodyLarge.copy(fontFamily = com.elsewheremusic.app.ui.theme.SchibstedGroteskFamily),
+              fontSize = 38.sp,
+              lineHeight = 42.sp,
+              letterSpacing = (-0.02).em,
+              color = colors.hourColor(time.first),
             )
           }
         }

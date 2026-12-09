@@ -35,44 +35,65 @@ import com.elsewheremusic.app.data.Station
 import com.elsewheremusic.app.ui.HallUiState
 import com.elsewheremusic.app.ui.night.NightActions
 import com.elsewheremusic.app.ui.night.SectionLabel
+import androidx.compose.runtime.remember
+import com.elsewheremusic.app.ui.night.LocalNightClock
 import com.elsewheremusic.app.ui.theme.LocalElsewhereColors
 
 @Composable
 internal fun KeeperPostcardPanel(station: Station, state: HallUiState, actions: NightActions) {
   val colors = LocalElsewhereColors.current
+  val now = LocalNightClock.current ?: java.time.Instant.now()
+  val there = remember(station, now) { station.localHourAndClock(now) }
+  val here = remember(now) {
+    java.time.ZonedDateTime.ofInstant(now, java.time.ZoneId.systemDefault())
+      .format(java.time.format.DateTimeFormatter.ofPattern("HH:mm"))
+  }
+  val note = remember(station, there, here) {
+    there?.let {
+      val phrase = when (it.first) {
+        com.elsewheremusic.app.data.HourBucket.DAWN -> "Dawn there"
+        com.elsewheremusic.app.data.HourBucket.MIDDAY -> "Midday there"
+        com.elsewheremusic.app.data.HourBucket.DUSK -> "Dusk there"
+        com.elsewheremusic.app.data.HourBucket.NIGHT -> "Small hours there"
+      }
+      "It\u2019s ${it.second} in ${station.primaryCity}. $phrase. Meanwhile it\u2019s $here where you are."
+    }
+  }
   Column(
-    Modifier.fillMaxWidth().background(colors.passportPaper).border(1.dp, colors.passportPaperEdge)
-      .padding(3.dp).border(1.dp, colors.passportPaperEdge).padding(10.dp),
-    verticalArrangement = Arrangement.spacedBy(8.dp),
+    Modifier.fillMaxWidth().background(colors.leather).border(1.dp, colors.foilLine).padding(12.dp),
+    verticalArrangement = Arrangement.spacedBy(10.dp),
   ) {
     Row(
-      horizontalArrangement = Arrangement.spacedBy(10.dp),
+      horizontalArrangement = Arrangement.spacedBy(12.dp),
       verticalAlignment = Alignment.CenterVertically,
     ) {
       KeeperPixel(Modifier.size(60.dp))
       Column(
         Modifier.weight(1f).semantics { liveRegion = LiveRegionMode.Polite },
-        verticalArrangement = Arrangement.spacedBy(3.dp),
+        verticalArrangement = Arrangement.spacedBy(4.dp),
       ) {
-        SectionLabel("Out of my notebook", color = colors.passportInk2)
-        SectionLabel("Postcards from ${station.primaryCity}", color = colors.passportInk1)
-        Text(
-          when {
-            state.isLoadingPostcard -> "Reading up on ${station.primaryCity}…"
-            else -> state.keeperPostcard?.fact
-              ?: "No postcards from ${station.primaryCity} yet. Ask me something and I’ll go looking."
-          },
-          style = MaterialTheme.typography.headlineSmall,
-          fontSize = 16.sp,
-          lineHeight = 21.sp,
-          color = colors.passportInk0,
-        )
+        SectionLabel("Out of my notebook", color = colors.foil)
+        if (note != null) {
+          Text(note, style = MaterialTheme.typography.headlineSmall, fontSize = 16.sp, lineHeight = 21.sp, color = colors.bone)
+        }
       }
     }
+    SectionLabel("Postcards from ${station.primaryCity}", color = colors.dust)
+    Text(
+      when {
+        state.isLoadingPostcard -> "Reading up on ${station.primaryCity}…"
+        else -> state.keeperPostcard?.fact
+          ?: "No postcards from ${station.primaryCity} yet. Ask me something and I\u2019ll go looking."
+      },
+      style = MaterialTheme.typography.headlineSmall,
+      fontSize = 15.sp,
+      lineHeight = 20.sp,
+      color = colors.dust,
+      modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
+    )
     DeskButton(
       "Another postcard", actions.onAnotherPostcard, Modifier.align(Alignment.End),
-      enabled = !state.isLoadingPostcard, tint = colors.passportInk1,
-      line = colors.passportPaperEdge, fill = colors.passportPaper,
+      enabled = !state.isLoadingPostcard,
     )
   }
 }
