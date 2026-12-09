@@ -72,6 +72,7 @@ import com.elsewheremusic.app.ui.night.CountryFlag
 import com.elsewheremusic.app.ui.night.LocalNightClock
 import com.elsewheremusic.app.ui.night.LocalReducedMotion
 import com.elsewheremusic.app.ui.night.NightActions
+import com.elsewheremusic.app.ui.night.ReportRoomGesture
 import com.elsewheremusic.app.ui.night.SectionLabel
 import com.elsewheremusic.app.ui.night.SettleEasing
 import com.elsewheremusic.app.ui.night.StationPlate
@@ -96,6 +97,7 @@ fun DeskScreen(
   var drag by remember { mutableFloatStateOf(0f) }
   var dragging by remember { mutableStateOf(false) }
   var settleFrom by remember { mutableFloatStateOf(0f) }
+  ReportRoomGesture(dragging)
   val settle = animateFloatAsState(
     targetValue = if (dragging) 1f else 0f,
     animationSpec = if (reduced || dragging) snap() else tween(300, easing = SettleEasing),

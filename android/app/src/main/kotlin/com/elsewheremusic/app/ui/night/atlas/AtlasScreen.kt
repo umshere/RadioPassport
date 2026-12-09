@@ -51,13 +51,23 @@ import com.elsewheremusic.app.audio.SignalState
 import com.elsewheremusic.app.data.Station
 import com.elsewheremusic.app.ui.HallUiState
 import com.elsewheremusic.app.ui.night.LocalReducedMotion
+import com.elsewheremusic.app.ui.night.LocalRoomGestures
 import com.elsewheremusic.app.ui.night.NightActions
+import com.elsewheremusic.app.ui.night.ReportRoomGesture
 import com.elsewheremusic.app.ui.night.SettleEasing
+import com.elsewheremusic.app.ui.night.predictiveTravel
+import com.elsewheremusic.app.ui.night.rememberPredictiveTravel
 import com.elsewheremusic.app.ui.theme.LocalElsewhereColors
 import kotlinx.coroutines.launch
 import java.util.Locale
 
 private val AtlasTabs = listOf("Places", "Sounds", "Artists")
+
+/** Reads pager scroll in this leaf so the Atlas screen does not recompose on every fling edge. */
+@Composable
+private fun AtlasPagerMotion(pagerState: PagerState) {
+  ReportRoomGesture(pagerState.isScrollInProgress)
+}
 
 @Composable
 fun AtlasScreen(
@@ -86,16 +96,29 @@ fun AtlasScreen(
     )
   }
   var retainedCountry by remember { mutableStateOf<OpenCountry?>(null) }
+  // Stays set through the dismiss so the exit spec does not flip back to a slide.
+  var gestureDismiss by remember { mutableStateOf(false) }
+  var countryWasOpen by remember { mutableStateOf(false) }
   SideEffect {
     if (liveCountry != null) retainedCountry = liveCountry
+    val open = country != null
+    if (open && !countryWasOpen) gestureDismiss = false
+    countryWasOpen = open
   }
   val shownCountry = liveCountry ?: retainedCountry
-
-  BackHandler(enabled = country != null) {
+  val countryTravel = rememberPredictiveTravel(
+    enabled = country != null && !reduced,
+    gestures = LocalRoomGestures.current,
+  ) {
+    gestureDismiss = true
+    actions.onSelectCountry(null)
+  }
+  BackHandler(enabled = country != null && reduced) {
     actions.onSelectCountry(null)
   }
 
   Box(modifier.fillMaxSize()) {
+    AtlasPagerMotion(pagerState)
     Column(
       Modifier
         .fillMaxSize()
@@ -142,8 +165,17 @@ fun AtlasScreen(
     }
 
     val enter = if (reduced) EnterTransition.None else slideInHorizontally(tween(400, easing = SettleEasing)) { it }
-    val exit = if (reduced) ExitTransition.None else slideOutHorizontally(tween(400, easing = SettleEasing)) { it }
-    AnimatedVisibility(visible = liveCountry != null, modifier = Modifier.fillMaxSize(), enter = enter, exit = exit) {
+    val exit = if (reduced || gestureDismiss) {
+      ExitTransition.None
+    } else {
+      slideOutHorizontally(tween(400, easing = SettleEasing)) { it }
+    }
+    AnimatedVisibility(
+      visible = liveCountry != null,
+      modifier = Modifier.fillMaxSize().predictiveTravel(countryTravel),
+      enter = enter,
+      exit = exit,
+    ) {
       val open = shownCountry
       if (open != null) {
         CountryRegister(

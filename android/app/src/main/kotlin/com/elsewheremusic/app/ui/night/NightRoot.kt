@@ -1,11 +1,18 @@
 package com.elsewheremusic.app.ui.night
 
+import androidx.activity.BackEventCompat
 import androidx.activity.compose.BackHandler
+import androidx.activity.compose.PredictiveBackHandler
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.EnterTransition
 import androidx.compose.animation.ExitTransition
 import androidx.compose.animation.ExperimentalSharedTransitionApi
 import androidx.compose.animation.SharedTransitionLayout
+import androidx.compose.animation.core.SeekableTransitionState
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.rememberTransition
+import androidx.compose.animation.core.snap
+import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -70,6 +77,7 @@ import androidx.compose.ui.unit.sp
 import com.elsewheremusic.app.audio.RoomState
 import com.elsewheremusic.app.audio.SignalState
 import com.elsewheremusic.app.data.ARTIST_CHIPS
+import com.elsewheremusic.app.data.HourBucket
 import com.elsewheremusic.app.data.Station
 import com.elsewheremusic.app.ui.ActiveOverlay
 import com.elsewheremusic.app.ui.HallUiState
@@ -89,7 +97,9 @@ import com.elsewheremusic.app.ui.screens.ArtistOverlay
 import com.elsewheremusic.app.ui.screens.GenreSkyOverlay
 import com.elsewheremusic.app.ui.theme.LocalElsewhereColors
 import java.time.Instant
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.Flow
 
 private enum class NightTab(val label: String, val overlay: ActiveOverlay, val icon: ImageVector) {
   HALL("Hall", ActiveOverlay.NONE, Icons.AutoMirrored.Outlined.ViewList),
@@ -97,11 +107,15 @@ private enum class NightTab(val label: String, val overlay: ActiveOverlay, val i
   PASSPORT("Passport", ActiveOverlay.PASSPORT, Icons.Outlined.Badge),
 }
 
+private enum class BackLayer { DESK, OVERLAY, TOUR }
+
 @OptIn(ExperimentalSharedTransitionApi::class)
 @Composable
 fun NightRoot(uiState: HallUiState, roomState: RoomState, actions: NightActions) {
   val colors = LocalElsewhereColors.current
-  val reducedMotion = rememberSystemReducedMotion()
+  val systemReduced = rememberSystemReducedMotion()
+  var inAppReduced by rememberSaveable { mutableStateOf(false) }
+  val reducedMotion = resolveReducedMotion(systemReduced, inAppReduced)
   val deskRise = with(LocalDensity.current) { 18.dp.roundToPx() }
   val toastDrop = with(LocalDensity.current) { 16.dp.roundToPx() }
   val clock by produceState(Instant.now()) {
@@ -141,7 +155,72 @@ fun NightRoot(uiState: HallUiState, roomState: RoomState, actions: NightActions)
   }
 
   val onPeek: (Station) -> Unit = { peekStation = it }
-  BackHandler(enabled = peekStation != null || settingsOpen || overlay != ActiveOverlay.NONE || tourStep != null) {
+  val gestures = remember { RoomGestures() }
+  val hallFocus = remember { HallFocusHour() }
+  val deskSeek = remember { SeekableTransitionState(deskOpen) }
+  val deskTransition = rememberTransition(deskSeek, label = "miniPlayerToDesk")
+  var gestureOwnsDesk by remember { mutableStateOf(false) }
+  LaunchedEffect(deskOpen, reducedMotion, gestureOwnsDesk) {
+    if (gestureOwnsDesk) return@LaunchedEffect
+    deskSeek.animateTo(
+      deskOpen,
+      if (reducedMotion) snap() else tween(480, easing = SettleEasing),
+    )
+  }
+  // Sheets are dialogs: Material follows the finger once predictive back is enabled.
+  // This handler steps aside while one is open so it does not take the gesture.
+  val backLayer = when {
+    reducedMotion || peekStation != null || settingsOpen -> null
+    hasLegacyOverlay -> BackLayer.OVERLAY
+    deskOpen -> BackLayer.DESK
+    tourStep != null -> BackLayer.TOUR
+    else -> null
+  }
+  val layerTravel = rememberPredictiveTravel(
+    enabled = backLayer == BackLayer.OVERLAY || backLayer == BackLayer.TOUR,
+    gestures = gestures,
+  ) {
+    when (backLayer) {
+      BackLayer.OVERLAY -> closeOverlay()
+      BackLayer.TOUR -> {
+        tourRequested = false
+        actions.onDismissTour()
+      }
+      else -> Unit
+    }
+  }
+  PredictiveBackHandler(enabled = backLayer == BackLayer.DESK) { progress: Flow<BackEventCompat> ->
+    gestureOwnsDesk = true
+    gestures.begin()
+    var committed = false
+    try {
+      try {
+        progress.collect { event ->
+          deskSeek.seekTo(event.progress, targetState = false)
+        }
+        committed = true
+        deskSeek.animateTo(
+          false,
+          spring(dampingRatio = Spring.DampingRatioNoBouncy, stiffness = Spring.StiffnessMediumLow),
+        )
+        closeOverlay()
+      } catch (cancelled: CancellationException) {
+        if (!committed) {
+          deskSeek.animateTo(true, tween(300, easing = SettleEasing))
+        } else {
+          // closeOverlay can cancel this coroutine; the gesture already committed.
+          closeOverlay()
+        }
+      }
+    } finally {
+      gestureOwnsDesk = false
+      gestures.end()
+    }
+  }
+  BackHandler(
+    enabled = backLayer == null &&
+      (peekStation != null || settingsOpen || overlay != ActiveOverlay.NONE || tourStep != null),
+  ) {
     when {
       peekStation != null -> peekStation = null
       settingsOpen -> settingsOpen = false
@@ -166,16 +245,19 @@ fun NightRoot(uiState: HallUiState, roomState: RoomState, actions: NightActions)
   CompositionLocalProvider(
     LocalReducedMotion provides reducedMotion,
     LocalNightClock provides clock,
+    LocalHallFocusHour provides hallFocus,
+    LocalRoomGestures provides gestures,
     LocalContentColor provides colors.bone,
   ) {
     Box(Modifier.fillMaxSize().background(colors.ink)) {
-      RoomLightOverlay(
-        hour = skyHour,
+      RoomBand(
+        fallbackHour = skyHour,
         isPlaying = roomState.signal == SignalState.LIVE,
         reducedMotion = reducedMotion,
       )
-      // Cap the band's contrast so dusty labels remain legible over its brightest layers.
-      val inkScrim = if (colors.isDark) 0.76f else 0.94f
+      // Dust on the brightest midday wash stays above 4.5:1 at these scrims
+      // (about 4.6:1 in the dark at the landing bloom, about 4.6:1 in the day).
+      val inkScrim = if (colors.isDark) 0.55f else 0.88f
       Box(Modifier.matchParentSize().background(colors.ink.copy(alpha = inkScrim)))
 
       Box(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing)) {
@@ -187,8 +269,7 @@ fun NightRoot(uiState: HallUiState, roomState: RoomState, actions: NightActions)
 
         SharedTransitionLayout(underlyingModifier.fillMaxSize()) {
           val sharedScope = this
-          AnimatedContent(
-            targetState = deskOpen,
+          deskTransition.AnimatedContent(
             modifier = Modifier.fillMaxSize(),
             transitionSpec = {
               val enter = when {
@@ -200,7 +281,6 @@ fun NightRoot(uiState: HallUiState, roomState: RoomState, actions: NightActions)
               val exit = if (reducedMotion) ExitTransition.None else fadeOut(tween(220, easing = SettleEasing))
               (enter togetherWith exit).using(null)
             },
-            label = "miniPlayerToDesk",
           ) { showDesk ->
             CompositionLocalProvider(
               LocalSharedTransitionScope provides if (reducedMotion) null else sharedScope,
@@ -223,6 +303,7 @@ fun NightRoot(uiState: HallUiState, roomState: RoomState, actions: NightActions)
                       }
                     }
                     if (tab == NightTab.HALL && tourStep != null) {
+                      Box(if (backLayer == BackLayer.TOUR) Modifier.predictiveTravel(layerTravel) else Modifier) {
                       TourCard(
                         step = tourStep,
                         artistPick = ARTIST_CHIPS.firstOrNull(),
@@ -239,6 +320,7 @@ fun NightRoot(uiState: HallUiState, roomState: RoomState, actions: NightActions)
                           actions.onDismissTour()
                         },
                       )
+                      }
                     }
                   }
                   if (roomState.station != null) {
@@ -258,17 +340,24 @@ fun NightRoot(uiState: HallUiState, roomState: RoomState, actions: NightActions)
         }
 
         if (hasLegacyOverlay) {
-          NightLegacyOverlay(
-            uiState, roomState, actions,
-            onClose = ::closeOverlay,
-            onStartTour = {
-              tourRequested = true
-              actions.onStartTour()
-            },
-          )
+          Box(if (backLayer == BackLayer.OVERLAY) Modifier.predictiveTravel(layerTravel) else Modifier) {
+            NightLegacyOverlay(
+              uiState, roomState, actions,
+              onClose = ::closeOverlay,
+              onStartTour = {
+                tourRequested = true
+                actions.onStartTour()
+              },
+            )
+          }
         }
         if (settingsOpen) {
-          SettingsSheet(uiState, roomState, actions, onDismiss = { settingsOpen = false })
+          SettingsSheet(
+            uiState, roomState, actions,
+            motionReduced = inAppReduced,
+            onMotionReduced = { inAppReduced = it },
+            onDismiss = { settingsOpen = false },
+          )
         }
         peekStation?.let { station ->
           StationSlip(station, uiState, roomState, actions, onDismiss = { peekStation = null })
@@ -306,6 +395,18 @@ fun NightRoot(uiState: HallUiState, roomState: RoomState, actions: NightActions)
       }
     }
   }
+}
+
+@Composable
+private fun RoomBand(fallbackHour: HourBucket?, isPlaying: Boolean, reducedMotion: Boolean) {
+  val pageHour = LocalHallFocusHour.current?.hour
+  val gesturing = LocalRoomGestures.current.depth > 0
+  RoomLightOverlay(
+    hour = pageHour ?: fallbackHour,
+    isPlaying = isPlaying,
+    gestureActive = gesturing,
+    reducedMotion = reducedMotion,
+  )
 }
 
 @Composable

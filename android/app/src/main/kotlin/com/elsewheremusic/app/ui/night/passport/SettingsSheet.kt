@@ -64,6 +64,8 @@ fun SettingsSheet(
   uiState: HallUiState,
   roomState: RoomState,
   actions: NightActions,
+  motionReduced: Boolean,
+  onMotionReduced: (Boolean) -> Unit,
   onDismiss: () -> Unit,
 ) {
   val colors = LocalElsewhereColors.current
@@ -133,6 +135,13 @@ fun SettingsSheet(
           },
         )
         SleepChoice(roomState, actions)
+        SegmentedChoice(
+          label = "Motion",
+          hint = "Your phone setting wins",
+          options = listOf("Full", "Reduced"),
+          selectedIndex = if (motionReduced) 1 else 0,
+          onSelect = { index -> onMotionReduced(index == 1) },
+        )
         Box(
           Modifier
             .padding(top = 20.dp, bottom = 6.dp)
