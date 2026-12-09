@@ -79,6 +79,7 @@ import com.elsewheremusic.app.ui.HallUiState
 import com.elsewheremusic.app.ui.StampToast
 import com.elsewheremusic.app.ui.night.LocalNightClock
 import com.elsewheremusic.app.ui.night.LocalReducedMotion
+import com.elsewheremusic.app.ui.night.ReportRoomGesture
 import com.elsewheremusic.app.ui.night.NightActions
 import com.elsewheremusic.app.ui.night.SectionLabel
 import com.elsewheremusic.app.ui.night.StationPlate
@@ -153,6 +154,7 @@ fun PassportScreen(
       )
     }
     PassportTabs(pagerState, paper, colors.paperMuted, reduced)
+    PassportPagerMotion(pagerState)
     HorizontalPager(
       state = pagerState,
       modifier = Modifier.weight(1f).fillMaxWidth(),
@@ -192,6 +194,12 @@ fun PassportScreen(
       }
     }
   }
+}
+
+/** Reads pager scroll here so the passport page does not recompose when a drag starts or stops. */
+@Composable
+private fun PassportPagerMotion(pagerState: PagerState) {
+  ReportRoomGesture(pagerState.isScrollInProgress)
 }
 
 @Composable

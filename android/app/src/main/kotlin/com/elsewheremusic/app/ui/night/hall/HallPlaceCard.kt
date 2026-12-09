@@ -25,7 +25,9 @@ import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -59,8 +61,10 @@ import com.elsewheremusic.app.data.SolarSkyInfo
 import com.elsewheremusic.app.data.Station
 import com.elsewheremusic.app.data.StationTimeZone
 import com.elsewheremusic.app.ui.night.CountryFlag
+import com.elsewheremusic.app.ui.night.LocalHallFocusHour
 import com.elsewheremusic.app.ui.night.LocalReducedMotion
 import com.elsewheremusic.app.ui.night.NightActions
+import com.elsewheremusic.app.ui.night.ReportRoomGesture
 import com.elsewheremusic.app.ui.night.SectionLabel
 import com.elsewheremusic.app.ui.night.SettleEasing
 import com.elsewheremusic.app.ui.night.StationPlate
@@ -97,6 +101,12 @@ internal fun HallPlacePager(
       if (reducedMotion) pager.scrollToPage(index) else pager.animateScrollToPage(index, animationSpec = settle)
     }
   }
+  val focus = LocalHallFocusHour.current
+  val page = pager.currentPage.coerceIn(0, places.lastIndex)
+  val pageHour = places[page].solarSky(now)?.bucket
+  SideEffect { focus?.report(pageHour) }
+  DisposableEffect(focus) { onDispose { focus?.report(null) } }
+  ReportRoomGesture(pager.isScrollInProgress)
 
   Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp).padding(top = 6.dp)) {
     HorizontalPager(
@@ -244,6 +254,8 @@ private fun PlaceCard(
           horizontalArrangement = Arrangement.spacedBy(10.dp),
           verticalAlignment = Alignment.CenterVertically,
         ) {
+          // This plate lives inside the pager, a lazy layout. The shared art stays on
+          // the mini player, which is outside the list, and travels into the Desk.
           StationPlate(station, 44.dp)
           Column {
             Text(station.name, color = colors.bone, style = MaterialTheme.typography.titleSmall,

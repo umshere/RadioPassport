@@ -7,7 +7,9 @@ import androidx.compose.runtime.State
 import androidx.compose.animation.core.Animatable
 import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.CubicBezierEasing
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.RepeatMode
@@ -915,6 +917,7 @@ fun RoomLightOverlay(
   isPlaying: Boolean,
   modifier: Modifier = Modifier,
   reducedMotion: Boolean = false,
+  gestureActive: Boolean = false,
 ) {
   val ew = LocalElsewhereColors.current
   val hourTint = when (hour) {
@@ -924,6 +927,15 @@ fun RoomLightOverlay(
     HourBucket.NIGHT -> ew.hourNight
     null -> ew.foil
   }
+  // 900 ms, keyed by the hour the caller derived from the current page.
+  val tintColor by animateColorAsState(
+    targetValue = if (ew.isDark) hourTint else lerp(hourTint, ew.bone, 0.45f),
+    animationSpec = if (reducedMotion) snap() else tween(
+      durationMillis = 900,
+      easing = CubicBezierEasing(0.22f, 1f, 0.36f, 1f),
+    ),
+    label = "hourTint",
+  )
   // The band stays upright; the hour only leans the stage a few degrees, as 15-env.css does.
   val targetAngle = when (hour) {
     HourBucket.DAWN -> -4f
@@ -946,36 +958,40 @@ fun RoomLightOverlay(
     }
   }
 
-  // While a station plays the band sways and the light breathes; paused, they settle.
-  // It follows the play state, not the beat: nothing listens to the audio.
+  // The band breathes only while a station plays or a gesture runs, and a little
+  // quicker while playing. Reduced motion leaves it still. Nothing listens to the audio.
+  val awake = !reducedMotion && (isPlaying || gestureActive)
   val live by animateFloatAsState(
-    targetValue = if (isPlaying && !reducedMotion) 1f else 0f,
+    targetValue = if (awake) 1f else 0f,
     animationSpec = if (reducedMotion) snap() else tween(durationMillis = 1600),
     label = "stageLive",
   )
-  // No frame is requested once the band has settled.
-  val moving by remember(isPlaying, reducedMotion) { derivedStateOf { !reducedMotion && (isPlaying || live > 0f) } }
+  // No frame is requested once the band has settled. `live` only flips this boolean.
+  val moving by remember(awake, reducedMotion) { derivedStateOf { awake || (!reducedMotion && live > 0f) } }
   var sway: State<Float> = remember { mutableFloatStateOf(0f) }
   var beam: State<Float> = remember { mutableFloatStateOf(0f) }
   if (moving) {
+    val swayMs = if (isPlaying) 2_600 else 3_600
+    val beamMs = if (isPlaying) 4_400 else 5_300
     val motion = rememberInfiniteTransition(label = "stageMotion")
     sway = motion.animateFloat(
       initialValue = -1f,
       targetValue = 1f,
-      animationSpec = infiniteRepeatable(tween(durationMillis = 3_600, easing = FastOutSlowInEasing), RepeatMode.Reverse),
+      animationSpec = infiniteRepeatable(tween(durationMillis = swayMs, easing = FastOutSlowInEasing), RepeatMode.Reverse),
       label = "sway",
     )
     beam = motion.animateFloat(
       initialValue = -1f,
       targetValue = 1f,
-      animationSpec = infiniteRepeatable(tween(durationMillis = 5_300, easing = FastOutSlowInEasing), RepeatMode.Reverse),
+      animationSpec = infiniteRepeatable(tween(durationMillis = beamMs, easing = FastOutSlowInEasing), RepeatMode.Reverse),
       label = "beam",
     )
   }
 
-  val tint = ColorFilter.tint(if (ew.isDark) hourTint else lerp(hourTint, ew.bone, 0.45f), BlendMode.SrcIn)
-  val bandAlpha = if (ew.isDark) 0.16f else 0.11f
-  val beamAlpha = if (ew.isDark) 0.09f else 0.045f
+  val tint = ColorFilter.tint(tintColor, BlendMode.SrcIn)
+  // Dark 0.20 keeps dust ≥ 4.6:1 on a midday wash at the 1.5 landing bloom, under the 0.55 scrim.
+  val bandAlpha = if (ew.isDark) 0.20f else 0.11f
+  val beamAlpha = if (ew.isDark) 0.12f else 0.045f
 
   val angle = { if (reducedMotion) targetAngle else lean.value }
   val intensity = { if (reducedMotion) 1f else bloom.value }
@@ -1016,6 +1032,8 @@ fun RoomLightOverlay(
           scaleX = breathe
           scaleY = breathe
           translationX = (sway.value * liveMotion() * 4f).dp.toPx()
+          // The luminous core sits mid-texture. Lift it into the open hall; the list below is opaque.
+          translationY = -0.62f * size.height
         },
     )
   }
