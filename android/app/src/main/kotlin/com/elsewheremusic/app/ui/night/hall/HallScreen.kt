@@ -263,15 +263,12 @@ private fun HallHourRail(
   counts: Map<HourBucket, Int>,
   onSelect: (HourBucket) -> Unit,
 ) {
-  Column(Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 14.dp)) {
-    Row(Modifier.fillMaxWidth().padding(bottom = 10.dp), verticalAlignment = Alignment.CenterVertically) {
-      SectionLabel("Where it is", Modifier.weight(1f))
-      SectionLabel(if (selectedHour == null) "All hours" else "Tap again for all hours", color = LocalElsewhereColors.current.dust)
-    }
-    Row(Modifier.fillMaxWidth().selectableGroup(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-      HourBucket.entries.forEach { hour ->
-        HourTile(hour, counts[hour] ?: 0, selectedHour == hour, { onSelect(hour) }, Modifier.weight(1f))
-      }
+  Row(
+    Modifier.fillMaxWidth().padding(horizontal = 8.dp).padding(top = 6.dp).selectableGroup(),
+    horizontalArrangement = Arrangement.SpaceBetween,
+  ) {
+    HourBucket.entries.forEach { hour ->
+      HourTile(hour, counts[hour] ?: 0, selectedHour == hour, { onSelect(hour) }, Modifier.weight(1f))
     }
   }
 }
@@ -287,28 +284,21 @@ private fun HourTile(hour: HourBucket, count: Int, selected: Boolean, onSelect: 
   )
   Box(
     modifier
-      .background(if (selected) lerp(colors.leather, tint, 0.11f) else colors.leather)
-      .border(1.dp, if (selected) tint.copy(alpha = 0.60f) else colors.rule)
-      .selectable(selected = selected, role = Role.Tab, onClick = onSelect),
+      .heightIn(min = 48.dp)
+      .selectable(selected = selected, role = Role.Tab, onClick = onSelect)
+      .semantics { contentDescription = "${hour.label}, $count stations" },
+    contentAlignment = Alignment.Center,
   ) {
-    Column(
-      Modifier.fillMaxWidth().heightIn(min = 68.dp).padding(horizontal = 2.dp, vertical = 7.dp),
-      horizontalAlignment = Alignment.CenterHorizontally,
-      verticalArrangement = Arrangement.Center,
-    ) {
-      HourGlyph(hour, Modifier.size(20.dp))
-      Text(hour.label, style = MaterialTheme.typography.bodySmall, color = colors.bone, textAlign = TextAlign.Center)
+    Row(horizontalArrangement = Arrangement.spacedBy(7.dp), verticalAlignment = Alignment.CenterVertically) {
+      HourGlyph(hour, Modifier.size(16.dp))
       Text(
-        "$count LIVE",
-        style = MaterialTheme.typography.labelSmall,
-        fontSize = 11.sp,
-        letterSpacing = 1.sp,
-        color = colors.dust,
-        modifier = Modifier.semantics { contentDescription = "$count stations" },
+        hour.label,
+        style = MaterialTheme.typography.bodyMedium,
+        color = if (selected) colors.bone else colors.dust,
       )
     }
     Canvas(Modifier.align(Alignment.BottomCenter).fillMaxWidth().height(2.dp)) {
-      val half = size.width * 0.34f * underline
+      val half = size.width * 0.30f * underline
       drawLine(tint, Offset(center.x - half, center.y), Offset(center.x + half, center.y), size.height)
     }
   }

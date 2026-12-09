@@ -140,7 +140,7 @@ fun DeskScreen(
         Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState())
           .padding(start = 16.dp, end = 16.dp, bottom = 24.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(12.dp),
+        verticalArrangement = Arrangement.spacedBy(10.dp),
       ) {
         Row(
           Modifier.fillMaxWidth().heightIn(min = 48.dp),
@@ -176,13 +176,13 @@ fun DeskScreen(
             )
           }
         }
-        DeskPlate(station, 200.dp)
+        DeskPlate(station, 168.dp)
         Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(4.dp)) {
           Text(
             station.name, style = MaterialTheme.typography.titleMedium, fontSize = 26.sp,
             lineHeight = 32.sp, color = colors.bone, textAlign = TextAlign.Center,
           )
-          val facts = station.resolvedTags.take(3) + station.streamFacts()
+          val facts = station.resolvedTags.take(3)
           if (facts.isNotEmpty()) {
             Text(
               facts.joinToString(" · ").uppercase(Locale.ROOT),
@@ -204,6 +204,14 @@ fun DeskScreen(
           stampLine.uppercase(Locale.ROOT), style = MaterialTheme.typography.labelLarge,
           color = colors.dust, textAlign = TextAlign.Center,
         )
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+          KeepStationButton(station, uiState, actions, Modifier.weight(1f))
+          DeskButton(
+            "Ticket", { actions.onShareTicket(station) },
+            Modifier.weight(1f), icon = Icons.Outlined.ConfirmationNumber,
+          )
+          DeskButton("Stop", actions.onStopPlayback, Modifier.weight(1f), icon = Icons.Default.Stop)
+        }
         if (roomState.hasFailed) {
           Column(
             Modifier.fillMaxWidth().background(colors.leather).border(1.dp, colors.rule).padding(12.dp),
@@ -217,14 +225,6 @@ fun DeskScreen(
         if (uiState.nearbyStations.isNotEmpty()) {
           NearbyStations(station, uiState.nearbyStations, actions)
         }
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-          DeskButton(
-            "Send a ticket", { actions.onShareTicket(station) },
-            Modifier.weight(1f), icon = Icons.Outlined.ConfirmationNumber,
-          )
-          KeepStationButton(station, uiState, actions, Modifier.weight(1f))
-        }
-        DeskButton("Stop", actions.onStopPlayback, Modifier.fillMaxWidth(), icon = Icons.Default.Stop)
         KeeperQuestionPanel(station, uiState, actions)
       }
     }
