@@ -10,6 +10,7 @@ Elsewhere (repo heritage name: Radio Passport). Live radio from someone else's n
 | [../AGENTS.md](../AGENTS.md) | Agent orientation: rules, stack, conventions, gotchas |
 | [FEATURES.md](./FEATURES.md) | Every feature, where the code is, key constraints, API routes, stores |
 | [ROADMAP.md](./ROADMAP.md) | Done, next, deferred |
+| [IDEAS.md](./IDEAS.md) | Ideas not yet committed: app redesign, plugin and MCP, station data, sharing |
 | [ANTIGRAVITY.md](./ANTIGRAVITY.md) | Open this checkout in Google Antigravity and resume work |
 | [HANDOFF_ANTIGRAVITY_2026-12-07.md](./HANDOFF_ANTIGRAVITY_2026-12-07.md) | Android work handoff, Play Console status, and endpoint contract |
 
@@ -22,6 +23,7 @@ Elsewhere (repo heritage name: Radio Passport). Live radio from someone else's n
 | [TICKETS.md](./TICKETS.md) | Share tickets: image, link preview, sheet |
 | [ENVIRONMENT_LIGHT.md](./ENVIRONMENT_LIGHT.md) | The room's foliage light |
 | [DESIGN_SPECS.md](./DESIGN_SPECS.md) | Tokens, type, shape, CSS file map, design-system artifact |
+| [../android/DESIGN.md](../android/DESIGN.md) | Android design rules and the anti-slop check |
 | [RESPONSIVE_DISPLAY_PLAN.md](./RESPONSIVE_DISPLAY_PLAN.md) | Narrow cover screens, unfolded displays, and resize checks |
 | [BRAND_ASSETS.md](./BRAND_ASSETS.md) | Heritage assets that must not be deleted, OG still drift |
 
