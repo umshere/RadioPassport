@@ -54,6 +54,7 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
 import com.elsewheremusic.app.audio.RoomState
 import com.elsewheremusic.app.audio.SignalState
@@ -192,7 +193,8 @@ private fun PlaceCard(
   val colors = LocalElsewhereColors.current
   val sky = remember(station, now) { station.solarSky(now) }
   val offset = remember(station, sky, now) { sky?.let { station.offsetAt(now) } }
-  val placeLine = listOfNotNull(station.country.takeIf(String::isNotBlank), offset).joinToString(" · ")
+  val dateLine = remember(station, now) { station.localDateLabel(now) }
+  val placeLine = listOfNotNull(station.country.takeIf(String::isNotBlank), dateLine, offset).joinToString(" · ")
   val playing = signal == SignalState.LIVE
   val status = when (signal) {
     SignalState.LIVE -> "Playing now"
@@ -297,21 +299,37 @@ private fun PlaceClock(sky: SolarSkyInfo, modifier: Modifier = Modifier) {
       ) {
         Text(
           sky.clock,
-          style = MaterialTheme.typography.labelLarge,
+          style = MaterialTheme.typography.bodyLarge.copy(fontFamily = com.elsewheremusic.app.ui.theme.SchibstedGroteskFamily),
           color = colors.bone,
           fontSize = clockSize.sp,
           lineHeight = (clockSize * 1.04f).sp,
-          letterSpacing = (-3).sp,
+          letterSpacing = (-0.05).em,
           softWrap = false,
           modifier = Modifier.semantics { contentDescription = "Local time ${sky.clock}" },
         )
       }
-      SectionLabel(sky.bucket.label, color = colors.hourColor(sky.bucket))
+      SectionLabel("${sky.bucket.label} · ${sky.bucket.phrase}", color = colors.hourColor(sky.bucket))
     }
   }
 }
 
-private fun Station.offsetAt(now: Instant): String? {
+internal val HourBucket.phrase: String
+  get() = when (this) {
+    HourBucket.DAWN -> "Sun just up"
+    HourBucket.MIDDAY -> "Sun high"
+    HourBucket.DUSK -> "Light going"
+    HourBucket.NIGHT -> "Small hours"
+  }
+
+internal fun Station.localDateLabel(now: Instant): String? {
+  val lon = longitude ?: return null
+  val zone = StationTimeZone.resolve(countryCode, lon) ?: ZoneOffset.ofTotalSeconds(
+    ((lon / 15.0) * 3600.0).roundToInt().coerceIn(-43200, 50400),
+  )
+  return now.atZone(zone).format(java.time.format.DateTimeFormatter.ofPattern("EEE d MMM", java.util.Locale.getDefault()))
+}
+
+internal fun Station.offsetAt(now: Instant): String? {
   val lon = longitude ?: return null
   val zone = StationTimeZone.resolve(countryCode, lon) ?: ZoneOffset.ofTotalSeconds(
     ((lon / 15.0) * 3600.0).roundToInt().coerceIn(-43200, 50400),

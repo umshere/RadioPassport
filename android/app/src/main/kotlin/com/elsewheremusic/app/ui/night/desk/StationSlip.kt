@@ -29,6 +29,9 @@ import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Text
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
+import com.elsewheremusic.app.ui.night.hall.localDateLabel
+import com.elsewheremusic.app.ui.night.hall.offsetAt
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.RectangleShape
@@ -64,8 +67,11 @@ fun StationSlip(
   val colors = LocalElsewhereColors.current
   val time = station.localHourAndClock(LocalNightClock.current ?: Instant.now())
   val isCurrent = roomState.station?.uuid == station.uuid
-  val facts = (station.resolvedTags + listOfNotNull(station.language?.takeIf { it.isNotBlank() }) +
-    station.streamFacts()).distinctBy { it.lowercase(Locale.ROOT) }
+  val facts = remember(station) { station.slipFacts() }
+  val nowInstant = LocalNightClock.current ?: Instant.now()
+  val dateLine = remember(station, nowInstant) {
+    listOfNotNull(station.localDateLabel(nowInstant)?.uppercase(Locale.ROOT), station.offsetAt(nowInstant)).joinToString(" · ")
+  }
   ModalBottomSheet(
     onDismissRequest = onDismiss,
     sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
@@ -107,7 +113,7 @@ fun StationSlip(
             time.second, style = MaterialTheme.typography.labelLarge, fontSize = 30.sp,
             lineHeight = 36.sp, letterSpacing = 0.sp, color = colors.hourColor(time.first),
           )
-          SectionLabel(time.first.label, color = colors.dust)
+          SectionLabel(listOfNotNull(dateLine.substringBefore(" · ").takeIf { it.isNotBlank() }, time.first.label, dateLine.substringAfter(" · ", "").takeIf { it.isNotBlank() }).joinToString(" · "), color = colors.dust)
         }
       }
       if (facts.isNotEmpty()) {
@@ -161,6 +167,28 @@ fun StationSlip(
       }
     }
   }
+}
+
+/** A short, readable set of facts: language, a few sounds, one decade range, one stream line. */
+internal fun Station.slipFacts(): List<String> {
+  val decade = Regex("^(1[89]|20)\\d0$")
+  val tags = resolvedTags.map { it.trim() }.filter { it.isNotEmpty() }
+  val years = tags.filter { decade.matches(it) }.mapNotNull { it.toIntOrNull() }.sorted()
+  val decades = when {
+    years.isEmpty() -> null
+    years.size == 1 -> "${years.first()}s"
+    else -> "${years.first()}s to ${years.last().toString().takeLast(2)}s"
+  }
+  val sounds = tags.filter { !decade.matches(it) && it.length > 2 }
+    .distinctBy { it.lowercase(Locale.ROOT) }.take(3)
+    .map { it.replaceFirstChar { c -> c.uppercase() } }
+  val language = language?.substringBefore(',')?.trim()?.takeIf { it.isNotEmpty() }
+    ?.replaceFirstChar { it.uppercase() }
+  val stream = streamFacts().let { f ->
+    val codecName = codec?.trim()?.takeIf { it.isNotEmpty() }?.uppercase(Locale.ROOT)
+    if (codecName != null && bitrate > 0) listOf("$codecName ${bitrate}k") else f
+  }
+  return (listOfNotNull(language) + sounds + listOfNotNull(decades) + stream).distinctBy { it.lowercase(Locale.ROOT) }
 }
 
 internal fun Station.streamFacts(): List<String> = listOfNotNull(

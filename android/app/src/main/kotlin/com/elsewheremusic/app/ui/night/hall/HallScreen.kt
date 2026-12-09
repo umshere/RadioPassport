@@ -134,10 +134,14 @@ fun HallScreen(
 
   val listState = androidx.compose.foundation.lazy.rememberLazyListState()
   val searchFocus = remember { androidx.compose.ui.focus.FocusRequester() }
-  val searchIndex = (if (!seeking && places.isNotEmpty()) 1 else 0) + (if (!seeking) 1 else 0)
+  var searchOpen by rememberSaveable { mutableStateOf(false) }
+  val searchIndex = (if (!seeking && places.isNotEmpty()) 1 else 0) + (if (!seeking) 2 else 0)
+  val caption = remember(places, departures, selectedHour, now) { hallCaption(places, boardHours.size, selectedHour, now) }
   // The header search icon lands here: bring the field into view and open the keyboard.
   androidx.compose.runtime.LaunchedEffect(searchTick) {
     if (searchTick > 0) {
+      searchOpen = true
+      kotlinx.coroutines.yield()
       listState.scrollToItem(searchIndex)
       runCatching { searchFocus.requestFocus() }
     }
@@ -152,7 +156,12 @@ fun HallScreen(
     if (!seeking) {
       item(key = "hours") { HallHourRail(selectedHour, counts, actions.onToggleHour) }
     }
-    item(key = "search") { HallSearch(uiState.searchQuery, actions.onSearchQueryChange, searchFocus) }
+    if (!seeking) {
+      item(key = "caption") { HallCaption(caption) }
+    }
+    if (searchOpen || uiState.searchQuery.isNotEmpty()) {
+      item(key = "search") { HallSearch(uiState.searchQuery, actions.onSearchQueryChange, searchFocus) }
+    }
     if (country != null || uiState.selectedLanguage != null || uiState.selectedState != null) {
       item(key = "filters") { HallFilters(uiState, actions) }
     }
@@ -160,21 +169,20 @@ fun HallScreen(
     item(key = "departures-heading") {
       val heading = if (seeking) "Search results" else "Departures"
       Row(
-        Modifier.fillMaxWidth().padding(start = 16.dp, end = 4.dp, top = 12.dp),
+        Modifier.fillMaxWidth().padding(start = 16.dp, end = 4.dp, top = 22.dp),
         verticalAlignment = Alignment.CenterVertically,
       ) {
         SectionLabel(
-          if (loading && departures.isEmpty()) heading else "$heading · ${departures.size}",
+          if (loading && departures.isEmpty()) heading else if (seeking) "$heading · ${departures.size}" else "$heading · ${departures.size} on air",
           Modifier.weight(1f),
         )
         if (!seeking) {
           Text(
-            "Surprise me",
+            "Hold a row to peek",
             style = MaterialTheme.typography.bodySmall,
-            color = LocalElsewhereColors.current.foil,
-            modifier = Modifier.heightIn(min = 48.dp)
-              .clickable(role = Role.Button, onClick = actions.onSurpriseMe)
-              .padding(horizontal = 12.dp).wrapContentHeight(Alignment.CenterVertically),
+            fontSize = 12.sp,
+            color = LocalElsewhereColors.current.dust,
+            modifier = Modifier.padding(end = 12.dp),
           )
         }
       }
@@ -203,6 +211,9 @@ fun HallScreen(
             onClick = { fullBoard = true },
           )
         }
+      }
+      item(key = "surprise") {
+        HallTextButton("Surprise me", modifier = Modifier.padding(start = 16.dp, top = 4.dp), onClick = actions.onSurpriseMe)
       }
       if (uiState.genres.isNotEmpty()) {
         item(key = "genres") { HallGenres(uiState.genres, actions.onOpenGenre) }
@@ -253,7 +264,10 @@ private fun HallHourRail(
   onSelect: (HourBucket) -> Unit,
 ) {
   Column(Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 14.dp)) {
-    SectionLabel("Where it is", Modifier.padding(bottom = 10.dp))
+    Row(Modifier.fillMaxWidth().padding(bottom = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+      SectionLabel("Where it is", Modifier.weight(1f))
+      SectionLabel(if (selectedHour == null) "All hours" else "Tap again for all hours", color = LocalElsewhereColors.current.dust)
+    }
     Row(Modifier.fillMaxWidth().selectableGroup(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
       HourBucket.entries.forEach { hour ->
         HourTile(hour, counts[hour] ?: 0, selectedHour == hour, { onSelect(hour) }, Modifier.weight(1f))
@@ -285,9 +299,10 @@ private fun HourTile(hour: HourBucket, count: Int, selected: Boolean, onSelect: 
       HourGlyph(hour, Modifier.size(20.dp))
       Text(hour.label, style = MaterialTheme.typography.bodySmall, color = colors.bone, textAlign = TextAlign.Center)
       Text(
-        "$count",
-        style = MaterialTheme.typography.labelLarge,
-        letterSpacing = 0.sp,
+        "$count LIVE",
+        style = MaterialTheme.typography.labelSmall,
+        fontSize = 11.sp,
+        letterSpacing = 1.sp,
         color = colors.dust,
         modifier = Modifier.semantics { contentDescription = "$count stations" },
       )
@@ -439,4 +454,48 @@ private fun HallTextButton(label: String, modifier: Modifier = Modifier, onClick
   ) {
     SectionLabel(label)
   }
+}
+
+
+@Composable
+private fun HallCaption(text: String) {
+  val colors = LocalElsewhereColors.current
+  if (text.isBlank()) return
+  Text(
+    text,
+    style = MaterialTheme.typography.bodyMedium.copy(
+      fontFamily = com.elsewheremusic.app.ui.theme.NewsreaderFamily,
+      fontStyle = androidx.compose.ui.text.font.FontStyle.Italic,
+      fontSize = 16.sp,
+      lineHeight = 22.sp,
+    ),
+    color = colors.bone,
+    modifier = Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 12.dp),
+  )
+}
+
+private fun hallCaption(places: List<Station>, onAir: Int, selected: HourBucket?, now: Instant): String {
+  if (selected != null) return when (selected) {
+    HourBucket.DAWN -> "Where the day is beginning."
+    HourBucket.MIDDAY -> "Where the sun is high."
+    HourBucket.DUSK -> "Where the light is going."
+    HourBucket.NIGHT -> "Where the night is deep."
+  }
+  val seen = LinkedHashMap<HourBucket, String>()
+  for (station in places) {
+    val hour = station.localHourAndClock(now)?.first ?: continue
+    if (hour !in seen) seen[hour] = station.primaryCity
+    if (seen.size == 2) break
+  }
+  if (seen.size < 2 || onAir == 0) return ""
+  val parts = seen.map { (hour, city) ->
+    val lead = when (hour) {
+      HourBucket.DAWN -> "morning"
+      HourBucket.MIDDAY -> "midday"
+      HourBucket.DUSK -> "evening"
+      HourBucket.NIGHT -> "the small hours"
+    }
+    "$lead in $city"
+  }
+  return "$onAir stations on the air: ${parts.joinToString(", ")}."
 }
