@@ -9,6 +9,7 @@ import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -41,6 +42,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
@@ -87,6 +89,7 @@ import com.elsewheremusic.app.data.tagGenreSlug
 import com.elsewheremusic.app.ui.components.AnimatedKeeper
 import com.elsewheremusic.app.ui.components.KeeperPose
 import com.elsewheremusic.app.ui.components.StationPlate
+import com.elsewheremusic.app.ui.art.GENRE_SLEEVE_DRAWABLE_IDS
 import com.elsewheremusic.app.ui.theme.AzeretMonoFamily
 import com.elsewheremusic.app.ui.theme.LocalElsewhereColors
 import com.elsewheremusic.app.ui.theme.NewsreaderFamily
@@ -244,6 +247,7 @@ fun GenreSleeveArtwork(
   modifier: Modifier = Modifier,
 ) {
   val ew = LocalElsewhereColors.current
+  val assetId = remember(slug) { GENRE_SLEEVE_DRAWABLE_IDS[slug] ?: 0 }
   val slInk = Color(0xFF0C0B09)
   val slBone = Color(0xFFE8DFD0)
   val slGold = Color(0xFFC6A56A)
@@ -270,7 +274,15 @@ fun GenreSleeveArtwork(
       .background(slInk)
       .border(1.dp, ew.foilLine),
   ) {
-    Canvas(modifier = Modifier.fillMaxSize()) {
+    if (assetId != 0) {
+      Image(
+        painter = painterResource(assetId),
+        contentDescription = null,
+        contentScale = ContentScale.Crop,
+        modifier = Modifier.fillMaxSize(),
+      )
+    } else {
+      Canvas(modifier = Modifier.fillMaxSize()) {
       val w = size.width
       val h = size.height
       if (w < 4f || h < 4f) return@Canvas
@@ -629,6 +641,7 @@ fun GenreSleeveArtwork(
             size = Size(tickW, tickH),
           )
         }
+      }
       }
     }
   }
