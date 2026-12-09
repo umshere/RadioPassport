@@ -242,8 +242,8 @@ fun ElsewhereApp(
           )
         }
 
-        // Room's light: dappled canopy shadow & diagonal hour light band across the active viewport
-        RoomLightOverlay(hour = activeSkyHour)
+        // Room's light: the band in the stage haze, tinted by the hour, moving while a station plays.
+        RoomLightOverlay(hour = activeSkyHour, isPlaying = roomState.signal == SignalState.LIVE)
 
         val keeperPose = resolveKeeperPose(
           isSeeking = uiState.searchQuery.trim().length >= 2 || uiState.isSearching,

@@ -1,6 +1,13 @@
 package com.elsewheremusic.app.ui.components
 
+import androidx.compose.ui.graphics.CompositingStrategy
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.derivedStateOf
+import androidx.compose.runtime.State
 import androidx.compose.animation.core.Animatable
+import androidx.compose.ui.graphics.TransformOrigin
+import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.RepeatMode
@@ -904,6 +911,7 @@ fun StampCountdownRing(
 @Composable
 fun RoomLightOverlay(
   hour: HourBucket?,
+  isPlaying: Boolean,
   modifier: Modifier = Modifier,
 ) {
   val ew = LocalElsewhereColors.current
@@ -914,118 +922,93 @@ fun RoomLightOverlay(
     HourBucket.NIGHT -> ew.hourNight
     null -> ew.foil
   }
+  // The band stays upright; the hour only leans the stage a few degrees, as 15-env.css does.
   val targetAngle = when (hour) {
-    HourBucket.DAWN -> 208f
-    HourBucket.MIDDAY -> 182f
-    HourBucket.DUSK -> 152f
-    HourBucket.NIGHT -> 170f
-    null -> 185f
-  }
-  val targetStretch = when (hour) {
-    HourBucket.DAWN -> 1.35f
-    HourBucket.MIDDAY -> 1.25f
-    HourBucket.DUSK -> 1.45f
-    HourBucket.NIGHT -> 1.28f
-    null -> 1.25f
+    HourBucket.DAWN -> -4f
+    HourBucket.MIDDAY -> 0f
+    HourBucket.DUSK -> 4f
+    HourBucket.NIGHT -> -2f
+    null -> 0f
   }
 
-  // Landing & hour-transition sweep (1.8s smooth ease from +45 deg off-angle + bloom)
-  val sweepAngle = remember { Animatable(targetAngle + 45f) }
-  val bloomAlpha = remember { Animatable(0.24f) }
-  val restingAlpha = if (ew.isDark) 0.13f else 0.16f
-
+  // Landing & hour change: the stage light settles into the hour over 1.8s.
+  val lean = remember { Animatable(targetAngle + 8f) }
+  val bloom = remember { Animatable(1.5f) }
   LaunchedEffect(hour, ew.isDark) {
-    sweepAngle.snapTo(targetAngle + 45f)
-    bloomAlpha.snapTo(0.24f)
+    lean.snapTo(targetAngle + 8f)
+    bloom.snapTo(1.5f)
     coroutineScope {
-      launch {
-        sweepAngle.animateTo(
-          targetValue = targetAngle,
-          animationSpec = tween(durationMillis = 1800, easing = FastOutSlowInEasing),
-        )
-      }
-      launch {
-        bloomAlpha.animateTo(
-          targetValue = restingAlpha,
-          animationSpec = tween(durationMillis = 1800, easing = FastOutSlowInEasing),
-        )
-      }
+      launch { lean.animateTo(targetAngle, tween(durationMillis = 1800, easing = FastOutSlowInEasing)) }
+      launch { bloom.animateTo(1f, tween(durationMillis = 1800, easing = FastOutSlowInEasing)) }
     }
   }
 
-  // Slow organic ambient drift & breeze sway matching 15-env.css
-  val driftTransition = rememberInfiniteTransition(label = "roomLightDrift")
-  val driftX by driftTransition.animateFloat(
-    initialValue = -8f,
-    targetValue = 8f,
-    animationSpec = infiniteRepeatable(
-      animation = tween(durationMillis = 29_000, easing = LinearEasing),
-      repeatMode = RepeatMode.Reverse,
-    ),
-    label = "driftX",
+  // While a station plays the band sways and the light breathes; paused, they settle.
+  // It follows the play state, not the beat: nothing listens to the audio.
+  val live by animateFloatAsState(
+    targetValue = if (isPlaying) 1f else 0f,
+    animationSpec = tween(durationMillis = 1600),
+    label = "stageLive",
   )
-  val driftY by driftTransition.animateFloat(
-    initialValue = -5f,
-    targetValue = 5f,
-    animationSpec = infiniteRepeatable(
-      animation = tween(durationMillis = 37_000, easing = LinearEasing),
-      repeatMode = RepeatMode.Reverse,
-    ),
-    label = "driftY",
-  )
-  val breezeDeg by driftTransition.animateFloat(
-    initialValue = -1.2f,
-    targetValue = 1.2f,
-    animationSpec = infiniteRepeatable(
-      animation = tween(durationMillis = 43_000, easing = LinearEasing),
-      repeatMode = RepeatMode.Reverse,
-    ),
-    label = "breezeDeg",
-  )
+  // No frame is requested once the band has settled.
+  val moving by remember(isPlaying) { derivedStateOf { isPlaying || live > 0f } }
+  var sway: State<Float> = remember { mutableFloatStateOf(0f) }
+  var beam: State<Float> = remember { mutableFloatStateOf(0f) }
+  if (moving) {
+    val motion = rememberInfiniteTransition(label = "stageMotion")
+    sway = motion.animateFloat(
+      initialValue = -1f,
+      targetValue = 1f,
+      animationSpec = infiniteRepeatable(tween(durationMillis = 3_600, easing = FastOutSlowInEasing), RepeatMode.Reverse),
+      label = "sway",
+    )
+    beam = motion.animateFloat(
+      initialValue = -1f,
+      targetValue = 1f,
+      animationSpec = infiniteRepeatable(tween(durationMillis = 5_300, easing = FastOutSlowInEasing), RepeatMode.Reverse),
+      label = "beam",
+    )
+  }
 
-  val bandPeak = if (ew.isDark) 0.12f else 0.08f
-  val foliageTint = if (ew.isDark) hourTint else lerp(hourTint, ew.bone, 0.45f)
-  val foliageRes = if (ew.isDark) R.drawable.env_fleck_near else R.drawable.env_shade_near
+  val tint = ColorFilter.tint(if (ew.isDark) hourTint else lerp(hourTint, ew.bone, 0.45f), BlendMode.SrcIn)
+  val bandAlpha = if (ew.isDark) 0.16f else 0.11f
+  val beamAlpha = if (ew.isDark) 0.09f else 0.045f
 
   Box(modifier = modifier.fillMaxSize()) {
-    // Diagonal atmospheric light band behind foliage, feathered cleanly at top & bottom
-    Canvas(modifier = Modifier.fillMaxSize()) {
-      drawRect(
-        brush = Brush.linearGradient(
-          0.0f to Color.Transparent,
-          0.22f to hourTint.copy(alpha = bandPeak * 0.45f),
-          0.52f to hourTint.copy(alpha = bandPeak),
-          0.80f to hourTint.copy(alpha = bandPeak * 0.35f),
-          1.0f to Color.Transparent,
-          start = Offset(size.width * 0.92f, 0f),
-          end = Offset(size.width * 0.10f, size.height),
-        ),
-      )
-      drawRect(
-        brush = Brush.verticalGradient(
-          0.0f to Color.Transparent,
-          0.14f to hourTint.copy(alpha = bandPeak * 0.25f),
-          0.86f to hourTint.copy(alpha = bandPeak * 0.15f),
-          1.0f to Color.Transparent,
-        ),
-      )
-    }
-
-    // Dappled canopy sprite (fleck-near on Night, shade-near on Day)
     Image(
-      painter = painterResource(foliageRes),
+      painter = painterResource(R.drawable.env_band_far),
       contentDescription = null,
       contentScale = ContentScale.Crop,
-      colorFilter = ColorFilter.tint(foliageTint, BlendMode.SrcIn),
+      colorFilter = tint,
       modifier = Modifier
         .fillMaxSize()
-        .alpha(bloomAlpha.value)
         .graphicsLayer {
-          rotationZ = sweepAngle.value + breezeDeg
-          scaleX = 1.18f
-          scaleY = targetStretch
-          translationX = driftX.dp.toPx()
-          translationY = driftY.dp.toPx()
+          compositingStrategy = CompositingStrategy.ModulateAlpha
+          alpha = (beamAlpha * bloom.value * (1f + 0.35f * beam.value * live)).coerceIn(0f, 1f)
+          rotationZ = lean.value + beam.value * live * 1.5f
+          scaleX = 1.12f
+          scaleY = 1.12f
+        },
+    )
+    // Full width, low on the screen, so all the players stay in frame on a tall phone.
+    Image(
+      painter = painterResource(R.drawable.env_band_near),
+      contentDescription = null,
+      contentScale = ContentScale.FillWidth,
+      colorFilter = tint,
+      modifier = Modifier
+        .align(Alignment.BottomCenter)
+        .fillMaxWidth()
+        .aspectRatio(1f)
+        .graphicsLayer {
+          compositingStrategy = CompositingStrategy.ModulateAlpha
+          alpha = (bandAlpha * bloom.value).coerceIn(0f, 1f)
+          transformOrigin = TransformOrigin(0.5f, 0.82f)
+          rotationZ = lean.value * 0.35f + sway.value * live * 0.9f
+          val breathe = 1.14f + 0.012f * beam.value * live
+          scaleX = breathe
+          scaleY = breathe
+          translationX = (sway.value * live * 4f).dp.toPx()
         },
     )
   }
