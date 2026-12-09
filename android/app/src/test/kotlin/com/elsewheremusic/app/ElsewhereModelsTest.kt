@@ -38,6 +38,9 @@ import com.elsewheremusic.app.data.stationMatchesRegion
 import com.elsewheremusic.app.data.stationSpeaksLanguage
 import com.elsewheremusic.app.data.tagGenreSlug
 import com.elsewheremusic.app.ui.HallUiState
+import com.elsewheremusic.app.ui.art.GENRE_SLEEVE_DRAWABLE_IDS
+import com.elsewheremusic.app.ui.art.GENRE_SLEEVE_DRAWABLE_NAMES
+import com.elsewheremusic.app.ui.art.genreSleeveSeed
 import java.time.Instant
 import kotlinx.serialization.json.Json
 import org.junit.Assert.assertEquals
@@ -322,6 +325,19 @@ class ElsewhereModelsTest {
     val iconPaths = GENRE_SLUGS.mapNotNull { soundIconPath(it) }.toSet()
     assertEquals(16, sleeveKinds.size)
     assertEquals(16, iconPaths.size)
+  }
+
+  @Test
+  fun everyGenreHasAStableDrawableNameAndSeed() {
+    assertEquals(GENRE_SLUGS.toSet(), GENRE_SLEEVE_DRAWABLE_NAMES.keys)
+    assertEquals(GENRE_SLUGS.toSet(), GENRE_SLEEVE_DRAWABLE_IDS.keys)
+    assertEquals(16, GENRE_SLEEVE_DRAWABLE_NAMES.values.toSet().size)
+    assertEquals(16, GENRE_SLEEVE_DRAWABLE_IDS.values.toSet().size)
+    GENRE_SLUGS.forEach { slug ->
+      assertEquals("genre_${slug.replace('-', '_')}", GENRE_SLEEVE_DRAWABLE_NAMES[slug])
+      assertEquals(slug.withIndex().sumOf { (index, char) -> (index + 1L) * char.code }, genreSleeveSeed(slug))
+    }
+    assertEquals(5490L, genreSleeveSeed("hiphop-rnb"))
   }
 
   @Test
