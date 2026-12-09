@@ -108,14 +108,24 @@ fun DeskScreen(
   )
   val time = station.localHourAndClock(LocalNightClock.current ?: Instant.now())
   val stamped = station.uuid in uiState.stampedIds
+  // The station's own hour lights the Desk, so it reads as that place, with a light scrim for the type.
   val panel = Brush.verticalGradient(
-    listOf(colors.ink.copy(alpha = 0.52f), colors.ink.copy(alpha = 0.85f), colors.ink),
+    listOf(colors.ink.copy(alpha = 0.10f), colors.ink.copy(alpha = 0.34f), colors.ink.copy(alpha = 0.62f)),
   )
+  val deskHour = time?.first ?: com.elsewheremusic.app.data.HourBucket.NIGHT
   Box(
     modifier.graphicsLayer { translationY = if (reduced) 0f else if (dragging) drag else settleFrom * settle.value },
     contentAlignment = Alignment.TopCenter,
   ) {
-    Box(Modifier.matchParentSize().deskPanelBounds().background(panel))
+    Box(Modifier.matchParentSize().deskPanelBounds()) {
+      com.elsewheremusic.app.ui.components.AuroraBackdrop(
+        bucket = deskHour,
+        isPlaying = roomState.signal == SignalState.LIVE,
+        reducedMotion = reduced,
+        modifier = Modifier.matchParentSize(),
+      )
+      Box(Modifier.matchParentSize().background(panel))
+    }
     Column(Modifier.widthIn(max = 540.dp).fillMaxSize().imePadding()) {
       DeskHeader(
         roomState, onClose, { onPeek(station) },
