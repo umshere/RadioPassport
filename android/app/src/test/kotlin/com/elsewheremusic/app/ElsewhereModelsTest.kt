@@ -83,6 +83,40 @@ class ElsewhereModelsTest {
   }
 
   @Test
+  fun indianClockUsesCivilOffsetInsteadOfLongitudeEstimate() {
+    val station = Station(countryCode = " in ", latitude = 11.26, longitude = 75.78)
+    val now = Instant.parse("2026-12-05T01:42:00Z")
+
+    assertEquals(HourBucket.DAWN to "07:12", station.localHourAndClock(now))
+    assertEquals(12, station.solarSky(now)?.localMinute)
+  }
+
+  @Test
+  fun germanClockFollowsWinterAndSummerTime() {
+    val berlin = Station(countryCode = "DE", latitude = 52.52, longitude = 13.405)
+
+    assertEquals("13:00", berlin.localHourAndClock(Instant.parse("2026-01-15T12:00:00Z"))?.second)
+    assertEquals("14:00", berlin.localHourAndClock(Instant.parse("2026-07-15T12:00:00Z"))?.second)
+  }
+
+  @Test
+  fun longitudeSelectsBetweenRealZonesInAustralia() {
+    val perth = Station(countryCode = "AU", latitude = -31.95, longitude = 115.86)
+    val sydney = Station(countryCode = "AU", latitude = -33.87, longitude = 151.21)
+    val now = Instant.parse("2026-01-15T08:00:00Z")
+
+    assertEquals("16:00", perth.localHourAndClock(now)?.second)
+    assertEquals("19:00", sydney.localHourAndClock(now)?.second)
+  }
+
+  @Test
+  fun unknownCountryFallsBackToLongitudeEstimate() {
+    val station = Station(countryCode = "ZZ", latitude = 12.0, longitude = 80.0)
+
+    assertEquals("05:20", station.localHourAndClock(Instant.EPOCH)?.second)
+  }
+
+  @Test
   fun decodesRadioCatalogAndNowPlayingJson() {
     val catalogJson = """
       {

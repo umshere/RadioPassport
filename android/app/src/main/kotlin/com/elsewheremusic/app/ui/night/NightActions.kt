@@ -1,0 +1,42 @@
+package com.elsewheremusic.app.ui.night
+
+import com.elsewheremusic.app.data.HourBucket
+import com.elsewheremusic.app.data.Station
+import com.elsewheremusic.app.ui.ActiveOverlay
+
+data class NightActions(
+  val onSearchQueryChange: (String) -> Unit = {},
+  val onToggleHour: (HourBucket) -> Unit = {},
+  val onSelectCountry: (String?) -> Unit = {},
+  val onOpenOverlay: (ActiveOverlay) -> Unit = {},
+  val onCloseOverlay: () -> Unit = {},
+  val onTuneStation: (Station) -> Unit = {},
+  val onTogglePlayPause: () -> Unit = {},
+  val onStopPlayback: () -> Unit = {},
+  val onToggleKeep: (Station) -> Unit = {},
+  val onToggleAtmosphere: () -> Unit = {},
+  val onDealFreshBoard: () -> Unit = {},
+  val onSurpriseMe: () -> Unit = {},
+  val onRefresh: () -> Unit = {},
+  val onAskKeeper: (String) -> Unit = {},
+  val onAnotherPostcard: () -> Unit = {},
+  val onShareTicket: (Station) -> Unit = {},
+  val onHopStation: (Int) -> Unit = {},
+  val onStartSleepTimer: (Int) -> Unit = {},
+  val onCancelSleepTimer: () -> Unit = {},
+  val onDismissStampToast: () -> Unit = {},
+  val onOpenArtist: (String) -> Unit = {},
+  val onOpenGenre: (String) -> Unit = {},
+  val onStartTour: () -> Unit = {},
+  val onNextTourStep: () -> Unit = {},
+  val onPrevTourStep: () -> Unit = {},
+  val onDismissTour: () -> Unit = {},
+  val onPokeKeeper: () -> Unit = {},
+  val onDismissMurmur: () -> Unit = {},
+  val onToggleKeeperHush: () -> Unit = {},
+  val onOpenCastPicker: () -> Unit = {},
+  val onSelectCountryLanguage: (String?) -> Unit = {},
+  val onSelectCountryState: (String?) -> Unit = {},
+  val onRetryPlayback: () -> Unit = {},
+  val onTryNextStation: () -> Unit = {},
+)

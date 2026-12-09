@@ -91,14 +91,16 @@ data class Station(
     "Come and land in $primaryCity with me. $name, live on Elsewhere.\nhttps://elsewheremusic.com/t/$uuid"
 
   /**
-   * Computes approximate solar local time and sky arc from station longitude.
+   * Computes the local civil clock and an approximate sky arc.
    * Stations without coordinates receive no clock and no sky body.
    */
   fun solarSky(nowUtc: Instant = Instant.now()): SolarSkyInfo? {
-    val lon = longitude ?: return null
-    if (latitude == null) return null
-    val offsetSeconds = ((lon / 15.0) * 3600.0).roundToInt().coerceIn(-43200, 50400)
-    val localDateTime = nowUtc.atOffset(ZoneOffset.ofTotalSeconds(offsetSeconds))
+    val lon = longitude?.takeIf { it in -180.0..180.0 } ?: return null
+    if (latitude?.let { it in -90.0..90.0 } != true) return null
+    val zone = StationTimeZone.resolve(countryCode, lon) ?: ZoneOffset.ofTotalSeconds(
+      ((lon / 15.0) * 3600.0).roundToInt().coerceIn(-43200, 50400),
+    )
+    val localDateTime = nowUtc.atZone(zone)
     val hour = localDateTime.hour
     val minute = localDateTime.minute
     val bucket = when (hour) {

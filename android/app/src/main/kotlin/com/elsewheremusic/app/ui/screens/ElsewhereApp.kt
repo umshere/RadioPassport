@@ -65,10 +65,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.SolidColor
-import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
-import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontStyle
@@ -96,17 +94,12 @@ import com.elsewheremusic.app.ui.components.CompactHourRail
 import com.elsewheremusic.app.ui.components.ElsewhereSeal
 import com.elsewheremusic.app.ui.components.ElsewhereSky
 import com.elsewheremusic.app.ui.components.FlipBoard
-import com.elsewheremusic.app.ui.components.FloatingKeeperOverlay
-import com.elsewheremusic.app.ui.components.InitialBoardingView
-import com.elsewheremusic.app.ui.components.KeeperCounterSheet
-import com.elsewheremusic.app.ui.components.KeeperPose
-import com.elsewheremusic.app.ui.components.PassageBar
-import com.elsewheremusic.app.ui.components.RoomLightOverlay
 import com.elsewheremusic.app.ui.components.StampCountdownRing
 import com.elsewheremusic.app.ui.components.StampPlayDisc
 import com.elsewheremusic.app.ui.components.StationPlate
 import com.elsewheremusic.app.ui.components.TourCard
-import com.elsewheremusic.app.ui.components.resolveKeeperPose
+import com.elsewheremusic.app.ui.night.NightActions
+import com.elsewheremusic.app.ui.night.NightRoot
 import com.elsewheremusic.app.ui.theme.AzeretMonoFamily
 import com.elsewheremusic.app.ui.theme.LocalElsewhereColors
 import com.elsewheremusic.app.ui.theme.NewsreaderFamily
@@ -152,308 +145,46 @@ fun ElsewhereApp(
   onRetryPlayback: () -> Unit = {},
   onTryNextStation: () -> Unit = {},
 ) {
-  val ew = LocalElsewhereColors.current
-  val activeStation = roomState.station
-  val haptic = LocalHapticFeedback.current
-  val activeSkyHour = uiState.selectedHour
-    ?: (activeStation ?: uiState.resumeStation ?: uiState.arrivalStation)?.solarSky()?.bucket
-
-  LaunchedEffect(uiState.stampToast?.id) {
-    if (uiState.stampToast != null) {
-      haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-    }
-  }
-
-  BoxWithConstraints(
-    modifier = Modifier
-      .fillMaxSize()
-      .background(ew.ink),
-  ) {
-    val isWideLayout = maxWidth >= 680.dp && maxHeight >= 500.dp
-
-    Column(
-      modifier = Modifier
-        .fillMaxSize()
-        .background(ew.ink),
-    ) {
-      SiteBar(
-        stampCount = uiState.stampedIds.size,
-        activeOverlay = uiState.activeOverlay,
-        isWideLayout = isWideLayout,
-        hasActiveStation = activeStation != null,
-        onLogoClick = onCloseOverlay,
-        onOpenAbout = {
-          if (uiState.activeOverlay == ActiveOverlay.ABOUT) onCloseOverlay()
-          else onOpenOverlay(ActiveOverlay.ABOUT)
-        },
-        onOpenAtlas = {
-          if (uiState.activeOverlay == ActiveOverlay.ATLAS) onCloseOverlay()
-          else onOpenOverlay(ActiveOverlay.ATLAS)
-        },
-        onOpenDesk = {
-          if (activeStation != null) {
-            if (uiState.activeOverlay == ActiveOverlay.DESK) onCloseOverlay()
-            else onOpenOverlay(ActiveOverlay.DESK)
-          }
-        },
-        onOpenPassport = {
-          if (uiState.activeOverlay == ActiveOverlay.PASSPORT) onCloseOverlay()
-          else onOpenOverlay(ActiveOverlay.PASSPORT)
-        },
-      )
-
-      PassageBar(visible = uiState.isAnyLoading)
-
-      Box(
-        modifier = Modifier
-          .weight(1f)
-          .fillMaxWidth()
-          .background(ew.ink),
-      ) {
-        if (uiState.isLoading && uiState.catalogStations.isEmpty() && uiState.recentStations.isEmpty()) {
-          InitialBoardingView()
-        } else {
-          DeparturesHall(
-            uiState = uiState,
-            roomState = roomState,
-            onSearchQueryChange = onSearchQueryChange,
-            onToggleHour = onToggleHour,
-            onClearCountry = { onSelectCountry(null) },
-            onClearLanguage = { onSelectCountryLanguage(null) },
-            onClearState = { onSelectCountryState(null) },
-            onOpenAtlas = { onOpenOverlay(ActiveOverlay.ATLAS) },
-            onOpenDesk = { onOpenOverlay(ActiveOverlay.DESK) },
-            onOpenAbout = { onOpenOverlay(ActiveOverlay.ABOUT) },
-            onOpenKeeperSheet = { onOpenOverlay(ActiveOverlay.KEEPER_SHEET) },
-            onPokeKeeper = onPokeKeeper,
-            onStartTour = onStartTour,
-            onNextTourStep = onNextTourStep,
-            onPrevTourStep = onPrevTourStep,
-            onDismissTour = onDismissTour,
-            onOpenArtist = onOpenArtist,
-            onOpenGenre = onOpenGenre,
-            onTuneStation = onTuneStation,
-            onToggleKeep = onToggleKeep,
-            onToggleAtmosphere = onToggleAtmosphere,
-            onDealFreshBoard = onDealFreshBoard,
-            onSurpriseMe = onSurpriseMe,
-            onRefresh = onRefresh,
-            onTogglePlayPause = onTogglePlayPause,
-          )
-        }
-
-        // Room's light: the band in the stage haze, tinted by the hour, moving while a station plays.
-        RoomLightOverlay(hour = activeSkyHour, isPlaying = roomState.signal == SignalState.LIVE)
-
-        val keeperPose = resolveKeeperPose(
-          isSeeking = uiState.searchQuery.trim().length >= 2 || uiState.isSearching,
-          isAsking = uiState.isAskingKeeper,
-          isPlaying = activeStation != null &&
-            (roomState.signal == SignalState.LIVE || roomState.signal == SignalState.BUFFERING),
-          hasMurmur = uiState.keeperMurmur != null,
-          isDelight = uiState.keeperDelightUntilMs > System.currentTimeMillis(),
-        )
-
-        when (uiState.activeOverlay) {
-          ActiveOverlay.DESK -> {
-            if (activeStation != null) {
-              DeskOverlay(
-                roomState = roomState,
-                isStamped = activeStation.uuid in uiState.stampedIds,
-                keeperPostcard = uiState.keeperPostcard,
-                isLoadingPostcard = uiState.isLoadingPostcard,
-                keeperHistory = uiState.keeperHistory,
-                isAskingKeeper = uiState.isAskingKeeper,
-                onClose = onCloseOverlay,
-                onTogglePlayPause = onTogglePlayPause,
-                onStop = onStopPlayback,
-                onShareTicket = { onShareTicket(activeStation) },
-                onAnotherPostcard = onAnotherPostcard,
-                onAskKeeper = onAskKeeper,
-                onOpenCastPicker = onOpenCastPicker,
-                nearbyStations = uiState.nearbyStations,
-                onTuneStation = onTuneStation,
-              )
-            }
-          }
-          ActiveOverlay.ATLAS -> {
-            AtlasOverlay(
-              countries = uiState.countries,
-              selectedCountry = uiState.selectedCountry,
-              countryStations = uiState.countryVisibleStations,
-              availableLanguages = uiState.availableCountryLanguages,
-              selectedLanguage = uiState.selectedLanguage,
-              availableStates = uiState.availableCountryStates,
-              selectedState = uiState.selectedState,
-              isLoading = uiState.isLoading,
-              isLoadingCountry = uiState.isLoadingCountry || uiState.isLoadingLanguage || uiState.isLoadingState,
-              countryError = uiState.countryError,
-              activeStationId = activeStation?.uuid,
-              keptIds = uiState.keptIds,
-              onSelectCountry = onSelectCountry,
-              onSelectLanguage = onSelectCountryLanguage,
-              onSelectState = onSelectCountryState,
-              onTuneStation = onTuneStation,
-              onToggleKeep = onToggleKeep,
-              onClose = onCloseOverlay,
-            )
-          }
-          ActiveOverlay.PASSPORT -> {
-            PassportOverlay(
-              stampedRecords = uiState.resolvedPassportRecords,
-              keptStations = uiState.keptStations,
-              keptIds = uiState.keptIds,
-              activeStationId = activeStation?.uuid,
-              onTuneStation = { station ->
-                onTuneStation(station)
-                onCloseOverlay()
-              },
-              onToggleKeep = onToggleKeep,
-              onClose = onCloseOverlay,
-            )
-          }
-          ActiveOverlay.ARTIST -> {
-            ArtistOverlay(
-              artistId = uiState.selectedArtistId ?: uiState.artistPage?.route?.id.orEmpty(),
-              artistPage = uiState.artistPage,
-              isLoading = uiState.isLoadingArtist,
-              errorMessage = uiState.artistError,
-              roomState = roomState,
-              keptIds = uiState.keptIds,
-              onClose = onCloseOverlay,
-              onTuneStation = onTuneStation,
-              onTogglePlayPause = onTogglePlayPause,
-              onToggleKeep = onToggleKeep,
-              onOpenGenre = onOpenGenre,
-              onSelectArtist = onOpenArtist,
-            )
-          }
-          ActiveOverlay.GENRE -> {
-            GenreSkyOverlay(
-              slug = uiState.selectedGenreSlug ?: uiState.genrePage?.genre?.slug.orEmpty(),
-              genrePage = uiState.genrePage,
-              isLoading = uiState.isLoadingGenre,
-              errorMessage = uiState.genreError,
-              roomState = roomState,
-              onClose = onCloseOverlay,
-              onTuneStation = onTuneStation,
-              onOpenGenre = onOpenGenre,
-            )
-          }
-          ActiveOverlay.ABOUT -> {
-            AboutOverlay(
-              isDarkAtmosphere = uiState.isDarkAtmosphere,
-              onToggleAtmosphere = onToggleAtmosphere,
-              onStartTour = onStartTour,
-              onClose = onCloseOverlay,
-            )
-          }
-          ActiveOverlay.KEEPER_SHEET -> {
-            KeeperCounterSheet(
-              roomState = roomState,
-              fallbackStation = uiState.arrivalStation,
-              keeperPose = keeperPose,
-              keeperHushed = uiState.keeperHushed,
-              keeperHistory = uiState.keeperHistory,
-              isAskingKeeper = uiState.isAskingKeeper,
-              onAskKeeper = onAskKeeper,
-              onPokeKeeper = onPokeKeeper,
-              onToggleHush = onToggleKeeperHush,
-              onOpenDesk = { onOpenOverlay(ActiveOverlay.DESK) },
-              onShareTicket = onShareTicket,
-              onSurpriseMe = onSurpriseMe,
-              onClose = onCloseOverlay,
-            )
-          }
-          ActiveOverlay.NONE -> Unit
-        }
-
-        if (uiState.activeOverlay == ActiveOverlay.NONE &&
-          (activeStation != null || uiState.keeperMurmur != null)
-        ) {
-          FloatingKeeperOverlay(
-            pose = keeperPose,
-            pokeTick = uiState.keeperPokeTick,
-            murmur = uiState.keeperMurmur,
-            onTapKeeper = {
-              onPokeKeeper()
-              onOpenOverlay(ActiveOverlay.KEEPER_SHEET)
-            },
-            onTapMurmur = {
-              onDismissMurmur()
-              onOpenOverlay(ActiveOverlay.KEEPER_SHEET)
-            },
-            onDismissMurmur = onDismissMurmur,
-            modifier = Modifier
-              .align(Alignment.BottomEnd)
-              .padding(end = 12.dp, bottom = 12.dp),
-          )
-        }
-
-        // Fresh Stamp Toast (.rp-toast)
-        val toast = uiState.stampToast
-        if (toast != null) {
-          FreshStampToast(
-            toast = toast,
-            onClick = {
-              onDismissStampToast()
-              onOpenOverlay(ActiveOverlay.PASSPORT)
-            },
-            modifier = Modifier
-              .align(Alignment.BottomEnd)
-              .padding(16.dp),
-          )
-        }
-      }
-
-      if (activeStation != null) {
-        PlayerDock(
-          roomState = roomState,
-          isStamped = activeStation.uuid in uiState.stampedIds,
-          isKept = activeStation.uuid in uiState.keptIds,
-          includeBottomNavPadding = isWideLayout,
-          onTogglePlayPause = onTogglePlayPause,
-          onToggleKeep = { onToggleKeep(activeStation) },
-          onHopStation = onHopStation,
-          onStartSleepTimer = onStartSleepTimer,
-          onCancelSleepTimer = onCancelSleepTimer,
-          onOpenPassport = { onOpenOverlay(ActiveOverlay.PASSPORT) },
-          onOpenCastPicker = onOpenCastPicker,
-          onOpenDesk = {
-            if (uiState.activeOverlay == ActiveOverlay.DESK) onCloseOverlay()
-            else onOpenOverlay(ActiveOverlay.DESK)
-          },
-          onRetryPlayback = onRetryPlayback,
-          onTryNextStation = onTryNextStation,
-        )
-      }
-
-      if (!isWideLayout) {
-        BandNavBand(
-          activeOverlay = uiState.activeOverlay,
-          hasActiveStation = activeStation != null,
-          onSelectElsewhere = onCloseOverlay,
-          onSelectAtlas = {
-            if (uiState.activeOverlay == ActiveOverlay.ATLAS) onCloseOverlay()
-            else onOpenOverlay(ActiveOverlay.ATLAS)
-          },
-          onSelectDesk = {
-            if (activeStation != null) {
-              if (uiState.activeOverlay == ActiveOverlay.DESK) onCloseOverlay()
-              else onOpenOverlay(ActiveOverlay.DESK)
-            }
-          },
-        )
-      } else if (activeStation == null) {
-        Box(
-          modifier = Modifier
-            .fillMaxWidth()
-            .background(ew.ink)
-            .navigationBarsPadding(),
-        )
-      }
-    }
-  }
+  NightRoot(
+    uiState = uiState,
+    roomState = roomState,
+    actions = NightActions(
+      onSearchQueryChange = onSearchQueryChange,
+      onToggleHour = onToggleHour,
+      onSelectCountry = onSelectCountry,
+      onOpenOverlay = onOpenOverlay,
+      onCloseOverlay = onCloseOverlay,
+      onTuneStation = onTuneStation,
+      onTogglePlayPause = onTogglePlayPause,
+      onStopPlayback = onStopPlayback,
+      onToggleKeep = onToggleKeep,
+      onToggleAtmosphere = onToggleAtmosphere,
+      onDealFreshBoard = onDealFreshBoard,
+      onSurpriseMe = onSurpriseMe,
+      onRefresh = onRefresh,
+      onAskKeeper = onAskKeeper,
+      onAnotherPostcard = onAnotherPostcard,
+      onShareTicket = onShareTicket,
+      onHopStation = onHopStation,
+      onStartSleepTimer = onStartSleepTimer,
+      onCancelSleepTimer = onCancelSleepTimer,
+      onDismissStampToast = onDismissStampToast,
+      onOpenArtist = onOpenArtist,
+      onOpenGenre = onOpenGenre,
+      onStartTour = onStartTour,
+      onNextTourStep = onNextTourStep,
+      onPrevTourStep = onPrevTourStep,
+      onDismissTour = onDismissTour,
+      onPokeKeeper = onPokeKeeper,
+      onDismissMurmur = onDismissMurmur,
+      onToggleKeeperHush = onToggleKeeperHush,
+      onOpenCastPicker = onOpenCastPicker,
+      onSelectCountryLanguage = onSelectCountryLanguage,
+      onSelectCountryState = onSelectCountryState,
+      onRetryPlayback = onRetryPlayback,
+      onTryNextStation = onTryNextStation,
+    ),
+  )
 }
 
 @Composable

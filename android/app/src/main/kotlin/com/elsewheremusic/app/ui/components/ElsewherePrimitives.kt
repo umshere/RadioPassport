@@ -14,6 +14,7 @@ import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.snap
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
@@ -913,6 +914,7 @@ fun RoomLightOverlay(
   hour: HourBucket?,
   isPlaying: Boolean,
   modifier: Modifier = Modifier,
+  reducedMotion: Boolean = false,
 ) {
   val ew = LocalElsewhereColors.current
   val hourTint = when (hour) {
@@ -934,7 +936,8 @@ fun RoomLightOverlay(
   // Landing & hour change: the stage light settles into the hour over 1.8s.
   val lean = remember { Animatable(targetAngle + 8f) }
   val bloom = remember { Animatable(1.5f) }
-  LaunchedEffect(hour, ew.isDark) {
+  LaunchedEffect(hour, ew.isDark, reducedMotion) {
+    if (reducedMotion) return@LaunchedEffect
     lean.snapTo(targetAngle + 8f)
     bloom.snapTo(1.5f)
     coroutineScope {
@@ -946,12 +949,12 @@ fun RoomLightOverlay(
   // While a station plays the band sways and the light breathes; paused, they settle.
   // It follows the play state, not the beat: nothing listens to the audio.
   val live by animateFloatAsState(
-    targetValue = if (isPlaying) 1f else 0f,
-    animationSpec = tween(durationMillis = 1600),
+    targetValue = if (isPlaying && !reducedMotion) 1f else 0f,
+    animationSpec = if (reducedMotion) snap() else tween(durationMillis = 1600),
     label = "stageLive",
   )
   // No frame is requested once the band has settled.
-  val moving by remember(isPlaying) { derivedStateOf { isPlaying || live > 0f } }
+  val moving by remember(isPlaying, reducedMotion) { derivedStateOf { !reducedMotion && (isPlaying || live > 0f) } }
   var sway: State<Float> = remember { mutableFloatStateOf(0f) }
   var beam: State<Float> = remember { mutableFloatStateOf(0f) }
   if (moving) {
@@ -974,6 +977,10 @@ fun RoomLightOverlay(
   val bandAlpha = if (ew.isDark) 0.16f else 0.11f
   val beamAlpha = if (ew.isDark) 0.09f else 0.045f
 
+  val angle = { if (reducedMotion) targetAngle else lean.value }
+  val intensity = { if (reducedMotion) 1f else bloom.value }
+  val liveMotion = { if (reducedMotion) 0f else live }
+
   Box(modifier = modifier.fillMaxSize()) {
     Image(
       painter = painterResource(R.drawable.env_band_far),
@@ -984,8 +991,8 @@ fun RoomLightOverlay(
         .fillMaxSize()
         .graphicsLayer {
           compositingStrategy = CompositingStrategy.ModulateAlpha
-          alpha = (beamAlpha * bloom.value * (1f + 0.35f * beam.value * live)).coerceIn(0f, 1f)
-          rotationZ = lean.value + beam.value * live * 1.5f
+          alpha = (beamAlpha * intensity() * (1f + 0.35f * beam.value * liveMotion())).coerceIn(0f, 1f)
+          rotationZ = angle() + beam.value * liveMotion() * 1.5f
           scaleX = 1.12f
           scaleY = 1.12f
         },
@@ -1002,13 +1009,13 @@ fun RoomLightOverlay(
         .aspectRatio(1f)
         .graphicsLayer {
           compositingStrategy = CompositingStrategy.ModulateAlpha
-          alpha = (bandAlpha * bloom.value).coerceIn(0f, 1f)
+          alpha = (bandAlpha * intensity()).coerceIn(0f, 1f)
           transformOrigin = TransformOrigin(0.5f, 0.82f)
-          rotationZ = lean.value * 0.35f + sway.value * live * 0.9f
-          val breathe = 1.14f + 0.012f * beam.value * live
+          rotationZ = angle() * 0.35f + sway.value * liveMotion() * 0.9f
+          val breathe = 1.14f + 0.012f * beam.value * liveMotion()
           scaleX = breathe
           scaleY = breathe
-          translationX = (sway.value * live * 4f).dp.toPx()
+          translationX = (sway.value * liveMotion() * 4f).dp.toPx()
         },
     )
   }

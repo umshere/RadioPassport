@@ -6,7 +6,6 @@ import android.content.pm.PackageManager
 import android.os.Build
 import android.os.Bundle
 import androidx.activity.SystemBarStyle
-import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
@@ -21,7 +20,6 @@ import androidx.compose.ui.Modifier
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.elsewheremusic.app.data.Station
-import com.elsewheremusic.app.ui.ActiveOverlay
 import com.elsewheremusic.app.ui.ElsewhereViewModel
 import com.elsewheremusic.app.ui.screens.ElsewhereApp
 import com.elsewheremusic.app.ui.theme.ElsewhereTheme
@@ -69,14 +67,6 @@ class MainActivity : AppCompatActivity() {
               android.graphics.Color.TRANSPARENT,
             ),
           )
-        }
-      }
-
-      BackHandler(enabled = uiState.tourStep != null || uiState.activeOverlay != ActiveOverlay.NONE) {
-        if (uiState.tourStep != null) {
-          viewModel.dismissTour()
-        } else {
-          viewModel.closeOverlay()
         }
       }
 
