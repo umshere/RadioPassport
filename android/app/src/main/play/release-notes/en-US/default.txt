@@ -1,1 +1,1 @@
-Added Kerala, Malayalam, Lakshadweep and Gulf stations: Akashvani Kerala centers, Radio Mango, Radio Macfast, Luminous Radio and more. Better nearby stations and stream failover.
+The heart now keeps a station for later; stamps are earned by listening. The app reopens on your last station, paused. New Recently played row. Long-press the app icon for Surprise me, Last station or Passport. The sleep timer now works after you swipe the app away.
