@@ -3,6 +3,7 @@ package com.elsewheremusic.app.ui.night.passport
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.tween
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -11,6 +12,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -52,12 +54,13 @@ import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.hideFromAccessibility
 import androidx.compose.ui.semantics.semantics
@@ -79,6 +82,8 @@ import com.elsewheremusic.app.ui.night.LocalReducedMotion
 import com.elsewheremusic.app.ui.night.NightActions
 import com.elsewheremusic.app.ui.night.SectionLabel
 import com.elsewheremusic.app.ui.night.StationPlate
+import com.elsewheremusic.app.ui.night.paperHourColor
+import com.elsewheremusic.app.ui.night.paperMuted
 import com.elsewheremusic.app.ui.theme.ElsewherePalette
 import com.elsewheremusic.app.ui.theme.LocalElsewhereColors
 import com.elsewheremusic.app.ui.theme.NewsreaderFamily
@@ -109,7 +114,6 @@ fun PassportScreen(
   val announced = remember { mutableStateOf<String?>(null) }
   val pagerState = rememberPagerState(pageCount = { 2 })
   val scope = rememberCoroutineScope()
-  val haptic = LocalHapticFeedback.current
   val thud = remember { Animatable(0f) }
   val paper = colors.onPaper()
 
@@ -148,7 +152,7 @@ fun PassportScreen(
         overflow = TextOverflow.Ellipsis,
       )
     }
-    PassportTabs(pagerState, paper, colors.passportInk1, reduced)
+    PassportTabs(pagerState, paper, colors.paperMuted, reduced)
     HorizontalPager(
       state = pagerState,
       modifier = Modifier.weight(1f).fillMaxWidth(),
@@ -172,7 +176,6 @@ fun PassportScreen(
             onLandingStart = { id ->
               if (announced.value != id) {
                 announced.value = id
-                haptic.performHapticFeedback(HapticFeedbackType.Confirm)
                 scope.launch {
                   if (!reduced) {
                     delay(260)
@@ -269,12 +272,12 @@ private fun StampsPane(
 ) {
   if (records.isEmpty()) {
     EmptyLedger(
-      title = if (savedCount > 0) "Stamps are saved on this device." else "No stamps yet.",
-      body = when {
-        savedCount > 0 && stillLoading -> "Station names are still arriving."
-        savedCount > 0 -> "Those stations aren’t in the catalogue here yet."
-        else -> "Land somewhere and stay a minute. No scores. Just a record of where you’ve been."
+      line = when {
+        savedCount > 0 && stillLoading -> "Stamps are saved on this device. Station names are still arriving."
+        savedCount > 0 -> "Stamps are saved on this device. Those stations aren’t in the catalogue here yet."
+        else -> "No stamps yet. Stay a minute. No scores."
       },
+      ghosts = savedCount == 0,
     )
     return
   }
@@ -315,6 +318,52 @@ private fun StampsPane(
         onLandingFinished = { if (id.isNotBlank()) onLandingFinished(id) },
       )
     }
+    val openSlots = (4 - records.size).coerceAtLeast(0)
+    if (openSlots > 0) {
+      items(
+        count = openSlots,
+        key = { offset -> "ghost-slot-${records.size + offset}" },
+        contentType = { "ghost" },
+      ) { offset ->
+        GhostStampSlot(records.size + offset)
+      }
+    }
+  }
+}
+
+/** A dashed frame in a cell the next stamp has not landed in yet. Static draw. */
+@Composable
+private fun GhostStampSlot(index: Int) {
+  val colors = LocalElsewhereColors.current
+  val ink = when (index % 3) {
+    0 -> colors.passportInk0
+    1 -> colors.passportInk2
+    else -> colors.passportInk1
+  }
+  val rotation = stampRotations[index % stampRotations.size]
+  Box(
+    Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 10.dp).clearAndSetSemantics {},
+    contentAlignment = Alignment.TopCenter,
+  ) {
+    Canvas(
+      Modifier
+        .fillMaxWidth(0.86f)
+        .aspectRatio(1f)
+        .graphicsLayer { rotationZ = rotation },
+    ) {
+      val dash = PathEffect.dashPathEffect(floatArrayOf(6.dp.toPx(), 5.dp.toPx()))
+      val stroke = Stroke(width = 1.5.dp.toPx(), pathEffect = dash)
+      drawRect(color = ink.copy(alpha = 0.5f), style = stroke)
+      val inset = 6.dp.toPx()
+      if (size.width > inset * 2 && size.height > inset * 2) {
+        drawRect(
+          color = ink.copy(alpha = 0.32f),
+          topLeft = Offset(inset, inset),
+          size = Size(size.width - inset * 2, size.height - inset * 2),
+          style = stroke,
+        )
+      }
+    }
   }
 }
 
@@ -326,10 +375,7 @@ private fun KeptPane(
   onPeek: (Station) -> Unit,
 ) {
   if (kept.isEmpty()) {
-    EmptyLedger(
-      title = "Nothing kept yet.",
-      body = "The heart on a station keeps it here. Keeping is not a stamp.",
-    )
+    EmptyLedger(line = "Nothing kept yet. The heart on a station keeps it here. Keeping is not a stamp.")
     return
   }
   LazyColumn(
@@ -387,12 +433,13 @@ private fun KeptRow(
           Text(
             text = station.placeLabel,
             style = MaterialTheme.typography.bodySmall,
-            color = colors.passportInk1,
+            color = colors.paperMuted,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
           )
         }
         if (time != null) {
+          val hourInk = colors.paperHourColor(time.first)
           Column(horizontalAlignment = Alignment.End) {
             Text(
               text = time.second,
@@ -402,10 +449,10 @@ private fun KeptRow(
                 letterSpacing = 0.sp,
                 fontFeatureSettings = "tnum",
               ),
-              color = colors.passportInk0,
+              color = hourInk,
               maxLines = 1,
             )
-            SectionLabel(time.first.label, color = colors.passportInk1)
+            SectionLabel(time.first.label, color = hourInk)
           }
         }
       }
@@ -422,13 +469,64 @@ private fun KeptRow(
 }
 
 @Composable
-private fun EmptyLedger(title: String, body: String) {
-  Column(
-    Modifier.fillMaxSize().padding(horizontal = 16.dp, vertical = 22.dp),
-    verticalArrangement = Arrangement.spacedBy(8.dp),
-  ) {
-    Text(title, style = ledgerStyle(22.sp, 28.sp), color = LocalElsewhereColors.current.onPaper())
-    LedgerBody(body)
+private fun EmptyLedger(line: String, ghosts: Boolean = false) {
+  val colors = LocalElsewhereColors.current
+  val columns = if (LocalDensity.current.fontScale >= 1.4f) 1 else 2
+  Column(Modifier.fillMaxSize().padding(horizontal = 16.dp, vertical = 18.dp)) {
+    LedgerBody(line)
+    Box(
+      Modifier
+        .padding(top = 14.dp)
+        .fillMaxWidth()
+        .height(1.dp)
+        .background(colors.foil),
+    )
+    if (ghosts) {
+      GhostStampSpread(columns, Modifier.padding(top = 8.dp).weight(1f).fillMaxWidth())
+    }
+  }
+}
+
+/** Dashed frames where the first stamps land. Drawn once; nothing here animates. */
+@Composable
+private fun GhostStampSpread(columns: Int, modifier: Modifier = Modifier) {
+  val colors = LocalElsewhereColors.current
+  val inks = listOf(colors.passportInk0, colors.passportInk2, colors.passportInk1, colors.passportInk0)
+  Canvas(modifier.clearAndSetSemantics {}) {
+    val count = 4
+    val gap = 12.dp.toPx()
+    val colW = (size.width - gap * (columns - 1).coerceAtLeast(0)) / columns
+    val boxW = colW * 0.74f
+    val boxH = boxW * 0.68f
+    val rowGap = 16.dp.toPx()
+    val dash = PathEffect.dashPathEffect(floatArrayOf(6.dp.toPx(), 5.dp.toPx()))
+    val stroke = Stroke(width = 1.5.dp.toPx(), pathEffect = dash)
+    repeat(count) { index ->
+      val col = index % columns
+      val row = index / columns
+      val cx = col * (colW + gap) + colW / 2f
+      val cy = 8.dp.toPx() + row * (boxH + rowGap) + boxH / 2f
+      if (cy + boxH / 2f > size.height) return@repeat
+      rotate(stampRotations[index % stampRotations.size], Offset(cx, cy)) {
+        val left = cx - boxW / 2f
+        val top = cy - boxH / 2f
+        drawRect(
+          color = inks[index].copy(alpha = 0.55f),
+          topLeft = Offset(left, top),
+          size = Size(boxW, boxH),
+          style = stroke,
+        )
+        val inset = 5.dp.toPx()
+        if (boxW > inset * 2 && boxH > inset * 2) {
+          drawRect(
+            color = inks[index].copy(alpha = 0.34f),
+            topLeft = Offset(left + inset, top + inset),
+            size = Size(boxW - inset * 2, boxH - inset * 2),
+            style = stroke,
+          )
+        }
+      }
+    }
   }
 }
 
@@ -508,11 +606,30 @@ private fun androidx.compose.ui.graphics.drawscope.DrawScope.drawPassportPaper(c
     ),
   )
   val gap = 22.dp.toPx()
-  val rule = colors.passportInk0.copy(alpha = 0.055f)
+  val rule = colors.passportInk0.copy(alpha = 0.07f)
   var y = gap
   while (y < size.height) {
     drawLine(rule, Offset(0f, y), Offset(size.width, y), strokeWidth = 1f)
     y += gap
+  }
+  val bind = 14.dp.toPx()
+  drawRect(
+    brush = androidx.compose.ui.graphics.Brush.horizontalGradient(
+      colors = listOf(colors.passportInk2.copy(alpha = 0.16f), androidx.compose.ui.graphics.Color.Transparent),
+      startX = 0f,
+      endX = bind,
+    ),
+    size = Size(bind, size.height),
+  )
+  val speck = colors.passportInk0.copy(alpha = 0.045f)
+  var n = 0x15A4E35
+  val speckRadius = 0.7.dp.toPx()
+  repeat(28) {
+    n = n * 1664525 + 1013904223
+    val x = ((n ushr 8) and 0xFFFF) / 65535f * size.width
+    n = n * 1664525 + 1013904223
+    val ySpec = ((n ushr 8) and 0xFFFF) / 65535f * size.height
+    drawCircle(speck, radius = speckRadius, center = Offset(x, ySpec))
   }
   val inset = 7.dp.toPx()
   if (size.width > inset * 2 && size.height > inset * 2) {
