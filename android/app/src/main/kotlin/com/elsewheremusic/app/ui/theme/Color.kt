@@ -1,6 +1,7 @@
 package com.elsewheremusic.app.ui.theme
 
 import androidx.compose.ui.graphics.Color
+import com.elsewheremusic.app.data.HourBucket
 
 // Elsewhere Night palette (:root in 01-tokens-base.css)
 val EwNightInk = Color(0xFF0C0B09)
@@ -60,3 +61,17 @@ val EwPaperHourDusk = Color(0xFF8E3B16)
 val EwPaperHourNight = Color(0xFF4F42A8)
 val EwPostcardDay = Color(0xFFFBF6EC)
 val EwPostcardEdgeDay = Color(0xFFD8C7A4)
+
+// Three washes in spatial order. The Day endpoints keep the lightness of the paper.
+internal data class AuroraPalette(val left: Color, val right: Color, val lower: Color)
+
+internal fun auroraPalette(bucket: HourBucket, dark: Boolean): AuroraPalette = when (bucket) {
+  HourBucket.DAWN -> if (dark) AuroraPalette(Color(0xFFA06C80), Color(0xFFAA8152), Color(0xFF867399))
+    else AuroraPalette(Color(0xFFFFD9DF), Color(0xFFFAE5C0), Color(0xFFEEE0FC))
+  HourBucket.MIDDAY -> if (dark) AuroraPalette(Color(0xFFA58250), Color(0xFF60938C), Color(0xFF758D9C))
+    else AuroraPalette(Color(0xFFFFE5B5), Color(0xFFCEEFE5), Color(0xFFD6EBFA))
+  HourBucket.DUSK -> if (dark) AuroraPalette(Color(0xFF9D5C83), Color(0xFFAB7452), Color(0xFF656894))
+    else AuroraPalette(Color(0xFFFAD8E9), Color(0xFFFFE1CC), Color(0xFFE4DFFF))
+  HourBucket.NIGHT -> if (dark) AuroraPalette(Color(0xFF535C89), Color(0xFF477E7D), Color(0xFF79658D))
+    else AuroraPalette(Color(0xFFDAE1FF), Color(0xFFD0EBE7), Color(0xFFEDDEF6))
+}

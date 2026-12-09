@@ -83,11 +83,13 @@ import com.elsewheremusic.app.data.HourBucket
 import com.elsewheremusic.app.data.Station
 import com.elsewheremusic.app.ui.ActiveOverlay
 import com.elsewheremusic.app.ui.HallUiState
+import com.elsewheremusic.app.ui.components.AuroraBackdrop
 import com.elsewheremusic.app.ui.components.KeeperCounterSheet
 import com.elsewheremusic.app.ui.components.RoomLightOverlay
 import com.elsewheremusic.app.ui.components.TourCard
 import com.elsewheremusic.app.ui.components.resolveKeeperPose
 import com.elsewheremusic.app.ui.night.atlas.AtlasScreen
+import com.elsewheremusic.app.ui.night.atlas.hourBucketFor
 import com.elsewheremusic.app.ui.night.desk.DeskScreen
 import com.elsewheremusic.app.ui.night.desk.MiniPlayer
 import com.elsewheremusic.app.ui.night.desk.StationSlip
@@ -99,6 +101,7 @@ import com.elsewheremusic.app.ui.night.pages.ArtistPage
 import com.elsewheremusic.app.ui.night.pages.GenrePage
 import com.elsewheremusic.app.ui.theme.LocalElsewhereColors
 import java.time.Instant
+import java.time.ZoneId
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
@@ -252,7 +255,7 @@ fun NightRoot(uiState: HallUiState, roomState: RoomState, actions: NightActions)
     LocalRoomGestures provides gestures,
     LocalContentColor provides colors.bone,
   ) {
-    Box(Modifier.fillMaxSize().background(colors.ink)) {
+    Box(Modifier.fillMaxSize()) {
       RoomBand(
         topStage = overlay == ActiveOverlay.NONE || overlay == ActiveOverlay.ATLAS,
         atlas = overlay == ActiveOverlay.ATLAS,
@@ -421,8 +424,15 @@ fun NightRoot(uiState: HallUiState, roomState: RoomState, actions: NightActions)
 private fun RoomBand(topStage: Boolean, atlas: Boolean, fallbackHour: HourBucket?, isPlaying: Boolean, reducedMotion: Boolean) {
   val pageHour = LocalHallFocusHour.current?.hour
   val gesturing = LocalRoomGestures.current.depth > 0
+  val hour = pageHour ?: fallbackHour
+  AuroraBackdrop(
+    bucket = hour ?: hourBucketFor(ZoneId.systemDefault(), LocalNightClock.current ?: Instant.now()),
+    isPlaying = isPlaying,
+    reducedMotion = reducedMotion,
+    modifier = Modifier.fillMaxSize(),
+  )
   RoomLightOverlay(
-    hour = pageHour ?: fallbackHour,
+    hour = hour,
     isPlaying = isPlaying,
     gestureActive = gesturing,
     reducedMotion = reducedMotion,
