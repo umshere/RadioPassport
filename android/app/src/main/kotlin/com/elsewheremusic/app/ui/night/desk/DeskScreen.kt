@@ -1,19 +1,85 @@
 package com.elsewheremusic.app.ui.night.desk
 
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.snap
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectVerticalDragGestures
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Cast
+import androidx.compose.material.icons.filled.CastConnected
+import androidx.compose.material.icons.filled.KeyboardArrowDown
+import androidx.compose.material.icons.filled.MoreHoriz
+import androidx.compose.material.icons.filled.SkipNext
+import androidx.compose.material.icons.filled.SkipPrevious
+import androidx.compose.material.icons.filled.Stop
+import androidx.compose.material.icons.outlined.Bedtime
+import androidx.compose.material.icons.outlined.ConfirmationNumber
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import com.elsewheremusic.app.audio.CastStatus
+import com.elsewheremusic.app.audio.RadioPlayerController
 import com.elsewheremusic.app.audio.RoomState
+import com.elsewheremusic.app.audio.SignalState
 import com.elsewheremusic.app.data.Station
-import com.elsewheremusic.app.ui.ActiveOverlay
+import com.elsewheremusic.app.data.distanceKm
+import com.elsewheremusic.app.data.formatDistanceLabel
 import com.elsewheremusic.app.ui.HallUiState
+import com.elsewheremusic.app.ui.night.CountryFlag
+import com.elsewheremusic.app.ui.night.LocalNightClock
+import com.elsewheremusic.app.ui.night.LocalReducedMotion
 import com.elsewheremusic.app.ui.night.NightActions
 import com.elsewheremusic.app.ui.night.SectionLabel
+import com.elsewheremusic.app.ui.night.SettleEasing
+import com.elsewheremusic.app.ui.night.StationPlate
+import com.elsewheremusic.app.ui.night.hourColor
 import com.elsewheremusic.app.ui.theme.LocalElsewhereColors
+import java.time.Instant
+import java.util.Locale
 
-@Suppress("UNUSED_PARAMETER")
 @Composable
 fun DeskScreen(
   uiState: HallUiState,
@@ -23,12 +89,269 @@ fun DeskScreen(
   onPeek: (Station) -> Unit,
   modifier: Modifier = Modifier,
 ) {
+  val station = roomState.station ?: return
   val colors = LocalElsewhereColors.current
-  Column(modifier) {
-    TextButton(onClick = onClose) { Text("Close", color = colors.bone) }
-    SectionLabel("Desk")
-    TextButton(onClick = { actions.onOpenOverlay(ActiveOverlay.KEEPER_SHEET) }) {
-      Text("The Keeper", color = colors.bone)
+  val reduced = LocalReducedMotion.current
+  val close by rememberUpdatedState(onClose)
+  var drag by remember { mutableFloatStateOf(0f) }
+  var dragging by remember { mutableStateOf(false) }
+  var settleFrom by remember { mutableFloatStateOf(0f) }
+  val settle = animateFloatAsState(
+    targetValue = if (dragging) 1f else 0f,
+    animationSpec = if (reduced || dragging) snap() else tween(300, easing = SettleEasing),
+    label = "deskDragReturn",
+  )
+  val time = station.localHourAndClock(LocalNightClock.current ?: Instant.now())
+  val stamped = station.uuid in uiState.stampedIds
+  val panel = Brush.verticalGradient(
+    listOf(colors.ink.copy(alpha = 0.52f), colors.ink.copy(alpha = 0.85f), colors.ink),
+  )
+  Box(
+    modifier.graphicsLayer { translationY = if (reduced) 0f else if (dragging) drag else settleFrom * settle.value },
+    contentAlignment = Alignment.TopCenter,
+  ) {
+    Box(Modifier.matchParentSize().deskPanelBounds().background(panel))
+    Column(Modifier.widthIn(max = 540.dp).fillMaxSize().imePadding()) {
+      DeskHeader(
+        roomState, onClose, { onPeek(station) },
+        Modifier.pointerInput(reduced) {
+          detectVerticalDragGestures(
+            onDragStart = { drag = 0f; dragging = true },
+            onVerticalDrag = { _, dy -> drag = (drag + dy).coerceAtLeast(0f) },
+            onDragCancel = { settleFrom = drag; dragging = false },
+            onDragEnd = {
+              if (drag >= 110.dp.toPx()) {
+                close()
+                // Keep the translated position as the shared transition takes over.
+              } else {
+                settleFrom = drag
+                dragging = false
+              }
+            },
+          )
+        },
+      )
+      Column(
+        Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState())
+          .padding(start = 16.dp, end = 16.dp, bottom = 24.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(12.dp),
+      ) {
+        Row(
+          Modifier.fillMaxWidth().heightIn(min = 48.dp),
+          horizontalArrangement = Arrangement.spacedBy(10.dp),
+          verticalAlignment = Alignment.CenterVertically,
+        ) {
+          if (!station.countryCode.isNullOrBlank()) CountryFlag(station.countryCode)
+          Column(Modifier.weight(1f)) {
+            Text(station.placeLabel, style = MaterialTheme.typography.titleSmall, color = colors.bone)
+            if (time != null) SectionLabel(time.first.label, color = colors.dust)
+          }
+          if (time != null) {
+            Text(
+              time.second, style = MaterialTheme.typography.labelLarge, fontSize = 32.sp,
+              lineHeight = 38.sp, letterSpacing = 0.sp, color = colors.hourColor(time.first),
+            )
+          }
+        }
+        DeskPlate(station, 200.dp)
+        Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(4.dp)) {
+          Text(
+            station.name, style = MaterialTheme.typography.titleMedium, fontSize = 26.sp,
+            lineHeight = 32.sp, color = colors.bone, textAlign = TextAlign.Center,
+          )
+          val facts = station.resolvedTags.take(3) + station.streamFacts()
+          if (facts.isNotEmpty()) {
+            Text(
+              facts.joinToString(" · ").uppercase(Locale.ROOT),
+              style = MaterialTheme.typography.labelLarge,
+              color = colors.dust,
+              textAlign = TextAlign.Center,
+            )
+          }
+        }
+        StationTitle(roomState.nowPlayingTitle)
+        DeskTransport(roomState, stamped, actions)
+        val stampLine = when {
+          stamped -> "Stamped · ${station.primaryCity} is in your passport"
+          roomState.signal == SignalState.LIVE && roomState.listenSeconds < 60 ->
+            "Stamp lands in ${60 - roomState.listenSeconds}s"
+          else -> "${roomState.listenSeconds.coerceIn(0, 60)}s of 60s toward a stamp"
+        }
+        Text(
+          stampLine.uppercase(Locale.ROOT), style = MaterialTheme.typography.labelLarge,
+          color = colors.dust, textAlign = TextAlign.Center,
+        )
+        if (roomState.hasFailed) {
+          Column(
+            Modifier.fillMaxWidth().background(colors.leather).border(1.dp, colors.rule).padding(12.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+          ) {
+            Text(roomState.errorMessage ?: "Station unreachable", color = colors.lacquerText)
+            DeskButton("Next nearby →", actions.onTryNextStation)
+          }
+        }
+        KeeperPostcardPanel(station, uiState, actions)
+        if (uiState.nearbyStations.isNotEmpty()) {
+          NearbyStations(station, uiState.nearbyStations, actions)
+        }
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+          DeskButton(
+            "Send a ticket", { actions.onShareTicket(station) },
+            Modifier.weight(1f), icon = Icons.Outlined.ConfirmationNumber,
+          )
+          KeepStationButton(station, uiState, actions, Modifier.weight(1f))
+        }
+        DeskButton("Stop", actions.onStopPlayback, Modifier.fillMaxWidth(), icon = Icons.Default.Stop)
+        KeeperQuestionPanel(station, uiState, actions)
+      }
+    }
+  }
+}
+
+@Composable
+private fun DeskHeader(room: RoomState, close: () -> Unit, peek: () -> Unit, modifier: Modifier) {
+  val colors = LocalElsewhereColors.current
+  val live = room.signal == SignalState.LIVE
+  val tint = if (live) colors.ether else if (room.hasFailed) colors.lacquerText else colors.dust
+  Box(modifier.fillMaxWidth().padding(top = 4.dp)) {
+    Box(Modifier.align(Alignment.TopCenter).width(40.dp).height(3.dp).background(colors.dust.copy(alpha = 0.45f)))
+    Row(
+      Modifier.fillMaxWidth().padding(top = 6.dp, start = 6.dp, end = 6.dp),
+      verticalAlignment = Alignment.CenterVertically,
+    ) {
+      IconButton(close, Modifier.size(48.dp)) {
+        Icon(Icons.Default.KeyboardArrowDown, "Close the desk", tint = colors.bone)
+      }
+      Row(
+        Modifier.weight(1f).semantics { liveRegion = LiveRegionMode.Polite },
+        horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
+        verticalAlignment = Alignment.CenterVertically,
+      ) {
+        Box(Modifier.size(7.dp).background(if (live) tint else colors.ink, CircleShape).border(1.dp, tint, CircleShape))
+        SectionLabel(room.signalLabel, color = tint)
+      }
+      IconButton(peek, Modifier.size(48.dp)) {
+        Icon(Icons.Default.MoreHoriz, "Station slip", tint = colors.bone)
+      }
+    }
+  }
+}
+
+@Composable
+private fun DeskTransport(room: RoomState, stamped: Boolean, actions: NightActions) {
+  val colors = LocalElsewhereColors.current
+  BoxWithConstraints(Modifier.fillMaxWidth()) {
+    val compact = maxWidth < 280.dp
+    val hasSpeaker = room.castStatus != CastStatus.OFF
+    Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(6.dp)) {
+      Row(
+        Modifier.fillMaxWidth(),
+        horizontalArrangement = if (compact) Arrangement.Center else Arrangement.SpaceBetween,
+        verticalAlignment = Alignment.CenterVertically,
+      ) {
+        if (!compact) SleepControl(room, actions, Modifier.weight(1f))
+        IconButton({ actions.onHopStation(-1) }, Modifier.size(48.dp)) {
+          Icon(Icons.Default.SkipPrevious, "Previous station", tint = colors.bone)
+        }
+        PlaySeal(room, stamped, actions, large = true)
+        IconButton({ actions.onHopStation(1) }, Modifier.size(48.dp)) {
+          Icon(Icons.Default.SkipNext, "Next station", tint = colors.bone)
+        }
+        if (!compact) {
+          if (hasSpeaker) SpeakerControl(room, actions, Modifier.weight(1f))
+          else Box(Modifier.weight(1f))
+        }
+      }
+      if (compact) {
+        Row(horizontalArrangement = Arrangement.spacedBy(16.dp, Alignment.CenterHorizontally)) {
+          SleepControl(room, actions)
+          if (hasSpeaker) SpeakerControl(room, actions)
+        }
+      }
+      if (room.castStatus == CastStatus.CONNECTED && !room.castDeviceName.isNullOrBlank()) {
+        Text("Casting on ${room.castDeviceName}", style = MaterialTheme.typography.bodySmall, color = colors.dust)
+      }
+    }
+  }
+}
+
+@Composable
+private fun SleepControl(room: RoomState, actions: NightActions, modifier: Modifier = Modifier) {
+  val choices = RadioPlayerController.SLEEP_CHOICES
+  val next = choices.getOrNull(choices.indexOf(room.sleepMinutesSelected) + 1)
+  TransportCell(
+    room.sleepMinutesLeft?.let { "Sleep ${it}m" } ?: "Sleep off",
+    "Change sleep timer",
+    Icons.Outlined.Bedtime,
+    modifier,
+  ) {
+    if (next == null) actions.onCancelSleepTimer() else actions.onStartSleepTimer(next)
+  }
+}
+
+@Composable
+private fun SpeakerControl(room: RoomState, actions: NightActions, modifier: Modifier = Modifier) {
+  val casting = room.castStatus == CastStatus.CONNECTED
+  TransportCell(
+    if (casting) "Casting" else if (room.castStatus == CastStatus.CONNECTING) "Connecting" else "Speaker",
+    "Open speaker picker",
+    if (casting) Icons.Default.CastConnected else Icons.Default.Cast,
+    modifier,
+    actions.onOpenCastPicker,
+  )
+}
+
+@Composable
+private fun TransportCell(label: String, hint: String, icon: ImageVector, modifier: Modifier, onClick: () -> Unit) {
+  val colors = LocalElsewhereColors.current
+  Column(
+    modifier.widthIn(min = 48.dp).heightIn(min = 48.dp)
+      .clickable(role = Role.Button, onClickLabel = hint, onClick = onClick),
+    horizontalAlignment = Alignment.CenterHorizontally,
+    verticalArrangement = Arrangement.spacedBy(4.dp),
+  ) {
+    Box(Modifier.size(48.dp).background(colors.leather).border(1.dp, colors.rule), contentAlignment = Alignment.Center) {
+      Icon(icon, null, tint = colors.bone, modifier = Modifier.size(21.dp))
+    }
+    Text(label, style = MaterialTheme.typography.bodySmall, color = colors.dust, textAlign = TextAlign.Center)
+  }
+}
+
+@Composable
+private fun NearbyStations(station: Station, nearby: List<Station>, actions: NightActions) {
+  val colors = LocalElsewhereColors.current
+  Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+    SectionLabel("Somewhere like this", color = colors.dust)
+    nearby.forEach { candidate ->
+      val distance = remember(station, candidate) {
+        val lat = station.latitude
+        val lon = station.longitude
+        val otherLat = candidate.latitude
+        val otherLon = candidate.longitude
+        if (lat != null && lon != null && otherLat != null && otherLon != null) {
+          formatDistanceLabel(distanceKm(lat, lon, otherLat, otherLon)).takeIf { it.isNotBlank() }
+        } else null
+      }
+      HorizontalDivider(color = colors.rule)
+      Row(
+        Modifier.fillMaxWidth().padding(vertical = 3.dp),
+        horizontalArrangement = Arrangement.spacedBy(10.dp),
+        verticalAlignment = Alignment.CenterVertically,
+      ) {
+        StationPlate(candidate)
+        Column(Modifier.weight(1f)) {
+          Text(
+            candidate.name, style = MaterialTheme.typography.titleSmall, color = colors.bone,
+            maxLines = 2, overflow = TextOverflow.Ellipsis,
+          )
+          Text(
+            listOfNotNull(candidate.placeLabel, distance).joinToString(" · "),
+            style = MaterialTheme.typography.bodySmall, color = colors.dust,
+          )
+        }
+        DeskButton("Hop", { actions.onTuneStation(candidate) })
+      }
     }
   }
 }
