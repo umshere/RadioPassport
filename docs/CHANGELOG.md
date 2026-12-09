@@ -2,6 +2,14 @@
 
 Newest first. Sections from 2026-08-16 to 2026-09-27 were written afterwards from the commit log; earlier ones were written at the time. The current feature list is [FEATURES.md](./FEATURES.md).
 
+## 2026-12-08 — Android 1.1.0 (5): Keep, resume, Recently played, shortcuts
+
+- The heart keeps a station; stamps are only earned by listening. Kept signals show in the Passport.
+- The app reopens paused on the last station and shows a Recently played row.
+- Long-pressing the icon offers Surprise me, Last station and Passport.
+- The sleep timer now fires after the app is swiped away. Cast with the app swiped away is not covered.
+- Published to Internal testing only. Production waits for the 1.0.3 review.
+
 ## 2026-12-08 — Android 1.0.3 (4): nearby shelf fixes
 
 - Nearby cards are headed by the station name, with city or state under it, instead of the country or a bare state code.

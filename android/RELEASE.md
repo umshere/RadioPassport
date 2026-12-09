@@ -83,6 +83,7 @@ Both the Google **Play App Signing SHA-256** (`B6:52:0A:7C:7A:78:37:B0:22:89:39:
      - `4 (1.0.3)` is available on Internal testing.
      - Foreground service (`mediaPlayback`) declaration saved with a demo video (`elsewhere_fgs_demo.mp4`, Mirai Drive, anyone with the link; keep it shared until review ends).
      - Production: all countries added; `1.0.3` full rollout is **in review** (managed publishing off, so approval makes it public).
+     - `5 (1.1.0)` is on Internal testing (2026-12-08). Promote it to Production only after 1.0.3 is approved, with the owner's yes.
    - **Pending:** Google's review result (Play Console > Publishing overview).
 
 ## Review Timelines, Production Release & Fast CLI Publishing
