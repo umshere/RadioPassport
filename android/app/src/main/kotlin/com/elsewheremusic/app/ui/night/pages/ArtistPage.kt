@@ -78,7 +78,7 @@ fun ArtistPage(
     if (it.startsWith("http")) it else "$BASE_URL$it"
   }
   Column(
-    Modifier.fillMaxSize().background(colors.ink).verticalScroll(rememberScrollState())
+    Modifier.fillMaxSize().verticalScroll(rememberScrollState())
       .padding(horizontal = 16.dp, vertical = 8.dp),
     verticalArrangement = Arrangement.spacedBy(18.dp),
   ) {

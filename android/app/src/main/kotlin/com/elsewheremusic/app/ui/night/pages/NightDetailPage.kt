@@ -1,5 +1,7 @@
 package com.elsewheremusic.app.ui.night.pages
 
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
@@ -10,7 +12,13 @@ import com.elsewheremusic.app.data.GenrePageResponse
 import com.elsewheremusic.app.data.Station
 import com.elsewheremusic.app.ui.ActiveOverlay
 import com.elsewheremusic.app.ui.HallUiState
+import com.elsewheremusic.app.ui.components.AuroraBackdrop
+import com.elsewheremusic.app.ui.night.LocalNightClock
 import com.elsewheremusic.app.ui.night.NightActions
+import com.elsewheremusic.app.ui.night.atlas.hourBucketFor
+import com.elsewheremusic.app.ui.theme.LocalElsewhereColors
+import java.time.Instant
+import java.time.ZoneId
 import com.elsewheremusic.app.ui.night.atlas.CountryRegister
 
 internal enum class DetailKind { ARTIST, GENRE, COUNTRY }
@@ -57,6 +65,27 @@ internal fun HallUiState.detailContent(page: NightDetail): DetailContent? = when
 
 @Composable
 internal fun NightDetailPage(
+  page: NightDetail,
+  content: DetailContent?,
+  uiState: HallUiState,
+  roomState: RoomState,
+  actions: NightActions,
+  onClose: () -> Unit,
+  onPeek: (Station) -> Unit,
+) {
+  val colors = LocalElsewhereColors.current
+  val bucket = hourBucketFor(ZoneId.systemDefault(), LocalNightClock.current ?: Instant.now())
+  // Sound and artist pages sit on the room's own aurora, like the Hall, not on flat ink.
+  Box(Modifier.fillMaxSize().background(colors.ink)) {
+    if (page.kind != DetailKind.COUNTRY) {
+      AuroraBackdrop(bucket = bucket, isPlaying = roomState.station != null, reducedMotion = false, modifier = Modifier.fillMaxSize())
+    }
+    DetailBody(page, content, uiState, roomState, actions, onClose, onPeek)
+  }
+}
+
+@Composable
+private fun DetailBody(
   page: NightDetail,
   content: DetailContent?,
   uiState: HallUiState,

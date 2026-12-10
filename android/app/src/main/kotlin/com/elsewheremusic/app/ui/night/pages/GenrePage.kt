@@ -19,6 +19,10 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.outlined.ArrowBack
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -32,6 +36,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -45,10 +50,12 @@ import com.elsewheremusic.app.ui.night.LocalNightClock
 import com.elsewheremusic.app.ui.night.SectionLabel
 import com.elsewheremusic.app.ui.night.StationPlate
 import com.elsewheremusic.app.ui.night.foilText
+import com.elsewheremusic.app.ui.night.atlas.hourBucketFor
 import com.elsewheremusic.app.ui.night.hourColor
 import com.elsewheremusic.app.ui.screens.GenreSleeveArtwork
 import com.elsewheremusic.app.ui.theme.LocalElsewhereColors
 import java.time.Instant
+import java.time.ZoneId
 
 @Composable
 fun GenrePage(
@@ -82,12 +89,32 @@ fun GenrePage(
   }
   val title = genrePage?.genre?.name?.takeIf(String::isNotBlank) ?: slug.replace('-', ' ').replaceFirstChar(Char::uppercase)
   LazyColumn(
-    Modifier.fillMaxSize().background(colors.ink),
+    Modifier.fillMaxSize(),
     contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
   ) {
     item(key = "title", contentType = "header") {
-      PageHeader(title, onClose) {
-        GenreSleeveArtwork(genreSleeveKind(slug), slug, minOf(stations.size, 24), Modifier.size(52.dp))
+      Column(Modifier.fillMaxWidth().padding(bottom = 8.dp)) {
+        IconButton(onClick = onClose, modifier = Modifier.size(48.dp)) {
+          Icon(Icons.AutoMirrored.Outlined.ArrowBack, contentDescription = "Close page", tint = colors.bone)
+        }
+        Row(Modifier.fillMaxWidth().padding(top = 4.dp), verticalAlignment = Alignment.Bottom,
+          horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+          GenreSleeveArtwork(genreSleeveKind(slug), slug, minOf(stations.size, 24), Modifier.size(132.dp))
+          Column(Modifier.weight(1f).padding(bottom = 2.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            Text(title, Modifier.semantics { heading() }, style = MaterialTheme.typography.headlineMedium, color = colors.bone)
+            if (stations.isNotEmpty()) {
+              SectionLabel("LIVE NOW · ${stations.size}", color = colors.hourColor(hourBucketFor(ZoneId.systemDefault(), now)))
+              val first = listed.firstOrNull()
+              if (first != null) {
+                Box(Modifier.padding(top = 6.dp).heightIn(min = 44.dp).background(colors.lacquer)
+                  .clickable(role = Role.Button, onClickLabel = "Tune to ${first.name}") { onTuneStation(first) }
+                  .padding(horizontal = 18.dp), contentAlignment = Alignment.Center) {
+                  Text("Tune in", style = MaterialTheme.typography.titleSmall, color = colors.onLacquer)
+                }
+              }
+            }
+          }
+        }
       }
     }
     if (genrePage == null) {
@@ -122,11 +149,11 @@ fun GenrePage(
           Text(selectedHour?.let { "Local hour · ${it.label}" } ?: "Local hour", Modifier.weight(1f),
             style = MaterialTheme.typography.bodyMedium, color = colors.foilText)
           // A day runs left to right. Only stations with a reported local time leave a mark.
-          Canvas(Modifier.size(width = 80.dp, height = 12.dp)) {
+          Canvas(Modifier.size(width = 120.dp, height = 18.dp)) {
             times.forEach { (bucket, clock) ->
               val minute = clockMinutes(clock) ?: return@forEach
               val x = size.width * minute / 1440f
-              drawLine(colors.hourColor(bucket), Offset(x, 0f), Offset(x, size.height), 1.dp.toPx())
+              drawLine(colors.hourColor(bucket), Offset(x, 0f), Offset(x, size.height), 2.dp.toPx())
             }
           }
           Text(if (showHours) "−" else "+", color = colors.foilText)
@@ -142,9 +169,6 @@ fun GenrePage(
       }
     }
     if (listed.isNotEmpty()) {
-      item(key = "live", contentType = "heading") {
-        SectionLabel("LIVE NOW · ${listed.size}", Modifier.padding(vertical = 10.dp))
-      }
       items(listed, key = { "station-${it.uuid}" }, contentType = { "station" }) { station ->
         val current = roomState.station?.uuid == station.uuid
         Row(
