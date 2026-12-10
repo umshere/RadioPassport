@@ -106,3 +106,12 @@ html.ew-atmosphere-shift .ew-aurora * { transition: none !important; animation: 
 .ew-sleeve-img { position: absolute; inset: 0; width: 100%; height: 100%; display: block; object-fit: cover; }
 .ew-sleeve-cover { outline: 0; }
 .ew-sleeve:hover .ew-sleeve-cover, .ew-sleeve:focus-visible .ew-sleeve-cover { outline: 2px solid var(--ew-foil); outline-offset: -2px; }
+
+/* ---- Calm Desk. The room is the aurora; each card is a soft veil of ink, not a boxed
+   panel. Hairlines stay where one thing ends and the next begins. */
+.ew-desk { background: transparent; }
+.ew-desk-card, .ew-onair, .ew-seek.is-open { border-color: transparent; background: color-mix(in srgb, var(--ew-ink) 52%, transparent); }
+.ew-desk-leading { border-color: var(--ew-rule); }
+.ew-place-grid, .ew-place-stamp { border-color: var(--ew-rule); }
+.ew-ask-chatter, .rp-chip { border-color: var(--ew-rule); }
+.ew-shelf-card { border-color: transparent; background: color-mix(in srgb, var(--ew-ink) 52%, transparent); }
