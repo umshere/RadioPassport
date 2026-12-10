@@ -128,6 +128,7 @@ fun HallScreen(
     }
   }
   val keptIds = remember(uiState.keptStations) { uiState.keptIds }
+  val keptStations = remember(uiState.keptStations) { keptShelfStations(uiState.keptStations) }
 
   val listState = androidx.compose.foundation.lazy.rememberLazyListState()
   val searchFocus = remember { androidx.compose.ui.focus.FocusRequester() }
@@ -149,6 +150,10 @@ fun HallScreen(
       item(key = "place-pager") {
         HallPlacePager(places, now, roomState, uiState.stampedIds, actions, onPeek, selectedHour to country)
       }
+    }
+    if (!seeking && keptStations.isNotEmpty()) {
+      item(key = "kept-heading") { ShelfHeading("Kept") }
+      stationItems("kept", keptStations, keptIds, activeId, actions.onTuneStation, onPeek, reducedMotion)
     }
     if (!seeking) {
       item(key = "hours") { HallHourRail(selectedHour, counts, actions.onToggleHour) }
@@ -216,10 +221,6 @@ fun HallScreen(
         item(key = "genres") { HallGenres(uiState.genres, actions.onOpenGenre) }
       }
       item(key = "artists") { HallArtists(activeId, actions.onOpenArtist) }
-      if (uiState.keptStations.isNotEmpty()) {
-        item(key = "kept-heading") { ShelfHeading("Kept signals") }
-        stationItems("kept", uiState.keptStations, keptIds, activeId, actions.onTuneStation, onPeek, reducedMotion)
-      }
       if (uiState.recentStations.isNotEmpty()) {
         item(key = "recent-heading") { ShelfHeading("Recently played") }
         stationItems("recent", uiState.recentStations, keptIds, activeId, actions.onTuneStation, onPeek, reducedMotion)
