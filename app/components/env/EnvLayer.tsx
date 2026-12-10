@@ -247,7 +247,10 @@ export function EnvLayer() {
 
   // A hidden tab holds still and comes back where it was.
   useEffect(() => {
-    const onVisibility = () => rootRef.current?.classList.toggle("is-paused", document.hidden);
+    const onVisibility = () => {
+      rootRef.current?.classList.toggle("is-paused", document.hidden);
+      document.querySelector(".ew-aurora")?.classList.toggle("is-paused", document.hidden);
+    };
     document.addEventListener("visibilitychange", onVisibility);
     return () => document.removeEventListener("visibilitychange", onVisibility);
   }, []);
@@ -261,6 +264,13 @@ export function EnvLayer() {
   if (pathname.startsWith("/admin")) return null;
 
   return (
+    <>
+    <div className="ew-aurora" data-hour={hour} aria-hidden="true">
+      <span className="ew-aurora-wash is-a" />
+      <span className="ew-aurora-wash is-b" />
+      <span className="ew-aurora-wash is-c" />
+      <span className="ew-aurora-wash is-d" />
+    </div>
     <div
       ref={rootRef}
       className="ew-env"
@@ -293,5 +303,6 @@ export function EnvLayer() {
         </div>
       ) : null}
     </div>
+    </>
   );
 }

@@ -1,0 +1,92 @@
+/* ---- the aurora. The app's backdrop, on the web: four soft washes of the hour's
+   own colour, drifting slowly behind the room. One fixed layer at the bottom of
+   the stack, plain radial gradients (no blur, no filter, no canvas), moved by
+   transform only. Palette per hour is the Android app's (Color.kt auroraPalette).
+   Content above it keeps its own ink where it needs to be readable. */
+
+@property --au-a { syntax: "<color>"; inherits: true; initial-value: transparent; }
+@property --au-b { syntax: "<color>"; inherits: true; initial-value: transparent; }
+@property --au-c { syntax: "<color>"; inherits: true; initial-value: transparent; }
+@property --au-d { syntax: "<color>"; inherits: true; initial-value: transparent; }
+
+.ew-aurora {
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  overflow: hidden;
+  pointer-events: none;
+  contain: strict;
+  --au-a: var(--ew-aurora-night-a); --au-b: var(--ew-aurora-night-b); --au-c: var(--ew-aurora-night-c); --au-d: var(--ew-aurora-night-d);
+  --au-strength: .4;
+  transition: --au-a 1.4s ease, --au-b 1.4s ease, --au-c 1.4s ease, --au-d 1.4s ease;
+}
+.ew-aurora[data-hour="dawn"] { --au-a: var(--ew-aurora-dawn-a); --au-b: var(--ew-aurora-dawn-b); --au-c: var(--ew-aurora-dawn-c); --au-d: var(--ew-aurora-dawn-d); }
+.ew-aurora[data-hour="midday"] { --au-a: var(--ew-aurora-midday-a); --au-b: var(--ew-aurora-midday-b); --au-c: var(--ew-aurora-midday-c); --au-d: var(--ew-aurora-midday-d); }
+.ew-aurora[data-hour="dusk"] { --au-a: var(--ew-aurora-dusk-a); --au-b: var(--ew-aurora-dusk-b); --au-c: var(--ew-aurora-dusk-c); --au-d: var(--ew-aurora-dusk-d); }
+.ew-aurora[data-hour="night"] { --au-a: var(--ew-aurora-night-a); --au-b: var(--ew-aurora-night-b); --au-c: var(--ew-aurora-night-c); --au-d: var(--ew-aurora-night-d); }
+
+:root[data-atmosphere="day"] .ew-aurora { --au-strength: .7; }
+
+.ew-aurora-wash {
+  position: absolute;
+  width: 70vmax;
+  height: 70vmax;
+  opacity: var(--au-strength);
+  will-change: transform;
+}
+.ew-aurora-wash.is-a { left: -22vmax; top: -26vmax; background: radial-gradient(closest-side, var(--au-a), transparent); animation: ew-aurora-a 47s ease-in-out infinite alternate; }
+.ew-aurora-wash.is-b { right: -26vmax; top: 6vmax; background: radial-gradient(closest-side, var(--au-b), transparent); animation: ew-aurora-b 61s ease-in-out infinite alternate; }
+.ew-aurora-wash.is-c { left: 8vmax; bottom: -34vmax; background: radial-gradient(closest-side, var(--au-c), transparent); animation: ew-aurora-c 53s ease-in-out infinite alternate; }
+.ew-aurora-wash.is-d { right: -14vmax; bottom: -30vmax; background: radial-gradient(closest-side, var(--au-d), transparent); animation: ew-aurora-d 71s ease-in-out infinite alternate; }
+
+@keyframes ew-aurora-a { from { transform: translate3d(0, 0, 0) scale(1); } to { transform: translate3d(14vmax, 9vmax, 0) scale(1.12); } }
+@keyframes ew-aurora-b { from { transform: translate3d(0, 0, 0) scale(1.08); } to { transform: translate3d(-12vmax, 12vmax, 0) scale(.94); } }
+@keyframes ew-aurora-c { from { transform: translate3d(0, 0, 0) scale(.96); } to { transform: translate3d(12vmax, -10vmax, 0) scale(1.1); } }
+@keyframes ew-aurora-d { from { transform: translate3d(0, 0, 0) scale(1.1); } to { transform: translate3d(-10vmax, -8vmax, 0) scale(.98); } }
+
+.ew-aurora.is-paused .ew-aurora-wash { animation-play-state: paused; }
+@media (prefers-reduced-motion: reduce) {
+  .ew-aurora-wash { animation: none; }
+  .ew-aurora { transition-duration: .14s; }
+}
+html.ew-atmosphere-shift .ew-aurora,
+html.ew-atmosphere-shift .ew-aurora * { transition: none !important; animation: none !important; }
+
+/* Every page sits on the aurora: the page shell lets it through. Cards, rows and
+   panels inside keep their own ink where they carry text. */
+.rp-home { background: transparent; }
+
+/* ---- Calm Hall. The Hall used to be panels with gold outlines and a split-flap board.
+   On the aurora it reads as open type, like the app: no box round the sky, a plain
+   clock, the place in italic, one quiet line under it. The flap letters still turn
+   over when the hour changes; they just stop wearing tiles. */
+.ew-sky { border-bottom: 0; background: transparent; }
+.ew-sky-lane, .ew-sky-stars { display: none; }
+.ew-flap-line.is-clock { font-family: "Schibsted Grotesk", sans-serif; font-weight: 400; letter-spacing: -.02em; font-variant-numeric: tabular-nums; }
+.ew-flap-line.is-clock .ew-flap { border: 0; background: transparent; width: .6em; margin-left: 0; }
+.ew-flap-line.is-clock .ew-flap::after { display: none; }
+.ew-home-city .ew-flap-line { display: none; }
+/* The place is set as plain italic type, the way the app shows it. The text was already
+   in the page for screen readers; it is simply shown. */
+.ew-home-city > .sr-only { position: static; width: auto; height: auto; margin: 0; padding: 0; overflow: visible; clip: auto; white-space: normal;
+  font: italic 400 clamp(40px, 11cqi, 76px)/1.02 "Newsreader", "Iowan Old Style", serif; letter-spacing: -.03em; text-wrap: balance; color: var(--ew-bone); }
+.ew-flap-line.is-heading .ew-flap { background: transparent; }
+.ew-sky-sub { font: 400 14px/1.4 "Schibsted Grotesk", sans-serif; letter-spacing: 0; text-transform: none; color: var(--ew-dust); opacity: 1; }
+.ew-gates { border-bottom: 0; }
+.ew-gates-passport { border: 0; border-top: 1px solid var(--ew-rule); }
+.ew-home-sky { border: 0; }
+
+/* ---- Calm Hall, part two: the bar, the board and the cards. */
+/* The site bar lets the aurora through. No blur: a backdrop filter would make the bar
+   the containing block for the phone band (see 08-home-board.css). */
+.ew-site-bar { background: color-mix(in srgb, var(--ew-ink) 72%, transparent); }
+/* The board heading is set as one italic line; the flap letters are for the scramble only. */
+.ew-home-board-title .ew-flap-line { display: none; }
+.ew-home-board-title > .sr-only { position: static; width: auto; height: auto; margin: 0; padding: 0; overflow: visible; clip: auto; white-space: normal;
+  font: italic 400 26px/1.1 "Newsreader", "Iowan Old Style", serif; letter-spacing: -.02em; color: var(--ew-bone); }
+/* Board rows: letters without tiles, rows without a rule between them but a hairline. */
+.ew-flap-line.is-board .ew-flap, .ew-flap-line.is-meta .ew-flap { background: transparent; }
+/* Cards and the keeper's bubble: no outline, a soft veil of ink so type stays readable. */
+.ew-card { border: 0; background: color-mix(in srgb, var(--ew-ink) 46%, transparent); }
+.ew-sky-bubble { border: 0; background: color-mix(in srgb, var(--ew-ink) 58%, transparent); }
+.ew-sky-bubble::after { display: none; }

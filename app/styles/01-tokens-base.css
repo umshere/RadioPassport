@@ -52,6 +52,23 @@
     --ew-postcard-edge: var(--ew-passport-paper-edge);
     --ew-postcard-ink: var(--ew-passport-ink-0);
     --ew-postmark: var(--ew-passport-ink-2);
+    /* The aurora: four washes per hour, the Android app's palette. */
+    --ew-aurora-dawn-a: #AB0764;
+    --ew-aurora-dawn-b: #953F00;
+    --ew-aurora-dawn-c: #710DDF;
+    --ew-aurora-dawn-d: #9B0867;
+    --ew-aurora-midday-a: #774300;
+    --ew-aurora-midday-b: #006257;
+    --ew-aurora-midday-c: #004E98;
+    --ew-aurora-midday-d: #075364;
+    --ew-aurora-dusk-a: #A10697;
+    --ew-aurora-dusk-b: #A63200;
+    --ew-aurora-dusk-c: #402ACD;
+    --ew-aurora-dusk-d: #9B135D;
+    --ew-aurora-night-a: #4629DB;
+    --ew-aurora-night-b: #00625F;
+    --ew-aurora-night-c: #8117C0;
+    --ew-aurora-night-d: #0F4B9D;
     --player-dock-clearance: 88px;
   }
 
@@ -90,6 +107,22 @@
     --ew-sky-mix-low: 6%;
     --ew-postcard: #FBF6EC;
     --ew-postcard-edge: #D8C7A4;
+    --ew-aurora-dawn-a: #FFDBE4;
+    --ew-aurora-dawn-b: #FFE855;
+    --ew-aurora-dawn-c: #E8DCFF;
+    --ew-aurora-dawn-d: #FFE2A7;
+    --ew-aurora-midday-a: #FFEA4C;
+    --ew-aurora-midday-b: #8BFFDF;
+    --ew-aurora-midday-c: #BDEAFF;
+    --ew-aurora-midday-d: #B6FBFF;
+    --ew-aurora-dusk-a: #FFDAF5;
+    --ew-aurora-dusk-b: #FFE0A4;
+    --ew-aurora-dusk-c: #DADFFF;
+    --ew-aurora-dusk-d: #FFDECF;
+    --ew-aurora-night-a: #D5E1FF;
+    --ew-aurora-night-b: #93FCE3;
+    --ew-aurora-night-c: #ECDEFF;
+    --ew-aurora-night-d: #A3F6FF;
   }
 
   @media (max-width: 960px) {

@@ -19,7 +19,7 @@
   -webkit-overflow-scrolling: touch;
   container: home / inline-size;
   padding: 0 0 calc(var(--home-floor, 0px) + 24px);
-  background: var(--ew-ink);
+  background: transparent;
   color: var(--ew-bone);
   font-family: "Schibsted Grotesk", sans-serif;
 }
@@ -88,6 +88,11 @@
   padding: 10px var(--desk-pad-r) 10px var(--desk-pad-l);
   border-bottom: 1px solid var(--ew-rule);
   background: var(--ew-ink);
+}
+/* Wide: the gates sit in the left column and let the aurora through. On phones they
+   stick to the top while the list scrolls under them, so they stay solid. */
+@media (min-width: 768px) {
+  .ew-gates { background: color-mix(in srgb, var(--ew-ink) 58%, transparent); }
 }
 .ew-gates > * { flex: none; min-width: 0; }
 .ew-gates-topline { display: flex; flex-wrap: wrap; align-items: stretch; gap: 8px; min-width: 0; }

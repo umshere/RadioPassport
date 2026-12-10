@@ -9,7 +9,9 @@
 
 /* The portrait and title share a dark stage in both atmospheres. */
 .ew-artist-page-hero { --ew-artist-stage: rgb(14 11 9); --ew-artist-cream: var(--ew-on-ink); --ew-artist-gold: rgb(226 196 140); --ew-artist-legible: 0 1px 2px rgb(0 0 0 / .7), 0 0 14px rgb(0 0 0 / .45);
-  grid-template-columns: minmax(0, 1fr) minmax(84px, 32%); align-items: center; padding-block: 20px; background: var(--ew-artist-stage); color: var(--ew-artist-cream); }
+  grid-template-columns: minmax(0, 1fr) minmax(84px, 32%); align-items: center; padding-block: 20px; position: relative; isolation: isolate; color: var(--ew-artist-cream); }
+/* The dark stage runs edge to edge and fades into the room, so it never ends in a hard edge. */
+.ew-artist-page-hero::before { content: ""; position: absolute; z-index: -1; inset: 0 calc(50% - 50vw); background: linear-gradient(180deg, rgb(14 11 9 / .86), rgb(14 11 9 / .62) 72%, rgb(14 11 9 / 0)); pointer-events: none; }
 .ew-artist-page-portrait { position: relative; isolation: isolate; overflow: hidden; aspect-ratio: 4 / 5; border: 1px solid var(--ew-foil-line); }
 .ew-artist-page-photo { position: absolute; inset: 0; z-index: -2; width: 100%; height: 100%; object-fit: cover; object-position: center 30%; filter: grayscale(.65) contrast(1.06); }
 .ew-artist-page-letter { position: absolute; inset: 0; z-index: -2; display: grid; place-items: center; font: italic 300 clamp(66px, 13vw, 160px)/1 "Newsreader", serif; color: var(--ew-foil-line-strong); }
