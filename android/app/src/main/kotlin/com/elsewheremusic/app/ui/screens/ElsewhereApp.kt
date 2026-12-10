@@ -83,6 +83,7 @@ import com.elsewheremusic.app.data.CountryItem
 import com.elsewheremusic.app.data.HourBucket
 import com.elsewheremusic.app.data.StampedStationRecord
 import com.elsewheremusic.app.data.Station
+import com.elsewheremusic.app.data.ThemePreference
 import com.elsewheremusic.app.data.distanceKm
 import com.elsewheremusic.app.data.formatDistanceLabel
 import com.elsewheremusic.app.ui.ActiveOverlay
@@ -120,6 +121,7 @@ fun ElsewhereApp(
   onStopPlayback: () -> Unit,
   onToggleKeep: (Station) -> Unit,
   onToggleAtmosphere: () -> Unit,
+  onSetThemePreference: (ThemePreference) -> Unit = {},
   onDealFreshBoard: () -> Unit,
   onSurpriseMe: () -> Unit,
   onRefresh: () -> Unit,
@@ -159,6 +161,7 @@ fun ElsewhereApp(
       onStopPlayback = onStopPlayback,
       onToggleKeep = onToggleKeep,
       onToggleAtmosphere = onToggleAtmosphere,
+      onSetThemePreference = onSetThemePreference,
       onDealFreshBoard = onDealFreshBoard,
       onSurpriseMe = onSurpriseMe,
       onRefresh = onRefresh,

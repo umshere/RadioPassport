@@ -2,6 +2,7 @@ package com.elsewheremusic.app.ui.night
 
 import com.elsewheremusic.app.data.HourBucket
 import com.elsewheremusic.app.data.Station
+import com.elsewheremusic.app.data.ThemePreference
 import com.elsewheremusic.app.ui.ActiveOverlay
 
 data class NightActions(
@@ -15,6 +16,7 @@ data class NightActions(
   val onStopPlayback: () -> Unit = {},
   val onToggleKeep: (Station) -> Unit = {},
   val onToggleAtmosphere: () -> Unit = {},
+  val onSetThemePreference: (ThemePreference) -> Unit = {},
   val onDealFreshBoard: () -> Unit = {},
   val onSurpriseMe: () -> Unit = {},
   val onRefresh: () -> Unit = {},

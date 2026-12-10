@@ -12,9 +12,11 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.viewModels
 import androidx.appcompat.app.AppCompatActivity
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import androidx.core.content.ContextCompat
@@ -49,6 +51,8 @@ class MainActivity : AppCompatActivity() {
     setContent {
       val uiState by viewModel.uiState.collectAsStateWithLifecycle()
       val roomState by viewModel.roomState.collectAsStateWithLifecycle()
+      val systemIsDark = isSystemInDarkTheme()
+      SideEffect { viewModel.onSystemThemeChanged(systemIsDark) }
 
       LaunchedEffect(uiState.isDarkAtmosphere) {
         if (uiState.isDarkAtmosphere) {
@@ -92,6 +96,7 @@ class MainActivity : AppCompatActivity() {
             onTryNextStation = viewModel::tryNextNearbyLiveStation,
             onToggleKeep = viewModel::toggleKept,
             onToggleAtmosphere = viewModel::toggleAtmosphere,
+            onSetThemePreference = viewModel::setThemePreference,
             onDealFreshBoard = viewModel::dealFreshBoard,
             onSurpriseMe = viewModel::surpriseMe,
             onRefresh = viewModel::refreshCatalog,
