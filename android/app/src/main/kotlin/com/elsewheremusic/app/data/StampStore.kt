@@ -58,10 +58,17 @@ class StampStore(context: Context) {
   }
 
   fun loadDarkAtmosphere(defaultDark: Boolean = true): Boolean =
-    prefs.getBoolean(KEY_DARK_ATMOSPHERE, defaultDark)
+    loadThemePreference(defaultDark).resolve(defaultDark)
 
   fun saveDarkAtmosphere(dark: Boolean) {
-    prefs.edit().putBoolean(KEY_DARK_ATMOSPHERE, dark).apply()
+    saveThemePreference(if (dark) ThemePreference.NIGHT else ThemePreference.DAY)
+  }
+
+  fun loadThemePreference(legacyDark: Boolean = true): ThemePreference =
+    ThemePreference.fromStored(prefs.getString(KEY_THEME_PREFERENCE, null), prefs.getBoolean(KEY_DARK_ATMOSPHERE, legacyDark))
+
+  fun saveThemePreference(preference: ThemePreference) {
+    prefs.edit().putString(KEY_THEME_PREFERENCE, preference.storedValue).apply()
   }
 
   fun loadHasSeenTour(): Boolean =
@@ -98,6 +105,7 @@ class StampStore(context: Context) {
     private const val PREFS_NAME = "elsewhere_passport"
     private const val KEY_STAMPED = "stamped_station_ids"
     private const val KEY_DARK_ATMOSPHERE = "dark_atmosphere"
+    private const val KEY_THEME_PREFERENCE = "theme_preference"
     private const val KEY_HAS_SEEN_TOUR = "has_seen_tour"
     private const val KEY_KEEPER_HUSHED = "keeper_hushed"
   }

@@ -55,6 +55,7 @@ import com.elsewheremusic.app.ui.night.foilText
 import com.elsewheremusic.app.ui.night.SectionLabel
 import com.elsewheremusic.app.ui.night.SettleEasing
 import com.elsewheremusic.app.ui.theme.LocalElsewhereColors
+import com.elsewheremusic.app.data.ThemePreference
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -95,22 +96,19 @@ fun SettingsSheet(
           }
         }
         SegmentedChoice(
-          label = "Appearance",
-          options = listOf("Night", "Day"),
-          selectedIndex = if (uiState.isDarkAtmosphere) 0 else 1,
-          onSelect = { index ->
-            val wantNight = index == 0
-            if (wantNight != uiState.isDarkAtmosphere) actions.onToggleAtmosphere()
+          label = "Theme",
+          options = listOf("Night", "Day", "Follow phone"),
+          selectedIndex = when (uiState.themePreference) {
+            ThemePreference.NIGHT -> 0
+            ThemePreference.DAY -> 1
+            ThemePreference.FOLLOW_PHONE -> 2
           },
+          onSelect = { index -> actions.onSetThemePreference(ThemePreference.entries[index]) },
         )
-        SegmentedChoice(
-          label = "The Keeper",
-          options = listOf("Speaks", "Quiet"),
-          selectedIndex = if (uiState.keeperHushed) 1 else 0,
-          onSelect = { index ->
-            val wantQuiet = index == 1
-            if (wantQuiet != uiState.keeperHushed) actions.onToggleKeeperHush()
-          },
+        SettingsToggle(
+          title = "Quiet Keeper",
+          checked = uiState.keeperHushed,
+          onCheckedChange = { actions.onToggleKeeperHush() },
         )
         SleepChoice(roomState, actions)
         SegmentedChoice(
@@ -139,6 +137,22 @@ fun SettingsSheet(
         }
       }
     }
+  }
+}
+
+@Composable
+private fun SettingsToggle(title: String, checked: Boolean, onCheckedChange: (Boolean) -> Unit) {
+  val colors = LocalElsewhereColors.current
+  Row(
+    Modifier.fillMaxWidth().heightIn(min = 48.dp).padding(top = 12.dp),
+    verticalAlignment = Alignment.CenterVertically,
+  ) {
+    Text(title, Modifier.weight(1f), style = MaterialTheme.typography.titleSmall, color = colors.bone)
+    androidx.compose.material3.Switch(
+      checked = checked,
+      onCheckedChange = onCheckedChange,
+      modifier = Modifier.heightIn(min = 48.dp),
+    )
   }
 }
 

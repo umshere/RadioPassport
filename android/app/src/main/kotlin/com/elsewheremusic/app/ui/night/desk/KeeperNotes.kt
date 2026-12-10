@@ -63,22 +63,24 @@ internal fun KeeperPostcardPanel(station: Station, state: HallUiState, actions: 
     Modifier.fillMaxWidth().background(colors.leather).border(1.dp, colors.foilLine).padding(12.dp),
     verticalArrangement = Arrangement.spacedBy(10.dp),
   ) {
-    Row(
-      horizontalArrangement = Arrangement.spacedBy(12.dp),
-      verticalAlignment = Alignment.CenterVertically,
-    ) {
-      KeeperPixel(Modifier.size(60.dp))
-      Column(
-        Modifier.weight(1f).semantics { liveRegion = LiveRegionMode.Polite },
-        verticalArrangement = Arrangement.spacedBy(4.dp),
+    if (!state.keeperHushed) {
+      Row(
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
+        verticalAlignment = Alignment.CenterVertically,
       ) {
-        SectionLabel("Out of my notebook", color = colors.foil)
-        if (note != null) {
-          Text(note, style = MaterialTheme.typography.headlineSmall, fontSize = 16.sp, lineHeight = 21.sp, color = colors.bone)
+        KeeperPixel(Modifier.size(60.dp))
+        Column(
+          Modifier.weight(1f).semantics { liveRegion = LiveRegionMode.Polite },
+          verticalArrangement = Arrangement.spacedBy(4.dp),
+        ) {
+          SectionLabel("Out of my notebook", color = colors.foil)
+          if (note != null) {
+            Text(note, style = MaterialTheme.typography.headlineSmall, fontSize = 16.sp, lineHeight = 21.sp, color = colors.bone)
+          }
         }
       }
     }
-    Text(
+    if (!state.keeperHushed) Text(
       when {
         state.isLoadingPostcard -> "Reading up on ${station.primaryCity}…"
         else -> state.keeperPostcard?.fact

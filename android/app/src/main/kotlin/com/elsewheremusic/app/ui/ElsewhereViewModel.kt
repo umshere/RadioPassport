@@ -26,6 +26,7 @@ import com.elsewheremusic.app.data.KeeperAskTrack
 import com.elsewheremusic.app.data.SearchAliases
 import com.elsewheremusic.app.data.LibraryStore
 import com.elsewheremusic.app.data.StampStore
+import com.elsewheremusic.app.data.ThemePreference
 import com.elsewheremusic.app.data.StampedStationRecord
 import com.elsewheremusic.app.data.Station
 import com.elsewheremusic.app.data.extractArtistId
@@ -114,6 +115,7 @@ data class HallUiState(
   val recentStations: List<Station> = emptyList(),
   val arrivalStation: Station? = null,
   val isDarkAtmosphere: Boolean = true,
+  val themePreference: ThemePreference = ThemePreference.NIGHT,
   val activeOverlay: ActiveOverlay = ActiveOverlay.NONE,
   val genres: List<GenreTile> = emptyList(),
   val selectedArtistId: String? = null,
@@ -290,7 +292,8 @@ class ElsewhereViewModel(application: Application) : AndroidViewModel(applicatio
         keptStations = libraryStore.loadKept(),
         recentStations = recentStations,
         resumeStation = recentStations.firstOrNull { it.playableUrl != null },
-        isDarkAtmosphere = stampStore.loadDarkAtmosphere(defaultDark = true),
+        isDarkAtmosphere = stampStore.loadThemePreference().resolve(systemIsDark = true),
+        themePreference = stampStore.loadThemePreference(),
         keeperHushed = hushed,
         hasSeenTour = seenTour,
         tourStep = if (!seenTour && cachedStations.isNotEmpty()) 0 else null,
@@ -1077,10 +1080,22 @@ class ElsewhereViewModel(application: Application) : AndroidViewModel(applicatio
   }
 
   fun toggleAtmosphere() {
+    setThemePreference(if (_uiState.value.isDarkAtmosphere) ThemePreference.DAY else ThemePreference.NIGHT)
+  }
+
+  fun setThemePreference(preference: ThemePreference) {
+    stampStore.saveThemePreference(preference)
+    _uiState.update { it.copy(themePreference = preference, isDarkAtmosphere = preference.resolve(systemIsDark)) }
+  }
+
+  private var systemIsDark = true
+
+  fun onSystemThemeChanged(isDark: Boolean) {
+    systemIsDark = isDark
     _uiState.update { state ->
-      val next = !state.isDarkAtmosphere
-      stampStore.saveDarkAtmosphere(next)
-      state.copy(isDarkAtmosphere = next)
+      if (state.themePreference == ThemePreference.FOLLOW_PHONE) {
+        state.copy(isDarkAtmosphere = isDark)
+      } else state
     }
   }
 
