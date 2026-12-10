@@ -28,6 +28,11 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.layout.layout
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.foundation.layout.height
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.layout.ContentScale
@@ -82,16 +87,20 @@ fun ArtistPage(
       .padding(horizontal = 16.dp, vertical = 8.dp),
     verticalArrangement = Arrangement.spacedBy(18.dp),
   ) {
-    PageHeader(label, onClose) {
-      Box(Modifier.size(56.dp).clip(RoundedCornerShape(2.dp)).background(colors.hide), contentAlignment = Alignment.Center) {
-        if (photo != null) {
-          SubcomposeAsyncImage(
-            model = photo, contentDescription = "Photo of $label", contentScale = ContentScale.Crop,
-            modifier = Modifier.fillMaxSize(), error = { ArtistInitial(label) },
-          )
-        } else ArtistInitial(label)
-      }
-    }
+    PageHero(label, groupName.takeIf(String::isNotBlank), onClose, media = {
+      if (photo != null) {
+        SubcomposeAsyncImage(
+          model = photo, contentDescription = "Photo of $label", contentScale = ContentScale.Crop,
+          modifier = Modifier.fillMaxSize(), error = {
+            val backup = (artistPage?.photo?.small ?: seed?.photoPath)?.let { if (it.startsWith("http")) it else "$BASE_URL$it" }
+            if (backup != null && backup != photo) {
+              SubcomposeAsyncImage(model = backup, contentDescription = "Photo of $label", contentScale = ContentScale.Crop,
+                modifier = Modifier.fillMaxSize(), error = { Box(Modifier.fillMaxSize().background(colors.hide), contentAlignment = Alignment.Center) { ArtistInitial(label) } })
+            } else Box(Modifier.fillMaxSize().background(colors.hide), contentAlignment = Alignment.Center) { ArtistInitial(label) }
+          },
+        )
+      } else Box(Modifier.fillMaxSize().background(colors.hide), contentAlignment = Alignment.Center) { ArtistInitial(label) }
+    })
     if (station != null) {
       Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
         Text(station.name, style = MaterialTheme.typography.titleMedium, color = colors.bone)
@@ -212,4 +221,39 @@ internal fun PageHeader(title: String, onClose: () -> Unit, art: @Composable () 
 internal fun EmptyNote(text: String) {
   Text(text, Modifier.padding(vertical = 8.dp), style = MaterialTheme.typography.bodyMedium,
     color = LocalElsewhereColors.current.dust)
+}
+
+/** A full-bleed celebration of the page's subject: its picture fills the top, the name sits large over it. */
+@Composable
+internal fun PageHero(
+  title: String,
+  eyebrow: String?,
+  onClose: () -> Unit,
+  media: @Composable () -> Unit,
+  actions: @Composable () -> Unit = {},
+) {
+  val colors = LocalElsewhereColors.current
+  Box(
+    Modifier.fullBleed(16.dp).fillMaxWidth().height(380.dp),
+  ) {
+    Box(Modifier.fillMaxSize()) { media() }
+    Box(Modifier.fillMaxSize().background(Brush.verticalGradient(
+      0f to colors.ink.copy(alpha = 0.55f), 0.30f to Color.Transparent,
+      0.55f to colors.ink.copy(alpha = 0.25f), 1f to colors.ink.copy(alpha = 0.94f))))
+    IconButton(onClick = onClose, modifier = Modifier.padding(start = 8.dp, top = 8.dp).size(48.dp)) {
+      Icon(Icons.AutoMirrored.Outlined.ArrowBack, contentDescription = "Close page", tint = colors.bone)
+    }
+    Column(Modifier.align(Alignment.BottomStart).padding(start = 16.dp, end = 16.dp, bottom = 16.dp),
+      verticalArrangement = Arrangement.spacedBy(8.dp)) {
+      if (!eyebrow.isNullOrBlank()) SectionLabel(eyebrow, color = colors.bone)
+      Text(title, Modifier.semantics { heading() }, style = MaterialTheme.typography.displaySmall.copy(fontSize = 52.sp, lineHeight = 54.sp), color = colors.bone)
+      actions()
+    }
+  }
+}
+
+private fun Modifier.fullBleed(pad: Dp): Modifier = layout { measurable, constraints ->
+  val extra = pad.roundToPx() * 2
+  val placeable = measurable.measure(constraints.copy(minWidth = constraints.maxWidth + extra, maxWidth = constraints.maxWidth + extra))
+  layout(constraints.maxWidth, placeable.height) { placeable.place(-extra / 2, 0) }
 }

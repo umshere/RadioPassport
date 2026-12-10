@@ -40,6 +40,7 @@ import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.elsewheremusic.app.audio.RoomState
 import com.elsewheremusic.app.data.GenrePageResponse
 import com.elsewheremusic.app.data.HourBucket
@@ -93,29 +94,18 @@ fun GenrePage(
     contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
   ) {
     item(key = "title", contentType = "header") {
-      Column(Modifier.fillMaxWidth().padding(bottom = 8.dp)) {
-        IconButton(onClick = onClose, modifier = Modifier.size(48.dp)) {
-          Icon(Icons.AutoMirrored.Outlined.ArrowBack, contentDescription = "Close page", tint = colors.bone)
-        }
-        Row(Modifier.fillMaxWidth().padding(top = 4.dp), verticalAlignment = Alignment.Bottom,
-          horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-          GenreSleeveArtwork(genreSleeveKind(slug), slug, minOf(stations.size, 24), Modifier.size(132.dp))
-          Column(Modifier.weight(1f).padding(bottom = 2.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            Text(title, Modifier.semantics { heading() }, style = MaterialTheme.typography.headlineMedium, color = colors.bone)
-            if (stations.isNotEmpty()) {
-              SectionLabel("LIVE NOW · ${stations.size}", color = colors.hourColor(hourBucketFor(ZoneId.systemDefault(), now)))
-              val first = listed.firstOrNull()
-              if (first != null) {
-                Box(Modifier.padding(top = 6.dp).heightIn(min = 44.dp).background(colors.lacquer)
-                  .clickable(role = Role.Button, onClickLabel = "Tune to ${first.name}") { onTuneStation(first) }
-                  .padding(horizontal = 18.dp), contentAlignment = Alignment.Center) {
-                  Text("Tune in", style = MaterialTheme.typography.titleSmall, color = colors.onLacquer)
-                }
-              }
-            }
+      PageHero(title, if (stations.isNotEmpty()) "LIVE NOW · ${stations.size}" else null, onClose, media = {
+        GenreSleeveArtwork(genreSleeveKind(slug), slug, minOf(stations.size, 24), Modifier.fillMaxSize())
+      }, actions = {
+        val first = listed.firstOrNull()
+        if (first != null) {
+          Box(Modifier.heightIn(min = 48.dp).background(colors.lacquer)
+            .clickable(role = Role.Button, onClickLabel = "Tune to ${first.name}") { onTuneStation(first) }
+            .padding(horizontal = 22.dp), contentAlignment = Alignment.Center) {
+            Text("Tune in", style = MaterialTheme.typography.titleSmall, color = colors.onLacquer)
           }
         }
-      }
+      })
     }
     if (genrePage == null) {
       item(key = "status", contentType = "message") {
