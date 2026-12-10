@@ -28,6 +28,9 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Shadow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.graphics.Color
@@ -245,7 +248,9 @@ internal fun PageHero(
     }
     Column(Modifier.align(Alignment.BottomStart).padding(start = 16.dp, end = 16.dp, bottom = 16.dp),
       verticalArrangement = Arrangement.spacedBy(8.dp)) {
-      if (!eyebrow.isNullOrBlank()) SectionLabel(eyebrow, color = colors.bone)
+      if (!eyebrow.isNullOrBlank()) Text(eyebrow.uppercase(java.util.Locale.ROOT),
+        style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold,
+          shadow = Shadow(Color.Black.copy(alpha = 0.85f), Offset(0f, 2f), 10f)), color = colors.bone)
       Text(title, Modifier.semantics { heading() }, style = MaterialTheme.typography.displaySmall.copy(fontSize = 52.sp, lineHeight = 54.sp), color = colors.bone)
       actions()
     }
