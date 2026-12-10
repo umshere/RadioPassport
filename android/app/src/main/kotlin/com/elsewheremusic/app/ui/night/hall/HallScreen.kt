@@ -95,6 +95,8 @@ fun HallScreen(
   }
   val counts = remember(boardHours) { boardHours.values.filterNotNull().groupingBy { it }.eachCount() }
   val selectedHour = uiState.selectedHour
+  var shortcutHourName by rememberSaveable { mutableStateOf(PlaceHour.BREAKFAST.name) }
+  val shortcutHour = PlaceHour.valueOf(shortcutHourName)
   val departures = remember(boardHours, selectedHour, seeking) {
     boardHours.filterValues { hour -> seeking || selectedHour == null || selectedHour == hour }.keys.toList()
   }
@@ -154,6 +156,17 @@ fun HallScreen(
     if (!seeking && keptStations.isNotEmpty()) {
       item(key = "kept-heading") { ShelfHeading("Kept") }
       stationItems("kept", keptStations, keptIds, activeId, actions.onTuneStation, onPeek, reducedMotion)
+    }
+    if (!seeking) {
+      item(key = "place-hour-shortcuts") {
+        PlaceHourShortcuts(
+          stations = uiState.catalogStations,
+          selected = shortcutHour,
+          onSelect = { shortcutHourName = it.name },
+          onTune = actions.onTuneStation,
+          now = now,
+        )
+      }
     }
     if (!seeking) {
       item(key = "hours") { HallHourRail(selectedHour, counts, actions.onToggleHour) }
