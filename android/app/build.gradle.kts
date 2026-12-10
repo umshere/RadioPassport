@@ -80,8 +80,8 @@ play {
   useApplicationDefaultCredentials.set(true)
   track.set("internal")
   defaultToAppBundles.set(true)
-  // DRAFT until the app is published; switch to COMPLETED once Play accepts it.
-  releaseStatus.set(ReleaseStatus.DRAFT)
+  // COMPLETED publishes straight to Internal testing (app accepted by Play 2026-12-10). Use DRAFT only to stage.
+  releaseStatus.set(ReleaseStatus.COMPLETED)
 }
 
 dependencies {
