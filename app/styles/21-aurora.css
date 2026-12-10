@@ -90,3 +90,19 @@ html.ew-atmosphere-shift .ew-aurora * { transition: none !important; animation: 
 .ew-card { border: 0; background: color-mix(in srgb, var(--ew-ink) 46%, transparent); }
 .ew-sky-bubble { border: 0; background: color-mix(in srgb, var(--ew-ink) 58%, transparent); }
 .ew-sky-bubble::after { display: none; }
+
+/* ---- Calm pages: artist, genre, desk. Same rule as the Hall: no gold outline round a
+   thing that already has its own edge, soft ink veil where type sits on the aurora. */
+.ew-artist-page-portrait { border: 0; }
+.ew-artist-page-editorial { border-left-color: transparent; }
+.ew-artist-page-keeper > p { border: 0; background: color-mix(in srgb, var(--ew-ink) 58%, transparent); }
+.ew-sound-ticket { border-color: var(--ew-rule); background: color-mix(in srgb, var(--ew-ink) 40%, transparent); }
+.ew-genre-sky { border-color: var(--ew-rule); }
+.ew-genre-others { border: 0; }
+.ew-genre-chip { border-color: var(--ew-rule); }
+.ew-sleeve { border-color: var(--ew-rule); }
+
+/* ---- Sound covers: the pressed art the Android app ships, not the drawn icons. */
+.ew-sleeve-img { position: absolute; inset: 0; width: 100%; height: 100%; display: block; object-fit: cover; }
+.ew-sleeve-cover { outline: 0; }
+.ew-sleeve:hover .ew-sleeve-cover, .ew-sleeve:focus-visible .ew-sleeve-cover { outline: 2px solid var(--ew-foil); outline-offset: -2px; }

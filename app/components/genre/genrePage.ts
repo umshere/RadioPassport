@@ -109,6 +109,11 @@ export function genreTiles(counts: Readonly<Record<string, number>>, except: str
     .map(({ slug, name, count }) => ({ slug, name, count }));
 }
 
+/** The pressed cover for a sound: the same art the Android app ships (android/tools/covers). */
+export function genreCoverSrc(slug: string): string {
+  return `/genre-covers/${slug}.webp`;
+}
+
 export function genrePath(slug: string): string {
   return `/genre/${encodeURIComponent(slug)}`;
 }

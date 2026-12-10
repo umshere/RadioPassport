@@ -1,10 +1,10 @@
 import { json, type MetaFunction } from "@remix-run/node";
 import { Link, useLoaderData } from "@remix-run/react";
 import { BRAND } from "~/constants/brand";
-import { SoundIcon } from "~/components/genre/SoundIcon";
 import {
   GENRES,
   genrePath,
+  genreCoverSrc,
   genreSleeve,
   sleeveTicks,
   type GenreTile,
@@ -73,10 +73,7 @@ export default function GenresDirectoryRoute() {
                 data-sleeve={genreSleeve(genre.slug)}
                 aria-hidden="true"
               >
-                <span className="ew-sleeve-art" />
-                <span className="ew-sleeve-icon">
-                  <SoundIcon slug={genre.slug} />
-                </span>
+                <img className="ew-sleeve-img" src={genreCoverSrc(genre.slug)} alt="" width={512} height={512} loading="lazy" decoding="async" />
                 <span
                   className="ew-sleeve-ticks"
                   style={{ ["--ticks" as string]: sleeveTicks(genre.count) }}

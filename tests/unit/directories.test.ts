@@ -26,11 +26,11 @@ describe("Artists (/artists) and Sounds (/genres) directory pages", () => {
     expect(route).not.toMatch(/\b(discover|seamless|unlock|explore|playlist|widget)\b/i);
   });
 
-  it("renders /genres with every genre sleeve and SoundIcon", () => {
+  it("renders /genres with every genre sleeve with its pressed cover", () => {
     const route = read("app/routes/genres.tsx");
     expect(route).toContain("GENRES");
     expect(route).toContain("genreSleeve(genre.slug)");
-    expect(route).toContain("SoundIcon");
+    expect(route).toContain("genreCoverSrc(genre.slug)");
     expect(route).not.toMatch(/\b(discover|seamless|unlock|explore|playlist|widget)\b/i);
   });
 

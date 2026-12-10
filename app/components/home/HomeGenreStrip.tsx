@@ -1,8 +1,7 @@
 import { useId, useState } from "react";
 import { Link } from "@remix-run/react";
 import { VOICE } from "~/components/keeper/keeperVoice";
-import { SoundIcon } from "~/components/genre/SoundIcon";
-import { genrePath, genreSleeve, sleeveTicks, type GenreTile } from "~/components/genre/genrePage";
+import { genrePath, genreCoverSrc, genreSleeve, sleeveTicks, type GenreTile } from "~/components/genre/genrePage";
 
 /**
  * The sounds live right now, as one sideways shelf of sleeves under the
@@ -59,8 +58,7 @@ export function HomeGenreStrip({
               aria-label={VOICE.homeGenreTile(genre.name, genre.count)}
             >
               <span className="ew-sleeve-cover" data-sleeve={genreSleeve(genre.slug)} aria-hidden="true">
-                <span className="ew-sleeve-art" />
-                <span className="ew-sleeve-icon"><SoundIcon slug={genre.slug} /></span>
+                <img className="ew-sleeve-img" src={genreCoverSrc(genre.slug)} alt="" width={512} height={512} loading="lazy" decoding="async" />
                 <span className="ew-sleeve-ticks" style={{ ["--ticks" as string]: sleeveTicks(genre.count) }} />
               </span>
               <span className="ew-sleeve-name">{genre.name}</span>

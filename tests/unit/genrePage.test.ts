@@ -193,17 +193,15 @@ describe("home: every sound has a face (the Sleeves design)", () => {
     for (const kind of kinds) expect(css).toContain(`[data-sleeve="${kind}"]`);
   });
 
-  it("puts each sound's own instrument on top of its cover", () => {
+  it("shows each sound's pressed cover (the Android app's art) under the ticks", () => {
     const paths = GENRES.map((g) => soundIconPath(g.slug));
     for (const d of paths) expect(d).toBeTruthy();
     expect(new Set(paths).size).toBe(GENRES.length);
     const html = renderToStaticMarkup(
       createElement(StaticRouter, { location: "/" }, createElement(HomeGenreStrip, { genres: [{ slug: "jazz", name: "Jazz and blues", count: 3 }] })),
     );
-    expect(html).toMatch(/<span class="ew-sleeve-icon"><svg class="ew-sound-icon"[^>]*aria-hidden="true"/);
-    expect(html.indexOf("ew-sleeve-art")).toBeLessThan(html.indexOf("ew-sleeve-icon"));
+    expect(html).toMatch(/<img class="ew-sleeve-img" src="\/genre-covers\/jazz\.webp" alt=""/);
     const css = read("app/styles/14-home.css");
-    expect(css).toMatch(/\.ew-sleeve-icon \{[^}]*position: absolute; inset: 0;/);
     expect(css).toMatch(/\.ew-sleeve-ticks \{ z-index: 1; \}/);
   });
 
@@ -303,7 +301,7 @@ describe("sky: a compact masthead and station browser", () => {
       createElement(StaticRouter, { location: "/" }, createElement(HomeGenreStrip, { genres: [{ slug: "jazz", name: "Jazz and blues", count: 3 }], title: "Other skies" })),
     );
     expect(html).toContain('aria-label="Other skies"');
-    expect(html).toContain("ew-sleeve-icon");
+    expect(html).toContain("ew-sleeve-img");
   });
 });
 
