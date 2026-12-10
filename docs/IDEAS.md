@@ -57,3 +57,34 @@ Measured numbers and limits: [station data analysis](./ideas/astra-station-data.
 - "It's morning back home": a live postcard to someone abroad.
 - "Where am I?": guess the place from the radio. No points or streaks.
 - "Today's sunrise": one place a day where the sun is coming up.
+
+## Plan: swipe, sharing, other devices (2026-12-10)
+
+Discussed with the owner after 1.2.0 (8) went to production at 20%. Ideas, not commitments. Order matters: each step uses the one before.
+
+### 1. Share links that open "Listen live"
+- A shared station link opens the app (or site) on that station and waits for one tap on "Listen live". No autoplay.
+- The ticket picture travels with the link.
+- No accounts. Links are the whole social layer for now.
+- Later: "It's morning back home", a live postcard to someone abroad.
+
+### 2. Vertical swipe player
+- A full-screen now-playing view: swipe up for the next station, down for the previous one. Cover or photo, place, local clock and the live title fill the screen.
+- Live streams tune instantly, so swiping is cheap.
+- The app already has next and previous, hour tints and the full-bleed heroes. The new work is a vertical pager over a station queue.
+- What comes next is the real design question. Queue from the current context: the same sound, the same place across hours, or "where it is morning now". A random order would feel arbitrary.
+- Builds on the place-and-hour shortcuts (Codex branch `codex/android-shortcuts`).
+
+### 3. Other devices
+- Chromecast, Android Auto and car or Bluetooth are three separate jobs.
+- The app was built on Media3 with Cast support. Not yet checked end to end: test casting to a real device and record what works.
+- Android Auto is the biggest of these and needs Google's review. Later.
+
+### 4. Shared data and an API
+- One vocabulary (sounds, moods, languages, places, spellings) read by web, Android and any plugin. It orders the swipe queue and powers "Where else is this sound?" and the shortcuts.
+- Station finder as a small API (and MCP): ask for trance, get live stations with city and listen links. Audio stays with the broadcaster.
+
+### Later
+- Listening together needs accounts and a server. Hold it until link sharing shows people use it.
+- A file to move a Passport between devices.
+- Data saver.
