@@ -42,6 +42,7 @@ import androidx.compose.ui.unit.sp
 import coil.compose.AsyncImage
 import com.elsewheremusic.app.data.ARTIST_CHIPS
 import com.elsewheremusic.app.data.GenreTile
+import com.elsewheremusic.app.data.Station
 import com.elsewheremusic.app.data.genreSleeveKind
 import com.elsewheremusic.app.ui.night.LocalReducedMotion
 import com.elsewheremusic.app.ui.night.SectionLabel
@@ -49,6 +50,13 @@ import com.elsewheremusic.app.ui.night.foilText
 import com.elsewheremusic.app.ui.screens.GenreSleeveArtwork
 import com.elsewheremusic.app.ui.theme.LocalElsewhereColors
 import kotlinx.coroutines.launch
+
+/** Keeps saved order while dropping duplicate or untunable entries from the Hall shelf. */
+internal fun keptShelfStations(stations: List<Station>): List<Station> =
+  stations.asSequence()
+    .filter { it.playableUrl != null }
+    .distinctBy(Station::uuid)
+    .toList()
 
 @Composable
 internal fun HallGenres(genres: List<GenreTile>, onOpenGenre: (String) -> Unit) {
