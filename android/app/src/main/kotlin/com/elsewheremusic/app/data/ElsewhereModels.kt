@@ -103,12 +103,7 @@ data class Station(
     val localDateTime = nowUtc.atZone(zone)
     val hour = localDateTime.hour
     val minute = localDateTime.minute
-    val bucket = when (hour) {
-      in 5..8 -> HourBucket.DAWN
-      in 9..16 -> HourBucket.MIDDAY
-      in 17..20 -> HourBucket.DUSK
-      else -> HourBucket.NIGHT
-    }
+    val bucket = HourBucket.forHour(hour)
     val fractionalHour = hour + minute / 60.0
     val isDaytime = fractionalHour in 6.0..18.5
     val progress = if (isDaytime) {
@@ -141,7 +136,15 @@ enum class HourBucket(val label: String, val word: String) {
   DAWN("Dawn", "dawn"),
   MIDDAY("Midday", "midday"),
   DUSK("Dusk", "dusk"),
-  NIGHT("Night", "night"),
+  NIGHT("Night", "night");
+
+  companion object {
+    /** The bucket for a local hour, cut by the hour bands in the shared vocabulary. */
+    fun forHour(hour: Int): HourBucket {
+      val band = Vocabulary.hours.first { if (it.start < it.end) hour >= it.start && hour < it.end else hour >= it.start || hour < it.end }
+      return entries.first { it.label == band.bucket }
+    }
+  }
 }
 
 @Serializable
@@ -350,10 +353,8 @@ enum class SleeveKind {
   BARS, MOSAIC, HORIZON, SHARD, PAPEL, RANSOM, HALO, AURORA,
 }
 
-val GENRE_SLUGS: List<String> = listOf(
-  "pop", "rock", "electronic", "jazz", "hiphop-rnb", "oldies", "classical", "folk",
-  "film", "eclectic", "country", "metal", "latin", "punk", "christian", "trance",
-)
+/** The sound slugs, in shelf order, from the vocabulary shared with the web app. */
+val GENRE_SLUGS: List<String> = Vocabulary.sounds.map { it.slug }
 
 private val SOUND_ICON_PATHS: Map<String, String> = mapOf(
   "pop" to "M-6 -20 h12 v14 a6 6 0 0 1 -12 0 Z M-11 -4 a11 11 0 0 0 22 0 M0 7 V16 M-7 16 H7",
