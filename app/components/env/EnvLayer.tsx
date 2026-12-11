@@ -2,6 +2,7 @@ import { useLocation } from "@remix-run/react";
 import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties } from "react";
 import { arrivalSky } from "~/components/home/homeModel";
 import { useEnvStore } from "~/state/envStore";
+import { isReducedMotion } from "~/state/motionStore";
 import { usePlayerStore } from "~/state/playerStore";
 import { solarHourFromDate } from "~/utils/localTime";
 import {
@@ -94,7 +95,7 @@ export function EnvLayer() {
   const fireGust = (hourNow: EnvHour, power: number) => {
     const root = rootRef.current;
     if (!root || typeof root.animate !== "function") return;
-    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    if (isReducedMotion()) return;
     if (document.hidden) return;
     const seconds = lite ? 3.4 : 4.2;
     const breeze = GUST_BREEZE[hourNow];
@@ -132,7 +133,7 @@ export function EnvLayer() {
         setLanding(true);
         setArrived(true);
         const root = rootRef.current;
-        if (root && typeof root.animate === "function" && !window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+        if (root && typeof root.animate === "function" && !isReducedMotion()) {
           root.querySelectorAll<HTMLElement>(".ew-env-bloom").forEach((el) => {
             el.animate([{ opacity: 0.45 }, { opacity: 0.1818 }], {
               duration: LANDING_MS,
@@ -180,7 +181,7 @@ export function EnvLayer() {
   // iOS asks permission, so it is requested on the first tap; if refused, nothing happens.
   useEffect(() => {
     if (!window.matchMedia("(pointer: coarse)").matches) return;
-    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    if (isReducedMotion()) return;
     if (typeof DeviceOrientationEvent === "undefined") return;
     const root = rootRef.current;
     if (!root) return;

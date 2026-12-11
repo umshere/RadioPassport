@@ -1,5 +1,6 @@
 import { Fragment, useLayoutEffect, useMemo, useState } from "react";
 import { flapTextPlan } from "./flapTextPlan";
+import { isReducedMotion } from "~/state/motionStore";
 
 /**
  * A line of the keeper's voice arriving like the board: each character a
@@ -21,7 +22,7 @@ export function FlapText({
 
   // Layout effect: the new words never paint flat for a frame before rolling.
   useLayoutEffect(() => {
-    const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    const reduce = isReducedMotion();
     if (reduce || !plan.totalMs) {
       setRolling(false);
       return;

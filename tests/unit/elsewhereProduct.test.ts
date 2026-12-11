@@ -277,8 +277,8 @@ describe("home: the departures hall", () => {
     expect(siteBar).toContain('<BandNav variant="rail" />');
     expect(siteBar).toContain("ew-site-bar-left");
     expect(siteBar).toContain("requestCloseAtlas");
-    // About is a quiet link in the bar and the home's foot line, not a tab.
-    expect(siteBar).toContain('to="/about"');
+    // About is inside Settings and the home's foot line, not a tab.
+    expect(siteBar).toContain("SettingsSheet");
     expect(home).toContain('to="/about"');
     const band = readFileSync(
       new URL("../../app/components/BandNav.tsx", import.meta.url),
@@ -366,7 +366,7 @@ describe("home: the departures hall", () => {
     );
     expect(sky).toContain('className="ew-sky ew-home-sky"');
     expect(sky).toContain("CountryFlag");
-    expect(sky).toContain("<AtmospherePin />");
+    expect(sky).not.toContain("AtmospherePin");
     expect(sky).toContain('size="desk"');
   });
 });

@@ -6,13 +6,14 @@ import { VOICE } from "~/components/keeper/keeperVoice";
 import { pickLine, type TourStop } from "~/components/home/homeShelves";
 import type { Station } from "~/types/radio";
 import type { SolarHour } from "~/utils/localTime";
+import { isReducedMotion } from "~/state/motionStore";
 
 export const GUIDE_LANDING = "landing";
 export const GUIDE_SEEK = "seek";
 export const GUIDE_BOARD = "board";
 
 function reducedMotion(): boolean {
-  return typeof window !== "undefined" && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  return isReducedMotion();
 }
 
 /** Bring a card into view in its row and its column, without a jump if it is already there. */
@@ -101,6 +102,18 @@ export function useHomeGuide({
   useEffect(() => {
     greet(true);
   }, [greet]);
+
+  useEffect(() => {
+    const start = () => {
+      try { window.sessionStorage.removeItem("elsewhere-start-tour"); } catch { /* tour can still start for this visit */ }
+      visit(0);
+    };
+    try {
+      if (window.sessionStorage.getItem("elsewhere-start-tour") === "1") start();
+    } catch { /* no queued tour */ }
+    window.addEventListener("elsewhere:show-tour", start);
+    return () => window.removeEventListener("elsewhere:show-tour", start);
+  }, [visit]);
 
   // An hour gate sends him to that shelf's pick (and the shelf into view).
   const hourIndex = hourShelfId ? stops.findIndex((stop) => stop.shelfId === hourShelfId) : -1;

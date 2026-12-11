@@ -1,0 +1,68 @@
+.ew-settings-trigger, .ew-settings-close {
+  display: inline-grid;
+  place-items: center;
+  flex: none;
+  width: 44px;
+  height: 44px;
+  border: 0;
+  background: transparent;
+  color: var(--ew-bone);
+  cursor: pointer;
+}
+.ew-settings-trigger:hover, .ew-settings-close:hover { color: var(--ew-foil); }
+.ew-settings-trigger:focus-visible, .ew-settings-close:focus-visible,
+.ew-settings-choice button:focus-visible, .ew-settings-switch:focus-visible,
+.ew-settings-links a:focus-visible, .ew-settings-links button:focus-visible {
+  outline: 1px solid var(--ew-foil);
+  outline-offset: 2px;
+}
+body.ew-settings-open { overflow: hidden; }
+.ew-settings-backdrop {
+  position: fixed;
+  z-index: 3000;
+  inset: 0;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  padding-top: env(safe-area-inset-top);
+  background: rgb(0 0 0 / 0.56);
+}
+.ew-settings-sheet {
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  max-height: min(88dvh, 760px);
+  padding: 20px 22px calc(18px + env(safe-area-inset-bottom));
+  border-top: 1px solid var(--ew-rule);
+  background: var(--ew-leather);
+  color: var(--ew-bone);
+  animation: ew-settings-rise 180ms var(--ew-settle) both;
+}
+@keyframes ew-settings-rise { from { transform: translateY(12px); opacity: 0; } to { transform: translateY(0); opacity: 1; } }
+.ew-settings-head { display: flex; align-items: flex-start; justify-content: space-between; flex: none; padding-bottom: 10px; border-bottom: 1px solid var(--ew-rule); }
+.ew-settings-head h2 { margin: 3px 0 0; font: 400 25px/1.15 "Newsreader", Georgia, serif; }
+.ew-settings-head p { margin: 5px 0 0; color: var(--ew-dust); font: 11px/1.4 "Azeret Mono", monospace; }
+.ew-settings-close { margin: -4px -9px 0 12px; font: 300 28px/1 "Schibsted Grotesk", sans-serif; }
+.ew-settings-content { min-height: 0; overflow: auto; overscroll-behavior: contain; }
+.ew-settings-section { padding: 17px 0 16px; border-bottom: 1px solid var(--ew-rule); }
+.ew-settings-section h3 { margin: 0 0 10px; color: var(--ew-dust); font: 10px/1.4 "Azeret Mono", monospace; letter-spacing: .08em; text-transform: uppercase; }
+.ew-settings-choice { display: flex; gap: 6px; }
+.ew-settings-choice button { min-height: 44px; min-width: 62px; padding: 0 13px; border: 1px solid var(--ew-rule); background: transparent; color: var(--ew-bone); font: 13px/1 "Schibsted Grotesk", sans-serif; cursor: pointer; }
+.ew-settings-choice button[aria-pressed="true"] { border-color: var(--ew-foil-line); color: var(--ew-foil); }
+.ew-settings-choice button:disabled { opacity: .4; cursor: not-allowed; }
+.ew-settings-row { display: flex; min-height: 58px; align-items: center; justify-content: space-between; gap: 16px; border-bottom: 1px solid var(--ew-rule); font: 14px/1.4 "Schibsted Grotesk", sans-serif; }
+.ew-settings-switch { position: relative; width: 64px; height: 44px; flex: none; border: 1px solid var(--ew-dust); background: transparent; cursor: pointer; }
+.ew-settings-switch span { position: absolute; top: 11px; left: 6px; width: 20px; height: 20px; background: var(--ew-dust); transition: transform 160ms var(--ew-settle), background-color 160ms ease; }
+.ew-settings-switch[aria-checked="true"] { border-color: var(--ew-foil); }
+.ew-settings-switch[aria-checked="true"] span { transform: translateX(32px); background: var(--ew-foil); }
+.ew-settings-links { display: flex; flex-direction: column; padding-top: 8px; }
+.ew-settings-links a, .ew-settings-links button { display: flex; min-height: 48px; align-items: center; justify-content: space-between; padding: 0 2px; border: 0; border-bottom: 1px solid var(--ew-rule); background: none; color: var(--ew-bone); text-align: left; text-decoration: none; font: 14px/1.3 "Schibsted Grotesk", sans-serif; cursor: pointer; }
+.ew-settings-links a span, .ew-settings-links button span { color: var(--ew-dust); }
+.ew-settings-links a:hover, .ew-settings-links button:hover { color: var(--ew-foil); }
+html[data-motion="reduced"] *, html[data-motion="reduced"] *::before, html[data-motion="reduced"] *::after { scroll-behavior: auto !important; animation-duration: 0.01ms !important; animation-iteration-count: 1 !important; transition-duration: 0.01ms !important; }
+html[data-motion="reduced"] .ew-settings-sheet { animation: none; }
+@media (min-width: 700px) {
+  .ew-settings-backdrop { align-items: center; padding: 24px; }
+  .ew-settings-sheet { width: min(100%, 480px); max-height: min(82dvh, 700px); padding: 24px 30px 26px; border: 1px solid var(--ew-rule); }
+}
+@media (prefers-reduced-motion: reduce) { .ew-settings-sheet { animation: none; } .ew-settings-switch span { transition: none; } }

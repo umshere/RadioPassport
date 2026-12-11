@@ -1,4 +1,5 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { isReducedMotion } from "~/state/motionStore";
 
 /**
  * Solari mechanics, not a typewriter: each cell is a drum with a fixed
@@ -148,7 +149,7 @@ export function FlipBoard({
   useLayoutEffect(() => {
     const reduce =
       typeof window !== "undefined" &&
-      window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+      isReducedMotion();
     if (!booted.current) {
       booted.current = true;
       shown.current = text;

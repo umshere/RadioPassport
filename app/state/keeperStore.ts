@@ -11,6 +11,7 @@ import {
 import type { SolarHour } from "~/utils/localTime";
 import { logUsage } from "~/utils/usage";
 import { create } from "~/utils/zustand-lite";
+import { isReducedMotion } from "~/state/motionStore";
 
 /**
  * The keeper is one character seen in several places (dock, home cover,
@@ -102,7 +103,7 @@ let hopTimer: ReturnType<typeof setTimeout> | undefined;
 /** Reduced motion: he jumps, so he arrives at once. */
 function walkMs(): number {
   try {
-    if (typeof window !== "undefined" && window.matchMedia?.("(prefers-reduced-motion: reduce)").matches) {
+    if (isReducedMotion()) {
       return 0;
     }
   } catch {

@@ -18,8 +18,7 @@ const SLOTS = [
   { id: "theater", label: "Desk", to: "/listen" },
 ] as const;
 
-// About is not a place you travel to: it is a quiet link in the site bar,
-// not a tab. Route ids stay stable ("theater" is the desk).
+// About is a quiet link in Settings, not a tab. Route ids stay stable ("theater" is the desk).
 
 // Two mounts, one component. The phone band ("band") is position: fixed and
 // must live at the root beside the dock: nested in the sticky site bar (inside

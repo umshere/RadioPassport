@@ -1,7 +1,6 @@
 import { Link } from "@remix-run/react";
 import { Eyebrow } from "~/components/ui/Eyebrow";
 import { BRAND } from "~/constants/brand";
-import { AtmospherePin } from "~/components/radio-passport/AtmospherePin";
 import { ButtonLink } from "~/components/ui/Button";
 import { InstagramGlyph } from "~/components/ui/InstagramGlyph";
 import { INSTAGRAM_HANDLE, INSTAGRAM_URL } from "~/utils/social";
@@ -129,9 +128,6 @@ export default function About() {
           </p>
         </section>
 
-        <div className="ew-appearance ew-about-appearance">
-          <AtmospherePin />
-        </div>
         <p className="ew-about-go">
           {/* SURFACE_CONNECTIONS: about-land — the room must lead back to the
               cover. SPA link, so the audio bridge in root keeps playing. */}

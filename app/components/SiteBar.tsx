@@ -1,4 +1,5 @@
 import { Link, useLocation, useNavigate } from "@remix-run/react";
+import { useCallback, useState } from "react";
 import { SignalWordmark } from "~/components/radio-passport/SignalMark";
 import { keeperAnchor } from "~/components/keeper/keeperRoamModel";
 import BandNav from "~/components/BandNav";
@@ -9,10 +10,10 @@ import {
 } from "~/components/radio-passport/productFlow";
 import { useHydrated } from "~/hooks/useHydrated";
 import { useJourneyStore } from "~/state/journeyStore";
-import { Button, ButtonLink, Chip } from "~/components/ui/Button";
-import { HeaderShare } from "~/components/share/HeaderShare";
+import { Button } from "~/components/ui/Button";
 import { GlobalSearch } from "~/components/GlobalSearch";
 import { hallReturnLabel, hallReturnLink, siteBackFor } from "~/utils/hallReturn";
+import { SettingsSheet } from "~/components/settings/SettingsSheet";
 
 /** One small arrow left of the wordmark: back on every page but Home. */
 function SiteBack() {
@@ -64,6 +65,8 @@ export default function SiteBar() {
   const stamps = useJourneyStore((state) => state.stamps);
   const count = mounted ? stamps.length : 0;
   const onTheater = location.pathname === "/listen";
+  const [settingsOpen, setSettingsOpen] = useState(false);
+  const closeSettings = useCallback(() => setSettingsOpen(false), []);
 
   return (
     <header className={`ew-site-bar${onTheater ? " is-theater" : ""}`}>
@@ -88,23 +91,6 @@ export default function SiteBar() {
       <BandNav variant="rail" />
       <nav className="ew-site-bar-side" aria-label="Site">
         <GlobalSearch />
-        <HeaderShare />
-        <Link
-          to="/about"
-          className="rp-eyebrow text-dust ew-site-room"
-          prefetch="intent"
-        >
-          How it works
-        </Link>
-        {/* Phones: the text link is hidden, so a square "?" keeps the guide one tap away. */}
-        <Link
-          to="/about"
-          className="ew-site-help"
-          prefetch="intent"
-          aria-label="How Elsewhere works"
-        >
-          ?
-        </Link>
         <Button
           variant="frame"
           onClick={() =>
@@ -124,7 +110,14 @@ export default function SiteBar() {
           </svg>
           <span className="ew-passport-word">Passport</span> <b>{String(count).padStart(2, "0")}</b>
         </Button>
+        <button type="button" className="ew-settings-trigger" aria-label="Settings" title="Settings" onClick={() => setSettingsOpen(true)}>
+          <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" strokeWidth="1.5" aria-hidden="true">
+            <path d="M12 8.5a3.5 3.5 0 1 0 0 7 3.5 3.5 0 0 0 0-7Z" />
+            <path d="m19.4 15 .1.1a1.7 1.7 0 0 1-2.4 2.4l-.1-.1a1.7 1.7 0 0 0-2.9 1.2v.2a1.7 1.7 0 0 1-3.4 0v-.2a1.7 1.7 0 0 0-2.9-1.2l-.1.1a1.7 1.7 0 0 1-2.4-2.4l.1-.1a1.7 1.7 0 0 0-1.2-2.9H4a1.7 1.7 0 0 1 0-3.4h.2a1.7 1.7 0 0 0 1.2-2.9l-.1-.1a1.7 1.7 0 0 1 2.4-2.4l.1.1a1.7 1.7 0 0 0 2.9-1.2V2a1.7 1.7 0 0 1 3.4 0v.2a1.7 1.7 0 0 0 2.9 1.2l.1-.1a1.7 1.7 0 0 1 2.4 2.4l-.1.1a1.7 1.7 0 0 0 1.2 2.9h.2a1.7 1.7 0 0 1 0 3.4h-.2a1.7 1.7 0 0 0-1.2 2.9Z" transform="translate(1 1) scale(.92)" />
+          </svg>
+        </button>
       </nav>
+      <SettingsSheet open={settingsOpen} onClose={closeSettings} />
     </header>
   );
 }

@@ -157,36 +157,15 @@ describe("Atmosphere", () => {
   });
 });
 
-describe("AtmospherePin placement", () => {
-  const home = readFileSync(
-    new URL("../../app/pages/HomeRedesign.tsx", import.meta.url),
-    "utf8"
-  );
-  const pin = readFileSync(
-    new URL("../../app/components/radio-passport/AtmospherePin.tsx", import.meta.url),
-    "utf8"
-  );
-  const stylesheet = readAppCss();
-
-  it("stands in the sky's head on the home, never tacked onto the header", () => {
-    expect(home).toContain("SiteSeekPortal");
-    expect(home).not.toContain("rp-home-header");
-    const sky = readFileSync(
-      new URL("../../app/components/home/HomeSky.tsx", import.meta.url),
-      "utf8"
-    );
-    const head = sky.slice(
-      sky.indexOf('className="ew-sky-head"'),
-      sky.indexOf("</div>", sky.indexOf('className="ew-sky-head"'))
-    );
-    expect(head).toContain("<AtmospherePin />");
-  });
-
-  it("keeps the Room hour group and both doors wherever it is mounted", () => {
-    expect(pin).toContain('role="group"');
-    expect(pin).toContain('aria-label="Room hour"');
-    expect(pin).toContain('"Day room"');
-    expect(pin).toContain('"Night room"');
-    expect(stylesheet).toContain(".ew-home-sky .ew-atmosphere--split");
+describe("web appearance setting", () => {
+  it("keeps the existing Night/Day storage model in the Settings sheet only", () => {
+    const settings = readFileSync(new URL("../../app/components/settings/SettingsSheet.tsx", import.meta.url), "utf8");
+    const homeSky = readFileSync(new URL("../../app/components/home/HomeSky.tsx", import.meta.url), "utf8");
+    const about = readFileSync(new URL("../../app/routes/about.tsx", import.meta.url), "utf8");
+    expect(settings).toContain('setAtmosphere("day")');
+    expect(settings).toContain('setAtmosphere("night")');
+    expect(homeSky).not.toContain("AtmospherePin");
+    expect(about).not.toContain("AtmospherePin");
+    expect(readAppCss()).toContain(".ew-settings-choice");
   });
 });

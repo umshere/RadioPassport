@@ -88,11 +88,11 @@ import { useHomeGuide, GUIDE_BOARD, GUIDE_LANDING } from "~/hooks/home/useHomeGu
 import { keeperAnchor } from "~/components/keeper/keeperRoamModel";
 import { hourWord } from "~/components/keeper/keeperVoice";
 import type { Station } from "~/types/radio";
+import { isReducedMotion } from "~/state/motionStore";
 
 /** Reduced motion scrolls instantly; everyone else glides. */
 function scrollBehavior(): ScrollBehavior {
-  return typeof window !== "undefined" &&
-    window.matchMedia("(prefers-reduced-motion: reduce)").matches
+  return isReducedMotion()
     ? "auto"
     : "smooth";
 }

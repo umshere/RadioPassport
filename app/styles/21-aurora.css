@@ -113,5 +113,5 @@ html.ew-atmosphere-shift .ew-aurora * { transition: none !important; animation: 
 .ew-desk-card, .ew-onair, .ew-seek.is-open { border-color: transparent; background: color-mix(in srgb, var(--ew-ink) 52%, transparent); }
 .ew-desk-leading { border-color: var(--ew-rule); }
 .ew-place-grid, .ew-place-stamp { border-color: var(--ew-rule); }
-.ew-ask-chatter, .rp-chip { border-color: var(--ew-rule); }
+.rp-chip { border-color: var(--ew-rule); }
 .ew-shelf-card { border-color: transparent; background: color-mix(in srgb, var(--ew-ink) 52%, transparent); }

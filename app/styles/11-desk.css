@@ -268,11 +268,6 @@
 }
 
 /* ---- Ask the desk. */
-.ew-ask-chatter { display: inline-flex; flex: none; align-items: center; gap: 8px; min-height: 44px; padding: 0 12px; border: 1px solid var(--ew-foil-line); background: none; color: var(--ew-foil); font: 500 10px/1 "Azeret Mono", ui-monospace, monospace; letter-spacing: .12em; text-transform: uppercase; cursor: pointer; }
-.ew-ask-chatter i { width: 7px; height: 7px; background: var(--ew-ether); }
-.ew-ask-chatter[aria-pressed="false"] { color: var(--ew-dust); border-color: var(--ew-rule); }
-.ew-ask-chatter[aria-pressed="false"] i { background: var(--ew-ghost); }
-.ew-ask-chatter:hover { border-color: var(--ew-foil); }
 
 /* ---- Postcards: cream card, blue ink, a red postmark. */
 .ew-cards { container: cards / inline-size; }

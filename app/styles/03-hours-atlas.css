@@ -153,44 +153,6 @@
   .ew-atlas:focus-visible::after{
     transform: scaleX(1);
   }
-  /* The Day/Night pin stands inline on the intro's horizon row, typeset in the
-     same mono grammar as the readout beside it rather than boxed like a
-     header control. Active room keeps the foil ink; hover borrows bone. */
-  .ew-atmosphere {
-    display: inline-flex;
-    align-items: center;
-    min-height: 32px;
-    flex: none;
-    gap: 2px;
-    border: 0;
-    padding: 0;
-  }
-  .ew-atmosphere button {
-    min-height: 32px;
-    border: 0;
-    background: transparent;
-    padding: 0 8px;
-    color: var(--ew-dust);
-    font: 500 10px/1 "Azeret Mono", monospace;
-    letter-spacing: .18em;
-    text-transform: uppercase;
-    transition: color .3s;
-  }
-  .ew-atmosphere button:hover { color: var(--ew-bone); }
-  .ew-atmosphere button:focus-visible {
-    outline: 1px solid var(--ew-foil);
-    outline-offset: 2px;
-  }
-  .ew-atmosphere button.is-active {
-    color: var(--ew-foil);
-  }
-  .ew-atmosphere-meridian {
-    display: block;
-    width: 1px;
-    height: 14px;
-    background: var(--ew-foil);
-    opacity: .7;
-  }
   .rp-live-dot {
     display: inline-block;
     width: 7px;
