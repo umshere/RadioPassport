@@ -1,4 +1,3 @@
-Swipe to wander. Open the player and swipe up or down to move to the next station, with each place filling the screen.
-A new settings sheet: Day, Night or follow your phone.
-Kept stations now live on the Hall.
-Tap Breakfast, Lunch, Evening or Late night to find somewhere it is that time right now.
+Swipe player polish: every place now gets the full screen, with its logo shown sharp and the Elsewhere wax seal when a station has none.
+Clearer back button on bright logos.
+Fixed a blank page when a station logo fails to load.
