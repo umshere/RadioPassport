@@ -13,17 +13,22 @@ import androidx.media3.common.MediaItem
 import androidx.media3.common.MediaMetadata
 import androidx.media3.common.Player
 import androidx.media3.common.util.UnstableApi
+import com.google.common.collect.ImmutableList
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.session.MediaSession
-import androidx.media3.session.MediaSessionService
+import androidx.media3.session.MediaLibraryService
+import androidx.media3.session.LibraryResult
+import androidx.media3.session.MediaLibraryService.MediaLibrarySession
+import com.google.common.util.concurrent.Futures
+import com.google.common.util.concurrent.ListenableFuture
 import com.elsewheremusic.app.MainActivity
 import com.elsewheremusic.app.data.LibraryStore
 import com.elsewheremusic.app.data.Station
 import com.elsewheremusic.app.data.StampStore
 import com.google.android.gms.cast.framework.CastContext
 
-class ElsewherePlaybackService : MediaSessionService() {
-  private var mediaSession: MediaSession? = null
+class ElsewherePlaybackService : MediaLibraryService() {
+  private var mediaSession: MediaLibrarySession? = null
   private val mainHandler = Handler(Looper.getMainLooper())
 
   /** A station hopped to from the notification; it joins history only once it actually plays. */
@@ -118,8 +123,77 @@ class ElsewherePlaybackService : MediaSessionService() {
       }
     }.also(mainHandler::post)
 
-    mediaSession = MediaSession.Builder(this, hoppingPlayer)
+    val browserCallback = object : MediaLibrarySession.Callback {
+      override fun onGetLibraryRoot(
+        session: MediaLibrarySession,
+        browser: MediaSession.ControllerInfo,
+        params: MediaLibraryService.LibraryParams?,
+      ): ListenableFuture<LibraryResult<MediaItem>> = Futures.immediateFuture(
+        LibraryResult.ofItem(folder(AndroidAutoBrowseTree.build(
+          LibraryStore(this@ElsewherePlaybackService).loadKept(),
+          StampStore(this@ElsewherePlaybackService).loadCachedCatalog()?.stations.orEmpty(),
+          java.time.Instant.now(),
+        )), params),
+      )
+
+      override fun onGetChildren(
+        session: MediaLibrarySession,
+        browser: MediaSession.ControllerInfo,
+        parentId: String,
+        page: Int,
+        pageSize: Int,
+        params: MediaLibraryService.LibraryParams?,
+      ): ListenableFuture<LibraryResult<ImmutableList<MediaItem>>> {
+        val tree = AndroidAutoBrowseTree.build(
+          LibraryStore(this@ElsewherePlaybackService).loadKept(),
+          StampStore(this@ElsewherePlaybackService).loadCachedCatalog()?.stations.orEmpty(),
+          java.time.Instant.now(),
+        )
+        val entry = findEntry(tree, parentId)
+        val items = entry?.children.orEmpty().drop(page * pageSize).take(pageSize).map(::mediaItem)
+        return Futures.immediateFuture(LibraryResult.ofItemList(items, params))
+      }
+
+      override fun onGetItem(
+        session: MediaLibrarySession,
+        browser: MediaSession.ControllerInfo,
+        mediaId: String,
+      ): ListenableFuture<LibraryResult<MediaItem>> {
+        val tree = AndroidAutoBrowseTree.build(
+          LibraryStore(this@ElsewherePlaybackService).loadKept(),
+          StampStore(this@ElsewherePlaybackService).loadCachedCatalog()?.stations.orEmpty(),
+          java.time.Instant.now(),
+        )
+        return Futures.immediateFuture(findEntry(tree, mediaId)?.let { LibraryResult.ofItem(mediaItem(it), null) }
+          ?: LibraryResult.ofError(LibraryResult.RESULT_ERROR_BAD_VALUE))
+      }
+    }
+
+    mediaSession = MediaLibrarySession.Builder(this, hoppingPlayer, browserCallback)
       .setSessionActivity(sessionActivity)
+      .build()
+  }
+
+  private fun findEntry(entry: AutoBrowseEntry, id: String): AutoBrowseEntry? =
+    if (entry.id == id) entry else entry.children.firstNotNullOfOrNull { findEntry(it, id) }
+
+  private fun folder(entry: AutoBrowseEntry): MediaItem = mediaItem(entry)
+
+  private fun mediaItem(entry: AutoBrowseEntry): MediaItem {
+    val station = entry.station
+    val metadata = MediaMetadata.Builder()
+      .setTitle(entry.title)
+      .setSubtitle(station?.placeLabel)
+      .setIsBrowsable(!entry.isPlayable)
+      .setIsPlayable(entry.isPlayable)
+      .apply {
+        station?.favicon?.takeIf(String::isNotBlank)?.let { setArtworkUri(Uri.parse(it)) }
+      }
+      .build()
+    return MediaItem.Builder()
+      .setMediaId(entry.id)
+      .setUri(station?.playableUrl)
+      .setMediaMetadata(metadata)
       .build()
   }
 
@@ -183,7 +257,7 @@ class ElsewherePlaybackService : MediaSessionService() {
     enforceSleepTimer(exoPlayer)
   }
 
-  override fun onGetSession(controllerInfo: MediaSession.ControllerInfo): MediaSession? = mediaSession
+  override fun onGetSession(controllerInfo: MediaSession.ControllerInfo): MediaLibrarySession? = mediaSession
 
   override fun onTaskRemoved(rootIntent: Intent?) {
     val player = mediaSession?.player
