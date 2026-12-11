@@ -11,12 +11,16 @@ import vocabulary from "~/data/vocabulary.json";
  * name) and the offline labels; nothing is guessed.
  */
 
-export type GenreFamily = (typeof vocabulary.sounds)[number]["family"];
+export const GENRE_FAMILIES = [
+  "pop", "rock", "jazz", "classical", "electronic_dance", "hiphop_rnb", "folk_traditional", "film_soundtrack",
+  "oldies_hits", "eclectic", "country", "metal", "latin", "punk", "christian", "trance",
+] as const;
+export type GenreFamily = (typeof GENRE_FAMILIES)[number];
 
-export type Genre = { slug: string; family: GenreFamily; name: string; aliases: readonly string[] };
+export type Genre = { slug: string; family: GenreFamily; name: string };
 
 /** Slug, family and the page's name, in shelf order. */
-export const GENRES = vocabulary.sounds as readonly Genre[];
+export const GENRES: readonly Genre[] = vocabulary.sounds.map(({ slug, family, name }) => ({ slug, family: family as GenreFamily, name }));
 
 export function genreBySlug(slug: string): Genre | null {
   return GENRES.find((g) => g.slug === slug) ?? null;
