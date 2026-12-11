@@ -5,6 +5,7 @@ import android.content.Intent
 import android.net.Uri
 import android.os.Handler
 import android.os.Looper
+import android.util.Log
 import androidx.annotation.OptIn
 import androidx.media3.common.AudioAttributes
 import androidx.media3.common.C
@@ -24,12 +25,21 @@ import com.google.common.util.concurrent.ListenableFuture
 import com.elsewheremusic.app.MainActivity
 import com.elsewheremusic.app.data.LibraryStore
 import com.elsewheremusic.app.data.Station
+import com.elsewheremusic.app.data.ElsewhereApi
+import com.elsewheremusic.app.data.CatalogResponse
 import com.elsewheremusic.app.data.StampStore
 import com.google.android.gms.cast.framework.CastContext
+import java.util.concurrent.Executors
+import kotlinx.coroutines.runBlocking
 
 class ElsewherePlaybackService : MediaLibraryService() {
   private var mediaSession: MediaLibrarySession? = null
   private val mainHandler = Handler(Looper.getMainLooper())
+  private val browseExecutor = Executors.newSingleThreadExecutor { task ->
+    Thread(task, "auto-catalog-loader").apply { isDaemon = true }
+  }
+  @Volatile private var browseStations: List<Station> = emptyList()
+  private lateinit var autoCatalogLoader: AutoCatalogLoader<CatalogResponse>
 
   /** A station hopped to from the notification; it joins history only once it actually plays. */
   private var hopAwaitingLive: Station? = null
@@ -39,6 +49,17 @@ class ElsewherePlaybackService : MediaLibraryService() {
   @OptIn(UnstableApi::class)
   override fun onCreate() {
     super.onCreate()
+    val stampStore = StampStore(this)
+    autoCatalogLoader = AutoCatalogLoader(
+      executor = browseExecutor,
+      hasItems = { it.stations.isNotEmpty() },
+      readCache = stampStore::loadCachedCatalog,
+      fetch = { runBlocking { ElsewhereApi().fetchCatalog(limit = 300) } },
+      writeCache = { catalog ->
+        stampStore.saveCachedCatalog(catalog)
+        browseStations = catalog.stations
+      },
+    )
     val exoPlayer = ExoPlayer.Builder(this)
       .setAudioAttributes(
         AudioAttributes.Builder()
@@ -128,13 +149,10 @@ class ElsewherePlaybackService : MediaLibraryService() {
         session: MediaLibrarySession,
         browser: MediaSession.ControllerInfo,
         params: MediaLibraryService.LibraryParams?,
-      ): ListenableFuture<LibraryResult<MediaItem>> = Futures.immediateFuture(
-        LibraryResult.ofItem(folder(AndroidAutoBrowseTree.build(
-          LibraryStore(this@ElsewherePlaybackService).loadKept(),
-          StampStore(this@ElsewherePlaybackService).loadCachedCatalog()?.stations.orEmpty(),
-          java.time.Instant.now(),
-        )), params),
-      )
+      ): ListenableFuture<LibraryResult<MediaItem>> {
+        ensureBrowseCatalog()
+        return Futures.immediateFuture(LibraryResult.ofItem(folder(browseTree()), params))
+      }
 
       override fun onGetChildren(
         session: MediaLibrarySession,
@@ -144,11 +162,8 @@ class ElsewherePlaybackService : MediaLibraryService() {
         pageSize: Int,
         params: MediaLibraryService.LibraryParams?,
       ): ListenableFuture<LibraryResult<ImmutableList<MediaItem>>> {
-        val tree = AndroidAutoBrowseTree.build(
-          LibraryStore(this@ElsewherePlaybackService).loadKept(),
-          StampStore(this@ElsewherePlaybackService).loadCachedCatalog()?.stations.orEmpty(),
-          java.time.Instant.now(),
-        )
+        ensureBrowseCatalog()
+        val tree = browseTree()
         val entry = findEntry(tree, parentId)
         val items = entry?.children.orEmpty().drop(page * pageSize).take(pageSize).map(::mediaItem)
         return Futures.immediateFuture(LibraryResult.ofItemList(items, params))
@@ -161,11 +176,8 @@ class ElsewherePlaybackService : MediaLibraryService() {
         controller: MediaSession.ControllerInfo,
         mediaItems: MutableList<MediaItem>,
       ): ListenableFuture<MutableList<MediaItem>> {
-        val tree = AndroidAutoBrowseTree.build(
-          LibraryStore(this@ElsewherePlaybackService).loadKept(),
-          StampStore(this@ElsewherePlaybackService).loadCachedCatalog()?.stations.orEmpty(),
-          java.time.Instant.now(),
-        )
+        ensureBrowseCatalog()
+        val tree = browseTree()
         val resolved = mediaItems.map { item ->
           findEntry(tree, item.mediaId)?.takeIf(AutoBrowseEntry::isPlayable)?.let(::mediaItem) ?: item
         }.toMutableList()
@@ -177,11 +189,8 @@ class ElsewherePlaybackService : MediaLibraryService() {
         browser: MediaSession.ControllerInfo,
         mediaId: String,
       ): ListenableFuture<LibraryResult<MediaItem>> {
-        val tree = AndroidAutoBrowseTree.build(
-          LibraryStore(this@ElsewherePlaybackService).loadKept(),
-          StampStore(this@ElsewherePlaybackService).loadCachedCatalog()?.stations.orEmpty(),
-          java.time.Instant.now(),
-        )
+        ensureBrowseCatalog()
+        val tree = browseTree()
         return Futures.immediateFuture(findEntry(tree, mediaId)?.let { LibraryResult.ofItem(mediaItem(it), null) }
           ?: LibraryResult.ofError(LibraryResult.RESULT_ERROR_BAD_VALUE))
       }
@@ -194,6 +203,50 @@ class ElsewherePlaybackService : MediaLibraryService() {
 
   private fun findEntry(entry: AutoBrowseEntry, id: String): AutoBrowseEntry? =
     if (entry.id == id) entry else entry.children.firstNotNullOfOrNull { findEntry(it, id) }
+
+  private fun browseTree(): AutoBrowseEntry {
+    // Cheap local reads, as before: the kept list and the cached catalog are always current.
+    if (browseStations.isEmpty()) {
+      StampStore(this).loadCachedCatalog()?.stations?.takeIf { it.isNotEmpty() }?.let { browseStations = it }
+    }
+    return AndroidAutoBrowseTree.build(
+      LibraryStore(this).loadKept(),
+      browseStations,
+      java.time.Instant.now(),
+    )
+  }
+
+  private fun ensureBrowseCatalog() {
+    if (browseStations.isEmpty()) {
+      StampStore(this).loadCachedCatalog()?.stations?.takeIf { it.isNotEmpty() }?.let { browseStations = it }
+    }
+    if (!::autoCatalogLoader.isInitialized || browseStations.isNotEmpty()) return
+    autoCatalogLoader.requestIfNeeded { result ->
+      result.onSuccess { catalog ->
+        if (catalog != null) browseStations = catalog.stations
+      }.onFailure { error ->
+        Log.w("ElsewherePlayback", "Android Auto catalog load failed", error)
+      }
+      if (result.isSuccess && result.getOrNull()?.stations?.isNotEmpty() == true) {
+        notifyBrowseTreeChanged()
+      }
+    }
+  }
+
+  private fun notifyBrowseTreeChanged() {
+    mainHandler.post {
+      val session = mediaSession ?: return@post
+      listOf(
+        AndroidAutoBrowseTree.ROOT,
+        AndroidAutoBrowseTree.KEPT,
+        AndroidAutoBrowseTree.LIVE_NOW,
+        AndroidAutoBrowseTree.SOUNDS,
+      ).forEach { parentId ->
+        val childCount = findEntry(browseTree(), parentId)?.children?.size ?: 0
+        session.notifyChildrenChanged(parentId, childCount, null)
+      }
+    }
+  }
 
   private fun folder(entry: AutoBrowseEntry): MediaItem = mediaItem(entry)
 
@@ -286,6 +339,7 @@ class ElsewherePlaybackService : MediaLibraryService() {
 
   override fun onDestroy() {
     sleepTick?.let(mainHandler::removeCallbacks)
+    browseExecutor.shutdownNow()
     SleepTimer.cancel()
     mediaSession?.run {
       player.release()

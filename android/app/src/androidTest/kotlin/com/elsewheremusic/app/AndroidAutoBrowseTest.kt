@@ -40,6 +40,15 @@ class AndroidAutoBrowseTest {
     try {
       val root = onMain { browser.getLibraryRoot(null) }.get(20, TimeUnit.SECONDS).value!!
       Log.i(TAG, "root id=${root.mediaId} title=${root.mediaMetadata.title}")
+      // A fresh install starts with an empty catalog; the service fetches it and the host re-queries.
+      val deadline = System.currentTimeMillis() + 25_000
+      var liveNow = children(browser, "elsewhere:live-now")
+      while (liveNow.isEmpty() && System.currentTimeMillis() < deadline) {
+        Thread.sleep(1000)
+        liveNow = children(browser, "elsewhere:live-now")
+      }
+      Log.i(TAG, "live-now after wait: ${liveNow.size}")
+      assertTrue("Live now stayed empty on a fresh install", liveNow.isNotEmpty())
       val folders = children(browser, root.mediaId)
       folders.forEach { Log.i(TAG, "folder ${it.mediaId} '${it.mediaMetadata.title}' browsable=${it.mediaMetadata.isBrowsable}") }
       assertEquals(3, folders.size)
