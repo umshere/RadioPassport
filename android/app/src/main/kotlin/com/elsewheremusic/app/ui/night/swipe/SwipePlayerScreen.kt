@@ -1,0 +1,183 @@
+package com.elsewheremusic.app.ui.night.swipe
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.pager.VerticalPager
+import androidx.compose.foundation.pager.PagerDefaults
+import androidx.compose.foundation.pager.rememberPagerState
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.outlined.ArrowBack
+import androidx.compose.material.icons.filled.SkipNext
+import androidx.compose.material.icons.filled.SkipPrevious
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.animation.core.snap
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import com.elsewheremusic.app.ui.night.SettleEasing
+import com.elsewheremusic.app.audio.RoomState
+import com.elsewheremusic.app.data.HourBucket
+import com.elsewheremusic.app.data.Station
+import com.elsewheremusic.app.ui.components.AuroraBackdrop
+import com.elsewheremusic.app.ui.night.LocalNightClock
+import com.elsewheremusic.app.ui.night.NightActions
+import com.elsewheremusic.app.ui.night.StationPlate
+import com.elsewheremusic.app.ui.night.hourColor
+import com.elsewheremusic.app.ui.night.foilText
+import com.elsewheremusic.app.ui.theme.LocalElsewhereColors
+import java.time.Instant
+import kotlinx.coroutines.launch
+
+@Composable
+internal fun SwipePlayerScreen(
+  stations: List<Station>,
+  source: SwipeQueueSource,
+  roomState: RoomState,
+  actions: NightActions,
+  reducedMotion: Boolean,
+  onClose: () -> Unit,
+  backProgress: Float = 0f,
+) {
+  val now = LocalNightClock.current ?: Instant.now()
+  val queue = buildSwipeQueue(stations, source, now)
+  val currentId = roomState.station?.uuid
+  val initialPage = queue.indexOfFirst { it.uuid == currentId }.takeIf { it >= 0 } ?: 0
+  if (queue.isEmpty()) {
+    EmptySwipePlayer(onClose)
+    return
+  }
+  val pager = rememberPagerState(initialPage = initialPage, pageCount = { queue.size })
+  val settleSpec = if (reducedMotion) snap() else androidx.compose.animation.core.tween<Float>(220, easing = SettleEasing)
+  val scope = rememberCoroutineScope()
+  LaunchedEffect(pager.currentPage, queue.getOrNull(pager.currentPage)?.uuid, currentId) {
+    queue.getOrNull(pager.currentPage)?.takeIf { it.uuid != currentId }?.let(actions.onTuneStation)
+  }
+  val colors = LocalElsewhereColors.current
+  Box(Modifier.fillMaxSize().graphicsLayer {
+    translationY = backProgress * size.height * 0.22f
+    alpha = 1f - backProgress * 0.12f
+  }) {
+    VerticalPager(
+      state = pager,
+      key = { queue[it].uuid },
+      flingBehavior = PagerDefaults.flingBehavior(state = pager, snapAnimationSpec = settleSpec),
+      userScrollEnabled = true,
+      modifier = Modifier.fillMaxSize(),
+    ) { index ->
+      val station = queue[index]
+      val time = station.localHourAndClock(now)
+      val bucket = time?.first ?: HourBucket.NIGHT
+      val title = roomState.nowPlayingTitle?.takeIf { roomState.station?.uuid == station.uuid }
+      Box(Modifier.fillMaxSize().background(colors.ink)) {
+        AuroraBackdrop(bucket, roomState.signal.name == "LIVE", reducedMotion, Modifier.fillMaxSize())
+        StationPlate(
+          station,
+          size = 340.dp,
+          modifier = Modifier.align(Alignment.Center).clip(RoundedCornerShape(2.dp)),
+        )
+        Box(Modifier.fillMaxSize().background(Brush.verticalGradient(
+          0f to colors.ink.copy(alpha = 0.34f),
+          0.38f to colors.ink.copy(alpha = 0.04f),
+          0.62f to colors.ink.copy(alpha = 0.36f),
+          1f to colors.ink.copy(alpha = 0.96f),
+        )))
+        IconButton(onClick = onClose, modifier = Modifier.align(Alignment.TopStart).padding(8.dp).size(48.dp)) {
+          Icon(Icons.AutoMirrored.Outlined.ArrowBack, contentDescription = "Close now playing", tint = colors.bone)
+        }
+        Column(
+          Modifier.align(Alignment.BottomCenter).fillMaxWidth().padding(start = 24.dp, end = 24.dp, bottom = 28.dp),
+          horizontalAlignment = Alignment.CenterHorizontally,
+          verticalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+          Text(
+            station.placeLabel,
+            style = MaterialTheme.typography.displaySmall.copy(fontSize = 38.sp, lineHeight = 42.sp),
+            color = colors.bone,
+            textAlign = TextAlign.Center,
+            maxLines = 2,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.semantics { contentDescription = "Place: ${station.placeLabel}" },
+          )
+          Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
+            if (time != null) {
+              Text(time.second, style = MaterialTheme.typography.labelLarge.copy(fontSize = 17.sp), color = colors.hourColor(bucket))
+              Text(bucket.label.uppercase(), style = MaterialTheme.typography.labelLarge, color = colors.hourColor(bucket))
+            }
+          }
+          Text(
+            title ?: "No title from this station",
+            style = MaterialTheme.typography.headlineSmall,
+            color = if (title == null) colors.dust else colors.bone,
+            textAlign = TextAlign.Center,
+            maxLines = 2,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.padding(top = 6.dp).semantics {
+              contentDescription = title?.let { "Live song: $it" } ?: "This station has not sent a song title"
+            },
+          )
+          Text(station.name, style = MaterialTheme.typography.bodyMedium, color = colors.dust,
+            textAlign = TextAlign.Center, maxLines = 1, overflow = TextOverflow.Ellipsis)
+          Row(
+            Modifier.fillMaxWidth().padding(top = 12.dp),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically,
+          ) {
+            IconButton(
+              onClick = { scope.launch {
+                val page = (pager.currentPage - 1).coerceAtLeast(0)
+                if (reducedMotion) pager.scrollToPage(page) else pager.animateScrollToPage(page)
+              } },
+              enabled = pager.currentPage > 0,
+              modifier = Modifier.size(56.dp).semantics { contentDescription = "Previous station" },
+            ) { Icon(Icons.Default.SkipPrevious, null, tint = colors.bone) }
+            Text("${index + 1} / ${queue.size}", style = MaterialTheme.typography.labelLarge, color = colors.dust)
+            IconButton(
+              onClick = { scope.launch {
+                val page = (pager.currentPage + 1).coerceAtMost(queue.lastIndex)
+                if (reducedMotion) pager.scrollToPage(page) else pager.animateScrollToPage(page)
+              } },
+              enabled = pager.currentPage < queue.lastIndex,
+              modifier = Modifier.size(56.dp).semantics { contentDescription = "Next station" },
+            ) { Icon(Icons.Default.SkipNext, null, tint = colors.bone) }
+          }
+        }
+      }
+    }
+  }
+}
+
+@Composable
+private fun EmptySwipePlayer(onClose: () -> Unit) {
+  val colors = LocalElsewhereColors.current
+  Box(Modifier.fillMaxSize().background(colors.ink), contentAlignment = Alignment.Center) {
+    Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(16.dp)) {
+      Text("No stations here right now", style = MaterialTheme.typography.titleLarge, color = colors.bone)
+      Text("Close", Modifier.heightIn(min = 48.dp).clickable(onClick = onClose).padding(horizontal = 20.dp, vertical = 12.dp),
+        color = colors.foilText)
+    }
+  }
+}

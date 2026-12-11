@@ -97,6 +97,8 @@ import com.elsewheremusic.app.ui.night.desk.StationSlip
 import com.elsewheremusic.app.ui.night.hall.HallScreen
 import com.elsewheremusic.app.ui.night.passport.PassportScreen
 import com.elsewheremusic.app.ui.night.passport.SettingsSheet
+import com.elsewheremusic.app.ui.night.swipe.SwipePlayerScreen
+import com.elsewheremusic.app.ui.night.swipe.SwipeQueueSource
 import com.elsewheremusic.app.ui.night.pages.AboutPage
 import com.elsewheremusic.app.ui.night.pages.DetailContent
 import com.elsewheremusic.app.ui.night.pages.DetailKind
@@ -117,7 +119,7 @@ private enum class NightTab(val label: String, val overlay: ActiveOverlay, val i
   PASSPORT("Passport", ActiveOverlay.PASSPORT, Icons.Outlined.Badge),
 }
 
-private enum class BackLayer { DESK, SLIP, SETTINGS, DETAIL, OVERLAY, ATLAS_PANE, TOUR, TAB }
+private enum class BackLayer { SWIPE_PLAYER, DESK, SLIP, SETTINGS, DETAIL, OVERLAY, ATLAS_PANE, TOUR, TAB }
 
 private val AtlasPaneStackSaver = listSaver<NightPageStack<Int>, Int>(
   save = { it.entries },
@@ -148,6 +150,10 @@ fun NightRoot(uiState: HallUiState, roomState: RoomState, actions: NightActions)
   var tourRequested by rememberSaveable { mutableStateOf(false) }
   val tourStep = uiState.tourStep.takeIf { tourRequested }
   var peekStation by remember { mutableStateOf<Station?>(null) }
+  var swipePlayerOpen by rememberSaveable { mutableStateOf(false) }
+  var swipeStations by remember { mutableStateOf(emptyList<Station>()) }
+  var swipeSource by remember { mutableStateOf(SwipeQueueSource.ELSEWHERE) }
+  var swipeBackProgress by remember { mutableStateOf(0f) }
   val tab = selectedTab ?: lastTab
   val hasLegacyOverlay = overlay == ActiveOverlay.ABOUT || overlay == ActiveOverlay.KEEPER_SHEET
   val routeOverlay = overlay == ActiveOverlay.ARTIST || overlay == ActiveOverlay.GENRE
@@ -176,6 +182,24 @@ fun NightRoot(uiState: HallUiState, roomState: RoomState, actions: NightActions)
   var pages by remember {
     mutableStateOf(NightPageStack(listOfNotNull(externalDetail)))
   }
+  fun openSwipePlayer() {
+    when {
+      pages.top?.kind == DetailKind.GENRE -> {
+        swipeSource = SwipeQueueSource.SOUND
+        swipeStations = uiState.genrePage?.stations.orEmpty()
+      }
+      pages.top?.kind == DetailKind.COUNTRY || uiState.selectedCountry != null -> {
+        swipeSource = SwipeQueueSource.PLACE
+        swipeStations = uiState.countryVisibleStations
+      }
+      else -> {
+        swipeSource = SwipeQueueSource.ELSEWHERE
+        swipeStations = uiState.catalogStations
+      }
+    }
+    swipePlayerOpen = true
+  }
+  val swipeActions = actions.copy(onOpenSwipePlayer = ::openSwipePlayer)
   val hallVisible = overlay == ActiveOverlay.NONE && pages.top == null
   LaunchedEffect(hallVisible) {
     // The Hall can be composed during a swipe preview. A past search tap must not reopen its keyboard.
@@ -254,6 +278,7 @@ fun NightRoot(uiState: HallUiState, roomState: RoomState, actions: NightActions)
   // Dialog windows (slip, settings) own Back while visible. The Activity
   // registers only one eligible layer below them, including during exit motion.
   val backLayer = when {
+    swipePlayerOpen -> BackLayer.SWIPE_PLAYER
     peekStation != null -> BackLayer.SLIP
     settingsOpen -> BackLayer.SETTINGS
     overlay == ActiveOverlay.DESK && deskOpen -> BackLayer.DESK
@@ -340,6 +365,21 @@ fun NightRoot(uiState: HallUiState, roomState: RoomState, actions: NightActions)
       (backLayer == BackLayer.DESK || backLayer == BackLayer.OVERLAY || backLayer == BackLayer.TOUR)),
   ) {
     if (backLayer == BackLayer.TOUR) dismissTour() else closeOverlay()
+  }
+  PredictiveBackHandler(enabled = backLayer == BackLayer.SWIPE_PLAYER && !reducedMotion) { progress: Flow<BackEventCompat> ->
+    var committed = false
+    try {
+      progress.collect { event -> swipeBackProgress = event.progress }
+      committed = true
+      swipePlayerOpen = false
+    } catch (cancelled: CancellationException) {
+      if (committed) swipePlayerOpen = false
+    } finally {
+      swipeBackProgress = 0f
+    }
+  }
+  BackHandler(enabled = backLayer == BackLayer.SWIPE_PLAYER && reducedMotion) {
+    swipePlayerOpen = false
   }
 
   val haptic = LocalHapticFeedback.current
@@ -435,6 +475,7 @@ fun NightRoot(uiState: HallUiState, roomState: RoomState, actions: NightActions)
                     roomState = roomState,
                     actions = actions,
                     onOpen = { navigate(ActiveOverlay.DESK) },
+                    onOpenSwipe = ::openSwipePlayer,
                     modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 6.dp),
                   )
                 }
@@ -461,7 +502,7 @@ fun NightRoot(uiState: HallUiState, roomState: RoomState, actions: NightActions)
                   LocalAnimatedVisibilityScope provides if (reducedMotion) null else this,
                 ) {
                   if (showDesk && roomState.station != null) {
-                    DeskScreen(uiState, roomState, actions, ::closeOverlay, onPeek, Modifier.fillMaxSize())
+                    DeskScreen(uiState, roomState, swipeActions, ::closeOverlay, onPeek, Modifier.fillMaxSize())
                   } else if (!showDesk) {
                     Column(Modifier.fillMaxSize()) {
                       NightHeader(
@@ -542,6 +583,7 @@ fun NightRoot(uiState: HallUiState, roomState: RoomState, actions: NightActions)
                           roomState = roomState,
                           actions = actions,
                           onOpen = { navigate(ActiveOverlay.DESK) },
+                          onOpenSwipe = ::openSwipePlayer,
                           modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 6.dp),
                         )
                       }
@@ -606,6 +648,17 @@ fun NightRoot(uiState: HallUiState, roomState: RoomState, actions: NightActions)
                 .padding(horizontal = 14.dp, vertical = 12.dp),
             )
           }
+        }
+        if (swipePlayerOpen) {
+          SwipePlayerScreen(
+            stations = swipeStations,
+            source = swipeSource,
+            roomState = roomState,
+            actions = swipeActions,
+            reducedMotion = reducedMotion,
+            onClose = { swipePlayerOpen = false },
+            backProgress = swipeBackProgress,
+          )
         }
       }
     }

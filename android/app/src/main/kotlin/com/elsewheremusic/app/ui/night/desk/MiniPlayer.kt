@@ -43,6 +43,7 @@ fun MiniPlayer(
   roomState: RoomState,
   actions: NightActions,
   onOpen: () -> Unit,
+  onOpenSwipe: () -> Unit = actions.onOpenSwipePlayer,
   modifier: Modifier = Modifier,
 ) {
   val station = roomState.station ?: return
@@ -55,7 +56,7 @@ fun MiniPlayer(
       var drag = 0f
       detectVerticalDragGestures(
         onDragStart = { drag = 0f },
-        onDragEnd = { if (drag < -32.dp.toPx()) open() },
+        onDragEnd = { if (drag < -32.dp.toPx()) onOpenSwipe() },
         onVerticalDrag = { _, dy -> drag += dy },
       )
     },
@@ -72,7 +73,12 @@ fun MiniPlayer(
         horizontalArrangement = Arrangement.spacedBy(10.dp),
         verticalAlignment = Alignment.CenterVertically,
       ) {
-        DeskPlate(station, 44.dp)
+        Box(
+          Modifier.size(48.dp).clickable(role = Role.Button, onClickLabel = "Open now playing", onClick = onOpenSwipe),
+          contentAlignment = Alignment.Center,
+        ) {
+          DeskPlate(station, 44.dp)
+        }
         Column(Modifier.weight(1f)) {
           Text(
             station.name, style = MaterialTheme.typography.titleSmall, color = colors.bone,

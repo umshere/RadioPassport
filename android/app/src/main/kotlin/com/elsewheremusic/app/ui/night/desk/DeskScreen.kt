@@ -202,7 +202,22 @@ fun DeskScreen(
             )
           }
         }
-        StationTitle(roomState.nowPlayingTitle)
+        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+          Text("NOW PLAYING", style = MaterialTheme.typography.labelLarge, color = colors.dust)
+          Box(
+            Modifier.fillMaxWidth().heightIn(min = 48.dp)
+              .clickable(role = Role.Button, onClickLabel = "Open full-screen now playing", onClick = actions.onOpenSwipePlayer)
+              .pointerInput(actions.onOpenSwipePlayer) {
+                var upward = 0f
+                detectVerticalDragGestures(
+                  onDragStart = { upward = 0f },
+                  onVerticalDrag = { _, dy -> upward += dy },
+                  onDragEnd = { if (upward < -32.dp.toPx()) actions.onOpenSwipePlayer() },
+                )
+              },
+            contentAlignment = Alignment.Center,
+          ) { StationTitle(roomState.nowPlayingTitle) }
+        }
         DeskTransport(roomState, stamped, actions)
         val stampLine = when {
           stamped -> "Stamped · ${station.primaryCity} is in your passport"

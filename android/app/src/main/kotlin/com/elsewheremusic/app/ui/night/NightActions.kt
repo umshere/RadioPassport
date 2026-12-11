@@ -12,6 +12,7 @@ data class NightActions(
   val onOpenOverlay: (ActiveOverlay) -> Unit = {},
   val onCloseOverlay: () -> Unit = {},
   val onTuneStation: (Station) -> Unit = {},
+  val onOpenSwipePlayer: () -> Unit = {},
   val onTogglePlayPause: () -> Unit = {},
   val onStopPlayback: () -> Unit = {},
   val onToggleKeep: (Station) -> Unit = {},
