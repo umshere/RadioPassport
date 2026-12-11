@@ -1,2 +1,1 @@
-The Keeper has a new look: a richer, more detailed figure across the Hall, Desk, passport and every state.
-Cleaner artwork on the passport, atlas and travel scenes.
+Small fixes behind the scenes to playback and first-time loading.
