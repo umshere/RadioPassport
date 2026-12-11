@@ -37,4 +37,14 @@ class SwipeQueueTest {
     assertEquals(listOf("early-dawn", "later-dawn"), queue.map { it.uuid })
     assertEquals(listOf(HourBucket.DAWN, HourBucket.DAWN), queue.map { it.localHourAndClock(now)?.first })
   }
+
+  @Test
+  fun currentStationIsFirst() {
+    val current = station("current", 0.0)
+    val stations = listOf(station("next", -105.0), current)
+
+    assertEquals(listOf("current", "next"), buildSwipeQueue(
+      stations, SwipeQueueSource.ELSEWHERE, now, current,
+    ).map { it.uuid })
+  }
 }

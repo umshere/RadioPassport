@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -30,6 +31,8 @@ import androidx.compose.animation.core.snap
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.asComposeRenderEffect
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.semantics.contentDescription
@@ -45,11 +48,13 @@ import com.elsewheremusic.app.data.Station
 import com.elsewheremusic.app.ui.components.AuroraBackdrop
 import com.elsewheremusic.app.ui.night.LocalNightClock
 import com.elsewheremusic.app.ui.night.NightActions
-import com.elsewheremusic.app.ui.night.StationPlate
+import com.elsewheremusic.app.ui.night.ElsewhereMark
 import com.elsewheremusic.app.ui.night.hourColor
 import com.elsewheremusic.app.ui.night.foilText
 import com.elsewheremusic.app.ui.theme.LocalElsewhereColors
 import java.time.Instant
+import android.os.Build
+import coil.compose.AsyncImage
 import kotlinx.coroutines.launch
 
 @Composable
@@ -63,14 +68,16 @@ internal fun SwipePlayerScreen(
   backProgress: Float = 0f,
 ) {
   val now = LocalNightClock.current ?: Instant.now()
-  val queue = buildSwipeQueue(stations, source, now)
+  val openingStation = androidx.compose.runtime.remember { roomState.station }
+  val queue = androidx.compose.runtime.remember(stations, source, openingStation?.uuid) {
+    buildSwipeQueue(stations, source, now, openingStation)
+  }
   val currentId = roomState.station?.uuid
-  val initialPage = queue.indexOfFirst { it.uuid == currentId }.takeIf { it >= 0 } ?: 0
   if (queue.isEmpty()) {
     EmptySwipePlayer(onClose)
     return
   }
-  val pager = rememberPagerState(initialPage = initialPage, pageCount = { queue.size })
+  val pager = rememberPagerState(initialPage = 0, pageCount = { queue.size })
   val settleSpec = if (reducedMotion) snap() else androidx.compose.animation.core.tween<Float>(220, easing = SettleEasing)
   val scope = rememberCoroutineScope()
   LaunchedEffect(pager.currentPage, queue.getOrNull(pager.currentPage)?.uuid, currentId) {
@@ -93,12 +100,24 @@ internal fun SwipePlayerScreen(
       val bucket = time?.first ?: HourBucket.NIGHT
       val title = roomState.nowPlayingTitle?.takeIf { roomState.station?.uuid == station.uuid }
       Box(Modifier.fillMaxSize().background(colors.ink)) {
-        AuroraBackdrop(bucket, roomState.signal.name == "LIVE", reducedMotion, Modifier.fillMaxSize())
-        StationPlate(
-          station,
-          size = 340.dp,
-          modifier = Modifier.align(Alignment.Center).clip(RoundedCornerShape(2.dp)),
-        )
+        if (station.favicon.isBlank()) {
+          AuroraBackdrop(bucket, roomState.signal.name == "LIVE", reducedMotion, Modifier.fillMaxSize())
+        } else {
+          AsyncImage(
+            model = station.favicon,
+            contentDescription = null,
+            contentScale = ContentScale.Crop,
+            modifier = Modifier.fillMaxSize().graphicsLayer {
+              scaleX = 1.16f
+              scaleY = 1.16f
+              if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                renderEffect = android.graphics.RenderEffect.createBlurEffect(
+                  30f, 30f, android.graphics.Shader.TileMode.CLAMP,
+                ).asComposeRenderEffect()
+              }
+            },
+          )
+        }
         Box(Modifier.fillMaxSize().background(Brush.verticalGradient(
           0f to colors.ink.copy(alpha = 0.34f),
           0.38f to colors.ink.copy(alpha = 0.04f),
@@ -111,8 +130,21 @@ internal fun SwipePlayerScreen(
         Column(
           Modifier.align(Alignment.BottomCenter).fillMaxWidth().padding(start = 24.dp, end = 24.dp, bottom = 28.dp),
           horizontalAlignment = Alignment.CenterHorizontally,
-          verticalArrangement = Arrangement.spacedBy(8.dp),
+          verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
+          Box(Modifier.align(Alignment.CenterHorizontally).padding(bottom = 8.dp)
+            .semantics { contentDescription = if (station.favicon.isBlank()) "Elsewhere mark" else "Station logo: ${station.name}" }) {
+            if (station.favicon.isBlank()) {
+              ElsewhereMark(size = 64.dp)
+            } else {
+              AsyncImage(
+                model = station.favicon,
+                contentDescription = null,
+                contentScale = ContentScale.Crop,
+                modifier = Modifier.size(72.dp).clip(RoundedCornerShape(2.dp)),
+              )
+            }
+          }
           Text(
             station.placeLabel,
             style = MaterialTheme.typography.displaySmall.copy(fontSize = 38.sp, lineHeight = 42.sp),
@@ -128,6 +160,7 @@ internal fun SwipePlayerScreen(
               Text(bucket.label.uppercase(), style = MaterialTheme.typography.labelLarge, color = colors.hourColor(bucket))
             }
           }
+          androidx.compose.foundation.layout.Spacer(Modifier.height(8.dp))
           Text(
             title ?: "No title from this station",
             style = MaterialTheme.typography.headlineSmall,
@@ -135,7 +168,7 @@ internal fun SwipePlayerScreen(
             textAlign = TextAlign.Center,
             maxLines = 2,
             overflow = TextOverflow.Ellipsis,
-            modifier = Modifier.padding(top = 6.dp).semantics {
+            modifier = Modifier.semantics {
               contentDescription = title?.let { "Live song: $it" } ?: "This station has not sent a song title"
             },
           )

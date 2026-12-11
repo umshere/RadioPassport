@@ -11,11 +11,12 @@ internal fun buildSwipeQueue(
   stations: List<Station>,
   source: SwipeQueueSource,
   now: Instant,
+  currentStation: Station? = null,
 ): List<Station> {
   val unique = stations.asSequence()
     .filter { it.uuid.isNotBlank() && it.playableUrl != null }
     .distinctBy(Station::uuid)
-  return when (source) {
+  val contextual = when (source) {
     SwipeQueueSource.SOUND -> unique.toList()
     SwipeQueueSource.PLACE -> unique.toList().sortedBy { it.localHourAndClock(now)?.second.toMinutesOrLast() ?: Int.MAX_VALUE }
     SwipeQueueSource.ELSEWHERE -> unique
@@ -23,6 +24,8 @@ internal fun buildSwipeQueue(
       .toList()
       .sortedBy { it.localHourAndClock(now)?.second.toMinutesOrLast() ?: Int.MAX_VALUE }
   }
+  val current = currentStation?.takeIf { it.uuid.isNotBlank() && it.playableUrl != null }
+  return if (current == null) contextual else listOf(current) + contextual.filterNot { it.uuid == current.uuid }
 }
 
 private fun String?.toMinutesOrLast(): Int = this?.let { value ->
