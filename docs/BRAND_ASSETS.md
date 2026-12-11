@@ -21,7 +21,7 @@ sign-off**, asset by asset.
 
 | Asset | Path | What it is | Introduced | References today | Call |
 | --- | --- | --- | --- | --- | --- |
-| RPLOGO | `public/RPLOGO.png` | Heritage brand asset — the "PASSPORT" wordmark, Canva-authored | ~`345a86c` ("Replace logo with RPLOGO, clean up unused image assets") | none in `app/`, `scripts/`, or docs runbooks | **KEEP** — deletion needs Ums's explicit call |
+| RPLOGO | `archive/brand/RPLOGO.png` | Heritage brand asset — the "PASSPORT" wordmark, Canva-authored | ~`345a86c` ("Replace logo with RPLOGO, clean up unused image assets") | none in `app/`, `scripts/`, or docs runbooks | **KEEP** — moved out of `public/` on 2026-12-10 (it was shipping 6 MB in every build); still in git, deletion needs Ums's explicit call |
 | Root icon | `icon.png` (repo root — *not* under `public/`) | Earlier passport-stamp mark; superseded by the Elsewhere seal set | `bcc01e6` → `68b6e26` era (Pretext homepage / icon swaps) | none — every `icon.png`-looking hit in code is actually `/radio-passport-icon.png` (a string, no such file) or `elsewhere-favicon.svg` | **KEEP** — same treatment: unreferenced heritage asset, keep-but-document |
 
 If either asset ever needs to move (rename, directory change), update this
