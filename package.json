@@ -9,6 +9,7 @@
         "lint": "eslint --ignore-path .gitignore --ignore-path .eslintignore --cache --cache-location ./node_modules/.cache/eslint \"app/**/*.{ts,tsx}\" \"tests/**/*.ts\"",
         "start": "remix-serve ./build/server/nodejs-eyJydW50aW1lIjoibm9kZWpzIn0/index.js",
         "sync:skills": "node scripts/sync-skills.mjs",
+        "generate:vocabulary": "node scripts/generate-vocabulary.mjs",
         "typecheck": "tsc",
         "test": "vitest run",
         "ship": "node scripts/ship.mjs"
