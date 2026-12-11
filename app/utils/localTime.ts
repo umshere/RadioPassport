@@ -1,4 +1,5 @@
 import { countryLocalDate } from "./countryClock";
+import vocabulary from "~/data/vocabulary.json";
 
 export type SolarHour = "Dawn" | "Midday" | "Dusk" | "Night";
 
@@ -14,10 +15,9 @@ export function localDateAtLongitude(longitude: number, now = new Date()) {
 }
 
 function hourBucket(hour: number): SolarHour {
-  if (hour >= 5 && hour < 9) return "Dawn";
-  if (hour >= 9 && hour < 17) return "Midday";
-  if (hour >= 17 && hour < 21) return "Dusk";
-  return "Night";
+  return vocabulary.hours.find(({ start, end }) => start < end
+    ? hour >= start && hour < end
+    : hour >= start || hour < end)?.bucket as SolarHour ?? "Night";
 }
 
 export function solarHourFromDate(date: Date): SolarHour {

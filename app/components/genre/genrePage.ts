@@ -1,4 +1,5 @@
 import type { SolarHour } from "~/utils/localTime";
+import vocabulary from "~/data/vocabulary.json";
 
 /**
  * The genre page, "Sky": one page per music family. Every live station of the
@@ -10,45 +11,12 @@ import type { SolarHour } from "~/utils/localTime";
  * name) and the offline labels; nothing is guessed.
  */
 
-export type GenreFamily =
-  | "pop"
-  | "rock"
-  | "jazz"
-  | "classical"
-  | "electronic_dance"
-  | "hiphop_rnb"
-  | "folk_traditional"
-  | "film_soundtrack"
-  | "oldies_hits"
-  | "eclectic"
-  | "country"
-  | "metal"
-  | "latin"
-  | "punk"
-  | "christian"
-  | "trance";
+export type GenreFamily = (typeof vocabulary.sounds)[number]["family"];
 
-export type Genre = { slug: string; family: GenreFamily; name: string };
+export type Genre = { slug: string; family: GenreFamily; name: string; aliases: readonly string[] };
 
 /** Slug, family and the page's name, in shelf order. */
-export const GENRES: readonly Genre[] = [
-  { slug: "pop", family: "pop", name: "Pop" },
-  { slug: "rock", family: "rock", name: "Rock" },
-  { slug: "electronic", family: "electronic_dance", name: "Electronic and dance" },
-  { slug: "jazz", family: "jazz", name: "Jazz and blues" },
-  { slug: "hiphop-rnb", family: "hiphop_rnb", name: "Hip-hop and R&B" },
-  { slug: "oldies", family: "oldies_hits", name: "Oldies and past hits" },
-  { slug: "classical", family: "classical", name: "Classical" },
-  { slug: "folk", family: "folk_traditional", name: "Folk and regional" },
-  { slug: "film", family: "film_soundtrack", name: "Film songs and soundtracks" },
-  { slug: "eclectic", family: "eclectic", name: "A bit of everything" },
-  { slug: "country", family: "country", name: "Country" },
-  { slug: "metal", family: "metal", name: "Metal" },
-  { slug: "latin", family: "latin", name: "Latin" },
-  { slug: "punk", family: "punk", name: "Punk" },
-  { slug: "christian", family: "christian", name: "Christian and gospel" },
-  { slug: "trance", family: "trance", name: "Trance" },
-];
+export const GENRES = vocabulary.sounds as readonly Genre[];
 
 export function genreBySlug(slug: string): Genre | null {
   return GENRES.find((g) => g.slug === slug) ?? null;
@@ -177,13 +145,14 @@ export function spreadLights(points: readonly SkyPoint[], minGap = 28, width = 3
 }
 
 /** The hour bands of the sky, as the solar hours are cut (see localTime). Percent of the day. */
-export const SKY_BANDS: ReadonlyArray<{ hour: SolarHour; from: number; to: number }> = [
-  { hour: "Night", from: 0, to: (5 / 24) * 100 },
-  { hour: "Dawn", from: (5 / 24) * 100, to: (9 / 24) * 100 },
-  { hour: "Midday", from: (9 / 24) * 100, to: (17 / 24) * 100 },
-  { hour: "Dusk", from: (17 / 24) * 100, to: (21 / 24) * 100 },
-  { hour: "Night", from: (21 / 24) * 100, to: 100 },
-];
+export const SKY_BANDS: ReadonlyArray<{ hour: SolarHour; from: number; to: number }> = vocabulary.hours
+  .flatMap(({ bucket, start, end }) => start < end
+    ? [{ hour: bucket as SolarHour, from: (start / 24) * 100, to: (end / 24) * 100 }]
+    : [
+      { hour: bucket as SolarHour, from: 0, to: (end / 24) * 100 },
+      { hour: bucket as SolarHour, from: (start / 24) * 100, to: 100 },
+    ])
+  .sort((a, b) => a.from - b.from);
 
 /** How many countries the stations come from. */
 export function countryCount(countries: readonly string[]): number {

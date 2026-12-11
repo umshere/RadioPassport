@@ -1,0 +1,26 @@
+{
+  "sounds": [
+    {"slug":"pop","name":"Pop","family":"pop","aliases":["popular music"],"subgenres":{"Synth-pop":["synthpop"],"Indie pop":["indie pop"],"K-pop":["k-pop"],"Power pop":["power pop"]}},
+    {"slug":"rock","name":"Rock","family":"rock","aliases":[],"subgenres":{"Classic rock":["classic rock"],"Indie rock":["indie rock"],"Hard rock":["hard rock"],"Progressive rock":["progressive rock"],"Alternative rock":["alternative rock"]}},
+    {"slug":"electronic","name":"Electronic and dance","family":"electronic_dance","aliases":["edm","dance"],"subgenres":{"House":["house"],"Techno":["techno"],"Ambient":["ambient"],"Drum and bass":["drum and bass"],"Downtempo":["downtempo"]}},
+    {"slug":"jazz","name":"Jazz and blues","family":"jazz","aliases":["blues"],"subgenres":{"Smooth jazz":["smooth jazz"],"Bebop":["bebop"],"Swing":["swing"],"Jazz fusion":["jazz fusion"],"Blues":["blues"]}},
+    {"slug":"hiphop-rnb","name":"Hip-hop and R&B","family":"hiphop_rnb","aliases":["hip hop","hiphop","rap","r&b","rnb"],"subgenres":{"Old school hip-hop":["old school hip hop"],"Underground hip-hop":["underground hip hop"],"Trap":["trap"],"R&B":["rnb","r&b"],"Neo soul":["neo soul"]}},
+    {"slug":"oldies","name":"Oldies and past hits","family":"oldies_hits","aliases":["oldies and past hits"],"subgenres":{"’60s hits":["60s"],"’70s hits":["70s"],"’80s hits":["80s"],"’90s hits":["90s"],"Disco":["disco"]}},
+    {"slug":"classical","name":"Classical","family":"classical","aliases":[],"subgenres":{"Baroque":["baroque"],"Opera":["opera"],"Chamber music":["chamber music"],"Contemporary classical":["contemporary classical"]}},
+    {"slug":"folk","name":"Folk and regional","family":"folk_traditional","aliases":["folk and regional"],"subgenres":{"Celtic":["celtic"],"Traditional folk":["traditional folk"],"Singer-songwriter":["singer-songwriter"],"Folk rock":["folk rock"]}},
+    {"slug":"film","name":"Film songs and soundtracks","family":"film_soundtrack","aliases":["film","soundtracks","bollywood"],"subgenres":{"Bollywood":["bollywood"],"Film scores":["film score","film music"],"Game soundtracks":["video game music"],"Show tunes":["show tunes"]}},
+    {"slug":"eclectic","name":"A bit of everything","family":"eclectic","aliases":["eclectic"],"subgenres":{"Freeform radio":["freeform"],"World music":["world music"],"Experimental":["experimental"],"Variety music":["variety music"]}},
+    {"slug":"country","name":"Country","family":"country","aliases":[],"subgenres":{"Classic country":["classic country"],"Bluegrass":["bluegrass"],"Americana":["americana"],"Country rock":["country rock"]}},
+    {"slug":"metal","name":"Metal","family":"metal","aliases":[],"subgenres":{"Heavy metal":["heavy metal"],"Thrash metal":["thrash metal"],"Death metal":["death metal"],"Black metal":["black metal"],"Power metal":["power metal"]}},
+    {"slug":"latin","name":"Latin","family":"latin","aliases":[],"subgenres":{"Salsa":["salsa"],"Bachata":["bachata"],"Reggaeton":["reggaeton"],"Cumbia":["cumbia"],"Merengue":["merengue"]}},
+    {"slug":"punk","name":"Punk","family":"punk","aliases":[],"subgenres":{"Punk rock":["punk rock"],"Pop punk":["pop punk"],"Hardcore punk":["hardcore punk"],"Post-punk":["post-punk","post punk"]}},
+    {"slug":"christian","name":"Christian and gospel","family":"christian","aliases":["gospel"],"subgenres":{"Gospel":["gospel"],"Worship":["worship"],"Christian rock":["christian rock"],"Christian hip-hop":["christian hip hop"]}},
+    {"slug":"trance","name":"Trance","family":"trance","aliases":[],"subgenres":{"Psytrance":["psytrance","psy trance"],"Goa trance":["goa trance","goa"],"Vocal trance":["vocal trance"],"Uplifting trance":["uplifting trance"],"Progressive trance":["progressive trance"],"Hard trance":["hard trance"]}}
+  ],
+  "hours": [
+    {"bucket":"Night","phrase":"Late night","start":21,"end":5,"aliases":["night","late night"]},
+    {"bucket":"Dawn","phrase":"Breakfast","start":5,"end":9,"aliases":["dawn","breakfast","morning"]},
+    {"bucket":"Midday","phrase":"Lunch","start":9,"end":17,"aliases":["midday","lunch","afternoon"]},
+    {"bucket":"Dusk","phrase":"Evening","start":17,"end":21,"aliases":["dusk","evening"]}
+  ]
+}
