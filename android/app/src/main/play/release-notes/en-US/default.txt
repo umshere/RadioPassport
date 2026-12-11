@@ -1,3 +1,2 @@
-Swipe player polish: every place now gets the full screen, with its logo shown sharp and the Elsewhere wax seal when a station has none.
-Clearer back button on bright logos.
-Fixed a blank page when a station logo fails to load.
+The Keeper has a new look: a richer, more detailed figure across the Hall, Desk, passport and every state.
+Cleaner artwork on the passport, atlas and travel scenes.
