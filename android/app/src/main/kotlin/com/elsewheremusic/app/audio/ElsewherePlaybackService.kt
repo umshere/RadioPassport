@@ -154,6 +154,24 @@ class ElsewherePlaybackService : MediaLibraryService() {
         return Futures.immediateFuture(LibraryResult.ofItemList(items, params))
       }
 
+      // A car host picks a station by id only: Media3 hides the stream URL from
+      // outside controllers, so resolve each id back to the full item here.
+      override fun onAddMediaItems(
+        mediaSession: MediaSession,
+        controller: MediaSession.ControllerInfo,
+        mediaItems: MutableList<MediaItem>,
+      ): ListenableFuture<MutableList<MediaItem>> {
+        val tree = AndroidAutoBrowseTree.build(
+          LibraryStore(this@ElsewherePlaybackService).loadKept(),
+          StampStore(this@ElsewherePlaybackService).loadCachedCatalog()?.stations.orEmpty(),
+          java.time.Instant.now(),
+        )
+        val resolved = mediaItems.map { item ->
+          findEntry(tree, item.mediaId)?.takeIf(AutoBrowseEntry::isPlayable)?.let(::mediaItem) ?: item
+        }.toMutableList()
+        return Futures.immediateFuture(resolved)
+      }
+
       override fun onGetItem(
         session: MediaLibrarySession,
         browser: MediaSession.ControllerInfo,
