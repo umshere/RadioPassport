@@ -190,16 +190,16 @@ export function leadingHour(counts: Record<SolarHour, number>): SolarHour | null
  * rock, "Dance pop" is dance). Words that name no sound ("News", "Talk") give
  * null, and the caller decides where they go.
  */
-const TAG_SOUNDS: ReadonlyArray<readonly [GenreFamily, RegExp]> = [
+export const TAG_SOUNDS: ReadonlyArray<readonly [GenreFamily, RegExp]> = [
   ["film_soundtrack", /\b(soundtracks?|films?|filmi|movies?|cinema|bollywood|tollywood|kollywood|scores?)\b/],
   ["classical", /\b(classical|baroque|opera|symphon\w*|orchestra\w*|chamber|choral)\b/],
-  ["hiphop_rnb", /\b(hip ?hop|hiphop|rap|r ?& ?b|rnb|rhythm and blues|new jack( swing)?|trap|urban|neo ?soul|grime|drill)\b/],
   ["christian", /\b(christian|gospel|worship|praise|ccm|religious|catholic|church|hymns?)\b/],
+  ["hiphop_rnb", /\b(hip ?hop|hiphop|rap|r ?& ?b|rnb|rhythm and blues|new jack( swing)?|trap|urban|neo ?soul|grime|drill)\b/],
   ["metal", /\b(metal|metalcore|thrash|deathcore|grindcore|doom|nwobhm)\b/],
   ["punk", /\b(punk|ska punk|crust|riot grrrl)\b/],
+  ["trance", /\b(trance|psytrance|goa)\b/],
   ["rock", /\b(rock|rocks|grunge|alternative|indie|progressive|prog|emo|shoegaze|britpop)\b/],
   ["oldies_hits", /\b((19)?[5-9]0s|2000s|00s|oldies|oldie|classic hits|retro|golden|disco|decades|evergreens?|nostalgi\w*)\b/],
-  ["trance", /\b(trance|psytrance|goa)\b/],
   ["electronic_dance", /\b(electronic\w*|electro|edm|dance|house|techno|trance|dubstep|drum (and|&|n) bass|dnb|ambient|chill\w*|lounge|downtempo|club|synth\w*|breakbeat)\b/],
   ["jazz", /\b(jazz\w*|blues|soul|motown|swing|bebop|funk\w*)\b/],
   ["country", /\b(country|bluegrass|americana|honky ?tonk|western|outlaw)\b/],

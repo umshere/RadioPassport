@@ -354,7 +354,7 @@ enum class SleeveKind {
 }
 
 /** The sound slugs, in shelf order, from the vocabulary shared with the web app. */
-val GENRE_SLUGS: List<String> = Vocabulary.sounds.map { it.slug }
+val GENRE_SLUGS: List<String> = Vocabulary.soundSlugs
 
 private val SOUND_ICON_PATHS: Map<String, String> = mapOf(
   "pop" to "M-6 -20 h12 v14 a6 6 0 0 1 -12 0 Z M-11 -4 a11 11 0 0 0 22 0 M0 7 V16 M-7 16 H7",
@@ -640,13 +640,13 @@ fun spreadLights(
 private val TAG_SOUND_RULES: List<Pair<String, Regex>> = listOf(
   "film" to Regex("\\b(soundtracks?|films?|filmi|movies?|cinema|bollywood|tollywood|kollywood|scores?)\\b"),
   "classical" to Regex("\\b(classical|baroque|opera|symphon\\w*|orchestra\\w*|chamber|choral)\\b"),
-  "hiphop-rnb" to Regex("\\b(hip ?hop|hiphop|rap|r ?& ?b|rnb|rhythm and blues|new jack( swing)?|trap|urban|neo ?soul|grime|drill)\\b"),
   "christian" to Regex("\\b(christian|gospel|worship|praise|ccm|religious|catholic|church|hymns?)\\b"),
+  "hiphop-rnb" to Regex("\\b(hip ?hop|hiphop|rap|r ?& ?b|rnb|rhythm and blues|new jack( swing)?|trap|urban|neo ?soul|grime|drill)\\b"),
   "metal" to Regex("\\b(metal|metalcore|thrash|deathcore|grindcore|doom|nwobhm)\\b"),
   "punk" to Regex("\\b(punk|ska punk|crust|riot grrrl)\\b"),
+  "trance" to Regex("\\b(trance|psytrance|goa)\\b"),
   "rock" to Regex("\\b(rock|rocks|grunge|alternative|indie|progressive|prog|emo|shoegaze|britpop)\\b"),
   "oldies" to Regex("\\b((19)?[5-9]0s|2000s|00s|oldies|oldie|classic hits|retro|golden|disco|decades|evergreens?|nostalgi\\w*)\\b"),
-  "trance" to Regex("\\b(trance|psytrance|goa)\\b"),
   "electronic" to Regex("\\b(electronic\\w*|electro|edm|dance|house|techno|trance|dubstep|drum (and|&|n) bass|dnb|ambient|chill\\w*|lounge|downtempo|club|synth\\w*|breakbeat)\\b"),
   "jazz" to Regex("\\b(jazz\\w*|blues|soul|motown|swing|bebop|funk\\w*)\\b"),
   "country" to Regex("\\b(country|bluegrass|americana|honky ?tonk|western|outlaw)\\b"),
