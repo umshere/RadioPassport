@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.pager.VerticalPager
@@ -103,26 +104,9 @@ internal fun SwipePlayerScreen(
       val hasArt = station.favicon.isNotBlank() && !logoFailed.value
       Box(Modifier.fillMaxSize().background(colors.ink)) {
         AuroraBackdrop(bucket, roomState.signal.name == "LIVE", reducedMotion, Modifier.fillMaxSize())
-        if (station.favicon.isNotBlank()) {
-          AsyncImage(
-            model = station.favicon,
-            contentDescription = null,
-            contentScale = ContentScale.Crop,
-            onError = { logoFailed.value = true },
-            modifier = Modifier.fillMaxSize().graphicsLayer {
-              scaleX = 1.16f
-              scaleY = 1.16f
-              if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-                renderEffect = android.graphics.RenderEffect.createBlurEffect(
-                  30f, 30f, android.graphics.Shader.TileMode.CLAMP,
-                ).asComposeRenderEffect()
-              }
-            },
-          )
-        }
         Box(Modifier.fillMaxSize().background(Brush.verticalGradient(
-          0f to colors.ink.copy(alpha = 0.78f),
-          0.2f to colors.ink.copy(alpha = 0.30f),
+          0f to colors.ink.copy(alpha = 0.55f),
+          0.2f to colors.ink.copy(alpha = 0.20f),
           0.38f to colors.ink.copy(alpha = 0.04f),
           0.62f to colors.ink.copy(alpha = 0.36f),
           1f to colors.ink.copy(alpha = 0.96f),
@@ -134,25 +118,29 @@ internal fun SwipePlayerScreen(
         ) {
           Icon(Icons.AutoMirrored.Outlined.ArrowBack, contentDescription = "Close now playing", tint = colors.bone)
         }
+        Box(Modifier.align(Alignment.Center).offset(y = (-130).dp)
+          .semantics { contentDescription = if (!hasArt) "Elsewhere mark" else "Station logo: ${station.name}" }) {
+          if (!hasArt) {
+            androidx.compose.foundation.Image(
+              painter = androidx.compose.ui.res.painterResource(com.elsewheremusic.app.R.drawable.elsewhere_seal),
+              contentDescription = null,
+              modifier = Modifier.size(220.dp),
+            )
+          } else {
+            AsyncImage(
+              model = station.favicon,
+              contentDescription = null,
+              contentScale = ContentScale.Fit,
+              onError = { logoFailed.value = true },
+              modifier = Modifier.size(128.dp).clip(RoundedCornerShape(2.dp)),
+            )
+          }
+        }
         Column(
           Modifier.align(Alignment.BottomCenter).fillMaxWidth().padding(start = 24.dp, end = 24.dp, bottom = 28.dp),
           horizontalAlignment = Alignment.CenterHorizontally,
           verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-          Box(Modifier.align(Alignment.CenterHorizontally).padding(bottom = 8.dp)
-            .semantics { contentDescription = if (!hasArt) "Elsewhere mark" else "Station logo: ${station.name}" }) {
-            if (!hasArt) {
-              ElsewhereMark(size = 64.dp)
-            } else {
-              AsyncImage(
-                model = station.favicon,
-                contentDescription = null,
-                contentScale = ContentScale.Crop,
-                onError = { logoFailed.value = true },
-                modifier = Modifier.size(72.dp).clip(RoundedCornerShape(2.dp)),
-              )
-            }
-          }
           Text(
             station.placeLabel,
             style = MaterialTheme.typography.displaySmall.copy(fontSize = 38.sp, lineHeight = 42.sp),
