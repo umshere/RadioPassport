@@ -121,11 +121,13 @@ internal fun SwipePlayerScreen(
         Box(Modifier.align(Alignment.Center).offset(y = (-130).dp)
           .semantics { contentDescription = if (!hasArt) "Elsewhere mark" else "Station logo: ${station.name}" }) {
           if (!hasArt) {
-            androidx.compose.foundation.Image(
-              painter = androidx.compose.ui.res.painterResource(com.elsewheremusic.app.R.drawable.elsewhere_seal),
-              contentDescription = null,
-              modifier = Modifier.size(220.dp),
-            )
+            Box(Modifier.size(220.dp).clip(androidx.compose.foundation.shape.CircleShape)) {
+              androidx.compose.foundation.Image(
+                painter = androidx.compose.ui.res.painterResource(com.elsewheremusic.app.R.drawable.elsewhere_seal),
+                contentDescription = null,
+                modifier = Modifier.fillMaxSize().graphicsLayer { scaleX = 1.22f; scaleY = 1.22f },
+              )
+            }
           } else {
             AsyncImage(
               model = station.favicon,
