@@ -99,14 +99,16 @@ internal fun SwipePlayerScreen(
       val time = station.localHourAndClock(now)
       val bucket = time?.first ?: HourBucket.NIGHT
       val title = roomState.nowPlayingTitle?.takeIf { roomState.station?.uuid == station.uuid }
+      val logoFailed = androidx.compose.runtime.remember(station.uuid) { androidx.compose.runtime.mutableStateOf(false) }
+      val hasArt = station.favicon.isNotBlank() && !logoFailed.value
       Box(Modifier.fillMaxSize().background(colors.ink)) {
-        if (station.favicon.isBlank()) {
-          AuroraBackdrop(bucket, roomState.signal.name == "LIVE", reducedMotion, Modifier.fillMaxSize())
-        } else {
+        AuroraBackdrop(bucket, roomState.signal.name == "LIVE", reducedMotion, Modifier.fillMaxSize())
+        if (station.favicon.isNotBlank()) {
           AsyncImage(
             model = station.favicon,
             contentDescription = null,
             contentScale = ContentScale.Crop,
+            onError = { logoFailed.value = true },
             modifier = Modifier.fillMaxSize().graphicsLayer {
               scaleX = 1.16f
               scaleY = 1.16f
@@ -119,12 +121,17 @@ internal fun SwipePlayerScreen(
           )
         }
         Box(Modifier.fillMaxSize().background(Brush.verticalGradient(
-          0f to colors.ink.copy(alpha = 0.34f),
+          0f to colors.ink.copy(alpha = 0.78f),
+          0.2f to colors.ink.copy(alpha = 0.30f),
           0.38f to colors.ink.copy(alpha = 0.04f),
           0.62f to colors.ink.copy(alpha = 0.36f),
           1f to colors.ink.copy(alpha = 0.96f),
         )))
-        IconButton(onClick = onClose, modifier = Modifier.align(Alignment.TopStart).padding(8.dp).size(48.dp)) {
+        IconButton(
+          onClick = onClose,
+          modifier = Modifier.align(Alignment.TopStart).padding(8.dp).size(48.dp)
+            .background(colors.ink.copy(alpha = 0.55f), androidx.compose.foundation.shape.CircleShape),
+        ) {
           Icon(Icons.AutoMirrored.Outlined.ArrowBack, contentDescription = "Close now playing", tint = colors.bone)
         }
         Column(
@@ -133,14 +140,15 @@ internal fun SwipePlayerScreen(
           verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
           Box(Modifier.align(Alignment.CenterHorizontally).padding(bottom = 8.dp)
-            .semantics { contentDescription = if (station.favicon.isBlank()) "Elsewhere mark" else "Station logo: ${station.name}" }) {
-            if (station.favicon.isBlank()) {
+            .semantics { contentDescription = if (!hasArt) "Elsewhere mark" else "Station logo: ${station.name}" }) {
+            if (!hasArt) {
               ElsewhereMark(size = 64.dp)
             } else {
               AsyncImage(
                 model = station.favicon,
                 contentDescription = null,
                 contentScale = ContentScale.Crop,
+                onError = { logoFailed.value = true },
                 modifier = Modifier.size(72.dp).clip(RoundedCornerShape(2.dp)),
               )
             }
