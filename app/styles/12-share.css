@@ -6,10 +6,6 @@
 @keyframes ew-tune-in { from { opacity: 0; transform: translateY(-6px); } to { opacity: 1; transform: none; } }
 @media (prefers-reduced-motion: reduce) { .ew-tune { animation: none; } }
 
-/* Share lives in the header whenever a station is loaded — never hidden. */
-.ew-site-share { display: inline-grid; place-items: center; width: 44px; height: 44px; border: 1px solid var(--ew-foil-line); background: none; color: var(--ew-foil); cursor: pointer; }
-.ew-site-share:hover { border-color: var(--ew-foil); }
-
 /* ---- the ticket sheet — "Your ticket", seen before it is sent.
    Flex columns only (WebKit sizes scrolling grid items badly); square edges;
    44–48px controls. A bottom sheet on phones, a centred card from 640px. */
@@ -46,7 +42,6 @@
 .ew-ticket-pass a:hover, .ew-ticket-pass a:focus-visible { color: var(--ew-bone); }
 .ew-ticket-status { min-height: 1.4em; margin: 0; font: italic 400 15px/1.4 "Newsreader", serif; color: var(--ew-foil); }
 .ew-ticket :is(button, a):focus-visible { outline: 2px solid var(--ew-foil); outline-offset: 2px; }
-.ew-site-share:focus-visible { outline: 2px solid var(--ew-foil); outline-offset: 2px; }
 @keyframes ew-ticket-in { from { opacity: 0; transform: translateY(16px); } to { opacity: 1; transform: none; } }
 @media (min-width: 640px) {
   .ew-ticket-layer { justify-content: center; padding: 24px; }

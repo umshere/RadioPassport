@@ -21,7 +21,7 @@ function rulesFor(css: string, selector: string): string[] {
 describe("home: the departures hall stylesheet", () => {
   it("is appended last in the cascade", () => {
     const entry = read("app/tailwind.css").trim().split("\n");
-    expect(entry[entry.length - 1]).toBe('@import "./styles/15-env.css";');
+    expect(entry[entry.length - 1]).toBe('@import "./styles/22-settings.css";');
   });
 
   it("never lays a grid on the home's scroll containers (iOS WebKit collapses it)", () => {
@@ -111,7 +111,7 @@ describe("home: the sheet is gone", () => {
     expect(home).toMatch(/const onKeeperHourHop = useCallback\(\(\) => \{\s*cancelRequest\(\);\s*scrollToBoard\(\);/);
     expect(home).toMatch(/if \(isSeeking\) scrollToBoard\(\)/);
     expect(home).toContain('getElementById("live-board")');
-    expect(home).toContain("prefers-reduced-motion: reduce");
+    expect(home).toContain("isReducedMotion()");
   });
 });
 

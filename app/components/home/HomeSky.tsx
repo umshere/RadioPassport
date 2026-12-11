@@ -1,7 +1,6 @@
 import { useState, type CSSProperties } from "react";
 import { CountryFlag } from "~/components/CountryFlag";
 import { FlipBoard } from "~/components/radio-passport/FlipBoard";
-import { AtmospherePin } from "~/components/radio-passport/AtmospherePin";
 import { Eyebrow } from "~/components/ui/Eyebrow";
 import { Button, ButtonLink, Chip } from "~/components/ui/Button";
 import { Keeper } from "~/components/keeper/Keeper";
@@ -110,7 +109,6 @@ export function HomeSky({
           <i aria-hidden="true" />
           {playing ? VOICE.deskLive : VOICE.homeLeaving}
         </span>
-        <AtmospherePin />
       </div>
 
       {seeking ? (

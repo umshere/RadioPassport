@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useId, useRef } from "react";
 import type { PointerEvent as ReactPointerEvent } from "react";
 import type { ReactNode } from "react";
+import { isReducedMotion } from "~/state/motionStore";
 
 /**
  * SeekShell — the presentational expanding pill (Bencho seek DNA, Phase 0).
@@ -40,7 +41,7 @@ export function SeekShell({
   useEffect(() => {
     magnetOk.current =
       window.matchMedia("(hover: hover) and (pointer: fine)").matches &&
-      !window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+      !isReducedMotion();
   }, []);
 
   // The field stays mounted so open/close is one object changing — inert

@@ -83,6 +83,7 @@ import { EnvLayer } from "~/components/env/EnvLayer";
 import { VercelInsights } from "~/components/usage/VercelInsights";
 import { PageViewBridge } from "~/components/usage/PageViewBridge";
 import { isKeeperAskEnabled } from "~/services/keeper/flag.server";
+import { MOTION_BOOT_SCRIPT } from "~/state/motionStore";
 
 /** Public flags only. The keeper's ask flag is not a secret; keys stay server-side. */
 export const loader = () => json({ keeperAskEnabled: isKeeperAskEnabled() });
@@ -148,6 +149,7 @@ function Document({
         <script
           dangerouslySetInnerHTML={{ __html: ATMOSPHERE_BOOT_SCRIPT }}
         />
+        <script dangerouslySetInnerHTML={{ __html: MOTION_BOOT_SCRIPT }} />
         <link rel="icon" href="/elsewhere-favicon.svg" type="image/svg+xml" />
         <link rel="apple-touch-icon" href="/icons/apple-touch-icon.png" />
         <meta
