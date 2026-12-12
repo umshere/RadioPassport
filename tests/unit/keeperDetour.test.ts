@@ -237,6 +237,20 @@ describe("K07 · An unrelated tune supersedes the detour", () => {
     expect(player.queueId).toBe(`direct:${olive.uuid}`);
   });
 
+  it("keeps the way back when Next only re-tunes the destination", () => {
+    const audio = board();
+    useDetourStore.getState().confirm(suno, "language_abroad");
+    hear(audio, suno);
+
+    expect(pressNext().uuid).toBe(suno.uuid);
+    expect(useDetourStore.getState().phase).toBe("away");
+
+    useDetourStore.getState().returnToOrigin();
+    hear(audio, mango);
+    expect(ids(usePlayerStore.getState().queue)).toEqual(ids(shelf.stations));
+    expect(pressNext().uuid).toBe(rainbow.uuid);
+  });
+
   it("drops a return that loses to a newer tune before its callback", () => {
     const audio = board();
     useDetourStore.getState().confirm(suno, "language_abroad");

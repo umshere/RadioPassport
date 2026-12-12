@@ -291,6 +291,13 @@ function observeExternal() {
   const player = usePlayerStore.getState();
   if (player.playbackGeneration === trip.ownedGeneration) return;
   if (player.tuneCause === "detour") return;
+  // While away the list is just the destination, so Next or Previous re-tunes
+  // it. That is not leaving: keep the way back and follow the new generation.
+  if (trip.phase !== "returning" && trip.phase !== "returnFailed"
+    && player.nowPlaying?.uuid === trip.target?.uuid && player.queue.length === 1) {
+    useDetourStore.setState({ ownedGeneration: player.playbackGeneration });
+    return;
+  }
   if (player.tuneCause === "automatic") {
     const returning = trip.phase === "returning";
     const failed = returning ? trip.snapshot?.origin : trip.target;
