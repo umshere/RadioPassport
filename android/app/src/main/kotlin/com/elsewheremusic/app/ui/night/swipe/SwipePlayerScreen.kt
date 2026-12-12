@@ -21,6 +21,11 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.ArrowBack
 import androidx.compose.material.icons.filled.SkipNext
 import androidx.compose.material.icons.filled.SkipPrevious
+import androidx.compose.material.icons.filled.Favorite
+import androidx.compose.material.icons.filled.FavoriteBorder
+import androidx.compose.material.icons.filled.Pause
+import androidx.compose.material.icons.filled.PlayArrow
+import androidx.compose.material.icons.filled.Share
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -65,6 +70,7 @@ internal fun SwipePlayerScreen(
   roomState: RoomState,
   actions: NightActions,
   reducedMotion: Boolean,
+  keptIds: Set<String> = emptySet(),
   onClose: () -> Unit,
   backProgress: Float = 0f,
 ) {
@@ -172,11 +178,25 @@ internal fun SwipePlayerScreen(
           )
           Text(station.name, style = MaterialTheme.typography.bodyMedium, color = colors.dust,
             textAlign = TextAlign.Center, maxLines = 1, overflow = TextOverflow.Ellipsis)
+          Text("${index + 1} / ${queue.size}", style = MaterialTheme.typography.labelLarge, color = colors.dust)
+          val isOurs = roomState.station?.uuid == station.uuid
+          val playing = isOurs && (roomState.signal == com.elsewheremusic.app.audio.SignalState.LIVE ||
+            roomState.signal == com.elsewheremusic.app.audio.SignalState.BUFFERING)
+          val kept = station.uuid in keptIds
           Row(
-            Modifier.fillMaxWidth().padding(top = 12.dp),
+            Modifier.fillMaxWidth().padding(top = 4.dp),
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically,
           ) {
+            IconButton(
+              onClick = { actions.onToggleKeep(station) },
+              modifier = Modifier.size(56.dp).semantics {
+                contentDescription = if (kept) "Remove ${station.name} from kept stations" else "Keep ${station.name}"
+              },
+            ) {
+              Icon(if (kept) Icons.Default.Favorite else Icons.Default.FavoriteBorder, null,
+                tint = if (kept) colors.foilText else colors.bone)
+            }
             IconButton(
               onClick = { scope.launch {
                 val page = (pager.currentPage - 1).coerceAtLeast(0)
@@ -185,7 +205,12 @@ internal fun SwipePlayerScreen(
               enabled = pager.currentPage > 0,
               modifier = Modifier.size(56.dp).semantics { contentDescription = "Previous station" },
             ) { Icon(Icons.Default.SkipPrevious, null, tint = colors.bone) }
-            Text("${index + 1} / ${queue.size}", style = MaterialTheme.typography.labelLarge, color = colors.dust)
+            IconButton(
+              onClick = { if (isOurs) actions.onTogglePlayPause() else actions.onTuneStation(station) },
+              modifier = Modifier.size(64.dp)
+                .background(colors.bone.copy(alpha = 0.14f), androidx.compose.foundation.shape.CircleShape)
+                .semantics { contentDescription = if (playing) "Pause" else "Play" },
+            ) { Icon(if (playing) Icons.Default.Pause else Icons.Default.PlayArrow, null, tint = colors.bone, modifier = Modifier.size(32.dp)) }
             IconButton(
               onClick = { scope.launch {
                 val page = (pager.currentPage + 1).coerceAtMost(queue.lastIndex)
@@ -194,6 +219,10 @@ internal fun SwipePlayerScreen(
               enabled = pager.currentPage < queue.lastIndex,
               modifier = Modifier.size(56.dp).semantics { contentDescription = "Next station" },
             ) { Icon(Icons.Default.SkipNext, null, tint = colors.bone) }
+            IconButton(
+              onClick = { actions.onShareTicket(station) },
+              modifier = Modifier.size(56.dp).semantics { contentDescription = "Send a ticket for ${station.name}" },
+            ) { Icon(Icons.Default.Share, null, tint = colors.bone) }
           }
         }
       }

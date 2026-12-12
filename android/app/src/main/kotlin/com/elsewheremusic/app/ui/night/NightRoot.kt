@@ -649,6 +649,26 @@ fun NightRoot(uiState: HallUiState, roomState: RoomState, actions: NightActions)
             )
           }
         }
+        uiState.incomingTicket?.let { ticket ->
+          Column(
+            Modifier.align(Alignment.BottomCenter).fillMaxWidth().padding(16.dp)
+              .background(colors.hide).border(1.dp, colors.foilLine).padding(16.dp)
+              .semantics { liveRegion = LiveRegionMode.Polite },
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+          ) {
+            Text("A friend sent you a ticket", color = colors.dust, style = MaterialTheme.typography.labelLarge)
+            Text(ticket.name, color = colors.bone, style = MaterialTheme.typography.titleMedium)
+            Text(ticket.primaryCity, color = colors.dust, style = MaterialTheme.typography.bodyMedium)
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+              Text("Land here", color = colors.foilText, style = MaterialTheme.typography.labelLarge,
+                modifier = Modifier.heightIn(min = 48.dp)
+                  .clickable(role = Role.Button, onClick = actions.onAcceptIncomingTicket).padding(12.dp))
+              Text("Not now", color = colors.dust, style = MaterialTheme.typography.labelLarge,
+                modifier = Modifier.heightIn(min = 48.dp)
+                  .clickable(role = Role.Button, onClick = actions.onDismissIncomingTicket).padding(12.dp))
+            }
+          }
+        }
         if (swipePlayerOpen) {
           SwipePlayerScreen(
             stations = swipeStations,
@@ -656,6 +676,7 @@ fun NightRoot(uiState: HallUiState, roomState: RoomState, actions: NightActions)
             roomState = roomState,
             actions = swipeActions,
             reducedMotion = reducedMotion,
+            keptIds = uiState.keptIds,
             onClose = { swipePlayerOpen = false },
             backProgress = swipeBackProgress,
           )

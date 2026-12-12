@@ -28,6 +28,8 @@ data class NightActions(
   val onStartSleepTimer: (Int) -> Unit = {},
   val onCancelSleepTimer: () -> Unit = {},
   val onDismissStampToast: () -> Unit = {},
+  val onAcceptIncomingTicket: () -> Unit = {},
+  val onDismissIncomingTicket: () -> Unit = {},
   val onOpenArtist: (String) -> Unit = {},
   val onOpenGenre: (String) -> Unit = {},
   val onStartTour: () -> Unit = {},

@@ -127,6 +127,8 @@ data class HallUiState(
   val isLoadingGenre: Boolean = false,
   val genreError: String? = null,
   val keeperNotice: String? = null,
+  /** A station from a friend's ticket link. Nothing plays until the listener lands. */
+  val incomingTicket: Station? = null,
   val keeperPostcard: KeeperPostcard? = null,
   val isLoadingPostcard: Boolean = false,
   val keeperHistory: List<KeeperExchange> = emptyList(),
@@ -442,8 +444,7 @@ class ElsewhereViewModel(application: Application) : AndroidViewModel(applicatio
         .firstOrNull { it.uuid.equals(uuid, ignoreCase = true) }
       val target = localMatch ?: api.fetchStationByUuid(uuid).getOrNull()
       if (target != null) {
-        tune(target)
-        _uiState.update { it.copy(activeOverlay = ActiveOverlay.DESK) }
+        _uiState.update { it.copy(incomingTicket = target) }
       } else {
         _uiState.update { it.copy(keeperNotice = "That ticket’s station isn’t on the board right now.") }
       }
@@ -628,6 +629,16 @@ class ElsewhereViewModel(application: Application) : AndroidViewModel(applicatio
   fun startSleepTimer(minutes: Int) = playerController.startSleepTimer(minutes)
 
   fun cancelSleepTimer() = playerController.cancelSleepTimer()
+
+  fun acceptIncomingTicket() {
+    val station = _uiState.value.incomingTicket ?: return
+    _uiState.update { it.copy(incomingTicket = null, activeOverlay = ActiveOverlay.DESK) }
+    tune(station)
+  }
+
+  fun dismissIncomingTicket() {
+    _uiState.update { it.copy(incomingTicket = null) }
+  }
 
   fun dismissStampToast() {
     toastJob?.cancel()

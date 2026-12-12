@@ -107,6 +107,8 @@ class MainActivity : AppCompatActivity() {
             onStartSleepTimer = viewModel::startSleepTimer,
             onCancelSleepTimer = viewModel::cancelSleepTimer,
             onDismissStampToast = viewModel::dismissStampToast,
+            onAcceptIncomingTicket = viewModel::acceptIncomingTicket,
+            onDismissIncomingTicket = viewModel::dismissIncomingTicket,
             onOpenArtist = { id -> viewModel.openArtist(id, autoPlay = true) },
             onOpenGenre = viewModel::openGenre,
             onStartTour = viewModel::startTour,
