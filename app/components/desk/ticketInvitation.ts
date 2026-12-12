@@ -17,14 +17,15 @@ export function canInvite(input: {
 }
 
 /** Observe the existing element only. Seed a late Desk entry from its active
- * played range, never from a stored stamp. A pause within the visit resets it. */
+ * played range, never from a stored stamp. A pause or rebuffer restarts the
+ * minute; it does not take back an invitation already made (the Desk hides it
+ * while nothing is playing). */
 export function watchTicketMinute(
   audio: HTMLAudioElement,
   seedOnEntry: boolean,
   matches: () => boolean,
   free: () => boolean,
   invite: () => void,
-  retire: () => void,
 ) {
   const progress = { played: 0, lastTime: null as number | null };
   const ranges = audio.played;
@@ -37,7 +38,6 @@ export function watchTicketMinute(
   const reset = () => {
     progress.played = 0;
     progress.lastTime = null;
-    if (offered) retire();
   };
   const tick = () => {
     if (offered) return;

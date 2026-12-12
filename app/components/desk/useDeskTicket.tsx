@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
+import { tidyStationName } from "~/components/keeper/keeperFacts";
 import { VOICE } from "~/components/keeper/keeperVoice";
 import { canInvite, matchesStationAudio, watchTicketMinute } from "./ticketInvitation";
 import {
@@ -15,7 +16,7 @@ import { TicketPanel, TicketPaper, TicketStatus, ticketPlace, type TicketTranspo
 
 const words = VOICE.journey;
 type TicketView =
-  | { kind: "offer" | "held" | "preview"; proposal: Proposal; fromOffer: boolean }
+  | { kind: "offer" | "held" | "preview"; proposal: Proposal; fromOffer: boolean; note?: string }
   | { kind: "pending" }
   | { kind: "answer"; result: Extract<JourneyResult, { status: "clarify" | "no_match" }> };
 
@@ -60,6 +61,7 @@ export function useDeskTicket(
   const generation = useRef(0);
   const trigger = useRef<HTMLElement | null>(null);
   const showButton = useRef<HTMLButtonElement>(null);
+  const chips = useRef<HTMLDivElement>(null);
   const cancel = useCallback(() => {
     generation.current++;
     setView(null);
@@ -84,7 +86,7 @@ export function useDeskTicket(
     }
     const result = await requestJourney(source, input, { compatible, current });
     if (!current()) return;
-    if (automatic && (!attentionFree(carSurface) || !usePlayerStore.getState().isPlaying)) return;
+    if (automatic && !attentionFree(carSurface)) return;
     if (result?.status === "proposal") {
       setView({ kind: automatic ? "offer" : "preview", proposal: result, fromOffer: automatic });
     } else if (!automatic) {
@@ -118,7 +120,7 @@ export function useDeskTicket(
     }, () => !attempted.current && attentionFree(carSurface), () => {
       void request(origin, choice, null);
       offerGeneration = generation.current;
-    }, retire);
+    });
     entered.current = true;
     document.addEventListener("focusin", check);
     document.addEventListener("visibilitychange", check);
@@ -134,8 +136,8 @@ export function useDeskTicket(
   }, [origin, audio, carSurface, cast, request, cancel]);
 
   useLayoutEffect(() => {
-    if (view?.kind === "offer" && (!playing || carSurface || !compatible(view.proposal.target))) cancel();
-  }, [view, playing, carSurface, cancel]);
+    if (view?.kind === "offer" && (carSurface || !compatible(view.proposal.target))) cancel();
+  }, [view, carSurface, cancel]);
 
   const close = useCallback(() => {
     const restoreOffer = view?.kind === "preview" && view.fromOffer;
@@ -154,8 +156,10 @@ export function useDeskTicket(
     if (!view) return;
     const key = (event: KeyboardEvent) => {
       if (event.key !== "Escape" || event.defaultPrevented || document.querySelector('[aria-modal="true"]')) return;
-      if (view.kind === "offer" || view.kind === "held") cancel();
-      else close();
+      if (view.kind === "offer" || view.kind === "held") {
+        cancel();
+        window.requestAnimationFrame(() => chips.current?.querySelector("button")?.focus({ preventScroll: true }));
+      } else close();
     };
     window.addEventListener("keydown", key);
     return () => window.removeEventListener("keydown", key);
@@ -183,7 +187,7 @@ export function useDeskTicket(
   }
   if (!origin) return {};
   const controls = (
-    <div className="ew-journey-choices">
+    <div className="ew-journey-choices" ref={chips}>
       {journeyLanguages(origin).map((language) => (
         <button key={language} type="button"
           onClick={(event) => void request(origin, { choice: "language_abroad", language }, event.currentTarget)}>
@@ -219,14 +223,14 @@ export function useDeskTicket(
     );
   } else if (view && view.proposal.origin.uuid === origin.uuid) {
     const { proposal } = view;
-    const unavailable = () => setView({ kind: "answer", result: {
-      status: "no_match", intent: proposal.intent, language: proposal.intent === "language_abroad" ? proposal.language : undefined,
-    } });
+    // The ticket named this station, so say what is wrong with it; "no station" would be untrue.
+    const unavailable = () => setView({ ...view, kind: "preview", note: useCastStore.getState().status === "connected"
+      ? words.castUnsupported : words.failed(tidyStationName(proposal.target.name)) });
     slot = (
       <>
         {view.fromOffer && (
-          <div className="ew-journey is-offer" hidden={view.kind === "preview"}>
-            {view.kind === "offer" && <>
+          <div className="ew-journey is-offer" hidden={view.kind === "preview" || !playing}>
+            {view.kind !== "preview" && <>
               <small className="ew-journey-label">{VOICE.notebook}</small>
               <p>{proposal.intent === "language_abroad"
                 ? words.inviteLanguage(languageLabel(proposal.language)!, ticketPlace(proposal.target))
@@ -249,6 +253,7 @@ export function useDeskTicket(
                 cancel();
                 transport.onSwitch(target);
               }} />
+            {view.note && <p role="status">{view.note}</p>}
           </TicketPanel>
         )}
       </>

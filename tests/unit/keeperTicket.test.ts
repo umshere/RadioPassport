@@ -54,14 +54,13 @@ describe("K05 · A single invitation at the right moment", () => {
   it("uses 60 seconds of matching media, offers once and leaves audio alone", () => {
     const { audio, tick } = media();
     const invite = vi.fn();
-    const retire = vi.fn();
-    const detach = watchTicketMinute(audio, true, () => matchesStationAudio(audio, origin), () => true, invite, retire);
+    const detach = watchTicketMinute(audio, true, () => matchesStationAudio(audio, origin), () => true, invite);
     tick(59);
     expect(invite).not.toHaveBeenCalled();
     tick(1);
     expect(invite).toHaveBeenCalledOnce();
+    // A pause after the offer neither repeats nor withdraws it.
     audio.dispatchEvent(new Event("pause"));
-    expect(retire).toHaveBeenCalledOnce();
     tick(80);
     expect(invite).toHaveBeenCalledOnce();
     expect(audio.currentSrc).toBe(origin.streamUrl);
@@ -74,9 +73,9 @@ describe("K05 · A single invitation at the right moment", () => {
     audio.currentTime = 60;
     Object.assign(audio.played, { length: 1 });
     const invite = vi.fn();
-    watchTicketMinute(audio, true, () => true, () => true, invite, vi.fn())();
+    watchTicketMinute(audio, true, () => true, () => true, invite)();
     expect(invite).toHaveBeenCalledOnce();
-    watchTicketMinute(audio, false, () => true, () => true, invite, vi.fn())();
+    watchTicketMinute(audio, false, () => true, () => true, invite)();
     expect(invite).toHaveBeenCalledOnce();
   });
 
@@ -106,7 +105,7 @@ describe("K05 · Respect listener attention", () => {
     "restarts the minute after %s", (event) => {
       const { audio, tick } = media();
       const invite = vi.fn();
-      const detach = watchTicketMinute(audio, false, () => true, () => true, invite, vi.fn());
+      const detach = watchTicketMinute(audio, false, () => true, () => true, invite);
       tick(59);
       audio.dispatchEvent(new Event(event));
       tick(60);
