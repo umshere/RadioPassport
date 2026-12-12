@@ -21,7 +21,10 @@ export const meta = () => [
 /** Shelf labels (worked out offline by Jev) go out as plain words only, so the
  *  labels file with its confidences stays on the server. */
 export const loader = (_args: LoaderFunctionArgs) =>
-  json({ shelfLabels: allStationShelfLabels() }, { headers: { "Cache-Control": "private, no-store" } });
+  json({
+    shelfLabels: allStationShelfLabels(),
+    keeperJourneyUIEnabled: /^(1|true|on|yes)$/i.test(process.env.KEEPER_JOURNEY_UI_ENABLED?.trim() ?? ""),
+  }, { headers: { "Cache-Control": "private, no-store" } });
 
 export default function DeskRoute() {
   return <ListenRedesign />;

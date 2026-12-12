@@ -28,7 +28,7 @@ import { readKeeperFact } from "~/components/keeper/keeperFactClient";
 import { hourOffsetFromListener, planMurmurs } from "~/components/keeper/keeperMurmur";
 import { findSimilar } from "~/components/keeper/keeperSimilarClient";
 import type { Similar } from "~/components/keeper/keeperSimilar";
-import { tidyStationName } from "~/components/keeper/keeperFacts";
+import { buildKeeperFacts, tidyStationName } from "~/components/keeper/keeperFacts";
 import { VOICE } from "~/components/keeper/keeperVoice";
 import { DeskPlace } from "~/components/desk/DeskPlace";
 import { DeskOnAir } from "~/components/desk/DeskOnAir";
@@ -39,6 +39,9 @@ import { DeskShelf } from "~/components/desk/DeskShelf";
 import { DeskNearby } from "~/components/desk/DeskNearby";
 import { DESK_ANCHORS } from "~/components/desk/deskKeeper";
 import { useDeskKeeper } from "~/components/desk/useDeskKeeper";
+import { ticketLocalDate, ticketPlace, type TicketTransport } from "~/components/desk/DeskTicket";
+import { useDeskTicket } from "~/components/desk/useDeskTicket";
+import { useTicketTransport } from "~/components/desk/useTicketTransport";
 import { deskDepartures, deskOnAir, deskShelf, postmarkDate } from "~/components/desk/deskModel";
 import { CURATED_STATIONS } from "~/utils/curatedStations";
 import { nearbyStations } from "~/utils/stationRanking";
@@ -57,13 +60,17 @@ import { useDeskRecommendationMetrics } from "~/hooks/useDeskRecommendationMetri
  * Every field comes from the record or the stream; what is missing is said,
  * never filled in.
  */
-export function ListenRedesign() {
-  const { shelfLabels } = useLoaderData<typeof loader>();
+export function ListenRedesign({ transport, carSurface }: { transport?: TicketTransport; carSurface?: boolean } = {}) {
+  const { shelfLabels, keeperJourneyUIEnabled } = useLoaderData<typeof loader>();
   const hydrated = useHydrated();
   const storedNowPlaying = usePlayerStore((state) => state.nowPlaying);
   const storedIsPlaying = usePlayerStore((state) => state.isPlaying);
-  const nowPlaying = hydrated ? storedNowPlaying : null;
-  const isPlaying = hydrated ? storedIsPlaying : false;
+  const journeyTransport = useTicketTransport(transport);
+  // startStation publishes play intent before audio starts. Keep the origin
+  // in the Desk until the transport confirms arrival.
+  const holding = journeyTransport.state === "connecting" || journeyTransport.state === "failed";
+  const nowPlaying = hydrated ? (holding ? journeyTransport.origin : storedNowPlaying) : null;
+  const isPlaying = hydrated && !holding && storedIsPlaying;
   const queue = usePlayerStore((state) => state.queue);
   const queueIndex = usePlayerStore((state) => state.currentStationIndex);
   const failuresById = useStationAvailabilityStore((state) => state.failuresById);
@@ -72,13 +79,19 @@ export function ListenRedesign() {
   const startStation = usePlayerStore((state) => state.startStation);
   const storedRoom = useRoomStore((state) => state.room);
   const room = roomForStation(storedRoom, nowPlaying?.uuid);
-  const view = useKeeperView();
+  const liveView = useKeeperView();
+  const previousPlate = useRef<string | null>(null);
+  if (!holding) previousPlate.current = liveView.plate;
+  const now = useMinuteClock();
+  const view = holding && nowPlaying
+    ? { ...liveView, facts: buildKeeperFacts(nowPlaying, room, now, true), plate: previousPlate.current }
+    : liveView;
   const askEnabled = useKeeperAskEnabled();
   const factLog = useKeeperStore((state) => state.factLog);
   const reading = useKeeperStore((state) => state.reading);
   const goTo = useKeeperStore((state) => state.goTo);
   const stamps = useJourneyStore((state) => state.stamps);
-  const now = useMinuteClock();
+  const journey = useDeskTicket(keeperJourneyUIEnabled, nowPlaying, now, journeyTransport, carSurface);
   const deskRef = useRef<HTMLElement>(null);
   const deskBox = useFloorClearance(deskRef, Boolean(nowPlaying));
   const lastTrackStationRef = useRef<string | null>(null);
@@ -87,7 +100,7 @@ export function ListenRedesign() {
   const [pointed, setPointed] = useState(false);
   const picks = similar && similar.station === nowPlaying?.uuid ? similar.found : null;
   const pick = picks?.stations[0] ?? null;
-  const { exposureRef, trackTune, trackSeeAll } = useDeskRecommendationMetrics(Boolean(pick));
+  const { exposureRef, trackTune, trackSeeAll } = useDeskRecommendationMetrics(Boolean(pick && !journey.slot && !journey.bar));
 
   useEffect(() => {
     logUsage("desk_view");
@@ -140,7 +153,13 @@ export function ListenRedesign() {
   if (liveTrack) lastTrackRef.current = liveTrack;
   const displayTrack = liveTrack ?? lastTrackRef.current;
 
-  const facts = nowPlaying ? view.facts : null;
+  const facts = nowPlaying && view.facts && journeyTransport.state !== "idle"
+    ? {
+        ...view.facts,
+        city: ticketPlace(nowPlaying),
+        hour: ticketLocalDate(nowPlaying, now) ? view.facts.hour : null,
+      }
+    : nowPlaying ? view.facts : null;
   const place = facts ? facts.city || facts.station.country || facts.station.name : "";
   const entries = nowPlaying && factLog.stationId === nowPlaying.uuid ? factLog.entries : [];
   const stampId = nowPlaying
@@ -254,6 +273,7 @@ export function ListenRedesign() {
     <main
       ref={deskRef}
       className="ew-desk"
+      data-journey={journey.bar ? journeyTransport.state : undefined}
       data-phase={room.phase}
       style={
         {
@@ -273,6 +293,7 @@ export function ListenRedesign() {
                 plate={view.plate}
                 playing={isPlaying}
                 pick={pick}
+                ticket={journey.slot}
                 reason={picks?.label ?? null}
                 recommendationRef={exposureRef}
                 onTune={pick ? () => trackTune(pick.uuid, () => startStation(pick, { preserveQueue: true, autoPlay: true })) : undefined}
@@ -286,12 +307,15 @@ export function ListenRedesign() {
               place={place}
               offset={offset}
               playing={isPlaying}
+              holding={holding}
               stamped={stamped}
               stampCount={stamps.length}
             >
               <SecretTrail stationId={nowPlaying.uuid} city={place} longitude={nowPlaying.longitude} />
             </DeskPlace>
-            <DeskAsk facts={facts} askEnabled={askEnabled} entries={entries} />
+            <DeskAsk facts={facts} askEnabled={askEnabled} entries={entries} journey={journey.ask}>
+              {journey.controls}
+            </DeskAsk>
           </div>
         </div>
 
@@ -336,6 +360,7 @@ export function ListenRedesign() {
         ) : null}
         </div>
       </div>
+      {journey.bar}
     </main>
   );
 }

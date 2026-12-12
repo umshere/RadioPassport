@@ -43,6 +43,7 @@ export function DeskPlace({
   place,
   offset,
   playing,
+  holding,
   stamped,
   stampCount,
   children,
@@ -53,6 +54,7 @@ export function DeskPlace({
   /** "7 hours ahead of you", or null without an hour. */
   offset: string | null;
   playing: boolean;
+  holding?: boolean;
   stamped: boolean;
   stampCount: number;
   /** Quiet extras under the place (the misplaced-hour mark). */
@@ -99,10 +101,10 @@ export function DeskPlace({
     >
       <div className="ew-place-head">
         <Eyebrow as="span" tone="dust">{VOICE.placeTitle}</Eyebrow>
-        <span className="ew-place-status" data-live={playing || undefined}>
+        {!holding && <span className="ew-place-status" data-live={playing || undefined}>
           <i aria-hidden="true" />
           {playing ? VOICE.deskLive : VOICE.deskPaused}
-        </span>
+        </span>}
       </div>
 
       <div className="ew-place-where">

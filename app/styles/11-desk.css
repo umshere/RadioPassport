@@ -490,3 +490,109 @@
   .ew-desk .ew-desk-top, .ew-desk .ew-desk-more { display: flex; flex-direction: column; align-items: stretch; gap: 16px; }
   .ew-desk .ew-desk-top > .ew-ask { grid-column: auto; }
 }
+
+/* The Keeper’s return ticket occupies the recommendation slot. The route
+   stays in normal reading order and clears both fixed player surfaces. */
+.ew-journey, .ew-journey-choices {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 12px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+  color: var(--ew-bone);
+}
+.ew-journey {
+  flex: 1 1 100%;
+  padding-top: 12px;
+  border-top: 1px solid var(--ew-rule);
+  scroll-margin-block: 12px calc(var(--desk-floor, 0px) + 12px);
+}
+.ew-journey[hidden] { display: none; }
+.ew-journey-label, .ew-journey-route small {
+  flex: 1 0 100%;
+  margin: 0;
+  color: var(--ew-foil);
+  font: 500 11px/1.4 "Azeret Mono", ui-monospace, monospace;
+  letter-spacing: .08em;
+  text-transform: uppercase;
+}
+.ew-journey p {
+  flex: 1 0 100%;
+  margin: 0;
+  font: italic 400 21px/1.2 "Newsreader", "Iowan Old Style", serif;
+}
+.ew-journey button, .ew-journey-choices button {
+  min-width: 48px;
+  max-width: 100%;
+  min-height: 48px;
+  padding: 8px 6px;
+  color: var(--ew-foil);
+  font: 500 15px/1.3 "Schibsted Grotesk", sans-serif;
+  cursor: pointer;
+  scroll-margin-block: 10px calc(var(--desk-floor, 0px) + 10px);
+}
+.ew-journey button:disabled { opacity: 1; cursor: progress; }
+.ew-journey button:focus-visible, .ew-journey-choices button:focus-visible {
+  outline: 2px solid currentColor;
+  outline-offset: -4px;
+}
+.ew-journey.is-offer button:first-of-type { flex: 1; text-align: left; border-block: 1px solid var(--ew-foil-line); }
+.ew-journey.is-offer button:last-child { color: var(--ew-bone); font-size: 14px; }
+.ew-journey-choices { margin-top: 14px; gap: 8px; }
+.ew-journey-choices button { padding-inline: 10px; font-size: 14px; border: 1px solid var(--ew-foil-line); }
+.ew-journey.is-paper {
+  display: flex;
+  flex-direction: column;
+  flex-wrap: nowrap;
+  align-items: stretch;
+  gap: 0;
+  padding: clamp(12px, 4cqi, 20px) clamp(12px, 4cqi, 20px) 0;
+  background: var(--ew-postcard);
+  border: 1px solid var(--ew-postcard-edge);
+  color: var(--ew-postcard-ink);
+}
+.ew-journey.is-paper:focus-visible { outline: 2px solid var(--ew-postmark); outline-offset: -4px; }
+.ew-journey.is-paper :is(h3, p) { flex: none; }
+.ew-journey.is-paper :is(h3, small) { color: var(--ew-postmark); }
+.ew-journey-route {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+  gap: 5px;
+  margin: 12px 0;
+  padding-bottom: 12px;
+  border-bottom: 1px dashed var(--ew-postmark);
+}
+.ew-journey-route > div:last-child { text-align: right; }
+.ew-journey-route b { display: block; font: italic 500 clamp(24px, 8cqi, 32px)/1.1 "Newsreader", serif; }
+.ew-journey-route i { color: var(--ew-postmark); font: 20px/1.3 "Schibsted Grotesk", sans-serif; }
+.ew-journey-route small { display: block; margin: 4px 0; letter-spacing: .03em; }
+.ew-journey-route span { display: block; font: 500 13px/1.35 "Schibsted Grotesk", sans-serif; }
+.ew-journey.is-paper button { color: inherit; }
+.ew-journey.is-paper .ew-journey-switch {
+  margin-top: 12px;
+  padding-inline: 12px;
+  color: var(--ew-on-lacquer);
+  background: color-mix(in srgb, var(--ew-lacquer) 78%, var(--ew-postmark));
+}
+.ew-journey-switch svg { display: inline-block; margin-right: 6px; vertical-align: -.12em; }
+.ew-desk[data-journey] .ew-desk-inner { padding-bottom: 136px; }
+.ew-desk[data-journey] > .ew-journey {
+  position: fixed;
+  z-index: 35;
+  bottom: var(--desk-floor, var(--player-dock-clearance));
+  inset-inline: 0;
+  width: min(100%, 660px);
+  margin: auto;
+  padding: 8px max(16px, env(safe-area-inset-right, 0px)) 8px max(16px, env(safe-area-inset-left, 0px));
+  background: var(--ew-leather);
+  border: 1px solid var(--ew-foil-line);
+}
+.ew-desk[data-journey] > .ew-journey p { flex: 1 1 220px; font-size: 18px; }
+@media (prefers-reduced-motion: no-preference) {
+  @keyframes ew-journey-arrive { from { opacity: 0; } to { opacity: 1; } }
+  :root:not([data-motion="reduced"]) .ew-desk[data-journey="away"] > .is-away {
+    animation: ew-journey-arrive 240ms var(--ew-settle) both;
+  }
+  .ew-desk[data-journey] .ew-place-name { animation: none; }
+}

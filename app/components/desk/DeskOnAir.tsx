@@ -23,6 +23,7 @@ export function DeskOnAir({
   pick,
   reason,
   recommendationRef,
+  ticket,
   onTune,
   onSeeAll,
 }: {
@@ -33,6 +34,7 @@ export function DeskOnAir({
   pick?: Station | null;
   reason?: string | null;
   recommendationRef?: RefCallback<HTMLDivElement>;
+  ticket?: ReactNode;
   onTune?: () => void;
   onSeeAll?: () => void;
 }) {
@@ -112,7 +114,7 @@ export function DeskOnAir({
           {VOICE.onAirOn} <b>{tidyStationName(facts.station.name)}</b>
         </p>
       </div>
-      {pick && onTune && onSeeAll ? (
+      {ticket ?? (pick && onTune && onSeeAll ? (
         <div
           className="ew-onair-recommendation"
           ref={recommendationRef}
@@ -136,7 +138,7 @@ export function DeskOnAir({
             </Button>
           </div>
         </div>
-      ) : null}
+      ) : null)}
     </section>
   );
 }

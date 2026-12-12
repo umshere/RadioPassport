@@ -78,8 +78,9 @@ export function useKeeperTalk({
   );
 
   /** Drop whatever is in flight: its answer, if it comes, is not shown. */
-  const interrupt = useCallback(() => {
+  const interrupt = useCallback((clear = false) => {
     turn.current += 1;
+    if (clear) setTalk(null);
   }, []);
 
   /** Say a line now, with whatever it carries. */
