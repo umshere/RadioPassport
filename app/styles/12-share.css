@@ -5,6 +5,8 @@
 .ew-tune-actions { display: flex; align-items: center; gap: 16px; margin-top: 10px; }
 @keyframes ew-tune-in { from { opacity: 0; transform: translateY(-6px); } to { opacity: 1; transform: none; } }
 @media (prefers-reduced-motion: reduce) { .ew-tune { animation: none; } }
+/* One hand: on phones the arrival card sits above the dock, in thumb reach, and leaves the hero uncovered. */
+@media (max-width: 760px) { .ew-tune { top: auto; bottom: calc(124px + env(safe-area-inset-bottom, 0px)); } }
 
 /* ---- the ticket sheet — "Your ticket", seen before it is sent.
    Flex columns only (WebKit sizes scrolling grid items badly); square edges;
