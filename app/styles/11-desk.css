@@ -596,3 +596,9 @@
   }
   .ew-desk[data-journey] .ew-place-name { animation: none; }
 }
+
+/* While the ticket is open the walking keeper steps aside: the ticket is
+   his note, and he would otherwise stand on its destination. */
+body:has(.ew-journey.is-paper) .ew-roam {
+  visibility: hidden;
+}
