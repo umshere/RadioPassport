@@ -438,7 +438,7 @@ class ElsewhereViewModel(application: Application) : AndroidViewModel(applicatio
     if (uuid == null) return
     viewModelScope.launch {
       val state = _uiState.value
-      val localMatch = (state.catalogStations + state.searchResults.orEmpty() + state.recentStations)
+      val localMatch = (state.catalogStations + state.searchResults.orEmpty() + state.recentStations + CuratedStations.all)
         .firstOrNull { it.uuid.equals(uuid, ignoreCase = true) }
       val target = localMatch ?: api.fetchStationByUuid(uuid).getOrNull()
       if (target != null) {
