@@ -1,1 +1,1 @@
-Small fixes behind the scenes to playback and first-time loading.
+A calmer, roomier layout: search now lives in the bottom bar, the tab bar is icons only, and the mini player sits flush above it so lists get more of the screen. Plus a Land here card, swipe-player controls and one-handed reach fixes.
