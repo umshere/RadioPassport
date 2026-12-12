@@ -136,7 +136,7 @@ data class KeeperJourneyUi(
   val notice: KeeperNotice? = null,
   val detour: KeeperDetour = KeeperDetour.Idle,
   val pending: Boolean = false,
-  /** Registered at the 60s mark even when a sheet hides the offer. Quiet is excluded. */
+  /** A viable, attentive opportunity has occurred during this Desk visit. */
   val eligible: Boolean = false,
 )
 
@@ -152,7 +152,12 @@ data class KeeperJourneyStep(
   val passThroughQuestion: String? = null,
 )
 
-enum class KeeperResponseOutcome { Applied, Dropped, PassThrough }
+sealed interface KeeperResponseOutcome {
+  data object Applied : KeeperResponseOutcome
+  data object Dropped : KeeperResponseOutcome
+  data object PassThrough : KeeperResponseOutcome
+  data class Rematch(val step: KeeperJourneyStep) : KeeperResponseOutcome
+}
 
 @Serializable
 data class KeeperJourneyRequest(
@@ -253,17 +258,19 @@ fun isExplicitReturn(question: String): Boolean {
   val q = question.trim().lowercase()
     .replace('\u2019', '\'')
     .replace(Regex("\\s+"), " ")
-  if (q == "back" || q == "return") return true
-  val phrases = listOf("take me back", "go back", "bring me back", "return to", "back to")
-  return phrases.any { q == it || q.startsWith("$it ") }
+  return q.trimEnd('.', '!', '?').removePrefix("please ").removeSuffix(" please") in setOf(
+    "back", "return", "take me back", "go back", "bring me back",
+    "back to the original station", "return to the original station", "take me back to my previous station",
+  )
 }
 
 fun classifyJourneyQuestion(question: String): KeeperJourneyIntent? {
   val q = question.trim().lowercase()
     .replace('\u2019', '\'')
     .replace(Regex("\\s+"), " ")
-  if (q.isEmpty()) return null
-  val abroad = listOf("outside", "abroad", "another country", "other country")
+  if (q.isEmpty() || q.startsWith("what's playing") || q.startsWith("what is playing") ||
+    q.startsWith("tell me about ") || q.startsWith("who is playing")) return null
+  val abroad = listOf("outside", "abroad", "overseas", "another country", "other country", "different country", "except", "not in")
   val mentionsLanguage = Regex("""\b(language|malayalam|hindi|english|tamil|arabic|urdu)\b""").containsMatchIn(q) ||
     Regex("""\bkeep\s+\p{L}""").containsMatchIn(q)
   if (abroad.any { it in q } && mentionsLanguage) return KeeperJourneyIntent.LANGUAGE_ABROAD
@@ -307,9 +314,13 @@ object KeeperJourneyFixture : KeeperJourneyClient {
         reason = "existing_answer",
       )
     }
-    val language = request.language?.trim()?.takeIf { it.isNotEmpty() } ?: "ml"
+    val languages = curatedJourneyStation(request.originId)?.journeyLanguages() ?: return null
+    val language = request.language ?: requestedLanguage(question) ?: languages.singleOrNull()
+    if (intent == KeeperJourneyIntent.LANGUAGE_ABROAD && language == null) {
+      return KeeperJourneyResponse(1, request.originId, "clarify", intent.wire, options = languages)
+    }
     return when (intent) {
-      KeeperJourneyIntent.LANGUAGE_ABROAD -> languageAbroad(request.originId, language, excluded.orEmpty())
+      KeeperJourneyIntent.LANGUAGE_ABROAD -> languageAbroad(request.originId, language ?: return null, excluded.orEmpty())
       KeeperJourneyIntent.CITY_MUSIC -> cityMusic(request.originId, musicFormatConfirmed)
     }
   }
@@ -369,14 +380,6 @@ class ApiKeeperJourneyClient(private val api: ElsewhereApi) : KeeperJourneyClien
     api.requestKeeperJourney(body)
 }
 
-private data class Inflight(
-  val generation: Int,
-  val originId: String,
-  val visitId: Long,
-  val automatic: Boolean,
-  val question: String?,
-)
-
 /**
  * In memory for the lifetime of one ViewModel. Media3 plays one item at a time.
  * The selected index for both the service and the app is that item's UUID in
@@ -421,22 +424,26 @@ internal fun keeperRecoveryStation(
 }
 
 /**
- * Visit, attention, and detour rules. The ViewModel performs the one network call
- * and the one tune. This class never touches the player.
+ * Visit, attention, and detour rules. Only the ViewModel sends requests and tunes.
  */
 class KeeperJourneyController(
   private val readQueue: () -> List<Station>,
+  private val available: (Station) -> Boolean,
   private val resolve: (String) -> Station?,
 ) {
+  constructor(readQueue: () -> List<Station>, resolve: (String) -> Station?) :
+    this(readQueue, { it.playableUrl != null }, resolve)
+
   var ui: KeeperJourneyUi = KeeperJourneyUi(enabled = true)
     private set
 
   private var snapshot: KeeperQueueSnapshot? = null
   private var visitOpen = false
   private var visitId = 0L
-  private var dismissed = false
   private var autoFetched = false
-  private var eligible = false
+  private var foreground = false
+  private var proposal: Inflight? = null
+  private var clarification: Inflight? = null
   private var generation = 0
   private var inflight: Inflight? = null
   private var quiet = false
@@ -452,26 +459,35 @@ class KeeperJourneyController(
     if (visitOpen) return KeeperJourneyStep()
     visitOpen = true
     visitId += 1
-    dismissed = false
     autoFetched = false
-    eligible = false
+    clearProposals()
+    ui = ui.copy(eligible = false)
+    return afterAttention(forceChanged = true)
+  }
+
+  private fun clearProposals() {
     generation += 1
     inflight = null
-    ui = ui.copy(offer = null, offerVisible = false, ticket = null, notice = null, pending = false, eligible = false)
-    return afterAttention(forceChanged = true)
+    proposal = null
+    clarification = null
+    ui = ui.copy(offer = null, offerVisible = false, ticket = null, notice = null, pending = false)
   }
 
   fun closeVisit(): KeeperJourneyStep {
     if (!visitOpen) return KeeperJourneyStep()
     visitOpen = false
-    generation += 1
-    inflight = null
-    ui = ui.copy(offer = null, offerVisible = false, ticket = null, notice = null, pending = false)
+    inputBlocked = false
+    clearProposals()
+    ui = ui.copy(eligible = false)
     return KeeperJourneyStep(changed = true)
   }
 
+  fun setForeground(value: Boolean): KeeperJourneyStep {
+    foreground = value
+    return afterAttention()
+  }
+
   fun setQuiet(value: Boolean): KeeperJourneyStep {
-    if (quiet == value) return KeeperJourneyStep()
     quiet = value
     return afterAttention()
   }
@@ -504,6 +520,9 @@ class KeeperJourneyController(
   ): KeeperJourneyStep {
     val saved = snapshot
     if (saved != null && saved.generation != playbackGeneration) return KeeperJourneyStep()
+    val changedSource = saved == null && playing != null &&
+      (playing?.uuid != station?.uuid || playing?.playableUrl != station?.playableUrl)
+    if (changedSource) clearProposals()
     this.quiet = quiet
     this.signal = signal
     this.seconds = seconds
@@ -530,40 +549,52 @@ class KeeperJourneyController(
         return failAttempt()
       }
     }
-    return afterAttention()
+    return afterAttention(forceChanged = changedSource)
   }
 
   fun dismissOffer(): KeeperJourneyStep {
-    dismissed = true
-    ui = ui.copy(offer = null, offerVisible = false)
+    if (ui.offer == null) return KeeperJourneyStep()
+    clearProposals()
     return KeeperJourneyStep(changed = true)
   }
 
   fun openTicket(): KeeperJourneyStep {
-    val offer = ui.offer ?: return KeeperJourneyStep()
-    val origin = resolve(offer.originId) ?: playing ?: return KeeperJourneyStep()
-    val target = resolve(offer.targetId) ?: return KeeperJourneyStep()
+    val offer = ui.offer?.takeIf { ui.offerVisible } ?: return KeeperJourneyStep()
+    val flight = proposal ?: return KeeperJourneyStep()
+    val origin = flight.origin
+    val target = resolve(offer.targetId) ?: return dismissOffer()
+    if (!available(target)) return rematch(flight.copy(automatic = false), target, offer)
     ui = ui.copy(ticket = KeeperTicket(offer, origin, target), offerVisible = false)
     return KeeperJourneyStep(changed = true)
   }
 
-  /** Stay and system Back. Closes the ticket and does not tune. */
+  /** Stay and system Back restore only an invitation that was actually visible. */
   fun closeTicket(): KeeperJourneyStep {
     if (ui.ticket == null) return KeeperJourneyStep()
-    ui = ui.copy(ticket = null)
-    publishVisibility()
-    return KeeperJourneyStep(changed = true)
+    if (ui.offer == null) clearProposals() else ui = ui.copy(ticket = null)
+    return afterAttention(forceChanged = true)
   }
 
-  fun confirmSwitch(target: Station, awayQueue: List<Station>): KeeperJourneyStep {
+  fun confirmSwitch(target: Station): KeeperJourneyStep {
     val ticket = ui.ticket ?: return KeeperJourneyStep()
     if (ticket.target != target || snapshot != null || ui.detour !is KeeperDetour.Idle) return KeeperJourneyStep()
     val origin = playing?.takeIf { it.uuid == ticket.origin.uuid } ?: return onUnrelatedTune()
-    val saved = KeeperQueueSnapshot.capture(origin, readQueue(), awayQueue) ?: return onUnrelatedTune()
-    generation += 1
-    inflight = null
-    ui = ui.copy(offer = null, ticket = null, pending = false, offerVisible = false, notice = null)
-    return connect(saved, ticket.target, ticket.offer.intent, returning = false).copy(queue = saved.ownedQueue)
+    val checked = revalidate()
+    if (checked.changed) return checked
+    val saved = KeeperQueueSnapshot.capture(origin, readQueue(), listOf(target)) ?: return onUnrelatedTune()
+    autoFetched = true
+    clearProposals()
+    return connect(saved, target, ticket.offer.intent, returning = false).copy(queue = saved.ownedQueue)
+  }
+
+  /** A single-item hop belongs to this trip. Do not expand the queue or retire the return. */
+  fun ownedHop(delta: Int): KeeperJourneyStep? {
+    val saved = snapshot ?: return null
+    if (saved.ownedQueue != readQueue()) return null
+    val away = ui.detour as? KeeperDetour.Away ?: return KeeperJourneyStep()
+    val next = stepInQueue(saved.ownedQueue, away.target.uuid, delta) ?: return KeeperJourneyStep()
+    if (next != away.target || !available(next)) return KeeperJourneyStep()
+    return connect(saved.nextAttempt(), next, away.intent, returning = false)
   }
 
   fun confirmReturn(unavailable: (Station) -> Boolean = { false }): KeeperJourneyStep {
@@ -613,13 +644,11 @@ class KeeperJourneyController(
 
   /** An outside queue change wins even if it picks the same media id. */
   fun onUnrelatedTune(): KeeperJourneyStep {
-    generation += 1
-    inflight = null
+    clearProposals()
     snapshot = null
-    ui = ui.copy(
-      offer = null, offerVisible = false, ticket = null, notice = null, pending = false,
-      detour = KeeperDetour.Idle,
-    )
+    playing = null
+    seconds = 0
+    ui = ui.copy(detour = KeeperDetour.Idle)
     return KeeperJourneyStep(changed = true)
   }
 
@@ -627,225 +656,152 @@ class KeeperJourneyController(
     intent: KeeperJourneyIntent,
     origin: Station,
     question: String?,
-    languageOverride: String? = null,
   ): KeeperJourneyStep {
-    if (snapshot != null) return KeeperJourneyStep()
-    val asked = question?.trim()?.take(200)?.takeIf { it.isNotEmpty() }
-    if (question != null && asked == null) return KeeperJourneyStep()
-    generation += 1
-    autoFetched = true
-    val language = languageOverride ?: canonicalLanguageCode(origin.language)
-    val request = KeeperJourneyRequest(
-      v = KEEPER_JOURNEY_VERSION,
-      originId = origin.uuid,
-      choice = if (asked == null) intent.wire else null,
-      question = asked,
-      language = language,
-    )
-    inflight = Inflight(generation, origin.uuid, visitId, automatic = false, question = asked)
-    playing = origin
-    ui = ui.copy(pending = true, notice = null)
+    val asked = question?.trim()
+    if (asked != null && asked.length !in 1..200) return KeeperJourneyStep()
+    if (!visitOpen || snapshot != null || ui.ticket != null || ui.pending || playing?.uuid != origin.uuid) {
+      return KeeperJourneyStep()
+    }
+    val trusted = trustedOrigin() ?: return KeeperJourneyStep()
+    val language = if (asked == null && intent == KeeperJourneyIntent.LANGUAGE_ABROAD) {
+      canonicalLanguageCode(trusted.language) ?: return KeeperJourneyStep()
+    } else null
+    return begin(Inflight(++generation, trusted, visitId, false, intent, asked, language))
+  }
+
+  fun clarify(option: String): KeeperJourneyStep {
+    val flight = clarification ?: return KeeperJourneyStep()
+    if (option !in ui.notice?.options.orEmpty() || flight.origin != trustedOrigin()) return KeeperJourneyStep()
+    return begin(flight.copy(generation = ++generation, language = option))
+  }
+
+  private fun trustedOrigin(): Station? {
+    val station = playing ?: return null
+    val trusted = resolve(station.uuid) ?: return null
+    return trusted.takeIf { it.uuid == station.uuid && it.playableUrl != null &&
+      normalizeStreamKey(it.playableUrl) == normalizeStreamKey(station.playableUrl) }
+  }
+
+  private fun begin(flight: Inflight): KeeperJourneyStep {
+    inflight = flight
+    proposal = null
+    clarification = null
+    ui = ui.copy(pending = !flight.automatic, notice = null, ticket = null, offer = null, offerVisible = false)
     return KeeperJourneyStep(
-      request = request,
-      generation = generation,
+      request = flight.request(),
+      generation = flight.generation,
       changed = true,
-      passThroughQuestion = asked,
+      passThroughQuestion = flight.question,
     )
+  }
+
+  private fun rematch(flight: Inflight, target: Station, offer: KeeperOffer): KeeperJourneyStep {
+    val request = if (ui.ticket != null) flight.copy(automatic = false) else flight
+    if (request.excludedId != null) {
+      noMatch(request)
+      return KeeperJourneyStep(changed = true)
+    }
+    return begin(request.copy(
+      generation = ++generation,
+      excludedId = target.uuid,
+      language = canonicalLanguageCode(offer.languageLabel),
+    ))
+  }
+
+  private fun noMatch(flight: Inflight) {
+    clearProposals()
+    if (!flight.automatic) ui = ui.copy(notice = flight.noMatch())
   }
 
   fun onResponse(generation: Int, result: Result<KeeperJourneyResponse>): KeeperResponseOutcome {
-    val flight = inflight
-    if (flight == null || flight.generation != generation || generation != this.generation) return KeeperResponseOutcome.Dropped
-    if (!visitOpen || flight.visitId != visitId) {
-      inflight = null
-      ui = ui.copy(pending = false)
-      return KeeperResponseOutcome.Dropped
-    }
+    val flight = inflight ?: return KeeperResponseOutcome.Dropped
+    if (flight.generation != generation || generation != this.generation) return KeeperResponseOutcome.Dropped
     inflight = null
+    ui = ui.copy(pending = false)
     val body = result.getOrNull()
-    if (body == null || !responseApplies(flight, body)) {
-      ui = ui.copy(pending = false)
-      return KeeperResponseOutcome.Dropped
-    }
-    if (playing?.uuid != null && playing?.uuid != flight.originId && ui.detour is KeeperDetour.Idle) {
-      ui = ui.copy(pending = false)
+    if (!visitOpen || flight.visitId != visitId || snapshot != null || flight.origin != trustedOrigin() ||
+      body == null || !flight.accepts(body)) {
+      if (flight.excludedId != null && flight.origin == trustedOrigin()) noMatch(flight)
       return KeeperResponseOutcome.Dropped
     }
     when (body.status) {
-      "pass_through" -> {
-        ui = ui.copy(pending = false)
-        return KeeperResponseOutcome.PassThrough
-      }
+      "pass_through" -> return KeeperResponseOutcome.PassThrough
       "proposal" -> {
-        val origin = resolve(flight.originId) ?: playing
         val target = body.targetId?.let(resolve)
-        if (origin == null || target == null) {
-          ui = ui.copy(pending = false)
+        val offer = target?.let { flight.offer(body, it) }
+        val excludedStream = flight.excludedId?.let(resolve)?.playableUrl
+        if (target == null || offer == null ||
+          (excludedStream != null && normalizeStreamKey(excludedStream) == normalizeStreamKey(target.playableUrl))) {
+          noMatch(flight)
           return KeeperResponseOutcome.Dropped
         }
-        val offer = buildOffer(body, origin, target)
-        if (offer == null) {
-          ui = ui.copy(pending = false)
-          return KeeperResponseOutcome.Dropped
-        }
-        if (flight.automatic) {
-          if (dismissed) {
-            ui = ui.copy(pending = false)
-            return KeeperResponseOutcome.Dropped
+        if (!available(target)) {
+          if (flight.automatic && !attentive()) return KeeperResponseOutcome.Dropped
+          val step = rematch(flight, target, offer)
+          if (step.request != null) return KeeperResponseOutcome.Rematch(step)
+        } else {
+          proposal = flight
+          if (flight.automatic) {
+            ui = ui.copy(offer = offer)
+            publishVisibility()
+          } else {
+            ui = ui.copy(ticket = KeeperTicket(offer, flight.origin, target))
           }
-          ui = ui.copy(offer = offer, pending = false, notice = null)
-          publishVisibility()
-          return KeeperResponseOutcome.Applied
         }
-        ui = ui.copy(
-          offer = offer,
-          ticket = KeeperTicket(offer, origin, target),
-          pending = false,
-          notice = null,
-          offerVisible = false,
-        )
-        return KeeperResponseOutcome.Applied
       }
-      "no_match" -> {
-        val origin = resolve(flight.originId) ?: playing
-        if (flight.automatic || origin == null) {
-          ui = ui.copy(pending = false, offer = if (flight.automatic) null else ui.offer)
-          publishVisibility()
-          return KeeperResponseOutcome.Applied
-        }
-        ui = ui.copy(pending = false, notice = noticeFor(body, origin), ticket = null)
-        return KeeperResponseOutcome.Applied
-      }
-      "clarify" -> {
-        if (flight.automatic) {
-          ui = ui.copy(pending = false)
-          return KeeperResponseOutcome.Applied
-        }
-        val options = body.options.orEmpty().map { it.trim() }.filter { it.isNotEmpty() }.distinct()
-        ui = ui.copy(
-          pending = false,
-          notice = KeeperNotice(kind = KeeperNoticeKind.CLARIFY, options = options),
-          ticket = null,
-        )
-        return KeeperResponseOutcome.Applied
-      }
-      else -> {
-        ui = ui.copy(pending = false)
-        return KeeperResponseOutcome.Dropped
+      "no_match" -> noMatch(flight)
+      "clarify" -> if (!flight.automatic) {
+        clarification = flight
+        ui = ui.copy(notice = KeeperNotice(KeeperNoticeKind.CLARIFY, options = body.options.orEmpty()))
       }
     }
+    return KeeperResponseOutcome.Applied
   }
 
-  /** Resize and rotation keep the same ticket. The ViewModel holds this object. */
-  fun noteConfigurationChange(): KeeperTicket? = ui.ticket
+  private fun attentive() = foreground && !quiet && !surfaceBlocked && !inputBlocked && !car
+
+  private fun reachedThreshold() =
+    signal == KeeperSignal.LIVE && !reconnecting && seconds >= KEEPER_JOURNEY_LISTEN_SECONDS
+
+  /** Recheck a ticket as soon as transport or failure evidence changes, and again on tap. */
+  fun revalidate(): KeeperJourneyStep {
+    val flight = proposal ?: return KeeperJourneyStep()
+    if (flight.automatic && !attentive() && ui.ticket == null) return KeeperJourneyStep()
+    val offer = ui.ticket?.offer ?: ui.offer ?: return KeeperJourneyStep()
+    val target = resolve(offer.targetId)
+    if (target == null || (ui.ticket != null && ui.ticket?.target != target)) {
+      noMatch(flight)
+      return KeeperJourneyStep(changed = true)
+    }
+    return if (available(target)) KeeperJourneyStep() else rematch(flight, target, offer)
+  }
 
   private fun afterAttention(forceChanged: Boolean = false): KeeperJourneyStep {
-    val fetch = maybeAutoFetch()
-    val visibilityChanged = publishVisibility()
-    return KeeperJourneyStep(
-      request = fetch,
-      generation = generation,
-      changed = forceChanged || visibilityChanged || fetch != null,
-    )
-  }
-
-  private fun maybeAutoFetch(): KeeperJourneyRequest? {
-    if (!visitOpen || dismissed || autoFetched || ui.ticket != null) return null
-    if (ui.detour !is KeeperDetour.Idle) return null
-    val station = playing ?: return null
-    if (canonicalLanguageCode(station.language) == null) return null
-    val reached = signal == KeeperSignal.LIVE && !reconnecting && seconds >= KEEPER_JOURNEY_LISTEN_SECONDS
-    if (!reached || quiet) return null
-    eligible = true
-    if (surfaceBlocked || inputBlocked || car) return null
-    autoFetched = true
-    generation += 1
-    val request = KeeperJourneyRequest(
-      v = KEEPER_JOURNEY_VERSION,
-      originId = station.uuid,
-      choice = KeeperJourneyIntent.LANGUAGE_ABROAD.wire,
-      language = canonicalLanguageCode(station.language),
-    )
-    inflight = Inflight(generation, station.uuid, visitId, automatic = true, question = null)
-    return request
-  }
-
-  private fun publishVisibility(): Boolean {
-    val visible = computeOfferVisible()
-    if (ui.offerVisible == visible && ui.eligible == eligible) return false
-    ui = ui.copy(offerVisible = visible, eligible = eligible)
-    return true
-  }
-
-  private fun computeOfferVisible(): Boolean {
-    val offer = ui.offer ?: return false
-    if (!visitOpen || dismissed || ui.ticket != null || ui.notice != null || ui.pending) return false
-    if (quiet || surfaceBlocked || inputBlocked || car) return false
-    if (signal != KeeperSignal.LIVE || reconnecting) return false
-    if (ui.detour !is KeeperDetour.Idle) return false
-    if (playing?.uuid != offer.originId) return false
-    return true
-  }
-
-  private fun responseApplies(flight: Inflight, body: KeeperJourneyResponse): Boolean {
-    if (body.v != KEEPER_JOURNEY_VERSION) return false
-    if (body.originId != flight.originId) return false
-    return body.status in setOf("proposal", "clarify", "no_match", "pass_through")
-  }
-
-  private fun buildOffer(body: KeeperJourneyResponse, origin: Station, target: Station): KeeperOffer? {
-    val intent = KeeperJourneyIntent.fromWire(body.intent) ?: return null
-    if (target.uuid == origin.uuid || target.playableUrl == null) return null
-    val toPlace = verifiedPlace(target) ?: return null
-    val fromPlace = verifiedPlace(origin)
-    val language = languageLabel(body.language) ?: languageLabel(target.language) ?: languageLabel(origin.language)
-    val city = verifiedCity(origin)
-    when (intent) {
-      KeeperJourneyIntent.LANGUAGE_ABROAD -> {
-        if (language == null) return null
-        if (sameCountry(origin, target)) return null
-      }
-      KeeperJourneyIntent.CITY_MUSIC -> {
-        val there = verifiedCity(target)
-        if (city == null || there == null || !there.equals(city, ignoreCase = true)) return null
+    val previous = ui
+    if ((quiet || !reachedThreshold()) && (proposal?.automatic == true || inflight?.automatic == true)) {
+      clearProposals()
+    }
+    if (visitOpen && snapshot == null && (ui.ticket != null || ui.offer != null)) {
+      val checked = revalidate()
+      if (checked.changed) return checked
+    }
+    if (visitOpen && snapshot == null && reachedThreshold() && attentive()) {
+      if (!autoFetched && inflight == null && ui.ticket == null && ui.notice == null) {
+        val station = trustedOrigin()
+        val language = station?.journeyLanguages()?.singleOrNull()
+        if (station != null && language != null) {
+          autoFetched = true
+          return begin(Inflight(++generation, station, visitId, true, KeeperJourneyIntent.LANGUAGE_ABROAD, language = language))
+        }
       }
     }
-    return KeeperOffer(
-      intent = intent,
-      originId = origin.uuid,
-      targetId = target.uuid,
-      languageLabel = language.orEmpty(),
-      toPlace = toPlace,
-      fromPlace = fromPlace,
-      city = city,
-      targetName = target.name,
-      targetShortName = tidyStationName(target.name),
-      originName = origin.name,
-      originShortName = tidyStationName(origin.name),
-    )
+    publishVisibility()
+    return KeeperJourneyStep(changed = forceChanged || previous != ui)
   }
 
-  private fun sameCountry(origin: Station, target: Station): Boolean {
-    val originCode = origin.countryCode?.trim()?.takeIf { it.isNotEmpty() }
-    val targetCode = target.countryCode?.trim()?.takeIf { it.isNotEmpty() }
-    if (originCode != null && targetCode != null) return originCode.equals(targetCode, ignoreCase = true)
-    return origin.country.isNotBlank() && origin.country.equals(target.country, ignoreCase = true)
-  }
-
-  private fun noticeFor(body: KeeperJourneyResponse, origin: Station): KeeperNotice {
-    val intent = KeeperJourneyIntent.fromWire(body.intent)
-    return if (intent == KeeperJourneyIntent.CITY_MUSIC) {
-      KeeperNotice(
-        kind = KeeperNoticeKind.NO_MATCH_CITY,
-        city = verifiedCity(origin),
-        country = origin.country.ifBlank { null },
-      )
-    } else {
-      KeeperNotice(
-        kind = KeeperNoticeKind.NO_MATCH_LANGUAGE,
-        languageLabel = languageLabel(body.language) ?: languageLabel(origin.language),
-        country = origin.country.ifBlank { null },
-      )
-    }
+  private fun publishVisibility() {
+    val visible = visitOpen && ui.offer != null && ui.ticket == null && attentive() && reachedThreshold() &&
+      ui.offer?.originId == playing?.uuid && snapshot == null
+    ui = ui.copy(offerVisible = visible, eligible = ui.eligible || visible)
   }
 }

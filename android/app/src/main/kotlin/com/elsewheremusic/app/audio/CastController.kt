@@ -105,7 +105,11 @@ fun buildCastStreamPlan(station: Station): CastStreamPlan {
 }
 
 internal fun canPlayJourneyStation(station: Station, status: CastStatus, connected: Boolean): Boolean {
-  if (station.playableUrl == null || status == CastStatus.CONNECTING) return false
+  if (status == CastStatus.CONNECTING) return false
+  val url = runCatching { URL(station.playableUrl ?: return false) }.getOrNull() ?: return false
+  if (url.protocol !in setOf("http", "https") || url.host.isBlank() ||
+    url.path.lowercase().let { it.endsWith(".m3u") || it.endsWith(".pls") }) return false
+  if (station.codec?.lowercase() !in setOf("aac", "aac+", "mp3", "ogg", "opus", "vorbis", "flac")) return false
   return if (status == CastStatus.CONNECTED || connected) connected && buildCastStreamPlan(station).ok else true
 }
 
@@ -113,10 +117,26 @@ internal fun canPlayJourneyStation(station: Station, status: CastStatus, connect
 internal fun matchesCastLoad(expected: Long, expectedUrl: String?, received: Long, url: String?): Boolean =
   expected == received && (expected == 0L || (expectedUrl != null && expectedUrl == url))
 
+/** Receiver status, before the room and the detour can credit an arrival. */
+internal fun castLoadSignal(
+  expected: Long, expectedUrl: String?, received: Long, url: String?, state: Int, idleReason: Int,
+): SignalState? {
+  if (!matchesCastLoad(expected, expectedUrl, received, url)) return null
+  if (expected != 0L && state == MediaStatus.PLAYER_STATE_IDLE &&
+    (idleReason == MediaStatus.IDLE_REASON_ERROR || idleReason == MediaStatus.IDLE_REASON_FINISHED)) {
+    return SignalState.ERROR
+  }
+  return when (state) {
+    MediaStatus.PLAYER_STATE_PLAYING -> SignalState.LIVE
+    MediaStatus.PLAYER_STATE_BUFFERING -> SignalState.BUFFERING
+    else -> SignalState.PAUSED
+  }
+}
+
 class CastController(
   context: Context,
   private val onUiStateChanged: (CastUiState) -> Unit,
-  private val onSessionConnected: (String) -> Unit,
+  private val onSessionConnected: (CastController, String) -> Unit,
   private val onSessionDisconnected: (Long) -> Unit,
   private val onRemotePlayStateChanged: (isActive: Boolean, isConfirmed: Boolean, generation: Long) -> Unit,
   private val onLoadFailed: (Long) -> Unit,
@@ -142,12 +162,10 @@ class CastController(
       if (BuildConfig.KEEPER_JOURNEY) {
         val info = client.mediaInfo
         val generation = info?.metadata?.getString(KEEPER_LOAD)?.toLongOrNull() ?: 0L
-        if (!matchesCastLoad(loadGeneration, loadUrl, generation, info?.contentId)) return
-        if (generation != 0L && state == MediaStatus.PLAYER_STATE_IDLE &&
-          (client.idleReason == MediaStatus.IDLE_REASON_ERROR || client.idleReason == MediaStatus.IDLE_REASON_FINISHED)) {
-          onLoadFailed(generation)
-          return
-        }
+        val signal = castLoadSignal(loadGeneration, loadUrl, generation, info?.contentId, state, client.idleReason) ?: return
+        if (signal == SignalState.ERROR) onLoadFailed(generation)
+        else onRemotePlayStateChanged(signal != SignalState.PAUSED, signal == SignalState.LIVE, generation)
+        return
       }
       val active = state == MediaStatus.PLAYER_STATE_PLAYING || state == MediaStatus.PLAYER_STATE_BUFFERING
       onRemotePlayStateChanged(active, state == MediaStatus.PLAYER_STATE_PLAYING, loadGeneration)
@@ -226,7 +244,7 @@ class CastController(
     session.remoteMediaClient?.registerCallback(remoteMediaCallback)
     val name = session.castDevice?.friendlyName?.takeIf { it.isNotBlank() } ?: "Google speaker"
     updateState(CastUiState(status = CastStatus.CONNECTED, deviceName = name))
-    onSessionConnected(name)
+    onSessionConnected(this, name)
   }
 
   private fun detachSession(notifyDisconnect: Boolean, notice: String? = null) {

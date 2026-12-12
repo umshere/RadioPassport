@@ -7,11 +7,13 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -203,6 +205,7 @@ private fun KeeperInvitation(
       Text(
         stringResource(R.string.keeper_invite_dismiss),
         modifier = Modifier
+          .widthIn(min = TargetMin)
           .heightIn(min = TargetMin)
           .clickable(role = Role.Button, onClickLabel = dismissLabel, onClick = onDismiss)
           .wrapContentHeight(Alignment.CenterVertically),
@@ -245,7 +248,7 @@ private fun KeeperNoticeBlock(
     )
     Text(line, style = MaterialTheme.typography.headlineSmall, fontSize = 16.sp, lineHeight = 21.sp, color = colors.bone)
     notice.options.forEach { option ->
-      val label = languageLabel(option) ?: option
+      val label = languageLabel(option) ?: return@forEach
       JourneyTextButton(label, colors.foil, { onClarify(option) })
     }
   }
@@ -272,37 +275,42 @@ private fun KeeperTicketPanel(
   val colors = LocalElsewhereColors.current
   val alpha = rememberJourneyAlpha(ticket.target.uuid + detour::class.simpleName)
   val eyebrow = stringResource(R.string.keeper_ticket_eyebrow)
-  Column(
-    modifier
-      .fillMaxWidth()
+  BoxWithConstraints(
+    modifier.fillMaxWidth()
       .graphicsLayer { this.alpha = alpha }
       .background(colors.passportPaper)
       .border(1.dp, colors.passportPaperEdge)
       .semantics { paneTitle = eyebrow },
   ) {
-    Column(
-      Modifier
-        .heightIn(max = 280.dp)
-        .verticalScroll(rememberScrollState())
-        .padding(horizontal = 16.dp, vertical = 12.dp),
-      verticalArrangement = Arrangement.spacedBy(12.dp),
-    ) {
-      Text(eyebrow.uppercase(Locale.ROOT), style = MaterialTheme.typography.labelLarge, color = colors.passportInk0)
-      TicketRoute(ticket)
-      Text(
-        ticketReason(ticket.offer),
-        style = MaterialTheme.typography.headlineSmall,
-        fontSize = 16.sp,
-        lineHeight = 21.sp,
-        color = colors.passportInk0,
-      )
-      DetourStatus(detour)
-    }
-    Column(
-      Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
-      verticalArrangement = Arrangement.spacedBy(4.dp),
-    ) {
-      TicketActions(ticket, detour, actions)
+    // The outer Desk has already measured the fixed player. Measure the actions
+    // before the route. At extreme sizes the entire ticket scrolls as one unit.
+    val compact = maxHeight < TargetMin * 2 + 16.dp
+    val scroll = rememberScrollState()
+    val actionLimit = (maxHeight - TargetMin).coerceAtLeast(TargetMin)
+    Column(if (compact) Modifier.verticalScroll(scroll) else Modifier) {
+      Column(
+        (if (compact) Modifier else Modifier.weight(1f, fill = false).verticalScroll(scroll))
+          .fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp),
+      ) {
+        Text(eyebrow.uppercase(Locale.ROOT), style = MaterialTheme.typography.labelLarge, color = colors.passportInk0)
+        TicketRoute(ticket)
+        Text(
+          ticketReason(ticket.offer),
+          style = MaterialTheme.typography.headlineSmall,
+          fontSize = 16.sp,
+          lineHeight = 21.sp,
+          color = colors.passportInk0,
+        )
+        DetourStatus(detour)
+      }
+      Column(
+        (if (compact) Modifier else Modifier.heightIn(max = actionLimit).verticalScroll(rememberScrollState()))
+          .fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
+        verticalArrangement = Arrangement.spacedBy(4.dp),
+      ) {
+        TicketActions(ticket, detour, actions)
+      }
     }
   }
 }

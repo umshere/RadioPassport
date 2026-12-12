@@ -30,6 +30,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.ime
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
@@ -264,11 +265,15 @@ fun NightRoot(uiState: HallUiState, roomState: RoomState, actions: NightActions)
   // Dialog windows (slip, settings) own Back while visible. The Activity
   // registers only one eligible layer below them, including during exit motion.
   val ticketOpen = uiState.keeperJourney.ticket != null && deskOpen && pages.top == null
-  val journeyBlocked = peekStation != null || settingsOpen || swipePlayerOpen || tourStep != null
+  val journeyBlocked = peekStation != null || settingsOpen || swipePlayerOpen || tourStep != null ||
+    coversDesk || pages.top != null || (uiState.keeperJourney.enabled && WindowInsets.ime.getBottom(LocalDensity.current) > 0)
   val carSurface = isCarUiMode(LocalConfiguration.current.uiMode)
-  LaunchedEffect(deskOpen) { actions.keeperJourney.onVisit(deskOpen) }
-  LaunchedEffect(journeyBlocked) { actions.keeperJourney.onSurfaceBlocked(journeyBlocked) }
-  LaunchedEffect(carSurface) { actions.keeperJourney.onCarSurface(carSurface) }
+  LaunchedEffect(deskOpen, journeyBlocked, carSurface) {
+    if (!deskOpen) actions.keeperJourney.onVisit(false)
+    actions.keeperJourney.onCarSurface(carSurface)
+    actions.keeperJourney.onSurfaceBlocked(journeyBlocked)
+    if (deskOpen) actions.keeperJourney.onVisit(true)
+  }
   val backLayer = when {
     swipePlayerOpen -> BackLayer.SWIPE_PLAYER
     peekStation != null -> BackLayer.SLIP

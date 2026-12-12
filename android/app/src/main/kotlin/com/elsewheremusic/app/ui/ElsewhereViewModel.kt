@@ -58,7 +58,8 @@ import com.elsewheremusic.app.data.nearbyStations
 import com.elsewheremusic.app.data.rankAndMergeStations
 import com.elsewheremusic.app.data.regionChipsFromStations
 import com.elsewheremusic.app.data.stationMatchesRegion
-import com.elsewheremusic.app.data.canonicalLanguageCode
+import com.elsewheremusic.app.data.curatedJourneyStation
+import com.elsewheremusic.app.data.normalizeStreamKey
 import com.elsewheremusic.app.data.routeKeeperQuestion
 import com.elsewheremusic.app.data.stationSpeaksLanguage
 import com.elsewheremusic.app.data.toggleKeptList
@@ -321,13 +322,13 @@ class ElsewhereViewModel(application: Application) : AndroidViewModel(applicatio
         _uiState.update { it.copy(keeperNotice = castUi.notice) }
       }
     },
-    onSessionConnected = { deviceName ->
+    onSessionConnected = { receiver, deviceName ->
       playerController.pauseLocalForCast()
       val room = playerController.roomState.value
       val activeStation = room.station
       if (activeStation != null) {
         playerController.tuneForCast(activeStation, room.playbackGeneration)
-        castController.loadStation(activeStation, room.playbackGeneration)
+        receiver.loadStation(activeStation, room.playbackGeneration)
           .onFailure { err ->
             playerController.failCastAttempt(room.playbackGeneration)
             _uiState.update { it.copy(keeperNotice = err.message ?: "$deviceName couldn’t play this station.") }
@@ -346,7 +347,7 @@ class ElsewhereViewModel(application: Application) : AndroidViewModel(applicatio
   )
 
   private val keeperJourney: KeeperJourneyController? = if (BuildConfig.KEEPER_JOURNEY) {
-    KeeperJourneyController(libraryStore::loadQueue, ::resolveJourneyStation)
+    KeeperJourneyController(libraryStore::loadQueue, ::availableDestination, ::curatedJourneyStation)
   } else {
     null
   }
@@ -389,6 +390,7 @@ class ElsewhereViewModel(application: Application) : AndroidViewModel(applicatio
     PlaybackHopBridge.onHopRequest = { delta -> hopStation(delta) }
     viewModelScope.launch {
       playerController.failedStationIds.collect { failed ->
+        keeperJourney?.let { applyJourney(it.revalidate()) }
         val activeStation = roomState.value.station
         _uiState.update { state ->
           state.copy(
@@ -413,24 +415,20 @@ class ElsewhereViewModel(application: Application) : AndroidViewModel(applicatio
       _uiState.update { it.copy(keeperJourney = journey.ui) }
       viewModelScope.launch {
         playerController.roomState.collect { room ->
-          if (room.castStatus == CastStatus.CONNECTED && journey.ui.ticket != null) rejectUnsupportedTicket()
           val before = journey.ui.detour
           val previous = journeyRoom?.value
           val step = journey.onRoom(
             station = room.station,
             signal = room.signal.toKeeperSignal(),
-            seconds = room.listenSeconds,
+            seconds = room.continuousSeconds,
             reconnecting = room.isReconnecting,
             quiet = _uiState.value.keeperHushed,
             playbackGeneration = room.playbackGeneration,
           )
           applyJourney(step)
           val after = journey.ui.detour
-          val scene = connectingFrom
-          journeyRoom?.value = if (after is KeeperDetour.Connecting && scene != null) {
-            room.copy(station = scene, nowPlayingTitle = null, nowPlayingArtist = null, nowPlayingTrackTitle = null)
-          } else room
-          if (after !is KeeperDetour.Connecting) connectingFrom = null
+          journeyRoom?.value = journeyPresentation(room, after, connectingFrom)
+          if (after is KeeperDetour.Away || after is KeeperDetour.Idle) connectingFrom = null
           if (before is KeeperDetour.Connecting && (after is KeeperDetour.Away || step.queue != null)) {
             room.station?.let(::showArrival)
           }
@@ -709,6 +707,10 @@ class ElsewhereViewModel(application: Application) : AndroidViewModel(applicatio
   }
 
   fun hopStation(delta: Int) {
+    keeperJourney?.ownedHop(delta)?.let {
+      applyJourney(it)
+      return
+    }
     val state = _uiState.value
     val current = playerController.roomState.value.station ?: state.arrivalStation
     var queue = libraryStore.loadQueue()
@@ -1263,6 +1265,10 @@ class ElsewhereViewModel(application: Application) : AndroidViewModel(applicatio
     _uiState.update { it.copy(recentStations = updatedRecent) }
   }
 
+  fun onKeeperForeground(active: Boolean) {
+    keeperJourney?.let { applyJourney(it.setForeground(active)) }
+  }
+
   fun onKeeperVisit(open: Boolean) {
     val journey = keeperJourney ?: return
     applyJourney(if (open) journey.openVisit() else journey.closeVisit())
@@ -1290,8 +1296,7 @@ class ElsewhereViewModel(application: Application) : AndroidViewModel(applicatio
 
   fun onKeeperOpenTicket() {
     val journey = keeperJourney ?: return
-    val step = journey.openTicket()
-    if (!rejectUnsupportedTicket()) applyJourney(step)
+    applyJourney(journey.openTicket())
   }
 
   fun onKeeperStay() {
@@ -1312,18 +1317,14 @@ class ElsewhereViewModel(application: Application) : AndroidViewModel(applicatio
 
   fun onKeeperClarify(option: String) {
     val journey = keeperJourney ?: return
-    val origin = roomState.value.station ?: _uiState.value.arrivalStation ?: return
-    val language = canonicalLanguageCode(option) ?: option.trim().takeIf { it.length == 2 }
-    applyJourney(journey.manual(KeeperJourneyIntent.LANGUAGE_ABROAD, origin, question = null, languageOverride = language))
+    applyJourney(journey.clarify(option))
   }
 
   override fun onSwitch(target: Station) {
     val journey = keeperJourney ?: return
     val ticket = journey.ui.ticket ?: return
     if (ticket.target != target || ticket.origin.uuid != playerController.roomState.value.station?.uuid) return
-    if (rejectUnsupportedTicket()) return
-    val away = buildPlayQueue(target, null, queuePool(target))
-    applyJourney(journey.confirmSwitch(target, away))
+    applyJourney(journey.confirmSwitch(target))
   }
 
   override fun onReturn() {
@@ -1341,15 +1342,11 @@ class ElsewhereViewModel(application: Application) : AndroidViewModel(applicatio
   private fun canPlay(station: Station): Boolean =
     canPlayJourneyStation(station, playerController.roomState.value.castStatus, castController.isConnected)
 
-  private fun rejectUnsupportedTicket(): Boolean {
-    val journey = keeperJourney ?: return false
-    val target = journey.ui.ticket?.target ?: return false
-    if (canPlay(target) && target.uuid !in playerController.failedStationIds.value) return false
-    journey.closeTicket()
-    journey.dismissOffer()
-    publishKeeperJourney()
-    reportJourneyFailure(target)
-    return true
+  private fun availableDestination(station: Station): Boolean {
+    val failed = playerController.failedStationIds.value
+    if (station.uuid in failed || !canPlay(station)) return false
+    val stream = normalizeStreamKey(station.playableUrl)
+    return CuratedStations.all.none { it.uuid in failed && normalizeStreamKey(it.playableUrl) == stream }
   }
 
   private fun reportJourneyFailure(station: Station, notify: Boolean = true) {
@@ -1419,7 +1416,11 @@ class ElsewhereViewModel(application: Application) : AndroidViewModel(applicatio
       }
       val journey = keeperJourney ?: return@launch
       val outcome = journey.onResponse(generation, result)
-      if (!rejectUnsupportedTicket()) publishKeeperJourney()
+      if (outcome is KeeperResponseOutcome.Rematch) {
+        applyJourney(outcome.step)
+        return@launch
+      }
+      publishKeeperJourney()
       if (outcome == KeeperResponseOutcome.PassThrough) {
         val question = passThrough?.trim().orEmpty()
         if (question.isNotEmpty()) {
@@ -1438,7 +1439,7 @@ class ElsewhereViewModel(application: Application) : AndroidViewModel(applicatio
   private fun dispatchKeeperQuestion(raw: String): Boolean {
     if (!BuildConfig.KEEPER_JOURNEY) return false
     val journey = keeperJourney ?: return false
-    val question = raw.replace(Regex("\\s+"), " ").trim()
+    val question = raw.trim()
     if (question.isEmpty()) return false
     val detourActive = journey.ui.detour !is KeeperDetour.Idle
     return when (val route = routeKeeperQuestion(question, detourActive)) {
@@ -1453,24 +1454,6 @@ class ElsewhereViewModel(application: Application) : AndroidViewModel(applicatio
         true
       }
     }
-  }
-
-  private fun resolveJourneyStation(id: String): Station? {
-    if (id.isBlank()) return null
-    val state = _uiState.value
-    val pools = listOf(
-      state.catalogStations,
-      state.countryStations,
-      state.searchResults.orEmpty(),
-      state.recentStations,
-      state.keptStations,
-      state.playQueue,
-      state.nearbyStations,
-      state.stampedRecords.map { it.station },
-      listOfNotNull(state.arrivalStation, state.resumeStation, state.incomingTicket, roomState.value.station),
-      CuratedStations.all,
-    )
-    return pools.firstNotNullOfOrNull { pool -> pool.firstOrNull { it.uuid == id } }
   }
 
   private fun retireJourney() {
@@ -1517,6 +1500,7 @@ class ElsewhereViewModel(application: Application) : AndroidViewModel(applicatio
     pendingArtistAutoPlay = null
     defaultQueueFor = null
     if (automatic && keeperJourney != null && detour !is KeeperDetour.Idle) {
+      connectingFrom = null // The service really did substitute a different station.
       applyJourney(keeperJourney.failAttempt())
     } else {
       retireJourney()
@@ -1851,7 +1835,17 @@ class ElsewhereViewModel(application: Application) : AndroidViewModel(applicatio
   }
 }
 
-private fun SignalState.toKeeperSignal(): KeeperSignal = when (this) {
+/** Display the last heard station through an unsuccessful load, never its replacement's metadata. */
+internal fun journeyPresentation(room: RoomState, detour: KeeperDetour, held: Station?): RoomState {
+  if (held == null || (detour !is KeeperDetour.Connecting && detour !is KeeperDetour.Failed)) return room
+  return room.copy(
+    station = held, nowPlayingTitle = null, nowPlayingArtist = null, nowPlayingTrackTitle = null,
+    signal = if (room.signal == SignalState.LIVE) SignalState.BUFFERING else room.signal,
+    listenSeconds = 0,
+  )
+}
+
+internal fun SignalState.toKeeperSignal(): KeeperSignal = when (this) {
   SignalState.IDLE -> KeeperSignal.IDLE
   SignalState.BUFFERING -> KeeperSignal.BUFFERING
   SignalState.LIVE -> KeeperSignal.LIVE

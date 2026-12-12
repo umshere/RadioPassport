@@ -1,5 +1,11 @@
 package com.elsewheremusic.app
 
+import com.elsewheremusic.app.audio.RoomState
+import com.elsewheremusic.app.audio.castLoadSignal
+import com.elsewheremusic.app.audio.liveTick
+import com.elsewheremusic.app.ui.journeyPresentation
+import com.elsewheremusic.app.ui.toKeeperSignal
+import com.google.android.gms.cast.MediaStatus
 import com.elsewheremusic.app.audio.CastStatus
 import com.elsewheremusic.app.audio.JourneyListenClock
 import com.elsewheremusic.app.audio.SignalState
@@ -29,13 +35,13 @@ class KeeperPlaybackTest {
   private val suno = station("radio-suno-917")
   private val olive = station("radio-olive-1063")
   private val original = listOf(kochi, mango, rainbow)
-  private val abroad = listOf(suno, olive)
+  private val abroad = listOf(suno)
   private var stored = original.toMutableList()
   private val commands = mutableListOf<Station>()
   private val keeper = controller()
 
   private fun controller() = KeeperJourneyController({ stored }) { id ->
-    (original + abroad).firstOrNull { it.uuid == id }
+    (original + abroad + olive).firstOrNull { it.uuid == id }
   }
 
   private fun apply(step: KeeperJourneyStep): Long {
@@ -50,7 +56,7 @@ class KeeperPlaybackTest {
     val request = keeper.manual(KeeperJourneyIntent.LANGUAGE_ABROAD, mango, null)
     keeper.onResponse(request.generation, Result.success(KeeperJourneyFixture.respond(request.request!!)!!))
     assertEquals(suno, keeper.ui.ticket?.target)
-    return apply(keeper.confirmSwitch(suno, abroad))
+    return apply(keeper.confirmSwitch(suno))
   }
 
   private fun signal(station: Station, generation: Long, state: KeeperSignal = KeeperSignal.LIVE) {
@@ -61,7 +67,7 @@ class KeeperPlaybackTest {
     val oldList = stored
     val outbound = start()
     oldList.clear()
-    apply(keeper.confirmSwitch(suno, abroad))
+    apply(keeper.confirmSwitch(suno))
     assertEquals(listOf(suno), commands)
     assertEquals(abroad, stored)
     signal(suno, outbound, KeeperSignal.BUFFERING)
@@ -74,7 +80,6 @@ class KeeperPlaybackTest {
     assertNull(keeper.ui.ticket)
     keeper.closeVisit()
     keeper.openVisit()
-    keeper.noteConfigurationChange()
     assertEquals(mango, (keeper.ui.detour as KeeperDetour.Away).origin)
     val returning = apply(keeper.confirmReturn())
     apply(keeper.confirmReturn())
@@ -91,6 +96,20 @@ class KeeperPlaybackTest {
     assertEquals(rainbow, stepInQueue(stored, current, +1))
     assertEquals(kochi, stepInQueue(stored, current, -1))
     assertNull(keeper.confirmReturn().tune)
+  }
+
+  @Test fun successfulReturnCannotReviveTheInvitation() {
+    keeper.setForeground(true)
+    keeper.openVisit()
+    val step = keeper.onRoom(mango, KeeperSignal.LIVE, 60, false, false)
+    keeper.onResponse(step.generation, Result.success(KeeperJourneyFixture.respond(step.request!!)!!))
+    keeper.openTicket()
+    signal(suno, apply(keeper.confirmSwitch(suno)))
+    val returning = apply(keeper.confirmReturn())
+    signal(mango, returning)
+    assertNull(keeper.onRoom(mango, KeeperSignal.LIVE, 60, false, false, returning).request)
+    assertNull(keeper.ui.offer)
+    assertNull(keeper.ui.ticket)
   }
 
   @Test fun anUnrelatedTuneSupersedesTheDetour() {
@@ -232,5 +251,76 @@ class KeeperPlaybackTest {
     assertEquals(mango, snapshot.origin)
     assertEquals(original, snapshot.ordered)
     assertNull(KeeperQueueSnapshot.capture(mango, abroad, original))
+  }
+
+  @Test fun singleDestinationNextAndPreviousKeepTheOriginalIndexAndRejectStaleAudio() {
+    var attempt = start()
+    signal(suno, attempt)
+    for (delta in listOf(+1, -1)) {
+      val fresh = apply(keeper.ownedHop(delta)!!)
+      assertEquals(listOf(suno), stored)
+      assertEquals(suno, commands.last())
+      assertNotEquals(attempt, fresh)
+      signal(suno, attempt)
+      assertTrue(keeper.ui.detour is KeeperDetour.Connecting)
+      signal(suno, fresh)
+      attempt = fresh
+    }
+    signal(mango, apply(keeper.confirmReturn()))
+    assertEquals(original, stored)
+    assertEquals(1, stored.indexOf(mango))
+    assertNull(keeper.ownedHop(1))
+  }
+
+  @Test fun receiverBufferingThenErrorCannotReplaceTheSceneOrEarnArrival() {
+    val outbound = start()
+    assertEquals(SignalState.LIVE, castLoadSignal(outbound, suno.url, outbound, suno.url, MediaStatus.PLAYER_STATE_PLAYING, 0))
+    fun receiver(state: Int, generation: Long = outbound, reason: Int = 0): RoomState? {
+      val status = castLoadSignal(outbound, suno.url, generation, suno.url, state, reason) ?: return null
+      val signal = if (status == SignalState.ERROR) status
+        else remoteSignal(status != SignalState.PAUSED, status == SignalState.LIVE, journeyEnabled = true)
+      val room = RoomState(station = suno, signal = signal, playbackGeneration = generation, nowPlayingTitle = "receiver metadata")
+      apply(keeper.onRoom(suno, signal.toKeeperSignal(), 0, false, false, generation))
+      return journeyPresentation(room, keeper.ui.detour, mango)
+    }
+    assertNull(receiver(MediaStatus.PLAYER_STATE_PLAYING, outbound + 1))
+    val buffering = receiver(MediaStatus.PLAYER_STATE_BUFFERING)!!
+    assertEquals(mango, buffering.station)
+    assertNull(buffering.nowPlayingTitle)
+    assertEquals(SignalState.BUFFERING, buffering.signal)
+    assertTrue(keeper.ui.detour is KeeperDetour.Connecting)
+    val failed = receiver(MediaStatus.PLAYER_STATE_IDLE, reason = MediaStatus.IDLE_REASON_ERROR)!!
+    assertEquals(mango, failed.station)
+    assertEquals(SignalState.ERROR, failed.signal)
+    assertTrue(keeper.ui.detour is KeeperDetour.Failed)
+    val retry = apply(keeper.confirmRetry())
+    signal(suno, retry)
+    val live = RoomState(station = suno, signal = SignalState.LIVE, playbackGeneration = retry)
+    assertEquals(suno, journeyPresentation(live, keeper.ui.detour, mango).station)
+    val returning = apply(keeper.confirmReturn())
+    signal(mango, returning, KeeperSignal.ERROR)
+    val failedReturn = RoomState(station = mango, signal = SignalState.ERROR, playbackGeneration = returning)
+    assertEquals(suno, journeyPresentation(failedReturn, keeper.ui.detour, suno).station)
+  }
+
+  @Test fun localAndSpeakerInterruptionsStartANewInvitationClockWithoutSpendingStampCredit() {
+    for (gap in listOf(SignalState.PAUSED, SignalState.BUFFERING, SignalState.ERROR, SignalState.IDLE)) {
+      val clock = JourneyListenClock()
+      val desk = controller()
+      desk.setForeground(true)
+      desk.openVisit()
+      clock.signal(SignalState.LIVE, 0)
+      assertNull(desk.onRoom(mango, KeeperSignal.LIVE, clock.seconds(59_000), false, false).request)
+      clock.signal(gap, 59_000)
+      clock.signal(SignalState.LIVE, 75_000)
+      val before = RoomState(station = mango, signal = SignalState.LIVE, listenSeconds = 59)
+      val resumed = before.liveTick(clock.seconds(76_000))
+      assertEquals(60, before.liveTick(0).listenSeconds)
+      assertEquals(1, before.copy(playbackGeneration = 1L).liveTick(clock.seconds(76_000)).listenSeconds)
+      assertEquals(1f, resumed.stampProgress, 0f)
+      assertEquals(1, resumed.continuousSeconds)
+      assertNull(desk.onRoom(mango, KeeperSignal.LIVE, resumed.continuousSeconds, false, false).request)
+      assertNotNull(desk.onRoom(mango, KeeperSignal.LIVE, clock.seconds(135_000), false, false).request)
+    }
   }
 }

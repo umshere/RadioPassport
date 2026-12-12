@@ -70,6 +70,7 @@ import com.elsewheremusic.app.audio.CastStatus
 import com.elsewheremusic.app.audio.RadioPlayerController
 import com.elsewheremusic.app.audio.RoomState
 import com.elsewheremusic.app.audio.SignalState
+import com.elsewheremusic.app.data.KeeperDetour
 import com.elsewheremusic.app.data.KeeperJourneyIntent
 import com.elsewheremusic.app.data.Station
 import com.elsewheremusic.app.data.distanceKm
@@ -104,18 +105,23 @@ fun DeskScreen(
   val offerFocus = remember { FocusRequester() }
   val languageFocus = remember { FocusRequester() }
   val cityFocus = remember { FocusRequester() }
-  var returnFocus by rememberSaveable { mutableStateOf<String?>(null) }
+  val questionFocus = remember { FocusRequester() }
+  var returnFocus by rememberSaveable(station.uuid) { mutableStateOf<String?>(null) }
+  var wasOpen by rememberSaveable(station.uuid) { mutableStateOf(false) }
   val ticketOpen = journey.ticket != null
-  LaunchedEffect(ticketOpen, returnFocus) {
-    if (ticketOpen) return@LaunchedEffect
+  LaunchedEffect(ticketOpen) {
+    val closed = wasOpen && !ticketOpen
+    wasOpen = ticketOpen
+    if (!closed || journey.detour !is KeeperDetour.Idle || journey.pending) return@LaunchedEffect
     val which = returnFocus ?: return@LaunchedEffect
     returnFocus = null
     val requester = when (which) {
       "language" -> languageFocus
       "city" -> cityFocus
-      else -> offerFocus
+      "question" -> questionFocus
+      else -> if (journey.offerVisible) offerFocus else return@LaunchedEffect
     }
-    runCatching { requester.requestFocus() }
+    requester.requestFocus()
   }
   val close by rememberUpdatedState(onClose)
   var drag by remember { mutableFloatStateOf(0f) }
@@ -148,7 +154,22 @@ fun DeskScreen(
       Box(Modifier.matchParentSize().background(panel))
     }
     Column(Modifier.widthIn(max = 540.dp).fillMaxSize().imePadding()) {
-      DeskHeader(
+      if (ticketOpen) {
+        // Reserve a real transport row even when the remaining window is very short.
+        Row(
+          Modifier.fillMaxWidth().height(48.dp).padding(horizontal = 8.dp),
+          verticalAlignment = Alignment.CenterVertically,
+        ) {
+          Text(station.name, Modifier.weight(1f), color = colors.bone, maxLines = 1, overflow = TextOverflow.Ellipsis)
+          IconButton({ actions.onHopStation(-1) }, Modifier.size(48.dp)) {
+            Icon(Icons.Default.SkipPrevious, "Previous station", tint = colors.bone)
+          }
+          PlaySeal(roomState, stamped, actions)
+          IconButton({ actions.onHopStation(1) }, Modifier.size(48.dp)) {
+            Icon(Icons.Default.SkipNext, "Next station", tint = colors.bone)
+          }
+        }
+      } else DeskHeader(
         roomState, onClose, { onPeek(station) },
         Modifier.pointerInput(reduced) {
           detectVerticalDragGestures(
@@ -239,7 +260,7 @@ fun DeskScreen(
             contentAlignment = Alignment.Center,
           ) { StationTitle(roomState.nowPlayingTitle) }
         }
-        DeskTransport(roomState, stamped, actions)
+        if (!ticketOpen) DeskTransport(roomState, stamped, actions)
         val stampLine = when {
           stamped -> "Stamped · ${station.primaryCity} is in your passport"
           roomState.signal == SignalState.LIVE && roomState.listenSeconds < 60 ->
@@ -289,6 +310,8 @@ fun DeskScreen(
           actions,
           languageFocus = languageFocus,
           cityFocus = cityFocus,
+          questionFocus = questionFocus,
+          onTypedQuestion = { returnFocus = "question" },
           onJourneyChoice = { intent ->
             returnFocus = if (intent == KeeperJourneyIntent.LANGUAGE_ABROAD) "language" else "city"
             actions.keeperJourney.onChoice(intent)

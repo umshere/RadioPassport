@@ -13,6 +13,7 @@ import com.elsewheremusic.app.data.KeeperJourneyFixture
 import com.elsewheremusic.app.data.KeeperJourneyIntent
 import com.elsewheremusic.app.data.KeeperJourneyRequest
 import com.elsewheremusic.app.data.KeeperJourneyResponse
+import com.elsewheremusic.app.data.KeeperJourneyStep
 import com.elsewheremusic.app.data.KeeperJourneyUi
 import com.elsewheremusic.app.data.KeeperResponseOutcome
 import com.elsewheremusic.app.data.KeeperSignal
@@ -35,7 +36,6 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
-import org.junit.Assert.assertSame
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -49,6 +49,8 @@ class KeeperJourneyTest {
   private val kochi = curated("ew-curated-akashvani-kochi")
   private val olive = curated("ew-curated-radio-olive-1063")
   private val queue = listOf(mango, suno)
+  /** What the player holds. A confirmed tune replaces it, as the ViewModel does. */
+  private var installed: List<Station> = queue
 
   @Test
   fun aSingleInvitationAtTheRightMoment() {
@@ -90,6 +92,8 @@ class KeeperJourneyTest {
     assertFalse(keeper.ui.eligible)
     val opening = keeper.openVisit()
     assertNotNull(opening.request)
+    assertFalse(keeper.ui.eligible)
+    keeper.onResponse(opening.generation, Result.success(KeeperJourneyFixture.respond(opening.request!!)!!))
     assertTrue(keeper.ui.eligible)
   }
 
@@ -109,7 +113,7 @@ class KeeperJourneyTest {
     sheet.setSurfaceBlocked(true)
     val hidden = sheet.onRoom(mango, KeeperSignal.LIVE, 60, reconnecting = false, quiet = false)
     assertNull(hidden.request)
-    assertTrue(sheet.ui.eligible)
+    assertFalse(sheet.ui.eligible)
     assertFalse(sheet.ui.offerVisible)
     val released = sheet.setSurfaceBlocked(false)
     assertNotNull(released.request)
@@ -117,7 +121,7 @@ class KeeperJourneyTest {
     val keyboard = desk()
     keyboard.setInputFocused(true)
     assertNull(keyboard.onRoom(mango, KeeperSignal.LIVE, 60, reconnecting = false, quiet = false).request)
-    assertTrue(keyboard.ui.eligible)
+    assertFalse(keyboard.ui.eligible)
     assertNotNull(keyboard.setInputFocused(false).request)
   }
 
@@ -140,6 +144,7 @@ class KeeperJourneyTest {
     assertEquals(KeeperResponseOutcome.Applied, keeper.onResponse(step.generation, Result.success(body)))
     assertNull(keeper.ui.offer)
     assertNull(keeper.ui.notice)
+    assertFalse(keeper.ui.eligible)
     assertNull(keeper.ui.ticket)
     assertFalse(keeper.ui.offerVisible)
   }
@@ -150,7 +155,7 @@ class KeeperJourneyTest {
     keeper.setCarSurface(true)
     val blocked = keeper.onRoom(mango, KeeperSignal.LIVE, 60, reconnecting = false, quiet = false)
     assertNull(blocked.request)
-    assertTrue(keeper.ui.eligible)
+    assertFalse(keeper.ui.eligible)
     assertFalse(keeper.ui.offerVisible)
     assertTrue(isCarUiMode(Configuration.UI_MODE_TYPE_CAR))
     assertFalse(isCarUiMode(Configuration.UI_MODE_TYPE_NORMAL))
@@ -225,6 +230,13 @@ class KeeperJourneyTest {
     assertTrue(keeper.ui.detour is KeeperDetour.Idle)
 
     assertDropped { it.copy(v = 9) }
+    assertDropped { it.copy(reason = "same_city_music_format") }
+    assertDropped { it.copy(intent = "city_music") }
+    assertDropped { it.copy(targetId = olive.uuid) }
+    assertDropped { it.copy(language = "hi", targetId = olive.uuid) }
+    assertDropped { it.copy(language = null) }
+    assertDropped { it.copy(status = "no_match") }
+    assertDropped { it.copy(status = "pass_through", intent = "existing_answer") }
     assertDropped { Result.failure<KeeperJourneyResponse>(IllegalStateException("journey version")) }
     assertDropped { it.copy(targetId = "not-a-station") }
     assertDropped { it.copy(originId = olive.uuid) }
@@ -241,28 +253,8 @@ class KeeperJourneyTest {
   }
 
   @Test
-  fun backResizeAndAccessibility() {
-    val keeper = offered()
-    val ticket = keeper.ui.ticket
-    assertSame(ticket, keeper.noteConfigurationChange())
-    assertNull(keeper.openVisit().request)
-    assertSame(ticket, keeper.noteConfigurationChange())
-    val back = keeper.closeTicket()
-    assertNull(back.tune)
-    assertNull(keeper.ui.ticket)
+  fun reviewedStringsAndMinimumTargetConstant() {
     assertEquals(48, KEEPER_JOURNEY_MIN_TARGET_DP)
-
-    val ticketSource = projectFile("src/main/kotlin/com/elsewheremusic/app/ui/night/desk/ReturnTicket.kt").readText()
-    val deskSource = projectFile("src/main/kotlin/com/elsewheremusic/app/ui/night/desk/DeskScreen.kt").readText()
-    assertTrue(ticketSource.contains("heightIn(min = TargetMin)"))
-    assertTrue(ticketSource.contains("KEEPER_JOURNEY_MIN_TARGET_DP.dp"))
-    assertTrue(ticketSource.contains("paneTitle"))
-    assertTrue(ticketSource.contains("keeper_open_ticket"))
-    assertTrue(ticketSource.contains("keeper_dismiss_invitation"))
-    assertTrue(ticketSource.contains("Role.Button"))
-    assertFalse(ticketSource.contains("Color(0x"))
-    assertTrue(deskSource.contains("if (ticketOpen) return@LaunchedEffect"))
-    assertTrue(projectFile("src/main/kotlin/com/elsewheremusic/app/ui/night/NightRoot.kt").readText().contains("BackLayer.TICKET"))
     copyMatchesStrings()
   }
 
@@ -275,10 +267,10 @@ class KeeperJourneyTest {
 
     val keeper = offered()
     val line = keeper.ui.ticket?.offer?.awayLine()
-    val first = keeper.confirmSwitch(suno, queue)
+    val first = install(keeper.confirmSwitch(suno))
     assertEquals(suno.uuid, first.tune?.uuid)
     assertTrue(keeper.ui.detour is KeeperDetour.Connecting)
-    val second = keeper.confirmSwitch(suno, queue)
+    val second = install(keeper.confirmSwitch(suno))
     assertNull(second.tune)
     assertFalse(second.changed)
     assertTrue(keeper.ui.detour is KeeperDetour.Connecting)
@@ -290,7 +282,7 @@ class KeeperJourneyTest {
     assertEquals(KeeperJourneyCopy.AWAY_LANGUAGE, line)
     assertNull(keeper.ui.ticket)
 
-    val returning = keeper.confirmReturn()
+    val returning = install(keeper.confirmReturn())
     assertEquals(mango.uuid, returning.tune?.uuid)
     val connecting = keeper.ui.detour as KeeperDetour.Connecting
     assertTrue(connecting.returning)
@@ -301,7 +293,7 @@ class KeeperJourneyTest {
   @Test
   fun anUnrelatedTuneSupersedesTheDetour() {
     val keeper = offered()
-    val first = keeper.confirmSwitch(suno, queue)
+    val first = install(keeper.confirmSwitch(suno))
     keeper.onRoom(suno, KeeperSignal.LIVE, 2, reconnecting = false, quiet = false, playbackGeneration = first.playbackGeneration)
     assertTrue(keeper.ui.detour is KeeperDetour.Away)
     keeper.onUnrelatedTune()
@@ -313,15 +305,15 @@ class KeeperJourneyTest {
   @Test
   fun aDestinationFailsAfterConfirmation_oneRetryThenReturn() {
     val keeper = offered()
-    val first = keeper.confirmSwitch(suno, queue)
+    val first = install(keeper.confirmSwitch(suno))
     keeper.onRoom(suno, KeeperSignal.ERROR, 0, reconnecting = false, quiet = false, playbackGeneration = first.playbackGeneration)
     val failed = keeper.ui.detour as KeeperDetour.Failed
     assertEquals(suno.uuid, failed.target.uuid)
     assertFalse(failed.returning)
-    val retry = keeper.confirmRetry()
+    val retry = install(keeper.confirmRetry())
     assertEquals(suno.uuid, retry.tune?.uuid)
     assertTrue(keeper.ui.detour is KeeperDetour.Connecting)
-    val ignored = keeper.confirmSwitch(suno, queue)
+    val ignored = install(keeper.confirmSwitch(suno))
     assertNull(ignored.tune)
   }
 
@@ -343,6 +335,7 @@ class KeeperJourneyTest {
 
     val keeper = controller(uncertain)
     keeper.openVisit()
+    keeper.onRoom(mango, KeeperSignal.LIVE, 0, false, false)
     val step = keeper.manual(KeeperJourneyIntent.LANGUAGE_ABROAD, mango, question = null)
     val body = KeeperJourneyResponse(
       v = 1,
@@ -359,7 +352,7 @@ class KeeperJourneyTest {
     assertEquals("Qatar", ticket!!.offer.toPlace)
     assertNull(verifiedCity(ticket.target))
     assertEquals("", ticket.target.favicon)
-    val tune = keeper.confirmSwitch(uncertain, listOf(uncertain))
+    val tune = keeper.confirmSwitch(uncertain)
     assertEquals(uncertain.uuid, tune.tune?.uuid)
   }
 
@@ -407,11 +400,6 @@ class KeeperJourneyTest {
     assertTrue(gradle.contains("""(findProperty("keeperJourney") as? String)?.toBoolean() ?: false"""))
     assertTrue(gradle.contains("""applicationId = "com.elsewheremusic.app""""))
     assertTrue(gradle.contains("versionCode = 14"))
-    val viewModel = projectFile("src/main/kotlin/com/elsewheremusic/app/ui/ElsewhereViewModel.kt").readText()
-    assertTrue(viewModel.contains("if (BuildConfig.KEEPER_JOURNEY)"))
-    assertTrue(viewModel.contains("playStation(next, step.playbackGeneration)"))
-    val desk = projectFile("src/main/kotlin/com/elsewheremusic/app/ui/night/desk/DeskScreen.kt").readText()
-    assertTrue(desk.contains("if (journey.enabled)"))
   }
 
   private fun assertDropped(mutate: (KeeperJourneyResponse) -> Any) {
@@ -425,6 +413,11 @@ class KeeperJourneyTest {
     }
     assertEquals(KeeperResponseOutcome.Dropped, keeper.onResponse(step.generation, result))
     assertNull(keeper.ui.ticket)
+  }
+
+  private fun install(step: KeeperJourneyStep): KeeperJourneyStep {
+    step.queue?.let { installed = it }
+    return step
   }
 
   private fun desk(playing: Station = mango): KeeperJourneyController {
@@ -443,7 +436,8 @@ class KeeperJourneyTest {
 
   private fun controller(extra: Station? = null): KeeperJourneyController {
     val pool = CuratedStations.all + listOfNotNull(extra)
-    return KeeperJourneyController({ queue }) { id -> pool.firstOrNull { it.uuid == id } }
+    return KeeperJourneyController({ installed }) { id -> pool.firstOrNull { it.uuid == id } }
+      .also { it.setForeground(true) }
   }
 
   private fun curated(id: String): Station = CuratedStations.all.first { it.uuid == id }

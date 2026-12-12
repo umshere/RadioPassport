@@ -142,6 +142,16 @@ class MainActivity : AppCompatActivity() {
     }
   }
 
+  override fun onResume() {
+    super.onResume()
+    if (BuildConfig.KEEPER_JOURNEY) viewModel.onKeeperForeground(true)
+  }
+
+  override fun onPause() {
+    if (BuildConfig.KEEPER_JOURNEY) viewModel.onKeeperForeground(false)
+    super.onPause()
+  }
+
   override fun onNewIntent(intent: Intent) {
     super.onNewIntent(intent)
     setIntent(intent)

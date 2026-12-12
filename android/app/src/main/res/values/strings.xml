@@ -29,5 +29,6 @@
     <string name="keeper_cast_unsupported">This speaker can’t play that stream.</string>
     <string name="keeper_dismiss_invitation">Dismiss the Keeper’s invitation</string>
     <string name="keeper_open_ticket">Open the return ticket</string>
+    <string name="keeper_question_length">Use 200 characters or fewer for a station request.</string>
     <string name="keeper_pending">The Keeper is looking…</string>
 </resources>

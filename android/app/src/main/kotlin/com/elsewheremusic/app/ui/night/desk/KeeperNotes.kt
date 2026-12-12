@@ -36,7 +36,9 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.elsewheremusic.app.R
+import com.elsewheremusic.app.data.KeeperDetour
 import com.elsewheremusic.app.data.KeeperJourneyIntent
+import com.elsewheremusic.app.data.classifyJourneyQuestion
 import com.elsewheremusic.app.data.Station
 import com.elsewheremusic.app.data.canonicalLanguageCode
 import com.elsewheremusic.app.data.languageLabel
@@ -116,16 +118,23 @@ internal fun KeeperQuestionPanel(
   station: Station,
   state: HallUiState,
   actions: NightActions,
-  languageFocus: FocusRequester = FocusRequester(),
-  cityFocus: FocusRequester = FocusRequester(),
+  questionFocus: FocusRequester,
+  onTypedQuestion: () -> Unit,
+  languageFocus: FocusRequester,
+  cityFocus: FocusRequester,
   onJourneyChoice: (KeeperJourneyIntent) -> Unit = actions.keeperJourney.onChoice,
 ) {
   val colors = LocalElsewhereColors.current
   val focus = LocalFocusManager.current
   var question by rememberSaveable(station.uuid) { mutableStateOf("") }
-  val canAsk = !state.isAskingKeeper && question.isNotBlank()
+  val journey = state.keeperJourney
+  val canPropose = !journey.pending && journey.ticket == null && journey.detour is KeeperDetour.Idle
+  val adjustment = journey.enabled && classifyJourneyQuestion(question) != null
+  val tooLong = adjustment && question.trim().length > 200
+  val canAsk = !state.isAskingKeeper && question.isNotBlank() && (!adjustment || (canPropose && !tooLong))
   fun ask() {
     if (!canAsk) return
+    if (adjustment) onTypedQuestion()
     actions.onAskKeeper(question.trim())
     question = ""
     focus.clearFocus()
@@ -146,17 +155,17 @@ internal fun KeeperQuestionPanel(
         if (language != null && canonicalLanguageCode(station.language) != null) {
           DeskButton(
             stringResource(R.string.keeper_chip_language, language),
-            { onJourneyChoice(KeeperJourneyIntent.LANGUAGE_ABROAD) },
+            { focus.clearFocus(); onJourneyChoice(KeeperJourneyIntent.LANGUAGE_ABROAD) },
             Modifier.focusRequester(languageFocus),
-            enabled = !state.keeperJourney.pending,
+            enabled = canPropose,
           )
         }
         if (city != null) {
           DeskButton(
             stringResource(R.string.keeper_chip_city, city),
-            { onJourneyChoice(KeeperJourneyIntent.CITY_MUSIC) },
+            { focus.clearFocus(); onJourneyChoice(KeeperJourneyIntent.CITY_MUSIC) },
             Modifier.focusRequester(cityFocus),
-            enabled = !state.keeperJourney.pending,
+            enabled = canPropose,
           )
         }
       }
@@ -178,6 +187,7 @@ internal fun KeeperQuestionPanel(
           .weight(1f)
           .background(colors.ink)
           .border(1.dp, colors.foilLine)
+          .focusRequester(questionFocus)
           .onFocusChanged { actions.keeperJourney.onInputFocused(it.isFocused) },
         decorationBox = { input ->
           Box(
@@ -190,6 +200,9 @@ internal fun KeeperQuestionPanel(
         },
       )
       DeskButton("Ask", ::ask, enabled = canAsk)
+    }
+    if (tooLong) {
+      Text(stringResource(R.string.keeper_question_length), color = colors.lacquerText, style = MaterialTheme.typography.bodySmall)
     }
     if (state.isAskingKeeper) {
       Text(
