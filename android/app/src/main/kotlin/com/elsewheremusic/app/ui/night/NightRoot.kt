@@ -506,7 +506,6 @@ fun NightRoot(uiState: HallUiState, roomState: RoomState, actions: NightActions)
                   } else if (!showDesk) {
                     Column(Modifier.fillMaxSize()) {
                       NightHeader(
-                        onSearch = { navigate(ActiveOverlay.NONE); searchTick++ },
                         onSettings = { settingsOpen = true },
                       )
                       Box(
@@ -554,6 +553,18 @@ fun NightRoot(uiState: HallUiState, roomState: RoomState, actions: NightActions)
                               )
                               NightTab.PASSPORT -> PassportScreen(uiState, roomState, actions, onPeek, modifier)
                             }
+                          }
+                        }
+                        if (tourStep == null) {
+                          // One-handed: search lives where the thumb is, above the tab bar.
+                          IconButton(
+                            onClick = { navigate(ActiveOverlay.NONE); searchTick++ },
+                            modifier = Modifier.align(Alignment.BottomEnd).padding(end = 16.dp, bottom = 12.dp)
+                              .size(56.dp)
+                              .background(colors.hide, androidx.compose.foundation.shape.CircleShape)
+                              .border(1.dp, colors.foilLine, androidx.compose.foundation.shape.CircleShape),
+                          ) {
+                            Icon(Icons.Filled.Search, "Search stations", tint = colors.bone)
                           }
                         }
                         if (tab == NightTab.HALL && tourStep != null) {
@@ -710,7 +721,7 @@ private fun RoomBand(topStage: Boolean, atlas: Boolean, fallbackHour: HourBucket
 }
 
 @Composable
-private fun NightHeader(onSearch: () -> Unit, onSettings: () -> Unit) {
+private fun NightHeader(onSettings: () -> Unit) {
   val colors = LocalElsewhereColors.current
   Row(
     modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)
@@ -729,9 +740,6 @@ private fun NightHeader(onSearch: () -> Unit, onSettings: () -> Unit) {
       maxLines = 1,
       overflow = TextOverflow.Ellipsis,
     )
-    IconButton(onClick = onSearch, modifier = Modifier.size(48.dp)) {
-      Icon(Icons.Filled.Search, "Search stations", tint = colors.bone)
-    }
     IconButton(onClick = onSettings, modifier = Modifier.size(48.dp)) {
       Icon(Icons.Outlined.Tune, "Settings", tint = colors.bone)
     }
