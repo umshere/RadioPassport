@@ -476,7 +476,7 @@ fun NightRoot(uiState: HallUiState, roomState: RoomState, actions: NightActions)
                     actions = actions,
                     onOpen = { navigate(ActiveOverlay.DESK) },
                     onOpenSwipe = ::openSwipePlayer,
-                    modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 6.dp),
+                    modifier = Modifier.fillMaxWidth(),
                   )
                 }
               }
@@ -583,7 +583,7 @@ fun NightRoot(uiState: HallUiState, roomState: RoomState, actions: NightActions)
                           actions = actions,
                           onOpen = { navigate(ActiveOverlay.DESK) },
                           onOpenSwipe = ::openSwipePlayer,
-                          modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 4.dp),
+                          modifier = Modifier.fillMaxWidth(),
                         )
                       }
                       NightTabs(tab, onSearch = { navigate(ActiveOverlay.NONE); searchTick++ }) { navigate(it.overlay) }
@@ -744,7 +744,7 @@ private fun NightTabs(selected: NightTab, onSearch: () -> Unit, onSelect: (Night
         val current = selected == tab
         val tint = if (current) colors.foilText else colors.dust
         Box(
-          Modifier.weight(1f).heightIn(min = 56.dp)
+          Modifier.weight(1f).heightIn(min = 52.dp)
             .selectable(selected = current, role = Role.Tab, onClick = { onSelect(tab) }),
           contentAlignment = Alignment.Center,
         ) {
@@ -752,28 +752,24 @@ private fun NightTabs(selected: NightTab, onSearch: () -> Unit, onSelect: (Night
             Box(Modifier.align(Alignment.TopCenter).width(32.dp).height(2.dp).background(colors.foil))
           }
           Column(
-            modifier = Modifier.padding(vertical = 6.dp),
+            modifier = Modifier.padding(vertical = 12.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(2.dp),
           ) {
-            Icon(tab.icon, contentDescription = null, modifier = Modifier.size(22.dp), tint = tint)
-            Text(tab.label, style = MaterialTheme.typography.bodySmall, color = tint)
+            Icon(tab.icon, contentDescription = tab.label, modifier = Modifier.size(24.dp), tint = tint)
           }
         }
       }
       // Search lives in the bar: thumb reach, and it costs no extra row of screen.
       Box(
-        Modifier.weight(1f).heightIn(min = 56.dp)
+        Modifier.weight(1f).heightIn(min = 52.dp)
           .clickable(role = Role.Button, onClickLabel = "Search stations", onClick = onSearch),
         contentAlignment = Alignment.Center,
       ) {
         Column(
-          modifier = Modifier.padding(vertical = 6.dp),
+          modifier = Modifier.padding(vertical = 12.dp),
           horizontalAlignment = Alignment.CenterHorizontally,
-          verticalArrangement = Arrangement.spacedBy(2.dp),
         ) {
-          Icon(Icons.Filled.Search, contentDescription = null, modifier = Modifier.size(22.dp), tint = colors.dust)
-          Text("Search", style = MaterialTheme.typography.bodySmall, color = colors.dust)
+          Icon(Icons.Filled.Search, contentDescription = "Search", modifier = Modifier.size(24.dp), tint = colors.dust)
         }
       }
     }

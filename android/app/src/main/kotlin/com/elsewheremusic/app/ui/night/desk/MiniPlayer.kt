@@ -61,7 +61,7 @@ fun MiniPlayer(
       )
     },
   ) {
-    Box(Modifier.matchParentSize().deskPanelBounds().background(colors.hide).border(1.dp, colors.foilLine))
+    Box(Modifier.matchParentSize().deskPanelBounds().background(colors.hide))
     Row(
       Modifier.padding(end = 2.dp),
       verticalAlignment = Alignment.CenterVertically,
