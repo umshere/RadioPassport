@@ -4,6 +4,14 @@ import { normalizeLanguages } from "~/utils/languages";
 import { normalizeStreamKey } from "~/utils/stationRanking";
 import { castContentType, castPlan } from "~/utils/castMedia";
 import { canPlayNativeHls, HLS_JS_ENABLED, isHlsStreamUrl } from "~/utils/hlsPlayback";
+import { interpretListening, preservedListeningTopic } from "./journey";
+
+/** The same reading the server makes, so a shortcut can never disagree with it. */
+export function interpretDeskListening(question: string, originLanguages: readonly string[] = []) {
+  if (preservedListeningTopic(question)) return { intent: "existing_answer" as const };
+  const { intent } = interpretListening(question, { originLanguages });
+  return { intent: intent === "pass_through" ? ("existing_answer" as const) : intent };
+}
 
 export type JourneyChoice = "language_abroad" | "city_music";
 export type JourneyInput =
@@ -20,22 +28,6 @@ export type JourneyResult =
   | { status: "clarify"; options: string[] }
   | { status: "no_match"; intent: JourneyChoice; language?: string }
   | { status: "pass_through" };
-
-/** Integration seam: replace this body with interpretListening(question) when available. */
-export function interpretDeskListening(question: string): {
-  intent: JourneyChoice | "return" | "existing_answer";
-} {
-  const text = question.trim().toLowerCase().replace(/[.!?]+$/, "");
-  if (/^(?:take me back|go back|back|return)(?: to .+)?$/.test(text)) return { intent: "return" };
-  if (/^(?:same city|stay (?:here|in .+?))\b.*\b(?:less talk|more music|music stations?)\b/.test(text)) {
-    return { intent: "city_music" };
-  }
-  if (/^(?:keep |same language|take me |find |play |another |the same language)/.test(text)
-    && /\b(?:outside |abroad|another country|different country)\b/.test(text)) {
-    return { intent: "language_abroad" };
-  }
-  return { intent: "existing_answer" };
-}
 
 // The curated pool currently stores names, not codes. Only send known codes.
 const codes = ["ml", "en", "hi", "ta", "te", "fr"];
@@ -69,10 +61,13 @@ type RequestOptions = {
 
 /** Resolve IDs locally. Never hand a wire URL or server-generated sentence to the Desk. */
 export async function requestJourney(
-  origin: Station, input: JourneyInput,
+  playing: Station, input: JourneyInput,
   { compatible, current, fetchImpl = fetch, timeoutMs = 4000 }: RequestOptions,
 ): Promise<JourneyResult | null> {
-  if (!CURATED_STATIONS.some((station) => station.uuid === origin.uuid)) return null;
+  // The catalog's record, not the player's copy: a station reached through
+  // search can carry no country code or coordinates.
+  const origin = CURATED_STATIONS.find((station) => station.uuid === playing.uuid);
+  if (!origin) return null;
   const languages = journeyLanguages(origin);
   const question = "question" in input ? input.question.trim() : null;
   if (question !== null && (!question || question.length > 200)) return null;
@@ -94,7 +89,8 @@ export async function requestJourney(
     if (intent !== "language_abroad" && intent !== "city_music") return null;
     if ("choice" in action && intent !== action.choice) return null;
     if (status === "clarify" && intent === "language_abroad" && !chosen && !excluded) {
-      if (!Array.isArray(options) || options.length < 2 || new Set(options).size !== options.length ||
+      // One option is still a question: the server asks when a paid reading stayed unsure.
+      if (!Array.isArray(options) || !options.length || new Set(options).size !== options.length ||
           !options.every((code) => languages.includes(code))) return null;
       return { status, options };
     }
@@ -114,8 +110,12 @@ export async function requestJourney(
         origin.city !== target.city || origin.countryCode !== target.countryCode) return miss;
     if (!compatible(target)) {
       if (excluded) return miss;
-      // One deterministic rematch. Never repeat a typed interpretation.
-      return read(intent === "city_music" ? { choice: intent } : { choice: intent, language }, targetId);
+      // One deterministic rematch. A typed request is repeated word for word so
+      // its exclusions ("outside India") survive; a choice keeps its language.
+      return read(
+        "question" in action ? action : intent === "city_music" ? { choice: intent } : { choice: intent, language },
+        targetId,
+      );
     }
     return intent === "city_music" ? { status, intent, origin, target } : { status, intent, origin, target, language };
   };

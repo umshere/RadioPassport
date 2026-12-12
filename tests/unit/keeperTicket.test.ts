@@ -117,13 +117,13 @@ describe("K05 · Respect listener attention", () => {
     },
   );
 
-  it("no compatible match · rematches once by choice with the failed ID and no repeated question", async () => {
+  it("no compatible match · rematches once, repeating the typed request with the failed ID", async () => {
     const mock = replies(wire, wire);
     const result = await requestJourney(origin, { question }, { ...mock, compatible: () => false });
     expect(result?.status).toBe("no_match");
     expect(mock.requests).toEqual([
       ["/api/keeper/journey", "POST", { ...base, question }],
-      ["/api/keeper/journey", "POST", { ...base, ...choice, excludedIds: [target.uuid] }],
+      ["/api/keeper/journey", "POST", { ...base, question, excludedIds: [target.uuid] }],
     ]);
     expect(journeyPlayable(target, { canPlayType: () => "" }, false)).toBe(false);
   });
@@ -156,6 +156,12 @@ describe("K06 · Inspect a ticket while continuing to listen", () => {
 });
 
 describe("K06 · A direct request needs no typing lesson", () => {
+  it("takes geography from the catalog when the playing copy has none", async () => {
+    const thin = { ...origin, countryCode: null, country: "", city: null, latitude: null, longitude: null };
+    const result = await requestJourney(thin, choice, replies(wire));
+    expect(result).toEqual(proposal);
+  });
+
   it("resolves the chip and typed request to the same trusted local station", async () => {
     const mock = replies({ ...wire, url: "bogus", name: "bogus" }, wire);
     expect(interpretDeskListening(question).intent).toBe("language_abroad");

@@ -165,7 +165,7 @@ export function useDeskTicket(
     cancel,
     question(text, invoker, passThrough) {
       cancel();
-      const { intent } = interpretDeskListening(text);
+      const { intent } = interpretDeskListening(text, station ? journeyLanguages(station) : []);
       if (intent === "return" && (transport.state === "away" || transport.state === "failed")) {
         transport.onReturn();
         return true;
