@@ -159,6 +159,8 @@ fun DeskScreen(
     }
     BoxWithConstraints(Modifier.widthIn(max = 540.dp).fillMaxSize().imePadding()) {
     val compactTransport = ticketOpen && maxHeight < FullTransportMinHeight
+    // The artwork gives way first, so Play and the hops stay above an open ticket.
+    val showPlate = !ticketOpen || maxHeight >= PlateWithTicketMinHeight
     Column(Modifier.fillMaxSize()) {
       if (compactTransport) {
         // Reserve a real transport row even when the remaining window is very short.
@@ -234,7 +236,7 @@ fun DeskScreen(
             )
           }
         }
-        DeskPlate(station, 168.dp)
+        if (showPlate) DeskPlate(station, 168.dp)
         Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(4.dp)) {
           Text(
             station.name, style = MaterialTheme.typography.titleMedium, fontSize = 26.sp,
@@ -341,8 +343,9 @@ fun DeskScreen(
   }
 }
 
-/** Below this the full header and transport no longer fit above an open ticket. */
-private val FullTransportMinHeight = 540.dp
+/** Below these, first the artwork and then the full header no longer fit above an open ticket. */
+private val PlateWithTicketMinHeight = 800.dp
+private val FullTransportMinHeight = 620.dp
 
 @Composable
 private fun DeskHeader(room: RoomState, close: () -> Unit, peek: () -> Unit, modifier: Modifier) {
