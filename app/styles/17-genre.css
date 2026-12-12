@@ -100,6 +100,7 @@
 .ew-genre-chips > * { flex: none; white-space: nowrap; }
 
 @media (max-width: 699px) {
+  .ew-genre-page .ew-genre-others { padding-inline: var(--genre-gutter); }
   .ew-genre-others .ew-genres-row[data-expanded="false"] { grid-template-columns: none; grid-auto-flow: column; grid-auto-columns: minmax(132px, 44%); overflow-x: auto; scrollbar-width: thin; padding-bottom: 6px; }
   .ew-genre-others .ew-genres-row[data-expanded="false"] li:nth-child(n+3) { display: block; }
 }

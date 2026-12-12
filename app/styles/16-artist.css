@@ -6,6 +6,8 @@
 .ew-artist-page-hero, .ew-artist-page-content { display: grid; align-items: start; gap: 16px; }
 .ew-artist-page-hero > *, .ew-artist-page-content > * { min-width: 0; }
 .ew-artist-page-listening, .ew-artist-page-editorial { display: grid; min-width: 0; gap: 20px; }
+/* Phones: these blocks sat flush against the screen edge; give them the page gutter like the rest. */
+@media (max-width: 699px) { .ew-artist-page-listening, .ew-artist-page-editorial { padding-inline: var(--artist-gutter); } }
 
 /* The portrait and title share a dark stage in both atmospheres. */
 .ew-artist-page-hero { --ew-artist-stage: rgb(14 11 9); --ew-artist-cream: var(--ew-on-ink); --ew-artist-gold: rgb(226 196 140); --ew-artist-legible: 0 1px 2px rgb(0 0 0 / .7), 0 0 14px rgb(0 0 0 / .45);
