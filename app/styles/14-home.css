@@ -535,8 +535,28 @@
   .ew-atlas-route[data-country="none"] .ew-atlas-page-right { display: none; }
 }
 
-/* ---- The Passport as a page (/passport): the book, a sheet of paper standing
-   in the stage light. The home frame scrolls it. */
+/* ---- The Passport as a page (/passport). The book stands straight on the
+   stage light: no panel around it, the stamps are the paper. Wide rooms take
+   more columns. */
 .ew-passport-route { padding: 16px max(16px, env(safe-area-inset-right, 0px)) calc(var(--home-floor, 0px) + 24px) max(16px, env(safe-area-inset-left, 0px)); }
-.ew-passport-page { width: 100%; max-width: 920px; margin: 0 auto; padding: 24px 20px 0; border: 1px solid var(--ew-rule); background: color-mix(in srgb, var(--ew-ink) 86%, transparent); }
+.ew-passport-page { width: 100%; max-width: 1320px; margin: 0 auto; padding: 12px 0 0; }
 .ew-passport-page h2 { margin: 0; overflow-wrap: anywhere; }
+.ew-passport-page .ew-passport-book { max-width: none; }
+.ew-passport-page .ew-passport-book .rp-stamp-grid { grid-template-columns: repeat(auto-fill, minmax(min(100%, 300px), 1fr)); gap: 18px; }
+.ew-passport-page .ew-passport-book .rp-stamp-ticket { grid-template-columns: 84px minmax(0, 1fr); min-height: 176px; padding: 18px; gap: 0 14px; }
+.ew-passport-page .ew-passport-book .rp-stamp-ticket h3 { font-size: 26px; }
+.ew-passport-page .ew-passport-book .rp-stamp-empty { min-height: 66px; background: color-mix(in srgb, var(--ew-ink) 55%, transparent); }
+
+/* Night paper: the stamps stay paper, but a warm dim stock with light ink, not
+   cream cards glaring in a dark room. The day room keeps its cream. */
+:root:not([data-atmosphere="day"]) .ew-passport-page {
+  --ew-passport-paper: #2A241C;
+  --ew-passport-paper-edge: #4D4230;
+  --ew-passport-ink-0: #B4D3E2;
+  --ew-passport-ink-1: #BFD8C4;
+  --ew-passport-ink-2: #EDB6AC;
+}
+:root:not([data-atmosphere="day"]) .ew-passport-page .ew-passport-book .rp-stamp-ticket { background-image: radial-gradient(ellipse at 10% 15%, rgb(255 236 190 / .07), transparent 65%), repeating-linear-gradient(22deg, transparent 0 3px, rgb(255 236 190 / .018) 3px 4px); box-shadow: 0 6px 18px rgb(0 0 0 / .35); }
+:root:not([data-atmosphere="day"]) .ew-passport-page .ew-passport-book .rp-stamp-ticket:hover { box-shadow: 0 10px 26px rgb(0 0 0 / .5); }
+/* In the dark room two heavy sheets would black out the stage: thin them. */
+:root:not([data-atmosphere="day"]) .ew-atlas-route .ew-atlas-page { background: color-mix(in srgb, var(--ew-ink) 46%, transparent); }
