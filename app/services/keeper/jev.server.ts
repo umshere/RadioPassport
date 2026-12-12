@@ -85,9 +85,55 @@ export async function jevDecide(
   return { intent: answer.choice, confidence };
 }
 
+/* ---- Trial: a second opinion from Gemini Decision 1 when Jev is unsure ---- */
+
+export const GEMINI_DECIDE_URL = "https://generativelanguage.googleapis.com/v1beta/decisions";
+/** Jev's misses in the trial all sat below this (scripts/poc/decisions-compare.md). */
+export const SECOND_OPINION_BELOW = 0.5;
+export const SECOND_OPINION_TIMEOUT_MS = 800;
+
+/**
+ * Off by default. Gemini's free tier may use what it is sent to improve Google's
+ * products, so turning this on sends some listeners' questions there.
+ */
+export function isSecondOpinionEnabled(env: NodeJS.ProcessEnv = process.env): boolean {
+  return ["1", "true", "on", "yes"].includes((env.KEEPER_SECOND_OPINION ?? "").trim().toLowerCase());
+}
+
+/** Gemini's pick, or null when it is unsure, slow or unusable. Raced, never aborted. */
+async function geminiSecondOpinion(
+  question: string,
+  options: { apiKey: string; fetchImpl?: typeof fetch },
+): Promise<JevDecision | null> {
+  const { state, questions } = jevRequestBody(question);
+  const call = (async () => {
+    const response = await (options.fetchImpl ?? fetch)(GEMINI_DECIDE_URL, {
+      method: "POST",
+      headers: { "Content-Type": "application/json", "x-goog-api-key": options.apiKey },
+      body: JSON.stringify({ model: "gemini-decision-1", input: JSON.stringify(state), questions }),
+    });
+    if (!response.ok) return null;
+    const payload = (await response.json()) as {
+      answers?: { intent?: { choice?: unknown; confidence?: unknown } };
+    };
+    const { choice, confidence } = payload.answers?.intent ?? {};
+    if (!isKeeperIntent(choice) || typeof confidence !== "number") return null;
+    return confidence >= SECOND_OPINION_BELOW ? { intent: choice, confidence } : null;
+  })().catch(() => null);
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const timeout = new Promise<null>((resolve) => {
+    timer = setTimeout(() => resolve(null), SECOND_OPINION_TIMEOUT_MS);
+  });
+  try {
+    return await Promise.race([call, timeout]);
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
 export type KeeperRouting = {
   intent: KeeperIntent;
-  source: "jev" | "rules";
+  source: "jev" | "rules" | "gemini";
   confidence: number | null;
 };
 
@@ -109,7 +155,8 @@ export async function classifyKeeperQuestion(
     source: "rules",
     confidence: null,
   };
-  const apiKey = trimEnv((options.env ?? process.env).TYPESAFE_API_KEY);
+  const env = options.env ?? process.env;
+  const apiKey = trimEnv(env.TYPESAFE_API_KEY);
   if (!apiKey) return rules;
   let timer: ReturnType<typeof setTimeout> | undefined;
   const timeout = new Promise<null>((resolve) => {
@@ -121,6 +168,16 @@ export async function classifyKeeperQuestion(
       timeout,
     ]);
     if (!decision) return rules;
+    const geminiKey = trimEnv(env.GEMINI_API_KEY);
+    if (
+      decision.confidence !== null &&
+      decision.confidence < SECOND_OPINION_BELOW &&
+      geminiKey &&
+      isSecondOpinionEnabled(env)
+    ) {
+      const second = await geminiSecondOpinion(question, { apiKey: geminiKey, fetchImpl: options.fetchImpl });
+      if (second) return { intent: second.intent, source: "gemini", confidence: second.confidence };
+    }
     if (
       decision.confidence !== null &&
       decision.confidence < JEV_MIN_CONFIDENCE &&

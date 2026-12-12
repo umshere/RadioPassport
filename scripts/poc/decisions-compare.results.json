@@ -1,0 +1,71 @@
+{
+ "date": "2026-12-12",
+ "rulesOnly": {
+  "keeper": 18,
+  "interpret": 14
+ },
+ "jev": {
+  "keeper": {
+   "right": 26,
+   "of": 30,
+   "wrong": [
+    "where was he born? → unknown (0.30), want artist",
+    "is she still alive? → off_topic (0.38), want artist",
+    "ee paattu ethaanu → city (0.38), want track",
+    "vere evideyenkilum kondupo → city (0.46), want hour_hop"
+   ],
+   "medianConfidenceRight": 0.99,
+   "medianConfidenceWrong": 0.38
+  },
+  "interpret": {
+   "right": 38,
+   "of": 40,
+   "wrong": [
+    "wander somewhere cold at night",
+    "quiet music for sleeping"
+   ]
+  },
+  "latencyMs": {
+   "p50": 118,
+   "p95": 271,
+   "over1200": 0,
+   "calls": 70
+  },
+  "errors": [],
+  "inputTokens": 42373
+ },
+ "gemini": {
+  "keeper": {
+   "right": 29,
+   "of": 30,
+   "wrong": [
+    "who's that on the mic → track (0.55), want artist"
+   ],
+   "medianConfidenceRight": 0.96,
+   "medianConfidenceWrong": 0.55
+  },
+  "interpret": {
+   "right": 31,
+   "of": 40,
+   "wrong": [
+    "morning in Brazil",
+    "Hindi bollywood evening",
+    "Brasil funk afternoon",
+    "spanish station from Mexico at noon",
+    "wander somewhere cold at night",
+    "rock from the UK",
+    "quiet music for sleeping",
+    "korean pop",
+    "I am feeling sad play something"
+   ]
+  },
+  "latencyMs": {
+   "p50": 187,
+   "p95": 725,
+   "over1200": 1,
+   "calls": 70
+  },
+  "errors": [],
+  "inputTokens": 23613
+ }
+}

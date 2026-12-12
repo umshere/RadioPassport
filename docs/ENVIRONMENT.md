@@ -15,6 +15,7 @@ Not to be confused with [ENVIRONMENT_LIGHT.md](./ENVIRONMENT_LIGHT.md), the foli
 | `HEURISTICS_MODEL`, `HEURISTICS_FALLBACK_MODEL` | In `.env.example` but **not read**. The gateway model is hard-coded to `deepseek-v4-flash` in `app/services/ai/gateway.ts` (cost lock) |
 | `GEMINI_API_KEY` | Turns Gemini on. Used by the provider chain, trivia and the Keeper |
 | `GEMINI_MODEL` | Default `gemini-3.5-flash-lite` |
+| `KEEPER_SECOND_OPINION` | Trial, default off. When Jev is under 0.5 confident about a Keeper question, also ask Gemini Decision 1 (800 ms limit). Free-tier inputs may be used by Google to improve its products |
 | `GEMINI_API_VERSION` | Default `v1beta`, falls back to `v1`. `v1` does not support JSON output |
 | `OPENROUTER_API_KEY` | Turns OpenRouter on. Also the Keeper's last fallback |
 | `OPENROUTER_MODEL` | Default `openrouter/free` |
