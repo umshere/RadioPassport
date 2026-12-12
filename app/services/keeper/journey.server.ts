@@ -122,14 +122,15 @@ export async function handleKeeperJourney(request: Request, deps: JourneyDeps = 
   let question = "";
   if (body.question !== undefined) {
     if (typeof body.question !== "string") return bad();
+    if (body.question.trim().length > QUESTION_MAX) return bad();
     question = body.question.replace(/\s+/g, " ").trim();
-    if (!question || question.length > QUESTION_MAX) return bad();
+    if (!question) return bad();
   } else if (typeof body.choice !== "string" || !CHOICES.has(body.choice)) {
     return bad();
   }
   const language = body.language;
   if (language !== undefined && (typeof language !== "string" || languageCodes([language])[0] !== language)) return bad();
-  const excluded = body.excludedIds ?? [];
+  const excluded = body.excludedIds === undefined ? [] : body.excludedIds;
   if (
     !Array.isArray(excluded) ||
     excluded.length > EXCLUDED_MAX ||
@@ -158,11 +159,17 @@ export async function handleKeeperJourney(request: Request, deps: JourneyDeps = 
     if (ambiguous && apiKey && (await reservePaidCall(deps.budget))) {
       const model = await askModel(question, apiKey, deps.fetchImpl ?? fetch, deps.timeoutMs ?? JEV_TIMEOUT_MS);
       listening = mergeListeningChoice(listening, model, question);
+      // Paid once and still unsure: ask the listener. Handing on to Ask would pay twice.
+      if (listening.intent === "pass_through") {
+        return reply({ v: 1, originId: origin.uuid, status: "clarify", intent: "language_abroad", options: from.languages });
+      }
     }
   } else {
     listening = { intent: body.choice as JourneyChoice };
   }
   if (listening.intent !== "language_abroad" && listening.intent !== "city_music") return pass();
+  // The words and the field must agree; neither silently wins.
+  if (language !== undefined && listening.language && language !== listening.language) return bad();
 
   return reply(
     matchJourney({
