@@ -1,4 +1,4 @@
-.ew-settings-trigger, .ew-settings-close {
+.ew-settings-close {
   display: inline-grid;
   place-items: center;
   flex: none;
@@ -9,12 +9,8 @@
   color: var(--ew-bone);
   cursor: pointer;
 }
-.ew-settings-trigger:hover, .ew-settings-close:hover { color: var(--ew-foil); }
-/* The header gear is framed like the Search and Passport buttons beside it, not a bare icon. */
-.ew-settings-trigger { border: 1px solid var(--ew-foil-line); border-radius: 0; color: var(--ew-dust); }
-.ew-settings-trigger:hover, .ew-settings-trigger:focus-visible { border-color: var(--ew-foil); color: var(--ew-bone); }
-@media (max-width: 699px) { .ew-settings-trigger { border-color: var(--ew-rule); } }
-.ew-settings-trigger:focus-visible, .ew-settings-close:focus-visible,
+.ew-settings-close:hover { color: var(--ew-foil); }
+.ew-settings-close:focus-visible,
 .ew-settings-choice button:focus-visible, .ew-settings-switch:focus-visible,
 .ew-settings-links a:focus-visible, .ew-settings-links button:focus-visible {
   outline: 1px solid var(--ew-foil);

@@ -18,3 +18,13 @@ button:disabled, [aria-disabled="true"] { opacity: .45; cursor: not-allowed; }
   .rp-country:hover { background-color: var(--ew-leather); border-color: var(--ew-rule); }
 }
 @media (prefers-reduced-motion: reduce) { .is-busy, button[aria-busy="true"] { animation: none; } }
+
+/* IconButton: the header's framed square control (Search, Settings). */
+.ew-iconbtn { display: inline-flex; align-items: center; justify-content: center; gap: 8px; flex: none; min-width: 44px; height: 36px; padding: 0 12px; border: 1px solid var(--ew-foil-line); border-radius: 0; background: transparent; color: var(--ew-dust); font: 500 12px/1 "Azeret Mono", ui-monospace, monospace; letter-spacing: 0.08em; text-transform: uppercase; cursor: pointer; transition: color .15s, border-color .15s; }
+.ew-iconbtn:hover, .ew-iconbtn:focus-visible { border-color: var(--ew-foil); color: var(--ew-bone); }
+.ew-iconbtn:focus-visible { outline: 1px solid var(--ew-foil); outline-offset: 2px; }
+.ew-iconbtn:active { opacity: .6; }
+@media (max-width: 699px) {
+  .ew-iconbtn { width: 44px; height: 44px; padding: 0; border-color: var(--ew-rule); }
+  .ew-iconbtn-label { display: none; }
+}

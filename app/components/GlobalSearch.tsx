@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
+import { IconButton } from "~/components/ui/IconButton";
 import { createPortal } from "react-dom";
 import { Link, useLocation, useNavigate } from "@remix-run/react";
 import { artistPath } from "~/components/artist/artistPage";
@@ -166,32 +167,21 @@ export function GlobalSearch() {
 
   return (
     <>
-      <button
+      <IconButton
         ref={triggerRef}
-        type="button"
-        className="ew-site-search"
         onClick={() => setOpen(true)}
         aria-label="Search stations, cities, sounds, and artists"
         aria-expanded={open}
         aria-haspopup="dialog"
         title="Search"
-      >
-        <svg
-          width="16"
-          height="16"
-          viewBox="0 0 24 24"
-          fill="none"
-          stroke="currentColor"
-          strokeWidth="1.6"
-          strokeLinecap="round"
-          strokeLinejoin="round"
-          aria-hidden="true"
-        >
-          <circle cx="11" cy="11" r="7" />
-          <path d="m20 20-3.8-3.8" />
-        </svg>
-        <span className="ew-site-search-label">Search</span>
-      </button>
+        label="Search"
+        icon={
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+            <circle cx="11" cy="11" r="7" />
+            <path d="m20 20-3.8-3.8" />
+          </svg>
+        }
+      />
 
       {hydrated && open
         ? createPortal(

@@ -1,4 +1,5 @@
 import { Link, useLocation, useNavigate } from "@remix-run/react";
+import { IconButton } from "~/components/ui/IconButton";
 import { useCallback, useState } from "react";
 import { SignalWordmark } from "~/components/radio-passport/SignalMark";
 import { keeperAnchor } from "~/components/keeper/keeperRoamModel";
@@ -110,12 +111,12 @@ export default function SiteBar() {
           </svg>
           <span className="ew-passport-word">Passport</span> <b>{String(count).padStart(2, "0")}</b>
         </Button>
-        <button type="button" className="ew-settings-trigger" aria-label="Settings" title="Settings" onClick={() => setSettingsOpen(true)}>
+        <IconButton aria-label="Settings" title="Settings" onClick={() => setSettingsOpen(true)} icon={
           <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" strokeWidth="1.5" aria-hidden="true">
             <path d="M12 8.5a3.5 3.5 0 1 0 0 7 3.5 3.5 0 0 0 0-7Z" />
             <path d="m19.4 15 .1.1a1.7 1.7 0 0 1-2.4 2.4l-.1-.1a1.7 1.7 0 0 0-2.9 1.2v.2a1.7 1.7 0 0 1-3.4 0v-.2a1.7 1.7 0 0 0-2.9-1.2l-.1.1a1.7 1.7 0 0 1-2.4-2.4l.1-.1a1.7 1.7 0 0 0-1.2-2.9H4a1.7 1.7 0 0 1 0-3.4h.2a1.7 1.7 0 0 0 1.2-2.9l-.1-.1a1.7 1.7 0 0 1 2.4-2.4l.1.1a1.7 1.7 0 0 0 2.9-1.2V2a1.7 1.7 0 0 1 3.4 0v.2a1.7 1.7 0 0 0 2.9 1.2l.1-.1a1.7 1.7 0 0 1 2.4 2.4l-.1.1a1.7 1.7 0 0 0 1.2 2.9h.2a1.7 1.7 0 0 1 0 3.4h-.2a1.7 1.7 0 0 0-1.2 2.9Z" transform="translate(1 1) scale(.92)" />
           </svg>
-        </button>
+        } />
       </nav>
       <SettingsSheet open={settingsOpen} onClose={closeSettings} />
     </header>

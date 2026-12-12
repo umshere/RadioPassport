@@ -1,45 +1,4 @@
 /* ---- global header search trigger and full-screen search overlay ---- */
-.ew-site-search {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: 8px;
-  min-width: 44px;
-  height: 36px;
-  padding: 0 12px;
-  border: 1px solid var(--ew-foil-line);
-  border-radius: 0;
-  background: transparent;
-  color: var(--ew-dust);
-  font: 500 12px/1 "Azeret Mono", ui-monospace, monospace;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
-  cursor: pointer;
-}
-
-.ew-site-search:hover,
-.ew-site-search:focus-visible {
-  border-color: var(--ew-foil);
-  color: var(--ew-bone);
-}
-
-.ew-site-search:focus-visible {
-  outline: 1px solid var(--ew-foil);
-  outline-offset: 2px;
-}
-
-@media (max-width: 699px) {
-  .ew-site-search {
-    width: 44px;
-    height: 44px;
-    padding: 0;
-    border-color: var(--ew-rule);
-  }
-  .ew-site-search-label {
-    display: none;
-  }
-}
-
 /* Full-screen search overlay: flex column with min-height: 0 scroller for iOS/WebKit. */
 .ew-search-overlay {
   position: fixed;
