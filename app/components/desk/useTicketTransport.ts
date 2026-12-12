@@ -1,55 +1,64 @@
-import { useEffect, useState } from "react";
 import { usePlayerStore } from "~/state/playerStore";
+import { useDetourStore, type DetourState } from "~/state/detourStore";
 import type { Station } from "~/types/radio";
-import { matchesStationAudio } from "./ticketInvitation";
 import type { TicketTransport } from "./DeskTicket";
 
-type Trip = Omit<Exclude<TicketTransport, { state: "idle" }>, "onReturn" | "onRetry">;
-
-/** Temporary bridge for the existing player. K07 will own the session and queue snapshot. */
-export function useTicketTransport(injected?: TicketTransport): TicketTransport {
-  const [trip, setTrip] = useState<Trip | null>(null);
-  const selected = usePlayerStore((s) => s.nowPlaying);
-  const audio = usePlayerStore((s) => s.audioElement);
-  const startStation = usePlayerStore((s) => s.startStation);
-  useEffect(() => {
-    if (!trip) return;
-    if (selected?.uuid !== trip.target.uuid) {
-      setTrip(null);
-      return;
-    }
-    if (trip.state !== "connecting" || !audio) return;
-    const update = (state: "away" | "failed") => {
-      if (usePlayerStore.getState().nowPlaying?.uuid !== trip.target.uuid) return;
-      if (!matchesStationAudio(audio, trip.target)) return;
-      setTrip({ ...trip, state });
-    };
-    const playing = () => update("away");
-    const failed = () => update("failed");
-    audio.addEventListener("playing", playing);
-    audio.addEventListener("error", failed);
-    return () => {
-      audio.removeEventListener("playing", playing);
-      audio.removeEventListener("error", failed);
-    };
-  }, [audio, selected, trip]);
-
-  if (injected) return injected;
-  const tune = (target: Station) => startStation(target, { preserveQueue: true, autoPlay: true });
-  if (trip && trip.target.uuid === selected?.uuid) {
+function project(trip: DetourState): TicketTransport {
+  const snapshot = trip.snapshot;
+  const target = trip.target;
+  if (trip.phase === "idle" || !snapshot || !target) {
     return {
-      ...trip,
-      onReturn: () => { setTrip(null); tune(trip.origin); },
-      onRetry: () => { setTrip({ ...trip, state: "connecting" }); tune(trip.target); },
+      state: "idle",
+      onSwitch: (station, intent) => useDetourStore.getState().confirm(station, intent),
     };
   }
+  const origin = snapshot.origin;
+  const audible = trip.phase === "returning" || trip.phase === "returnFailed" || trip.phase === "away"
+    ? target
+    : origin;
   return {
-    state: "idle",
-    onSwitch: (target) => {
-      if (!selected) return;
-      const intent = selected.countryCode === target.countryCode ? "city_music" : "language_abroad";
-      setTrip({ state: "connecting", origin: selected, target, intent });
-      tune(target);
+    state: trip.phase,
+    origin,
+    target,
+    intent: trip.intent,
+    actual: trip.actual,
+    alternate: trip.alternate,
+    audible,
+    onReturn: () => useDetourStore.getState().returnToOrigin(),
+    onRetry: () => {
+      const live = useDetourStore.getState();
+      if (live.phase === "returnFailed") live.returnToOrigin();
+      else live.retry();
+    },
+    onAlternate: (station) => {
+      // A chosen recovery station is a deliberate tune, so the saved trip steps aside.
+      usePlayerStore.getState().startStation(station, { autoPlay: true });
     },
   };
+}
+
+/** The station the Desk should show. The scene waits until the commanded audio is real. */
+export function stationOnTheDesk(transport: TicketTransport, stored: Station | null): Station | null {
+  if (transport.state === "idle") return stored;
+  if (transport.actual) return transport.actual;
+  if (transport.state === "away" || transport.state === "returnFailed") return stored ?? transport.target;
+  return transport.audible ?? transport.origin;
+}
+
+/** Hold the previous scene while a tune has been asked for and its audio has not started. */
+export function deskHoldsPreviousScene(transport: TicketTransport): boolean {
+  return transport.state === "connecting"
+    || transport.state === "returning"
+    || (transport.state === "failed" && !transport.actual);
+}
+
+export function ticketFromDetour(): TicketTransport {
+  return project(useDetourStore.getState());
+}
+
+/** Session trip, shared with every visit to the Desk. An injected transport wins in tests. */
+export function useTicketTransport(injected?: TicketTransport): TicketTransport {
+  const trip = useDetourStore();
+  if (injected) return injected;
+  return project(trip);
 }

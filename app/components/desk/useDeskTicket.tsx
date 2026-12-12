@@ -170,7 +170,7 @@ export function useDeskTicket(
     question(text, invoker, passThrough) {
       cancel();
       const { intent } = interpretDeskListening(text, station ? journeyLanguages(station) : []);
-      if (intent === "return" && (transport.state === "away" || transport.state === "failed")) {
+      if (intent === "return" && transport.state !== "idle" && transport.state !== "connecting" && transport.state !== "returning") {
         transport.onReturn();
         return true;
       }
@@ -182,8 +182,8 @@ export function useDeskTicket(
 
   if (transport.state !== "idle") {
     const status = <TicketStatus transport={transport} />;
-    return { ask, slot: transport.state === "connecting" ? status : false,
-      bar: transport.state !== "connecting" ? status : null };
+    const pending = transport.state === "connecting" || transport.state === "returning";
+    return { ask, slot: pending ? status : false, bar: pending ? null : status };
   }
   if (!origin) return {};
   const controls = (
@@ -253,7 +253,7 @@ export function useDeskTicket(
                 if (usePlayerStore.getState().nowPlaying?.uuid !== origin.uuid) return;
                 if (!compatible(target)) return unavailable();
                 cancel();
-                transport.onSwitch(target);
+                transport.onSwitch(target, proposal.intent);
               }} />
             {view.note && <p role="status">{view.note}</p>}
           </TicketPanel>

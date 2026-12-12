@@ -580,7 +580,7 @@
 .ew-desk[data-journey] > .ew-journey {
   position: fixed;
   z-index: 35;
-  bottom: var(--desk-floor, var(--player-dock-clearance));
+  bottom: max(var(--desk-floor, 0px), var(--player-dock-clearance, 0px));
   inset-inline: 0;
   width: min(100%, 660px);
   margin: auto;

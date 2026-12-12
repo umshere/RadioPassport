@@ -41,7 +41,7 @@ import { DESK_ANCHORS } from "~/components/desk/deskKeeper";
 import { useDeskKeeper } from "~/components/desk/useDeskKeeper";
 import { ticketLocalDate, ticketPlace, type TicketTransport } from "~/components/desk/DeskTicket";
 import { useDeskTicket } from "~/components/desk/useDeskTicket";
-import { useTicketTransport } from "~/components/desk/useTicketTransport";
+import { deskHoldsPreviousScene, stationOnTheDesk, useTicketTransport } from "~/components/desk/useTicketTransport";
 import { deskDepartures, deskOnAir, deskShelf, postmarkDate } from "~/components/desk/deskModel";
 import { CURATED_STATIONS } from "~/utils/curatedStations";
 import { nearbyStations } from "~/utils/stationRanking";
@@ -66,10 +66,10 @@ export function ListenRedesign({ transport, carSurface }: { transport?: TicketTr
   const storedNowPlaying = usePlayerStore((state) => state.nowPlaying);
   const storedIsPlaying = usePlayerStore((state) => state.isPlaying);
   const journeyTransport = useTicketTransport(transport);
-  // startStation publishes play intent before audio starts. Keep the origin
-  // in the Desk until the transport confirms arrival.
-  const holding = journeyTransport.state === "connecting" || journeyTransport.state === "failed";
-  const nowPlaying = hydrated ? (holding ? journeyTransport.origin : storedNowPlaying) : null;
+  // startStation publishes play intent before audio starts. Keep the previous
+  // scene until the transport confirms the commanded station is really playing.
+  const holding = deskHoldsPreviousScene(journeyTransport);
+  const nowPlaying = hydrated ? stationOnTheDesk(journeyTransport, storedNowPlaying) : null;
   const isPlaying = hydrated && !holding && storedIsPlaying;
   const queue = usePlayerStore((state) => state.queue);
   const queueIndex = usePlayerStore((state) => state.currentStationIndex);

@@ -62,6 +62,7 @@ import {
   shouldStopAfterAudioInterruption,
 } from "~/utils/audioInterruption";
 import { playbackNoticeCopy } from "~/utils/playbackNoticeCopy";
+import { claimDetourFailure } from "~/state/detourStore";
 import { isIosDevice, setPlaybackAudioSession } from "~/utils/audioSession";
 import stylesheet from "./tailwind.css?url";
 import PlayerDock from "~/components/PlayerDock";
@@ -575,6 +576,10 @@ function GlobalAudioBridge() {
       failedStation: Station | null,
       _reason: Parameters<typeof markFailed>[1]
     ) => {
+      // This trip explains its own failure and keeps the way back. A skip here
+      // would put some other station on the dial and call it the destination.
+      if (failedStation && claimDetourFailure(failedStation.uuid)) return;
+
       const now = Date.now();
       const guard = autoSkipRef.current;
       if (now - guard.lastSkipAt < 800) return;
@@ -654,7 +659,7 @@ function GlobalAudioBridge() {
         durationMs: 4500,
       });
 
-      state.startStation(candidate, { preserveQueue: true, autoPlay: true });
+      state.startStation(candidate, { preserveQueue: true, autoPlay: true, automatic: true });
     },
     [recordSkippedStation, setNotice]
   );
@@ -821,6 +826,10 @@ function GlobalAudioBridge() {
       if (hlsFor(audio)) return;
       // MEDIA_ERR_ABORTED is our own pause or source swap, not a dead station.
       if (audio.error?.code === 1) return;
+      const failing = nowPlayingRef.current;
+      // The detour listener already recorded this and, on a failed return,
+      // put the destination back. Skipping or clearing intent would undo that.
+      if (failing && claimDetourFailure(failing.uuid)) return;
       setIsPlaying(false);
       const current = nowPlayingRef.current;
       if (!current) return;

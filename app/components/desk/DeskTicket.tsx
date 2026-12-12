@@ -4,6 +4,7 @@ import { useBlocker } from "@remix-run/react";
 import { tidyStationName } from "~/components/keeper/keeperFacts";
 import { VOICE } from "~/components/keeper/keeperVoice";
 import { languageLabel, type JourneyChoice, type Proposal } from "~/services/keeper/journeyClient";
+import type { RecoveryChoice } from "~/state/detourStore";
 import type { Station } from "~/types/radio";
 import { countryLocalDate } from "~/utils/countryClock";
 import { formatClock } from "~/utils/localTime";
@@ -11,14 +12,20 @@ import { formatClock } from "~/utils/localTime";
 const words = VOICE.journey;
 
 export type TicketTransport =
-  | { state: "idle"; onSwitch: (target: Station) => void }
+  | { state: "idle"; onSwitch: (target: Station, intent?: JourneyChoice) => void }
   | {
-      state: "connecting" | "away" | "failed";
+      state: "connecting" | "returning" | "away" | "failed" | "returnFailed";
       origin: Station;
       target: Station;
       intent: JourneyChoice;
       onReturn: () => void;
       onRetry: () => void;
+      /** Set when a substitute is actually on the dial. The ticket does not call that success. */
+      actual?: Station | null;
+      /** Last station whose audio we are willing to show while a tune is still unresolved. */
+      audible?: Station;
+      alternate?: RecoveryChoice | null;
+      onAlternate?: (station: Station) => void;
     };
 
 export function ticketPlace(station: Station) {
@@ -109,16 +116,27 @@ export function TicketPanel({ children, onStay, paper = false }: {
 }
 
 export function TicketStatus({ transport }: { transport: Exclude<TicketTransport, { state: "idle" }> }) {
-  const { state, target, origin, intent, onReturn, onRetry } = transport;
+  const { state, target, origin, intent, onReturn, onRetry, actual, alternate, onAlternate } = transport;
   const name = actionName(target);
-  if (state === "connecting") {
-    return <div className="ew-journey" role="status"><button type="button" disabled>{words.connecting(name)}</button></div>;
+  if (state === "connecting" || state === "returning") {
+    const pending = state === "returning" ? origin : target;
+    return <div className="ew-journey" role="status"><button type="button" disabled>{words.connecting(actionName(pending))}</button></div>;
   }
+  const here = actual ?? target;
+  const tone = state === "returnFailed" ? "failed" : state;
   return (
-    <aside className={`ew-journey is-${state}`} aria-live="polite">
-      <p>{state === "failed" ? words.failed(name) :
+    <aside className={`ew-journey is-${tone}`} aria-live="polite">
+      <p>{state === "returnFailed" ? words.originDown(actionName(origin), actionName(here)) :
+        state === "failed" ? words.failed(name) :
         intent === "language_abroad" ? words.awayLanguage : words.awayCity}</p>
+      {state === "failed" && actual && actual.uuid !== target.uuid ? <p>{tidyStationName(actual.name)}</p> : null}
       {state === "failed" ? <button type="button" onClick={onRetry}>{words.retry(name)}</button> : null}
+      {alternate ? (
+        <button type="button" onClick={() => onAlternate?.(alternate.station)}>
+          {tidyStationName(alternate.station.name)}
+          <small>{VOICE.similarLanguage(alternate.language)}</small>
+        </button>
+      ) : null}
       <button type="button" onClick={onReturn}><span aria-hidden="true">↩ </span>{words.returnAction(actionName(origin))}</button>
     </aside>
   );
