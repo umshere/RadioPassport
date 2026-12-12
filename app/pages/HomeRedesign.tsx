@@ -630,7 +630,6 @@ export function HomeRedesign() {
               setPlace(next.place);
               if (next.query !== query) setQuery(next.query);
             }}
-            onAtlas={() => setAtlas(true)}
             results={isSeeking && !catalogLoading ? { count: liveFiltered.length, onShow: focusResults } : null}
           />
         </div>

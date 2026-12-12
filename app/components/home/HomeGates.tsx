@@ -8,21 +8,19 @@ import type { PassportStamp } from "~/state/journeyStore";
 
 /**
  * The gates: where you ask to go. The intent field (a real child of its rail,
- * never a portal: Safari drops portaled forms out of sticky boxes), the four
- * hour gates and the Atlas door. Square, full width, 48px, always on; it
+ * never a portal: Safari drops portaled forms out of sticky boxes) and the four
+ * hour gates. Places are the Atlas tab's job, so no second door here. Square, full width, 48px, always on; it
  * sticks under the header while the board scrolls beneath it.
  */
 export function HomeGates({
   hour,
   onHourTap,
-  onAtlas,
   stamps,
   onPassport,
   results,
 }: {
   hour: SolarHour | null;
   onHourTap: (item: SolarHour) => void;
-  onAtlas: () => void;
   /** The last few stamps: a quick way into the passport on wider screens. */
   stamps?: PassportStamp[];
   onPassport?: () => void;
@@ -36,11 +34,6 @@ export function HomeGates({
         <div className="ew-gates-seek ew-gate-field" {...keeperAnchor("seek")}>
           <SiteSeekRail />
         </div>
-        <Button variant="atlas" className="ew-gates-atlas" onClick={onAtlas}>
-          {VOICE.homeBrowsePlace}
-          <span className="sr-only"> (Atlas)</span>
-          <span aria-hidden="true">→</span>
-        </Button>
       </div>
       {results && results.count > 0 ? (
         <Button variant="atlas" className="ew-gates-results" onClick={results.onShow}>

@@ -222,7 +222,6 @@ export function homeGuide(input: {
       line: null,
       chips: [
         { id: "ask", label: VOICE.guideAsk(input.city) },
-        { id: "surprise", label: VOICE.guideSurprise },
       ],
     };
   }
@@ -237,8 +236,7 @@ export function homeGuide(input: {
     else if (own === "Midday") line = VOICE.guideDay;
   }
   if (input.firstVisit) chips.unshift({ id: "how", label: VOICE.guideHow });
-  // First-timers already have Surprise in the search field; one is enough.
-  if (!input.firstVisit) chips.push({ id: "surprise", label: VOICE.guideSurprise });
+  // Surprise lives in the search field, always on screen; one is enough.
   return { line, chips };
 }
 

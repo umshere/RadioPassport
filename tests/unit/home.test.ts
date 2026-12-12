@@ -67,18 +67,15 @@ describe("home: the departures hall stylesheet", () => {
     const css = homeCss();
     expect(css).toMatch(/\.ew-gates \{[^}]*position: sticky;[^}]*top: 0;/);
     expect(css).toContain(".ew-gates .ew-hours { display: flex;");
-    expect(css).toMatch(/\.ew-gates-atlas \{[^}]*min-height: 48px/);
     // The field is the desk's shared always-on square field.
     expect(readAppCss()).toContain(".ew-gate-field .ew-seek { width: 100%;");
   });
 
-  it("puts place browsing beside search and hour gates below", () => {
+  it("puts search on top, hour gates below, and no second Atlas door", () => {
     const gates = read("app/components/home/HomeGates.tsx");
     expect(gates.indexOf("ew-gates-topline")).toBeLessThan(gates.indexOf("ew-gates-hours"));
-    expect(gates).toContain("VOICE.homeBrowsePlace");
-    expect(gates).toContain(" (Atlas)");
+    expect(gates).not.toContain("ew-gates-atlas");
     expect(gates).toContain("<HourRail hour={hour} onTap={onHourTap} />");
-    expect(homeCss()).toMatch(/\.ew-gates-atlas \{[^}]*min-width: 44px;[^}]*min-height: 48px/);
     expect(homeCss()).toContain(".ew-gates-topline { display: flex;");
   });
 });

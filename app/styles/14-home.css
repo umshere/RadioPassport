@@ -118,8 +118,6 @@
 .ew-gates-results { align-self: flex-start; min-height: 44px; margin: 0; padding: 0 12px; border: 1px solid var(--ew-foil-line); font: 500 10px/1.2 "Azeret Mono", ui-monospace, monospace; letter-spacing: .12em; text-transform: uppercase; }
 .ew-gates-results:focus-visible { outline: 1px solid var(--ew-foil); outline-offset: 2px; }
 .ew-home-board-title:focus-visible { outline: 1px solid var(--ew-foil); outline-offset: 4px; }
-.ew-gates-atlas { flex: none; justify-content: center; min-width: 44px; min-height: 48px; margin: 0; padding: 0 10px; border: 1px solid var(--ew-foil-line); font: 500 10px/1.2 "Azeret Mono", ui-monospace, monospace; letter-spacing: .08em; text-transform: uppercase; }
-.ew-gates-atlas:focus-visible { outline: 1px solid var(--ew-foil); outline-offset: -2px; }
 .ew-gates-passport { display: none; }
 @container home (min-width: 840px) {
   .ew-gates-passport { display: grid; gap: 4px; margin-top: 8px; padding-top: 12px; border-top: 1px solid var(--ew-rule); }

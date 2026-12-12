@@ -164,7 +164,6 @@ export const VOICE = {
   homeLanded: (place: string) => `Landed in ${place}.`,
   homeAsleep: "Quiet hours here. Land anywhere and I’ll wake up.",
   homeAtDesk: "At the desk",
-  homeBrowsePlace: "Browse by place",
   homeListenLive: "Listen live",
   homeResumeListening: "Resume listening",
   homeGates: "Gates",

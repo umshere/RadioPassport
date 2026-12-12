@@ -92,7 +92,7 @@ describe("Book Spread: the Hall opened on an unfolded display", () => {
 describe("Search in the spread: focus stays in the field", () => {
   it("offers a way to move focus to the results, and only when there are some", () => {
     const render = (results: { count: number; onShow: () => void } | null) =>
-      renderToStaticMarkup(createElement(HomeGates, { hour: null, onHourTap: () => {}, onAtlas: () => {}, results }));
+      renderToStaticMarkup(createElement(HomeGates, { hour: null, onHourTap: () => {}, results }));
     expect(render({ count: 9, onShow: () => {} })).toContain(VOICE.homeShowResults(9));
     expect(render({ count: 0, onShow: () => {} })).not.toContain("ew-gates-results");
     expect(render(null)).not.toContain("ew-gates-results");
