@@ -67,9 +67,9 @@ fun MiniPlayer(
       verticalAlignment = Alignment.CenterVertically,
     ) {
       Row(
-        Modifier.weight(1f).heightIn(min = 64.dp)
+        Modifier.weight(1f).heightIn(min = 56.dp)
           .clickable(role = Role.Button, onClickLabel = "Open the desk", onClick = onOpen)
-          .padding(horizontal = 10.dp, vertical = 6.dp),
+          .padding(horizontal = 10.dp, vertical = 4.dp),
         horizontalArrangement = Arrangement.spacedBy(10.dp),
         verticalAlignment = Alignment.CenterVertically,
       ) {
@@ -77,7 +77,7 @@ fun MiniPlayer(
           Modifier.size(48.dp).clickable(role = Role.Button, onClickLabel = "Open now playing", onClick = onOpenSwipe),
           contentAlignment = Alignment.Center,
         ) {
-          DeskPlate(station, 44.dp)
+          DeskPlate(station, 40.dp)
         }
         Column(Modifier.weight(1f)) {
           Text(

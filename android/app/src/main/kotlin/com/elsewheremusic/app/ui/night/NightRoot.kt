@@ -576,25 +576,6 @@ fun NightRoot(uiState: HallUiState, roomState: RoomState, actions: NightActions)
                           }
                         }
                       }
-                      if (tourStep == null) {
-                        // One-handed: search sits at the bottom, in thumb reach, taking its own room.
-                        Row(
-                          Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 6.dp)
-                            .heightIn(min = 48.dp)
-                            .background(colors.hide)
-                            .border(1.dp, colors.foilLine)
-                            .clickable(role = Role.Button, onClickLabel = "Search stations") {
-                              navigate(ActiveOverlay.NONE); searchTick++
-                            }
-                            .padding(horizontal = 14.dp),
-                          verticalAlignment = Alignment.CenterVertically,
-                          horizontalArrangement = Arrangement.spacedBy(10.dp),
-                        ) {
-                          Icon(Icons.Filled.Search, null, tint = colors.bone)
-                          Text("Search stations, places or sounds", color = colors.dust,
-                            style = MaterialTheme.typography.bodyMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                        }
-                      }
                       if (roomState.station != null) {
                         MiniPlayer(
                           uiState = uiState,
@@ -602,10 +583,10 @@ fun NightRoot(uiState: HallUiState, roomState: RoomState, actions: NightActions)
                           actions = actions,
                           onOpen = { navigate(ActiveOverlay.DESK) },
                           onOpenSwipe = ::openSwipePlayer,
-                          modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 6.dp),
+                          modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 4.dp),
                         )
                       }
-                      NightTabs(tab) { navigate(it.overlay) }
+                      NightTabs(tab, onSearch = { navigate(ActiveOverlay.NONE); searchTick++ }) { navigate(it.overlay) }
                     }
                   }
                 }
@@ -754,7 +735,7 @@ private fun NightHeader(onSettings: () -> Unit) {
 }
 
 @Composable
-private fun NightTabs(selected: NightTab, onSelect: (NightTab) -> Unit) {
+private fun NightTabs(selected: NightTab, onSearch: () -> Unit, onSelect: (NightTab) -> Unit) {
   val colors = LocalElsewhereColors.current
   Column(Modifier.fillMaxWidth().background(colors.ink)) {
     HorizontalDivider(color = colors.rule)
@@ -763,7 +744,7 @@ private fun NightTabs(selected: NightTab, onSelect: (NightTab) -> Unit) {
         val current = selected == tab
         val tint = if (current) colors.foilText else colors.dust
         Box(
-          Modifier.weight(1f).heightIn(min = 68.dp)
+          Modifier.weight(1f).heightIn(min = 56.dp)
             .selectable(selected = current, role = Role.Tab, onClick = { onSelect(tab) }),
           contentAlignment = Alignment.Center,
         ) {
@@ -771,13 +752,28 @@ private fun NightTabs(selected: NightTab, onSelect: (NightTab) -> Unit) {
             Box(Modifier.align(Alignment.TopCenter).width(32.dp).height(2.dp).background(colors.foil))
           }
           Column(
-            modifier = Modifier.padding(vertical = 9.dp),
+            modifier = Modifier.padding(vertical = 6.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(4.dp),
+            verticalArrangement = Arrangement.spacedBy(2.dp),
           ) {
             Icon(tab.icon, contentDescription = null, modifier = Modifier.size(22.dp), tint = tint)
             Text(tab.label, style = MaterialTheme.typography.bodySmall, color = tint)
           }
+        }
+      }
+      // Search lives in the bar: thumb reach, and it costs no extra row of screen.
+      Box(
+        Modifier.weight(1f).heightIn(min = 56.dp)
+          .clickable(role = Role.Button, onClickLabel = "Search stations", onClick = onSearch),
+        contentAlignment = Alignment.Center,
+      ) {
+        Column(
+          modifier = Modifier.padding(vertical = 6.dp),
+          horizontalAlignment = Alignment.CenterHorizontally,
+          verticalArrangement = Arrangement.spacedBy(2.dp),
+        ) {
+          Icon(Icons.Filled.Search, contentDescription = null, modifier = Modifier.size(22.dp), tint = colors.dust)
+          Text("Search", style = MaterialTheme.typography.bodySmall, color = colors.dust)
         }
       }
     }
