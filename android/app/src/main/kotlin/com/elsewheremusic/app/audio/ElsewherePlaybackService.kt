@@ -22,6 +22,7 @@ import androidx.media3.session.LibraryResult
 import androidx.media3.session.MediaLibraryService.MediaLibrarySession
 import com.google.common.util.concurrent.Futures
 import com.google.common.util.concurrent.ListenableFuture
+import com.elsewheremusic.app.BuildConfig
 import com.elsewheremusic.app.MainActivity
 import com.elsewheremusic.app.data.LibraryStore
 import com.elsewheremusic.app.data.Station
@@ -182,11 +183,28 @@ class ElsewherePlaybackService : MediaLibraryService() {
         val tree = browseTree()
         // The app's own items arrive complete; only an outside pick needs resolving and a new queue.
         val fromOutside = controller.packageName != packageName
+        if (BuildConfig.KEEPER_JOURNEY && !fromOutside && mediaItems.any { it.keeperGeneration != 0L }) {
+          // Preserve the app's complete item and its attempt id through Media3 resolution.
+          return Futures.immediateFuture(mediaItems)
+        }
+        val carList = if (BuildConfig.KEEPER_JOURNEY && fromOutside && mediaItems.size > 1) {
+          mutableListOf<Station>()
+        } else null
         val resolved = mediaItems.map { item ->
           val entry = findEntry(tree, item.mediaId)?.takeIf(AutoBrowseEntry::isPlayable) ?: return@map item
           if (fromOutside && mediaItems.size == 1) saveCarQueue(tree, entry)
-          entry.station?.let(::playerItem) ?: item
+          entry.station?.let { station ->
+            carList?.add(station)
+            playerItem(station)
+          } ?: item
         }.toMutableList()
+        if (BuildConfig.KEEPER_JOURNEY && fromOutside && resolved.isNotEmpty()) {
+          if (carList != null && carList.size == mediaItems.size) {
+            LibraryStore(this@ElsewherePlaybackService).saveQueue(carList.distinctBy(Station::uuid))
+          }
+          // A new folder can select the same UUID and never emit a station change.
+          PlaybackHopBridge.onQueueReplaced?.invoke()
+        }
         return Futures.immediateFuture(resolved)
       }
 

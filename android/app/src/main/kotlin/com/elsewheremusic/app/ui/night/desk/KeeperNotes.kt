@@ -23,15 +23,26 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.elsewheremusic.app.R
+import com.elsewheremusic.app.data.KeeperDetour
+import com.elsewheremusic.app.data.KeeperJourneyIntent
+import com.elsewheremusic.app.data.classifyJourneyQuestion
 import com.elsewheremusic.app.data.Station
+import com.elsewheremusic.app.data.canonicalLanguageCode
+import com.elsewheremusic.app.data.languageLabel
+import com.elsewheremusic.app.data.verifiedCity
 import com.elsewheremusic.app.ui.HallUiState
 import com.elsewheremusic.app.ui.night.NightActions
 import com.elsewheremusic.app.ui.night.SectionLabel
@@ -103,13 +114,27 @@ internal fun KeeperPostcardPanel(station: Station, state: HallUiState, actions: 
 }
 
 @Composable
-internal fun KeeperQuestionPanel(station: Station, state: HallUiState, actions: NightActions) {
+internal fun KeeperQuestionPanel(
+  station: Station,
+  state: HallUiState,
+  actions: NightActions,
+  questionFocus: FocusRequester,
+  onTypedQuestion: () -> Unit,
+  languageFocus: FocusRequester,
+  cityFocus: FocusRequester,
+  onJourneyChoice: (KeeperJourneyIntent) -> Unit = actions.keeperJourney.onChoice,
+) {
   val colors = LocalElsewhereColors.current
   val focus = LocalFocusManager.current
   var question by rememberSaveable(station.uuid) { mutableStateOf("") }
-  val canAsk = !state.isAskingKeeper && question.isNotBlank()
+  val journey = state.keeperJourney
+  val canPropose = !journey.pending && journey.ticket == null && journey.detour is KeeperDetour.Idle
+  val adjustment = journey.enabled && classifyJourneyQuestion(question) != null
+  val tooLong = adjustment && question.trim().length > 200
+  val canAsk = !state.isAskingKeeper && question.isNotBlank() && (!adjustment || (canPropose && !tooLong))
   fun ask() {
     if (!canAsk) return
+    if (adjustment) onTypedQuestion()
     actions.onAskKeeper(question.trim())
     question = ""
     focus.clearFocus()
@@ -124,6 +149,29 @@ internal fun KeeperQuestionPanel(station: Station, state: HallUiState, actions: 
       listOf("Where is this?", "What’s playing?", "Tell me about ${station.primaryCity}").forEach { prompt ->
         DeskButton(prompt, { actions.onAskKeeper(prompt) }, enabled = !state.isAskingKeeper)
       }
+      if (state.keeperJourney.enabled) {
+        val language = languageLabel(station.language)
+        val city = verifiedCity(station)
+        if (language != null && canonicalLanguageCode(station.language) != null) {
+          DeskButton(
+            stringResource(R.string.keeper_chip_language, language),
+            { focus.clearFocus(); onJourneyChoice(KeeperJourneyIntent.LANGUAGE_ABROAD) },
+            Modifier.focusRequester(languageFocus),
+            enabled = canPropose,
+          )
+        }
+        if (city != null) {
+          DeskButton(
+            stringResource(R.string.keeper_chip_city, city),
+            { focus.clearFocus(); onJourneyChoice(KeeperJourneyIntent.CITY_MUSIC) },
+            Modifier.focusRequester(cityFocus),
+            enabled = canPropose,
+          )
+        }
+      }
+    }
+    if (journey.enabled) {
+      KeeperReplySlot(journey, actions.keeperJourney.onClarify, actions.keeperJourney.onDismissOffer)
     }
     Row(
       Modifier.fillMaxWidth(),
@@ -138,7 +186,12 @@ internal fun KeeperQuestionPanel(station: Station, state: HallUiState, actions: 
         cursorBrush = SolidColor(colors.foil),
         keyboardOptions = KeyboardOptions(imeAction = ImeAction.Send),
         keyboardActions = KeyboardActions(onSend = { ask() }),
-        modifier = Modifier.weight(1f).background(colors.ink).border(1.dp, colors.foilLine),
+        modifier = Modifier
+          .weight(1f)
+          .background(colors.ink)
+          .border(1.dp, colors.foilLine)
+          .focusRequester(questionFocus)
+          .onFocusChanged { actions.keeperJourney.onInputFocused(it.isFocused) },
         decorationBox = { input ->
           Box(
             Modifier.fillMaxWidth().heightIn(min = 48.dp).padding(horizontal = 10.dp, vertical = 8.dp),
@@ -150,6 +203,9 @@ internal fun KeeperQuestionPanel(station: Station, state: HallUiState, actions: 
         },
       )
       DeskButton("Ask", ::ask, enabled = canAsk)
+    }
+    if (tooLong) {
+      Text(stringResource(R.string.keeper_question_length), color = colors.lacquerText, style = MaterialTheme.typography.bodySmall)
     }
     if (state.isAskingKeeper) {
       Text(

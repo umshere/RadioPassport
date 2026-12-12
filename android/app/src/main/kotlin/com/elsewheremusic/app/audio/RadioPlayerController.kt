@@ -5,6 +5,8 @@ import android.content.Context
 import android.net.ConnectivityManager
 import android.net.Network
 import android.net.Uri
+import android.os.Bundle
+import android.os.SystemClock
 import androidx.core.content.ContextCompat
 import androidx.media3.common.MediaItem
 import androidx.media3.common.MediaMetadata
@@ -12,6 +14,7 @@ import androidx.media3.common.PlaybackException
 import androidx.media3.common.Player
 import androidx.media3.session.MediaController
 import androidx.media3.session.SessionToken
+import com.elsewheremusic.app.BuildConfig
 import com.elsewheremusic.app.data.ElsewhereApi
 import com.elsewheremusic.app.data.Station
 import com.google.common.util.concurrent.ListenableFuture
@@ -24,6 +27,11 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
+
+private const val KEEPER_ATTEMPT = "com.elsewheremusic.app.keeperAttempt"
+
+internal val MediaItem.keeperGeneration: Long
+  get() = requestMetadata.extras?.getLong(KEEPER_ATTEMPT) ?: 0L
 
 enum class SignalState {
   IDLE,
@@ -40,7 +48,7 @@ data class RoomState(
   val nowPlayingArtist: String? = null,
   val nowPlayingTrackTitle: String? = null,
   val errorMessage: String? = null,
-  /** Continuous seconds listened to the active station (60s completes a passport stamp). */
+  /** Existing stamp credit. Ordinary stations retain this across pauses. */
   val listenSeconds: Int = 0,
   val sleepMinutesSelected: Int? = null,
   val sleepEndsAtMs: Long? = null,
@@ -49,10 +57,18 @@ data class RoomState(
   val retryAttempt: Int = 0,
   val castStatus: CastStatus = CastStatus.OFF,
   val castDeviceName: String? = null,
+  val playbackGeneration: Long = 0,
+  val continuousSeconds: Int = 0,
 ) {
   val stampProgress: Float
     get() = (listenSeconds / 60f).coerceIn(0f, 1f)
 }
+
+/** Only trip-owned items use the stricter clock for stamp credit. */
+internal fun RoomState.liveTick(continuous: Int) = copy(
+  listenSeconds = if (playbackGeneration != 0L) continuous else listenSeconds + 1,
+  continuousSeconds = continuous,
+)
 
 class RadioPlayerController(
   context: Context,
@@ -64,7 +80,7 @@ class RadioPlayerController(
   /** Finds a station by uuid, so a new controller can adopt what the playback service is already playing. */
   private val resolveStation: (String) -> Station? = { null },
   /** The player moved to a station this controller did not tune: a car, or a session already playing. */
-  private val onExternalStation: (Station) -> Unit = {},
+  private val onExternalStation: (Station, Boolean) -> Unit = { _, _ -> },
   private val healthTracker: StreamHealthTracker = StreamHealthTracker(),
 ) {
   private val appContext = context.applicationContext
@@ -79,6 +95,7 @@ class RadioPlayerController(
   private var sleepWatchJob: Job? = null
   private var autoStampedStationId: String? = null
   private var recordedLiveForCurrentTune = false
+  private val journeyClock = JourneyListenClock()
 
   private var controller: MediaController? = null
   private var pendingStation: Station? = null
@@ -94,6 +111,9 @@ class RadioPlayerController(
         val current = _roomState.value
         val activeStation = current.station
         val activeController = controller
+        if (BuildConfig.KEEPER_JOURNEY && (current.castStatus == CastStatus.CONNECTED || current.playbackGeneration != 0L)) {
+          return@execute // An exhausted journey attempt needs an explicit retry.
+        }
         if (activeStation != null && current.signal == SignalState.ERROR && activeController?.playWhenReady == true) {
           reconnectJob?.cancel()
           _roomState.update {
@@ -116,10 +136,18 @@ class RadioPlayerController(
       val item = mediaItem ?: return
       val current = _roomState.value
       if (pendingStation != null || current.castStatus == CastStatus.CONNECTED) return
+      if (BuildConfig.KEEPER_JOURNEY && item.keeperGeneration != 0L) return
       // Our own tunes set the room first, so only a change from elsewhere differs here.
-      if (item.mediaId.isBlank() || item.mediaId == current.station?.uuid) return
+      if (item.mediaId.isBlank() || (item.mediaId == current.station?.uuid && current.playbackGeneration == 0L)) return
       if (connected.currentMediaItem?.mediaId != item.mediaId) return
-      follow(connected, item)
+      if (BuildConfig.KEEPER_JOURNEY && connected.currentMediaItem?.keeperGeneration != item.keeperGeneration) return
+      follow(connected, item, automatic = reason == Player.MEDIA_ITEM_TRANSITION_REASON_AUTO)
+    }
+
+    override fun onPositionDiscontinuity(oldPosition: Player.PositionInfo, newPosition: Player.PositionInfo, reason: Int) {
+      if (!BuildConfig.KEEPER_JOURNEY || _roomState.value.castStatus == CastStatus.CONNECTED) return
+      journeyClock.reset()
+      updateSignalFromPlayer()
     }
 
     override fun onPlaybackStateChanged(playbackState: Int) {
@@ -159,6 +187,8 @@ class RadioPlayerController(
       val current = _roomState.value
       val activeStation = current.station
       val activeController = controller
+      if (BuildConfig.KEEPER_JOURNEY && (current.castStatus == CastStatus.CONNECTED || !matchesItem(current))) return
+      if (BuildConfig.KEEPER_JOURNEY) journeyClock.reset()
       // Paused, by the listener or the sleep timer: retrying would start audio unasked.
       if (activeController?.playWhenReady == false) {
         reconnectJob?.cancel()
@@ -248,7 +278,7 @@ class RadioPlayerController(
     follow(connected, item)
   }
 
-  private fun follow(connected: MediaController, item: MediaItem) {
+  private fun follow(connected: MediaController, item: MediaItem, automatic: Boolean = false) {
     val station = resolveStation(item.mediaId) ?: stationFromMediaItem(item)
     reconnectJob?.cancel()
     autoStampedStationId = null
@@ -257,8 +287,13 @@ class RadioPlayerController(
     healthTracker.recordAttemptStart(station.uuid)
     if (connected.isPlaying) onStationLive(station)
     val previous = _roomState.value
+    // A recreated controller can adopt an item issued by a previous ViewModel.
+    // Match its media callbacks without recreating that ViewModel's return snapshot.
+    val generation = if (BuildConfig.KEEPER_JOURNEY) item.keeperGeneration else 0L
+    if (BuildConfig.KEEPER_JOURNEY) journeyClock.reset()
     _roomState.value = RoomState(
       station = station,
+      playbackGeneration = generation,
       sleepMinutesSelected = previous.sleepMinutesSelected,
       sleepEndsAtMs = previous.sleepEndsAtMs,
       sleepMinutesLeft = previous.sleepMinutesLeft,
@@ -266,12 +301,13 @@ class RadioPlayerController(
       castDeviceName = previous.castDeviceName,
     )
     station.playableUrl?.let(::startNowPlayingPoll)
-    onExternalStation(station)
+    onExternalStation(station, automatic)
     updateSignalFromPlayer()
   }
 
-  fun tune(station: Station) {
+  fun tune(station: Station, playbackGeneration: Long = 0) {
     reconnectJob?.cancel()
+    if (BuildConfig.KEEPER_JOURNEY) journeyClock.reset()
     val streamUrl = station.playableUrl
     val current = _roomState.value
     if (streamUrl == null) {
@@ -279,6 +315,7 @@ class RadioPlayerController(
       healthTracker.recordFailure(station.uuid)
       _roomState.value = RoomState(
         station = station,
+        playbackGeneration = playbackGeneration,
         signal = SignalState.ERROR,
         errorMessage = "No stream URL for this station",
         castStatus = current.castStatus,
@@ -295,12 +332,13 @@ class RadioPlayerController(
     healthTracker.recordAttemptStart(station.uuid)
     _roomState.value = RoomState(
       station = station,
+      playbackGeneration = playbackGeneration,
       signal = SignalState.BUFFERING,
       nowPlayingTitle = null,
       nowPlayingArtist = null,
       nowPlayingTrackTitle = null,
       errorMessage = null,
-      listenSeconds = if (isSameStation) current.listenSeconds else 0,
+      listenSeconds = if (isSameStation && playbackGeneration == 0L) current.listenSeconds else 0,
       sleepMinutesSelected = current.sleepMinutesSelected,
       sleepEndsAtMs = current.sleepEndsAtMs,
       sleepMinutesLeft = current.sleepMinutesLeft,
@@ -321,10 +359,11 @@ class RadioPlayerController(
     startNowPlayingPoll(streamUrl)
   }
 
-  fun tuneForCast(station: Station) {
+  fun tuneForCast(station: Station, playbackGeneration: Long = 0) {
     reconnectJob?.cancel()
     pendingStation = null
     controller?.pause()
+    if (BuildConfig.KEEPER_JOURNEY) journeyClock.reset()
     val streamUrl = station.playableUrl
     val current = _roomState.value
     if (streamUrl == null) {
@@ -332,6 +371,7 @@ class RadioPlayerController(
       healthTracker.recordFailure(station.uuid)
       _roomState.value = RoomState(
         station = station,
+        playbackGeneration = playbackGeneration,
         signal = SignalState.ERROR,
         errorMessage = "No stream URL for this station",
         castStatus = current.castStatus,
@@ -347,8 +387,9 @@ class RadioPlayerController(
     healthTracker.recordAttemptStart(station.uuid)
     _roomState.value = RoomState(
       station = station,
+      playbackGeneration = playbackGeneration,
       signal = SignalState.BUFFERING,
-      listenSeconds = if (isSameStation) current.listenSeconds else 0,
+      listenSeconds = if (isSameStation && playbackGeneration == 0L) current.listenSeconds else 0,
       sleepMinutesSelected = current.sleepMinutesSelected,
       sleepEndsAtMs = current.sleepEndsAtMs,
       sleepMinutesLeft = current.sleepMinutesLeft,
@@ -374,16 +415,46 @@ class RadioPlayerController(
     }
   }
 
+  fun castDisconnected(generation: Long) {
+    val room = _roomState.value
+    if (!BuildConfig.KEEPER_JOURNEY || generation != room.playbackGeneration) return
+    journeyClock.reset()
+    if (generation == 0L) {
+      if (room.station != null) _roomState.value = room.copy(signal = SignalState.PAUSED, continuousSeconds = 0)
+      return
+    }
+    // Leaving a healthy speaker isn't evidence that the station is down.
+    val signal = if (recordedLiveForCurrentTune) SignalState.PAUSED else SignalState.ERROR
+    _roomState.value = room.copy(signal = signal, listenSeconds = 0)
+  }
+
+  fun failCastAttempt(generation: Long) {
+    val room = _roomState.value
+    if (generation == 0L || room.playbackGeneration != generation || room.castStatus != CastStatus.CONNECTED) return
+    room.station?.let { healthTracker.recordFailure(it.uuid) }
+    journeyClock.reset()
+    _roomState.value = room.copy(signal = SignalState.ERROR, listenSeconds = 0, isReconnecting = false)
+  }
+
   /** [isPlaying] includes buffering; only [isConfirmed] counts as having listened. */
-  fun syncRemoteSignal(isPlaying: Boolean, isConfirmed: Boolean) {
-    val active = _roomState.value.station
+  fun syncRemoteSignal(isPlaying: Boolean, isConfirmed: Boolean, generation: Long = 0) {
+    val room = _roomState.value
+    if (BuildConfig.KEEPER_JOURNEY && generation != room.playbackGeneration) return
+    val active = room.station
+    val signal = remoteSignal(isPlaying, isConfirmed, BuildConfig.KEEPER_JOURNEY)
+    if (generation != 0L && room.signal == SignalState.ERROR) return
+    val continuous = if (BuildConfig.KEEPER_JOURNEY && room.castStatus == CastStatus.CONNECTED) {
+      journeyClock.signal(signal, SystemClock.elapsedRealtime())
+    } else 0
     if (isConfirmed && active != null && _roomState.value.castStatus == CastStatus.CONNECTED && !recordedLiveForCurrentTune) {
       markLive(active)
     }
     _roomState.update { current ->
       if (current.station == null || current.castStatus != CastStatus.CONNECTED) current
       else current.copy(
-        signal = if (isPlaying) SignalState.LIVE else SignalState.PAUSED,
+        signal = signal,
+        continuousSeconds = continuous,
+        listenSeconds = if (generation != 0L && !isConfirmed) 0 else current.listenSeconds,
         errorMessage = if (isPlaying) null else current.errorMessage,
       )
     }
@@ -412,7 +483,12 @@ class RadioPlayerController(
       .setUri(streamUrl)
       .setMediaId(station.uuid)
       .setMediaMetadata(metadata)
-      .setRequestMetadata(MediaItem.RequestMetadata.Builder().setMediaUri(Uri.parse(streamUrl)).build())
+      .setRequestMetadata(
+        MediaItem.RequestMetadata.Builder().setMediaUri(Uri.parse(streamUrl)).apply {
+          val generation = _roomState.value.playbackGeneration
+          if (generation != 0L) setExtras(Bundle().apply { putLong(KEEPER_ATTEMPT, generation) })
+        }.build(),
+      )
       .build()
 
     mediaController.volume = 1f
@@ -427,10 +503,17 @@ class RadioPlayerController(
     if (activeController.isPlaying) {
       reconnectJob?.cancel()
       activeController.pause()
+      if (BuildConfig.KEEPER_JOURNEY) journeyClock.reset()
       _roomState.update { it.copy(signal = SignalState.PAUSED, isReconnecting = false) }
     } else if (_roomState.value.signal == SignalState.ERROR) {
       tune(current)
     } else {
+      val room = _roomState.value
+      if (room.playbackGeneration != 0L && !matchesItem(room)) {
+        // The speaker was detached. Resume the selected item, never the old local source.
+        tune(current, room.playbackGeneration)
+        return
+      }
       activeController.volume = 1f
       activeController.play()
       updateSignalFromPlayer()
@@ -466,6 +549,7 @@ class RadioPlayerController(
       SleepTimer.setting.collect { setting ->
         if (setting == null && previous?.isDue(System.currentTimeMillis()) == true) {
           reconnectJob?.cancel()
+          if (BuildConfig.KEEPER_JOURNEY) journeyClock.reset()
           _roomState.update {
             it.copy(
               signal = if (it.station != null) SignalState.PAUSED else it.signal,
@@ -519,15 +603,14 @@ class RadioPlayerController(
         val current = _roomState.value
         val activeStation = current.station
         if (activeStation != null && current.signal == SignalState.LIVE) {
-          val nextSeconds = current.listenSeconds + 1
+          val continuous = if (BuildConfig.KEEPER_JOURNEY) journeyClock.seconds(SystemClock.elapsedRealtime()) else 0
+          val next = current.liveTick(continuous)
           _roomState.update {
             if (it.station?.uuid == activeStation.uuid) {
-              it.copy(listenSeconds = nextSeconds)
-            } else {
-              it
-            }
+              it.copy(listenSeconds = next.listenSeconds, continuousSeconds = continuous)
+            } else it
           }
-          if (nextSeconds >= 60 && autoStampedStationId != activeStation.uuid) {
+          if (next.listenSeconds >= 60 && autoStampedStationId != activeStation.uuid) {
             autoStampedStationId = activeStation.uuid
             onAutoStampReached(activeStation)
           }
@@ -543,19 +626,37 @@ class RadioPlayerController(
     }
   }
 
+  /** Read only the selected local item. Stamp seconds and receiver state are not playhead evidence. */
+  internal fun confirmedJourneyPositionMs(): Long? {
+    val room = _roomState.value
+    val player = controller ?: return null
+    if (room.castStatus == CastStatus.CONNECTED || room.playbackGeneration == 0L ||
+      !matchesItem(room) || !player.isPlaying || player.playerError != null) return null
+    return player.currentPosition
+  }
+
+  private fun matchesItem(room: RoomState): Boolean {
+    val item = controller?.currentMediaItem ?: return false
+    return item.mediaId == room.station?.uuid && item.keeperGeneration == room.playbackGeneration
+  }
+
   private fun updateSignalFromPlayer() {
     val current = _roomState.value
     if (current.castStatus == CastStatus.CONNECTED) return
     val active = current.station ?: return
     val activeController = controller ?: return
+    if (BuildConfig.KEEPER_JOURNEY && !matchesItem(current)) return
     val nextSignal = when {
       activeController.playerError != null -> if (_roomState.value.isReconnecting) SignalState.BUFFERING else SignalState.ERROR
       activeController.playbackState == Player.STATE_BUFFERING -> SignalState.BUFFERING
       activeController.isPlaying -> SignalState.LIVE
       activeController.playbackState == Player.STATE_READY -> SignalState.PAUSED
+      current.playbackGeneration != 0L && activeController.playbackState == Player.STATE_ENDED -> SignalState.ERROR
+      BuildConfig.KEEPER_JOURNEY && activeController.playbackState == Player.STATE_ENDED -> SignalState.IDLE
       activeController.playbackState == Player.STATE_IDLE -> SignalState.IDLE
       else -> _roomState.value.signal
     }
+    val continuous = if (BuildConfig.KEEPER_JOURNEY) journeyClock.signal(nextSignal, SystemClock.elapsedRealtime()) else 0
     if (nextSignal == SignalState.LIVE && !recordedLiveForCurrentTune) {
       markLive(active)
     }
@@ -563,6 +664,8 @@ class RadioPlayerController(
       if (it.station?.uuid == active.uuid) {
         it.copy(
           signal = nextSignal,
+          continuousSeconds = continuous,
+          listenSeconds = if (current.playbackGeneration != 0L && nextSignal != SignalState.LIVE) 0 else it.listenSeconds,
           isReconnecting = if (nextSignal == SignalState.LIVE) false else it.isReconnecting,
           retryAttempt = if (nextSignal == SignalState.LIVE) 0 else it.retryAttempt,
           errorMessage = if (nextSignal == SignalState.LIVE) null else it.errorMessage,
@@ -665,4 +768,24 @@ class RadioPlayerController(
       }
     }
   }
+}
+
+/** A ticker can fire just after a tune. Only whole, uninterrupted live seconds count. */
+internal class JourneyListenClock {
+  private var since: Long? = null
+
+  fun reset() { since = null }
+
+  fun signal(signal: SignalState, now: Long): Int {
+    since = if (signal == SignalState.LIVE) since ?: now else null
+    return seconds(now)
+  }
+
+  fun seconds(now: Long): Int = since?.let { ((now - it) / 1000L).toInt().coerceAtLeast(0) } ?: 0
+}
+
+internal fun remoteSignal(active: Boolean, confirmed: Boolean, journeyEnabled: Boolean): SignalState = when {
+  !active -> SignalState.PAUSED
+  journeyEnabled && !confirmed -> SignalState.BUFFERING
+  else -> SignalState.LIVE
 }

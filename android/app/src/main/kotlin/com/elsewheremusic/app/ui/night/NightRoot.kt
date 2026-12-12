@@ -30,6 +30,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.ime
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
@@ -52,6 +53,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -91,7 +93,9 @@ import com.elsewheremusic.app.ui.components.TourCard
 import com.elsewheremusic.app.ui.components.resolveKeeperPose
 import com.elsewheremusic.app.ui.night.atlas.AtlasScreen
 import com.elsewheremusic.app.ui.night.atlas.hourBucketFor
+import com.elsewheremusic.app.data.isCarUiMode
 import com.elsewheremusic.app.ui.night.desk.DeskScreen
+import com.elsewheremusic.app.ui.night.desk.KeeperDetourBar
 import com.elsewheremusic.app.ui.night.desk.MiniPlayer
 import com.elsewheremusic.app.ui.night.desk.StationSlip
 import com.elsewheremusic.app.ui.night.hall.HallScreen
@@ -118,7 +122,7 @@ private enum class NightTab(val label: String, val overlay: ActiveOverlay, val i
   PASSPORT("Passport", ActiveOverlay.PASSPORT, Icons.Outlined.Badge),
 }
 
-private enum class BackLayer { SWIPE_PLAYER, DESK, SLIP, SETTINGS, DETAIL, OVERLAY, ATLAS_PANE, TOUR, TAB }
+private enum class BackLayer { SWIPE_PLAYER, TICKET, DESK, SLIP, SETTINGS, DETAIL, OVERLAY, ATLAS_PANE, TOUR, TAB }
 
 private val AtlasPaneStackSaver = listSaver<NightPageStack<Int>, Int>(
   save = { it.entries },
@@ -260,10 +264,21 @@ fun NightRoot(uiState: HallUiState, roomState: RoomState, actions: NightActions)
   }
   // Dialog windows (slip, settings) own Back while visible. The Activity
   // registers only one eligible layer below them, including during exit motion.
+  val ticketOpen = uiState.keeperJourney.ticket != null && deskOpen && pages.top == null
+  val journeyBlocked = peekStation != null || settingsOpen || swipePlayerOpen || tourStep != null ||
+    coversDesk || pages.top != null || (uiState.keeperJourney.enabled && WindowInsets.ime.getBottom(LocalDensity.current) > 0)
+  val carSurface = isCarUiMode(LocalConfiguration.current.uiMode)
+  LaunchedEffect(deskOpen, journeyBlocked, carSurface) {
+    if (!deskOpen) actions.keeperJourney.onVisit(false)
+    actions.keeperJourney.onCarSurface(carSurface)
+    actions.keeperJourney.onSurfaceBlocked(journeyBlocked)
+    if (deskOpen) actions.keeperJourney.onVisit(true)
+  }
   val backLayer = when {
     swipePlayerOpen -> BackLayer.SWIPE_PLAYER
     peekStation != null -> BackLayer.SLIP
     settingsOpen -> BackLayer.SETTINGS
+    ticketOpen -> BackLayer.TICKET
     overlay == ActiveOverlay.DESK && deskOpen -> BackLayer.DESK
     hasLegacyOverlay -> BackLayer.OVERLAY
     pages.top != null -> BackLayer.DETAIL
@@ -342,6 +357,9 @@ fun NightRoot(uiState: HallUiState, roomState: RoomState, actions: NightActions)
       gestureOwnsDesk = false
       gestures.end()
     }
+  }
+  BackHandler(enabled = backLayer == BackLayer.TICKET) {
+    actions.keeperJourney.onBack()
   }
   BackHandler(
     enabled = (backLayer == BackLayer.TAB && !hasTabBack) || (reducedMotion &&
@@ -453,6 +471,9 @@ fun NightRoot(uiState: HallUiState, roomState: RoomState, actions: NightActions)
                   )
                 }
                 if (roomState.station != null) {
+                  if (uiState.keeperJourney.enabled && uiState.keeperJourney.ticket == null) {
+                    KeeperDetourBar(uiState.keeperJourney.detour, actions.keeperJourney)
+                  }
                   MiniPlayer(
                     uiState = uiState,
                     roomState = roomState,
@@ -560,6 +581,9 @@ fun NightRoot(uiState: HallUiState, roomState: RoomState, actions: NightActions)
                         }
                       }
                       if (roomState.station != null) {
+                        if (uiState.keeperJourney.enabled && uiState.keeperJourney.ticket == null) {
+                          KeeperDetourBar(uiState.keeperJourney.detour, actions.keeperJourney)
+                        }
                         MiniPlayer(
                           uiState = uiState,
                           roomState = roomState,

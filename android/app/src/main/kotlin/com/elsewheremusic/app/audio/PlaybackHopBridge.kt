@@ -7,5 +7,8 @@ package com.elsewheremusic.app.audio
  */
 object PlaybackHopBridge {
   @Volatile
+  var onQueueReplaced: (() -> Unit)? = null
+
+  @Volatile
   var onHopRequest: ((Int) -> Unit)? = null
 }

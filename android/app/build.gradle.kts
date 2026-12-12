@@ -8,6 +8,9 @@ plugins {
   alias(libs.plugins.play.publisher)
 }
 
+// Off unless the build asks. -PkeeperJourney=true is the only switch.
+val keeperJourneyEnabled = (findProperty("keeperJourney") as? String)?.toBoolean() ?: false
+
 val keystorePropsFile = rootProject.file("keystore.properties")
 val keystoreProps = Properties().apply {
   if (keystorePropsFile.exists()) {
@@ -25,6 +28,7 @@ android {
     versionCode = 14
     versionName = "1.4.1"
     testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
+    buildConfigField("boolean", "KEEPER_JOURNEY", keeperJourneyEnabled.toString())
   }
 
   signingConfigs {
@@ -58,7 +62,7 @@ android {
   buildFeatures {
     compose = true
     aidl = false
-    buildConfig = false
+    buildConfig = true
     shaders = false
   }
 

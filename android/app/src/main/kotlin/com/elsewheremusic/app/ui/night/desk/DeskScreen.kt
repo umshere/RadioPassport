@@ -1,5 +1,6 @@
 package com.elsewheremusic.app.ui.night.desk
 
+import androidx.compose.animation.EnterExitState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.snap
 import androidx.compose.animation.core.tween
@@ -40,18 +41,23 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.boundsInWindow
+import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.liveRegion
@@ -67,11 +73,14 @@ import com.elsewheremusic.app.audio.CastStatus
 import com.elsewheremusic.app.audio.RadioPlayerController
 import com.elsewheremusic.app.audio.RoomState
 import com.elsewheremusic.app.audio.SignalState
+import com.elsewheremusic.app.data.KeeperDetour
+import com.elsewheremusic.app.data.KeeperJourneyIntent
 import com.elsewheremusic.app.data.Station
 import com.elsewheremusic.app.data.distanceKm
 import com.elsewheremusic.app.data.formatDistanceLabel
 import com.elsewheremusic.app.ui.HallUiState
 import com.elsewheremusic.app.ui.night.CountryFlag
+import com.elsewheremusic.app.ui.night.LocalAnimatedVisibilityScope
 import com.elsewheremusic.app.ui.night.LocalNightClock
 import com.elsewheremusic.app.ui.night.LocalReducedMotion
 import com.elsewheremusic.app.ui.night.NightActions
@@ -96,6 +105,28 @@ fun DeskScreen(
   val station = roomState.station ?: return
   val colors = LocalElsewhereColors.current
   val reduced = LocalReducedMotion.current
+  val journey = uiState.keeperJourney
+  val offerFocus = remember { FocusRequester() }
+  val languageFocus = remember { FocusRequester() }
+  val cityFocus = remember { FocusRequester() }
+  val questionFocus = remember { FocusRequester() }
+  var returnFocus by rememberSaveable(station.uuid) { mutableStateOf<String?>(null) }
+  var wasOpen by rememberSaveable(station.uuid) { mutableStateOf(false) }
+  val ticketOpen = journey.ticket != null
+  LaunchedEffect(ticketOpen) {
+    val closed = wasOpen && !ticketOpen
+    wasOpen = ticketOpen
+    if (!closed || journey.detour !is KeeperDetour.Idle || journey.pending) return@LaunchedEffect
+    val which = returnFocus ?: return@LaunchedEffect
+    returnFocus = null
+    val requester = when (which) {
+      "language" -> languageFocus
+      "city" -> cityFocus
+      "question" -> questionFocus
+      else -> if (journey.offerVisible) offerFocus else return@LaunchedEffect
+    }
+    requester.requestFocus()
+  }
   val close by rememberUpdatedState(onClose)
   var drag by remember { mutableFloatStateOf(0f) }
   var dragging by remember { mutableStateOf(false) }
@@ -126,8 +157,27 @@ fun DeskScreen(
       )
       Box(Modifier.matchParentSize().background(panel))
     }
-    Column(Modifier.widthIn(max = 540.dp).fillMaxSize().imePadding()) {
-      DeskHeader(
+    BoxWithConstraints(Modifier.widthIn(max = 540.dp).fillMaxSize().imePadding()) {
+    val compactTransport = ticketOpen && maxHeight < FullTransportMinHeight
+    // The artwork gives way first, so Play and the hops stay above an open ticket.
+    val showPlate = !ticketOpen || maxHeight >= PlateWithTicketMinHeight
+    Column(Modifier.fillMaxSize()) {
+      if (compactTransport) {
+        // Reserve a real transport row even when the remaining window is very short.
+        Row(
+          Modifier.fillMaxWidth().height(48.dp).padding(horizontal = 8.dp),
+          verticalAlignment = Alignment.CenterVertically,
+        ) {
+          Text(station.name, Modifier.weight(1f), color = colors.bone, maxLines = 1, overflow = TextOverflow.Ellipsis)
+          IconButton({ actions.onHopStation(-1) }, Modifier.size(48.dp)) {
+            Icon(Icons.Default.SkipPrevious, "Previous station", tint = colors.bone)
+          }
+          PlaySeal(roomState, stamped, actions)
+          IconButton({ actions.onHopStation(1) }, Modifier.size(48.dp)) {
+            Icon(Icons.Default.SkipNext, "Next station", tint = colors.bone)
+          }
+        }
+      } else DeskHeader(
         roomState, onClose, { onPeek(station) },
         Modifier.pointerInput(reduced) {
           detectVerticalDragGestures(
@@ -186,7 +236,7 @@ fun DeskScreen(
             )
           }
         }
-        DeskPlate(station, 168.dp)
+        if (showPlate) DeskPlate(station, 168.dp)
         Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(4.dp)) {
           Text(
             station.name, style = MaterialTheme.typography.titleMedium, fontSize = 26.sp,
@@ -218,7 +268,7 @@ fun DeskScreen(
             contentAlignment = Alignment.Center,
           ) { StationTitle(roomState.nowPlayingTitle) }
         }
-        DeskTransport(roomState, stamped, actions)
+        if (!compactTransport) DeskTransport(roomState, stamped, actions)
         val stampLine = when {
           stamped -> "Stamped · ${station.primaryCity} is in your passport"
           roomState.signal == SignalState.LIVE && roomState.listenSeconds < 60 ->
@@ -237,6 +287,27 @@ fun DeskScreen(
           )
           DeskButton("Stop", actions.onStopPlayback, Modifier.weight(1f), icon = Icons.Default.Stop)
         }
+        if (journey.enabled) {
+          // Layout can finish while the incoming Desk is still transparent.
+          val transition = LocalAnimatedVisibilityScope.current?.transition
+          val exposed = journey.offerVisible && (transition == null ||
+            (transition.currentState == EnterExitState.Visible && transition.targetState == EnterExitState.Visible))
+          KeeperOfferSlot(
+            journey = journey,
+            offerFocus = offerFocus,
+            onOpen = {
+              returnFocus = "offer"
+              actions.keeperJourney.onOpenTicket()
+            },
+            onDismiss = actions.keeperJourney.onDismissOffer,
+            // The scroll viewport clips the invitation and excludes the fixed bottom row.
+            modifier = if (!exposed) Modifier else Modifier.onGloballyPositioned { layout ->
+              val bounds = layout.boundsInWindow()
+              val area = layout.size.width.toFloat() * layout.size.height
+              if (area > 0f) actions.keeperJourney.onOfferVisibility(bounds.width * bounds.height / area)
+            },
+          )
+        }
         if (roomState.hasFailed) {
           Column(
             Modifier.fillMaxWidth().background(colors.leather).border(1.dp, colors.rule).padding(12.dp),
@@ -250,11 +321,31 @@ fun DeskScreen(
         if (uiState.nearbyStations.isNotEmpty()) {
           NearbyStations(station, uiState.nearbyStations, actions)
         }
-        KeeperQuestionPanel(station, uiState, actions)
+        KeeperQuestionPanel(
+          station,
+          uiState,
+          actions,
+          languageFocus = languageFocus,
+          cityFocus = cityFocus,
+          questionFocus = questionFocus,
+          onTypedQuestion = { returnFocus = "question" },
+          onJourneyChoice = { intent ->
+            returnFocus = if (intent == KeeperJourneyIntent.LANGUAGE_ABROAD) "language" else "city"
+            actions.keeperJourney.onChoice(intent)
+          },
+        )
       }
+      if (journey.enabled) {
+        KeeperJourneyBottom(journey, actions.keeperJourney)
+      }
+    }
     }
   }
 }
+
+/** Below these, first the artwork and then the full header no longer fit above an open ticket. */
+private val PlateWithTicketMinHeight = 800.dp
+private val FullTransportMinHeight = 620.dp
 
 @Composable
 private fun DeskHeader(room: RoomState, close: () -> Unit, peek: () -> Unit, modifier: Modifier) {

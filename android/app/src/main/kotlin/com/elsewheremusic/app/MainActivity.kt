@@ -23,6 +23,7 @@ import androidx.core.content.ContextCompat
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.elsewheremusic.app.data.Station
 import com.elsewheremusic.app.ui.ElsewhereViewModel
+import com.elsewheremusic.app.ui.night.KeeperJourneyActions
 import com.elsewheremusic.app.ui.screens.ElsewhereApp
 import com.elsewheremusic.app.ui.theme.ElsewhereTheme
 
@@ -120,10 +121,36 @@ class MainActivity : AppCompatActivity() {
             onDismissMurmur = viewModel::dismissMurmur,
             onToggleKeeperHush = viewModel::toggleKeeperHush,
             onOpenCastPicker = { viewModel.openCastPicker(this@MainActivity) },
+            keeperJourney = KeeperJourneyActions(
+              onVisit = viewModel::onKeeperVisit,
+              onOfferVisibility = viewModel::onKeeperOfferVisibility,
+              onSurfaceBlocked = viewModel::onKeeperSurfaceBlocked,
+              onInputFocused = viewModel::onKeeperInputFocused,
+              onCarSurface = viewModel::onKeeperCarSurface,
+              onDismissOffer = viewModel::onKeeperDismissOffer,
+              onOpenTicket = viewModel::onKeeperOpenTicket,
+              onStay = viewModel::onKeeperStay,
+              onBack = viewModel::onKeeperBack,
+              onChoice = viewModel::onKeeperChoice,
+              onClarify = viewModel::onKeeperClarify,
+              onSwitch = viewModel::onSwitch,
+              onReturn = viewModel::onReturn,
+              onRetry = viewModel::onRetry,
+            ),
           )
         }
       }
     }
+  }
+
+  override fun onResume() {
+    super.onResume()
+    if (BuildConfig.KEEPER_JOURNEY) viewModel.onKeeperForeground(true)
+  }
+
+  override fun onPause() {
+    if (BuildConfig.KEEPER_JOURNEY) viewModel.onKeeperForeground(false)
+    super.onPause()
   }
 
   override fun onNewIntent(intent: Intent) {
