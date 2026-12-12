@@ -65,9 +65,9 @@ function shortlist(request: JourneyRequest, eligible: (station: JourneyStation) 
     if (!id.trim() || !station.name.trim() || !stream || blocked.has(id) || streams.has(stream) || !eligible(station)) continue;
     const overlap = [...new Set(station.tags.map(key))].filter(tag => tags.has(tag)).length;
     const health = healthAt && Number.isFinite(healthAt) && healthAt > 0 ? healthAt : 0;
-    ranked.push({ id, stream, overlap, health });
+    ranked.push({ id, stream, overlap, health, newer: Number(station.newer ?? false) });
   }
-  ranked.sort((a, b) => b.health - a.health || b.overlap - a.overlap || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
+  ranked.sort((a, b) => a.newer - b.newer || b.health - a.health || b.overlap - a.overlap || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
 
   const ids: string[] = [];
   for (const { id, stream } of ranked) {

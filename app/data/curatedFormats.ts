@@ -8,7 +8,7 @@
 const byFormat = {
   mostly_music: [
     "ananthapuri-fm-thiruvananthapuram", "radio-kochi", "radio-digital-malayali", "radio-keral", "radio-malabar",
-    "vb-malayalam", "air-raagam", "radio-mango", "radio-suno-917", "radio-olive-1063", "air-vividh-bharati-mumbai",
+    "vb-malayalam", "air-raagam", "radio-mango", "radio-suno-917", "radio-suno-876-bahrain", "aural-radio-kerala-thrissur", "radio-olive-1063", "air-vividh-bharati-mumbai",
     "kexp-seattle", "radio-paradise-main", "fip-paris", "nts-london",
   ],
   religious: [
@@ -17,7 +17,7 @@ const byFormat = {
   mixed: [
     "air-malayalam-thiruvananthapuram", "akashvani-kochi", "akashvani-kannur", "fm-rainbow-kochi", "akashvani-calicut",
     "akashvani-kozhikode-real-fm", "akashvani-manjeri", "akashvani-thrissur", "akashvani-kerala", "akashvani-devikulam",
-    "akashvani-kavaratti", "radio-macfast",
+    "akashvani-kavaratti", "radio-macfast", "qfm-malayalam-986-doha",
   ],
 } as const;
 

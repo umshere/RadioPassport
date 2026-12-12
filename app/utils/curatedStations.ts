@@ -14,6 +14,8 @@ const COUNTRY_CODE_ALIASES: Record<string, string> = {
   gb: "gb",
   france: "fr",
   fr: "fr",
+  bahrain: "bh",
+  bh: "bh",
   qatar: "qa",
   qa: "qa",
 };
@@ -26,6 +28,17 @@ const COUNTRY_CODE_ALIASES: Record<string, string> = {
  * Coordinates are strictly city-level; online/regional feeds without one
  * home city omit latitude and longitude.
  */
+/**
+ * Added after Android 1.6.0, which carries its own copy of this list and cannot
+ * show a ticket to a station it lacks. The Keeper offers these only when no
+ * older station fits.
+ */
+export const ADDED_AFTER_ANDROID_1_6: ReadonlySet<string> = new Set([
+  "ew-curated-radio-suno-876-bahrain",
+  "ew-curated-qfm-malayalam-986-doha",
+  "ew-curated-aural-radio-kerala-thrissur",
+]);
+
 export const CURATED_STATIONS: Station[] = [
   {
     uuid: "ew-curated-air-malayalam-thiruvananthapuram",
@@ -698,6 +711,66 @@ export const CURATED_STATIONS: Station[] = [
     homepage: "https://www.nts.live/",
     hls: false,
     clickCount: 360,
+  },
+  {
+    uuid: "ew-curated-radio-suno-876-bahrain",
+    name: "Radio Suno 87.6 FM",
+    url: "https://osrnstream.olivesuno.com/suno876.mp3",
+    streamUrl: "https://osrnstream.olivesuno.com/suno876.mp3",
+    favicon: "",
+    country: "Bahrain",
+    countryCode: "BH",
+    state: "",
+    language: "Malayalam",
+    tags: "malayalam,bahrain,gulf,film,hits",
+    tagList: ["malayalam", "bahrain", "gulf", "film", "hits"],
+    bitrate: 128,
+    codec: "MP3",
+    homepage: "https://suno.bh/",
+    hls: false,
+    clickCount: 90,
+  },
+  {
+    uuid: "ew-curated-qfm-malayalam-986-doha",
+    name: "QFM Malayalam 98.6",
+    url: "https://stream.qfmradio.qa/986fm",
+    streamUrl: "https://stream.qfmradio.qa/986fm",
+    favicon: "",
+    country: "Qatar",
+    countryCode: "QA",
+    state: "Doha",
+    city: "Doha",
+    latitude: 25.2854,
+    longitude: 51.531,
+    language: "Malayalam",
+    tags: "malayalam,doha,qatar,gulf,community",
+    tagList: ["malayalam", "doha", "qatar", "gulf", "community"],
+    bitrate: 128,
+    codec: "MP3",
+    homepage: "https://qfmradio.qa/",
+    hls: false,
+    clickCount: 90,
+  },
+  {
+    uuid: "ew-curated-aural-radio-kerala-thrissur",
+    name: "Aural Radio Kerala",
+    url: "https://live.auralradiokerala.in/auralradio/mp3",
+    streamUrl: "https://live.auralradiokerala.in/auralradio/mp3",
+    favicon: "",
+    country: "India",
+    countryCode: "IN",
+    state: "Kerala",
+    city: "Thrissur",
+    latitude: 10.5276,
+    longitude: 76.2144,
+    language: "Malayalam",
+    tags: "malayalam,thrissur,kerala,hits,pop",
+    tagList: ["malayalam", "thrissur", "kerala", "hits", "pop"],
+    bitrate: 128,
+    codec: "MP3",
+    homepage: "https://www.auralradiokerala.in/",
+    hls: false,
+    clickCount: 70,
   },
 ];
 
