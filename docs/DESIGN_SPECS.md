@@ -66,7 +66,7 @@ Rules: one lacquer object per view. Foil is the hand-written detail. Ether only 
 - Phone targets are at least 44px. The search field is a 48px square bar.
 - One global focus ring: 1px foil, 2px offset.
 - One button-state grammar (`09-button-states.css`): default, hover (fine pointers only), pressed, focus, selected, busy, disabled. No sticky hover on touch. Every `<button>` carries a `type` (tested).
-- Primitives: `Button` (variants land, mono, atlas, frame and more), `ButtonLink`, `Chip`, `Eyebrow`, `Row` (list or tile), `Sheet` (modal layer) in `app/components/ui/`.
+- Primitives: `Button` (variants land, mono, atlas and more), `IconButton` (the header's Search, Passport and Settings), `ButtonLink`, `Chip`, `Eyebrow`, `Row` (list or tile), `Sheet` (modal layer) in `app/components/ui/`.
 - JSX uses literal characters for arrows (`↗`, `→`), not HTML entities.
 
 ## Marks and assets

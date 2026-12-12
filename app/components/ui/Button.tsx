@@ -11,7 +11,6 @@ import type { LinkProps } from "@remix-run/react";
  *
  *   land    the lacquer customs stamp — one per screen
  *   mono    foil-framed mono action (Surprise)
- *   frame   the header's Passport frame
  *   text    quiet foil text action
  *   atlas   foil-ruled wayfinding link
  *   chip    square filter chip (use <Chip> for the pressed/selected form)
@@ -20,7 +19,6 @@ import type { LinkProps } from "@remix-run/react";
 export type ButtonVariant =
   | "land"
   | "mono"
-  | "frame"
   | "text"
   | "atlas"
   | "chip"
@@ -29,7 +27,6 @@ export type ButtonVariant =
 const VARIANT_CLASS: Record<ButtonVariant, string> = {
   land: "ew-land",
   mono: "rp-surprise",
-  frame: "rp-passport-button",
   text: "rp-text-button",
   atlas: "ew-atlas",
   chip: "rp-chip",

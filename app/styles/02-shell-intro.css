@@ -106,23 +106,6 @@
     letter-spacing: .14em;
     text-transform: uppercase;
   }
-  .rp-passport-button {
-    margin-left: auto;
-    display: inline-flex;
-    min-height: 44px;
-    align-items: center;
-    gap: 10px;
-    border: 1px solid var(--ew-foil-line-strong);
-    border-radius: 0;
-    background: transparent;
-    padding: 0 14px;
-    color: var(--ew-bone);
-    font: 500 10px/1 "Azeret Mono", monospace;
-    letter-spacing: .16em;
-    text-transform: uppercase;
-  }
-  .rp-passport-button b { color: var(--ew-foil); }
-
   /* While a signal plays the land CTA is gone; the empty slot must not keep
      its reservation or the board drops a dead band below the fold. */
 

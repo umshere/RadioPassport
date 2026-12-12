@@ -7,7 +7,6 @@ describe("ui Button / Chip", () => {
   it("maps each variant to the design-system class", () => {
     expect(buttonClass({ variant: "land" })).toBe("ew-land");
     expect(buttonClass({ variant: "mono" })).toBe("rp-surprise");
-    expect(buttonClass({ variant: "frame" })).toBe("rp-passport-button");
     expect(buttonClass({ variant: "text" })).toBe("rp-text-button");
     expect(buttonClass({ variant: "atlas" })).toBe("ew-atlas");
     expect(buttonClass({ variant: "chip" })).toBe("rp-chip");
