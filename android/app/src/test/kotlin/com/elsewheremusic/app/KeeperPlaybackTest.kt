@@ -291,7 +291,7 @@ class KeeperPlaybackTest {
     assertTrue(keeper.ui.detour is KeeperDetour.Connecting)
     val failed = receiver(MediaStatus.PLAYER_STATE_IDLE, reason = MediaStatus.IDLE_REASON_ERROR)!!
     assertEquals(mango, failed.station)
-    assertEquals(SignalState.ERROR, failed.signal)
+    assertEquals(SignalState.PAUSED, failed.signal)
     assertTrue(keeper.ui.detour is KeeperDetour.Failed)
     val retry = apply(keeper.confirmRetry())
     signal(suno, retry)

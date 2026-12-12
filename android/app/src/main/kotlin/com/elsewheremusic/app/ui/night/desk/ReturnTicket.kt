@@ -65,14 +65,23 @@ internal fun KeeperOfferSlot(
   offerFocus: FocusRequester,
   onOpen: () -> Unit,
   onDismiss: () -> Unit,
-  onClarify: (String) -> Unit,
   modifier: Modifier = Modifier,
 ) {
   val offer = journey.offer
+  if (journey.offerVisible && offer != null) KeeperInvitation(offer, offerFocus, onOpen, onDismiss, modifier)
+}
+
+/** Pending, no-match and clarify answer something the listener asked, so they sit by the chips. */
+@Composable
+fun KeeperReplySlot(
+  journey: KeeperJourneyUi,
+  onClarify: (String) -> Unit,
+  onDismiss: () -> Unit,
+  modifier: Modifier = Modifier,
+) {
   val notice = journey.notice
   when {
-    journey.offerVisible && offer != null -> KeeperInvitation(offer, offerFocus, onOpen, onDismiss, modifier)
-    notice != null -> KeeperNoticeBlock(notice, onClarify, modifier)
+    notice != null -> KeeperNoticeBlock(notice, onClarify, onDismiss, modifier)
     journey.pending -> KeeperPendingLine(modifier)
   }
 }
@@ -179,7 +188,7 @@ private fun KeeperInvitation(
   val openLabel = stringResource(R.string.keeper_open_ticket)
   val dismissLabel = stringResource(R.string.keeper_dismiss_invitation)
   Column(
-    modifier.fillMaxWidth().border(1.dp, colors.foilLine).padding(horizontal = 12.dp, vertical = 4.dp),
+    modifier.fillMaxWidth().border(1.dp, colors.foilLine).padding(start = 12.dp, end = 12.dp, top = 12.dp, bottom = 4.dp),
     verticalArrangement = Arrangement.spacedBy(2.dp),
   ) {
     Text(
@@ -221,6 +230,7 @@ private fun KeeperInvitation(
 private fun KeeperNoticeBlock(
   notice: KeeperNotice,
   onClarify: (String) -> Unit,
+  onDismiss: () -> Unit,
   modifier: Modifier,
 ) {
   val colors = LocalElsewhereColors.current
@@ -251,6 +261,7 @@ private fun KeeperNoticeBlock(
       val label = languageLabel(option) ?: return@forEach
       JourneyTextButton(label, colors.foil, { onClarify(option) })
     }
+    JourneyTextButton(stringResource(R.string.keeper_invite_dismiss), colors.dust, onDismiss)
   }
 }
 
@@ -454,12 +465,12 @@ private fun JourneyFillButton(label: String, enabled: Boolean = true, onClick: (
     Modifier
       .fillMaxWidth()
       .heightIn(min = TargetMin)
-      .background(if (enabled) colors.lacquer else colors.lacquer.copy(alpha = 0.4f))
+      .background(if (enabled) colors.passportInk0 else colors.passportInk0.copy(alpha = 0.4f))
       .clickable(enabled = enabled, role = Role.Button, onClick = onClick)
       .padding(horizontal = 12.dp, vertical = 8.dp),
     contentAlignment = Alignment.Center,
   ) {
-    Text(label, style = MaterialTheme.typography.bodyMedium, color = colors.onLacquer, textAlign = TextAlign.Center)
+    Text(label, style = MaterialTheme.typography.bodyMedium, color = colors.passportPaper, textAlign = TextAlign.Center)
   }
 }
 

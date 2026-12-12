@@ -1774,8 +1774,10 @@ class ElsewhereViewModel(application: Application) : AndroidViewModel(applicatio
   }
 
   fun togglePlayPause() {
-    if (keeperJourney != null && detour is KeeperDetour.Failed && playerController.roomState.value.signal == SignalState.ERROR) {
-      return onRetry()
+    val failed = detour as? KeeperDetour.Failed
+    if (keeperJourney != null && failed != null && playerController.roomState.value.signal == SignalState.ERROR) {
+      // The Desk shows the station the listener left, so Play goes back to it.
+      return if (failed.returning) onRetry() else onReturn()
     }
     pendingArtistAutoPlay = null
     shortcutJob?.cancel()
@@ -1840,7 +1842,12 @@ internal fun journeyPresentation(room: RoomState, detour: KeeperDetour, held: St
   if (held == null || (detour !is KeeperDetour.Connecting && detour !is KeeperDetour.Failed)) return room
   return room.copy(
     station = held, nowPlayingTitle = null, nowPlayingArtist = null, nowPlayingTrackTitle = null,
-    signal = if (room.signal == SignalState.LIVE) SignalState.BUFFERING else room.signal,
+    signal = when {
+      detour is KeeperDetour.Failed && !detour.returning -> SignalState.PAUSED
+      room.signal == SignalState.LIVE -> SignalState.BUFFERING
+      else -> room.signal
+    },
+    errorMessage = if (detour is KeeperDetour.Failed && !detour.returning) null else room.errorMessage,
     listenSeconds = 0,
   )
 }

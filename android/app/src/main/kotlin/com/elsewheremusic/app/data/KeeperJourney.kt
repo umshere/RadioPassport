@@ -553,7 +553,7 @@ class KeeperJourneyController(
   }
 
   fun dismissOffer(): KeeperJourneyStep {
-    if (ui.offer == null) return KeeperJourneyStep()
+    if (ui.offer == null && ui.notice == null) return KeeperJourneyStep()
     clearProposals()
     return KeeperJourneyStep(changed = true)
   }

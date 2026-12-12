@@ -153,8 +153,10 @@ fun DeskScreen(
       )
       Box(Modifier.matchParentSize().background(panel))
     }
-    Column(Modifier.widthIn(max = 540.dp).fillMaxSize().imePadding()) {
-      if (ticketOpen) {
+    BoxWithConstraints(Modifier.widthIn(max = 540.dp).fillMaxSize().imePadding()) {
+    val compactTransport = ticketOpen && maxHeight < FullTransportMinHeight
+    Column(Modifier.fillMaxSize()) {
+      if (compactTransport) {
         // Reserve a real transport row even when the remaining window is very short.
         Row(
           Modifier.fillMaxWidth().height(48.dp).padding(horizontal = 8.dp),
@@ -260,7 +262,7 @@ fun DeskScreen(
             contentAlignment = Alignment.Center,
           ) { StationTitle(roomState.nowPlayingTitle) }
         }
-        if (!ticketOpen) DeskTransport(roomState, stamped, actions)
+        if (!compactTransport) DeskTransport(roomState, stamped, actions)
         val stampLine = when {
           stamped -> "Stamped · ${station.primaryCity} is in your passport"
           roomState.signal == SignalState.LIVE && roomState.listenSeconds < 60 ->
@@ -271,6 +273,14 @@ fun DeskScreen(
           stampLine.uppercase(Locale.ROOT), style = MaterialTheme.typography.labelLarge,
           color = colors.dust, textAlign = TextAlign.Center,
         )
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+          KeepStationButton(station, uiState, actions, Modifier.weight(1f))
+          DeskButton(
+            "Ticket", { actions.onShareTicket(station) },
+            Modifier.weight(1f), icon = Icons.Outlined.ConfirmationNumber,
+          )
+          DeskButton("Stop", actions.onStopPlayback, Modifier.weight(1f), icon = Icons.Default.Stop)
+        }
         if (journey.enabled) {
           KeeperOfferSlot(
             journey = journey,
@@ -280,16 +290,7 @@ fun DeskScreen(
               actions.keeperJourney.onOpenTicket()
             },
             onDismiss = actions.keeperJourney.onDismissOffer,
-            onClarify = actions.keeperJourney.onClarify,
           )
-        }
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-          KeepStationButton(station, uiState, actions, Modifier.weight(1f))
-          DeskButton(
-            "Ticket", { actions.onShareTicket(station) },
-            Modifier.weight(1f), icon = Icons.Outlined.ConfirmationNumber,
-          )
-          DeskButton("Stop", actions.onStopPlayback, Modifier.weight(1f), icon = Icons.Default.Stop)
         }
         if (roomState.hasFailed) {
           Column(
@@ -322,8 +323,12 @@ fun DeskScreen(
         KeeperJourneyBottom(journey, actions.keeperJourney)
       }
     }
+    }
   }
 }
+
+/** Below this the full header and transport no longer fit above an open ticket. */
+private val FullTransportMinHeight = 540.dp
 
 @Composable
 private fun DeskHeader(room: RoomState, close: () -> Unit, peek: () -> Unit, modifier: Modifier) {

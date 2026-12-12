@@ -170,6 +170,9 @@ internal fun KeeperQuestionPanel(
         }
       }
     }
+    if (journey.enabled) {
+      KeeperReplySlot(journey, actions.keeperJourney.onClarify, actions.keeperJourney.onDismissOffer)
+    }
     Row(
       Modifier.fillMaxWidth(),
       horizontalArrangement = Arrangement.spacedBy(8.dp),
