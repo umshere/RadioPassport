@@ -99,6 +99,7 @@ import com.elsewheremusic.app.ui.components.StampCountdownRing
 import com.elsewheremusic.app.ui.components.StampPlayDisc
 import com.elsewheremusic.app.ui.components.StationPlate
 import com.elsewheremusic.app.ui.components.TourCard
+import com.elsewheremusic.app.ui.night.KeeperJourneyActions
 import com.elsewheremusic.app.ui.night.NightActions
 import com.elsewheremusic.app.ui.night.NightRoot
 import com.elsewheremusic.app.ui.theme.AzeretMonoFamily
@@ -149,6 +150,7 @@ fun ElsewhereApp(
   onSelectCountryState: (String?) -> Unit = {},
   onRetryPlayback: () -> Unit = {},
   onTryNextStation: () -> Unit = {},
+  keeperJourney: KeeperJourneyActions = KeeperJourneyActions(),
 ) {
   NightRoot(
     uiState = uiState,
@@ -192,6 +194,7 @@ fun ElsewhereApp(
       onSelectCountryState = onSelectCountryState,
       onRetryPlayback = onRetryPlayback,
       onTryNextStation = onTryNextStation,
+      keeperJourney = keeperJourney,
     ),
   )
 }

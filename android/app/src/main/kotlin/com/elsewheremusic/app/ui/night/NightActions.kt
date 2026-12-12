@@ -1,9 +1,26 @@
 package com.elsewheremusic.app.ui.night
 
 import com.elsewheremusic.app.data.HourBucket
+import com.elsewheremusic.app.data.KeeperJourneyIntent
 import com.elsewheremusic.app.data.Station
 import com.elsewheremusic.app.data.ThemePreference
 import com.elsewheremusic.app.ui.ActiveOverlay
+
+data class KeeperJourneyActions(
+  val onVisit: (Boolean) -> Unit = {},
+  val onSurfaceBlocked: (Boolean) -> Unit = {},
+  val onInputFocused: (Boolean) -> Unit = {},
+  val onCarSurface: (Boolean) -> Unit = {},
+  val onDismissOffer: () -> Unit = {},
+  val onOpenTicket: () -> Unit = {},
+  val onStay: () -> Unit = {},
+  val onBack: () -> Unit = {},
+  val onChoice: (KeeperJourneyIntent) -> Unit = {},
+  val onClarify: (String) -> Unit = {},
+  val onSwitch: (Station) -> Unit = {},
+  val onReturn: () -> Unit = {},
+  val onRetry: () -> Unit = {},
+)
 
 data class NightActions(
   val onSearchQueryChange: (String) -> Unit = {},
@@ -46,4 +63,5 @@ data class NightActions(
   val onSelectCountryState: (String?) -> Unit = {},
   val onRetryPlayback: () -> Unit = {},
   val onTryNextStation: () -> Unit = {},
+  val keeperJourney: KeeperJourneyActions = KeeperJourneyActions(),
 )

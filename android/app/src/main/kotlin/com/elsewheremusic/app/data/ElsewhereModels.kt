@@ -527,6 +527,16 @@ fun normalizeLanguages(raw: String?): List<String> {
   return result
 }
 
+/** ISO 639-1 code for the station's first known language, or null when we cannot say. */
+fun canonicalLanguageCode(raw: String?): String? {
+  val label = normalizeLanguages(raw).firstOrNull() ?: return null
+  return LANGUAGE_ALIASES.entries
+    .firstOrNull { (key, value) -> key.length == 2 && value.equals(label, ignoreCase = true) }
+    ?.key
+}
+
+fun languageLabel(raw: String?): String? = normalizeLanguages(raw).firstOrNull()
+
 fun stationSpeaksLanguage(station: Station, language: String): Boolean {
   val wanted = language.trim().lowercase()
   if (wanted.isBlank()) return true

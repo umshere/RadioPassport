@@ -23,6 +23,12 @@ class ElsewhereApi(
     coerceInputValues = true
   }
 
+  private val journeyJson = Json {
+    ignoreUnknownKeys = true
+    explicitNulls = false
+    encodeDefaults = true
+  }
+
   @Volatile
   private var cachedRbMirror: String? = null
 
@@ -385,6 +391,22 @@ class ElsewhereApi(
       }
     }
 
+  /**
+   * POST /api/keeper/journey. A non-200, a timeout, or a version other than 1 is a failure.
+   * Callers must not tune on failure. The body of an error is never surfaced.
+   */
+  suspend fun requestKeeperJourney(request: KeeperJourneyRequest): Result<KeeperJourneyResponse> =
+    withContext(Dispatchers.IO) {
+      runCatching {
+        val payload = journeyJson.encodeToString(KeeperJourneyRequest.serializer(), request)
+        val response = postForStatus("$baseUrl/api/keeper/journey", payload, timeoutMs = 12_000)
+        if (!keeperJourneyHttpAccepted(response.code)) error("journey ${response.code}")
+        val parsed = journeyJson.decodeFromString(KeeperJourneyResponse.serializer(), response.body)
+        if (parsed.v != KEEPER_JOURNEY_VERSION) error("journey version")
+        parsed
+      }.onFailure { if (it is CancellationException) throw it }
+    }
+
   private fun httpGet(urlString: String, timeoutMs: Int = 15_000): String {
     val connection = (URL(urlString).openConnection() as HttpURLConnection).apply {
       requestMethod = "GET"
@@ -401,6 +423,31 @@ class ElsewhereApi(
         error("HTTP $code from $urlString")
       }
       return text
+    } finally {
+      connection.disconnect()
+    }
+  }
+
+  private data class HttpText(val code: Int, val body: String)
+
+  private fun postForStatus(urlString: String, jsonBody: String, timeoutMs: Int): HttpText {
+    val connection = (URL(urlString).openConnection() as HttpURLConnection).apply {
+      requestMethod = "POST"
+      doOutput = true
+      connectTimeout = timeoutMs
+      readTimeout = timeoutMs
+      setRequestProperty("Content-Type", "application/json; charset=utf-8")
+      setRequestProperty("Accept", "application/json")
+      setRequestProperty("User-Agent", "ElsewhereAndroid/1.0")
+    }
+    try {
+      connection.outputStream.use { out ->
+        out.write(jsonBody.toByteArray(Charsets.UTF_8))
+      }
+      val code = connection.responseCode
+      val stream = if (code in 200..299) connection.inputStream else connection.errorStream
+      val text = stream?.bufferedReader()?.use { it.readText() }.orEmpty()
+      return HttpText(code, text)
     } finally {
       connection.disconnect()
     }

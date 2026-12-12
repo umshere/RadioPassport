@@ -4,6 +4,7 @@ import android.app.Application
 import androidx.fragment.app.FragmentActivity
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
+import com.elsewheremusic.app.BuildConfig
 import com.elsewheremusic.app.LauncherShortcut
 import com.elsewheremusic.app.audio.CastController
 import com.elsewheremusic.app.audio.PlaybackHopBridge
@@ -18,6 +19,18 @@ import com.elsewheremusic.app.data.ElsewhereApi
 import com.elsewheremusic.app.data.GenrePageResponse
 import com.elsewheremusic.app.data.GenreTile
 import com.elsewheremusic.app.data.HourBucket
+import com.elsewheremusic.app.data.KeeperDetour
+import com.elsewheremusic.app.data.KeeperJourneyClient
+import com.elsewheremusic.app.data.KeeperJourneyController
+import com.elsewheremusic.app.data.KeeperJourneyFixture
+import com.elsewheremusic.app.data.KeeperJourneyIntent
+import com.elsewheremusic.app.data.KeeperJourneyStep
+import com.elsewheremusic.app.data.KeeperJourneyTransport
+import com.elsewheremusic.app.data.KeeperJourneyUi
+import com.elsewheremusic.app.data.KeeperResponseOutcome
+import com.elsewheremusic.app.data.KeeperSignal
+import com.elsewheremusic.app.data.KeeperTextRoute
+import com.elsewheremusic.app.data.ApiKeeperJourneyClient
 import com.elsewheremusic.app.data.KeeperAskFacts
 import com.elsewheremusic.app.data.KeeperAskHour
 import com.elsewheremusic.app.data.KeeperAskRequest
@@ -39,11 +52,17 @@ import com.elsewheremusic.app.data.nearbyStations
 import com.elsewheremusic.app.data.rankAndMergeStations
 import com.elsewheremusic.app.data.regionChipsFromStations
 import com.elsewheremusic.app.data.stationMatchesRegion
+import com.elsewheremusic.app.data.canonicalLanguageCode
+import com.elsewheremusic.app.data.routeKeeperQuestion
 import com.elsewheremusic.app.data.stationSpeaksLanguage
 import com.elsewheremusic.app.data.toggleKeptList
+import com.elsewheremusic.app.data.usesKeeperJourneyFixture
 import java.time.Instant
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.TimeoutCancellationException
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.withTimeout
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -149,6 +168,8 @@ data class HallUiState(
   val resumeStation: Station? = null,
   /** What Next and Previous walk; also the swipe player's pages. */
   val playQueue: List<Station> = emptyList(),
+  /** Empty unless BuildConfig.KEEPER_JOURNEY is on. The desk draws nothing from the default. */
+  val keeperJourney: KeeperJourneyUi = KeeperJourneyUi(),
 ) {
   val isAnyLoading: Boolean
     get() = isLoading || isSearching || isLoadingArtist || isLoadingGenre || isAskingKeeper || isLoadingCountry || isLoadingLanguage || isLoadingState
@@ -216,7 +237,7 @@ data class HallUiState(
     get() = keptStations.mapTo(HashSet()) { it.uuid }
 }
 
-class ElsewhereViewModel(application: Application) : AndroidViewModel(application) {
+class ElsewhereViewModel(application: Application) : AndroidViewModel(application), KeeperJourneyTransport {
   private val api = ElsewhereApi()
   private val stampStore = StampStore(application)
   private val libraryStore = LibraryStore(application)
@@ -312,6 +333,25 @@ class ElsewhereViewModel(application: Application) : AndroidViewModel(applicatio
   val uiState: StateFlow<HallUiState> = _uiState.asStateFlow()
   val roomState: StateFlow<RoomState> = playerController.roomState
 
+  private val keeperJourney: KeeperJourneyController? = if (BuildConfig.KEEPER_JOURNEY) {
+    KeeperJourneyController(::resolveJourneyStation)
+  } else {
+    null
+  }
+  private val keeperJourneyRemote: KeeperJourneyClient? = if (!BuildConfig.KEEPER_JOURNEY) {
+    null
+  } else if (usesKeeperJourneyFixture(getApplication<Application>().packageName, enabled = true)) {
+    KeeperJourneyFixture
+  } else {
+    ApiKeeperJourneyClient(api)
+  }
+  private var ownedJourneyTuneId: String? = null
+  private var bypassKeeperJourney = false
+  private var journeyJob: Job? = null
+
+  override val detour: KeeperDetour
+    get() = _uiState.value.keeperJourney.detour
+
   private var searchJob: Job? = null
   private var postcardJob: Job? = null
   private var toastJob: Job? = null
@@ -352,6 +392,23 @@ class ElsewhereViewModel(application: Application) : AndroidViewModel(applicatio
     }
     migrateLegacyStamps(_uiState.value.catalogStations)
     refreshCatalog()
+    val journey = keeperJourney
+    if (journey != null) {
+      _uiState.update { it.copy(keeperJourney = journey.ui) }
+      viewModelScope.launch {
+        playerController.roomState.collect { room ->
+          val step = journey.onRoom(
+            station = room.station,
+            signal = room.signal.toKeeperSignal(),
+            seconds = room.listenSeconds,
+            reconnecting = room.isReconnecting,
+            quiet = _uiState.value.keeperHushed,
+          )
+          if (step.changed) publishKeeperJourney()
+          launchKeeperJourney(step)
+        }
+      }
+    }
   }
 
   fun refreshCatalog() {
@@ -614,6 +671,7 @@ class ElsewhereViewModel(application: Application) : AndroidViewModel(applicatio
         keeperNotice = line,
       )
     }
+    keeperJourney?.let { applyJourney(it.setQuiet(_uiState.value.keeperHushed)) }
   }
 
   fun hopStation(delta: Int) {
@@ -1171,7 +1229,164 @@ class ElsewhereViewModel(application: Application) : AndroidViewModel(applicatio
     _uiState.update { it.copy(recentStations = updatedRecent) }
   }
 
+  fun onKeeperVisit(open: Boolean) {
+    val journey = keeperJourney ?: return
+    applyJourney(if (open) journey.openVisit() else journey.closeVisit())
+  }
+
+  fun onKeeperSurfaceBlocked(blocked: Boolean) {
+    val journey = keeperJourney ?: return
+    applyJourney(journey.setSurfaceBlocked(blocked))
+  }
+
+  fun onKeeperInputFocused(focused: Boolean) {
+    val journey = keeperJourney ?: return
+    applyJourney(journey.setInputFocused(focused))
+  }
+
+  fun onKeeperCarSurface(car: Boolean) {
+    val journey = keeperJourney ?: return
+    applyJourney(journey.setCarSurface(car))
+  }
+
+  fun onKeeperDismissOffer() {
+    val journey = keeperJourney ?: return
+    applyJourney(journey.dismissOffer())
+  }
+
+  fun onKeeperOpenTicket() {
+    val journey = keeperJourney ?: return
+    applyJourney(journey.openTicket())
+  }
+
+  fun onKeeperStay() {
+    val journey = keeperJourney ?: return
+    applyJourney(journey.closeTicket())
+  }
+
+  fun onKeeperBack() {
+    val journey = keeperJourney ?: return
+    applyJourney(journey.closeTicket())
+  }
+
+  fun onKeeperChoice(intent: KeeperJourneyIntent) {
+    val journey = keeperJourney ?: return
+    val origin = roomState.value.station ?: _uiState.value.arrivalStation ?: return
+    applyJourney(journey.manual(intent, origin, question = null))
+  }
+
+  fun onKeeperClarify(option: String) {
+    val journey = keeperJourney ?: return
+    val origin = roomState.value.station ?: _uiState.value.arrivalStation ?: return
+    val language = canonicalLanguageCode(option) ?: option.trim().takeIf { it.length == 2 }
+    applyJourney(journey.manual(KeeperJourneyIntent.LANGUAGE_ABROAD, origin, question = null, languageOverride = language))
+  }
+
+  override fun onSwitch(target: Station) {
+    val journey = keeperJourney ?: return
+    applyJourney(journey.confirmSwitch(target))
+  }
+
+  override fun onReturn() {
+    val journey = keeperJourney ?: return
+    applyJourney(journey.confirmReturn())
+  }
+
+  override fun onRetry() {
+    val journey = keeperJourney ?: return
+    applyJourney(journey.confirmRetry())
+  }
+
+  private fun applyJourney(step: KeeperJourneyStep) {
+    if (step.changed) publishKeeperJourney()
+    launchKeeperJourney(step)
+    val next = step.tune ?: return
+    ownedJourneyTuneId = next.uuid
+    tune(next)
+  }
+
+  private fun publishKeeperJourney() {
+    val next = keeperJourney?.ui ?: return
+    if (_uiState.value.keeperJourney == next) return
+    _uiState.update { it.copy(keeperJourney = next) }
+  }
+
+  private fun launchKeeperJourney(step: KeeperJourneyStep) {
+    val request = step.request ?: return
+    val remote = keeperJourneyRemote ?: return
+    val generation = step.generation
+    val passThrough = step.passThroughQuestion
+    journeyJob?.cancel()
+    journeyJob = viewModelScope.launch {
+      val result = try {
+        withTimeout(12_000) { remote.request(request) }
+      } catch (timeout: TimeoutCancellationException) {
+        Result.failure(timeout)
+      }
+      val journey = keeperJourney ?: return@launch
+      val outcome = journey.onResponse(generation, result)
+      publishKeeperJourney()
+      if (outcome == KeeperResponseOutcome.PassThrough) {
+        val question = passThrough?.trim().orEmpty()
+        if (question.isNotEmpty()) {
+          bypassKeeperJourney = true
+          try {
+            askKeeper(question)
+          } finally {
+            bypassKeeperJourney = false
+          }
+        }
+      }
+    }
+  }
+
+  /** Journey questions and an explicit return stay off the Ask path. Hour and fact shortcuts do not. */
+  private fun dispatchKeeperQuestion(raw: String): Boolean {
+    if (!BuildConfig.KEEPER_JOURNEY) return false
+    val journey = keeperJourney ?: return false
+    val question = raw.replace(Regex("\\s+"), " ").trim()
+    if (question.isEmpty()) return false
+    val detourActive = journey.ui.detour !is KeeperDetour.Idle
+    return when (val route = routeKeeperQuestion(question, detourActive)) {
+      KeeperTextRoute.Ask -> false
+      KeeperTextRoute.LocalReturn -> {
+        onReturn()
+        true
+      }
+      is KeeperTextRoute.Journey -> {
+        val origin = roomState.value.station ?: _uiState.value.arrivalStation ?: return false
+        applyJourney(journey.manual(route.intent, origin, question))
+        true
+      }
+    }
+  }
+
+  private fun resolveJourneyStation(id: String): Station? {
+    if (id.isBlank()) return null
+    val state = _uiState.value
+    val pools = listOf(
+      state.catalogStations,
+      state.countryStations,
+      state.searchResults.orEmpty(),
+      state.recentStations,
+      state.keptStations,
+      state.playQueue,
+      state.nearbyStations,
+      state.stampedRecords.map { it.station },
+      listOfNotNull(state.arrivalStation, state.resumeStation, state.incomingTicket, roomState.value.station),
+      CuratedStations.all,
+    )
+    return pools.firstNotNullOfOrNull { pool -> pool.firstOrNull { it.uuid == id } }
+  }
+
   fun tune(station: Station, from: List<Station>? = null) {
+    if (ownedJourneyTuneId != null && ownedJourneyTuneId == station.uuid) {
+      ownedJourneyTuneId = null
+    } else if (keeperJourney != null) {
+      val step = keeperJourney.onUnrelatedTune(station.uuid)
+      if (step.changed) publishKeeperJourney()
+      journeyJob?.cancel()
+    }
     // A newer choice wins over a Surprise me or an artist page still loading.
     shortcutJob?.cancel()
     shortcutJob = null
@@ -1193,6 +1408,11 @@ class ElsewhereViewModel(application: Application) : AndroidViewModel(applicatio
 
   /** The player changed station on its own: show it, without starting anything. */
   private fun followStation(station: Station) {
+    keeperJourney?.let { journey ->
+      val step = journey.onUnrelatedTune(station.uuid)
+      if (step.changed) publishKeeperJourney()
+      journeyJob?.cancel()
+    }
     pendingArtistAutoPlay = null
     defaultQueueFor = null
     queueFor(station, null)
@@ -1387,6 +1607,7 @@ class ElsewhereViewModel(application: Application) : AndroidViewModel(applicatio
   }
 
   fun askKeeper(rawQuestion: String) {
+    if (!bypassKeeperJourney && dispatchKeeperQuestion(rawQuestion)) return
     val question = rawQuestion.replace(Regex("\\s+"), " ").trim()
     val station = roomState.value.station ?: _uiState.value.arrivalStation
     if (question.isBlank() || _uiState.value.isAskingKeeper) return
@@ -1516,4 +1737,12 @@ class ElsewhereViewModel(application: Application) : AndroidViewModel(applicatio
       "Shh. I think this is the good part.",
     )
   }
+}
+
+private fun SignalState.toKeeperSignal(): KeeperSignal = when (this) {
+  SignalState.IDLE -> KeeperSignal.IDLE
+  SignalState.BUFFERING -> KeeperSignal.BUFFERING
+  SignalState.LIVE -> KeeperSignal.LIVE
+  SignalState.PAUSED -> KeeperSignal.PAUSED
+  SignalState.ERROR -> KeeperSignal.ERROR
 }

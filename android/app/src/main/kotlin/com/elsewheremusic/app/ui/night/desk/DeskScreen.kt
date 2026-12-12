@@ -40,14 +40,17 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -67,6 +70,7 @@ import com.elsewheremusic.app.audio.CastStatus
 import com.elsewheremusic.app.audio.RadioPlayerController
 import com.elsewheremusic.app.audio.RoomState
 import com.elsewheremusic.app.audio.SignalState
+import com.elsewheremusic.app.data.KeeperJourneyIntent
 import com.elsewheremusic.app.data.Station
 import com.elsewheremusic.app.data.distanceKm
 import com.elsewheremusic.app.data.formatDistanceLabel
@@ -96,6 +100,23 @@ fun DeskScreen(
   val station = roomState.station ?: return
   val colors = LocalElsewhereColors.current
   val reduced = LocalReducedMotion.current
+  val journey = uiState.keeperJourney
+  val offerFocus = remember { FocusRequester() }
+  val languageFocus = remember { FocusRequester() }
+  val cityFocus = remember { FocusRequester() }
+  var returnFocus by rememberSaveable { mutableStateOf<String?>(null) }
+  val ticketOpen = journey.ticket != null
+  LaunchedEffect(ticketOpen, returnFocus) {
+    if (ticketOpen) return@LaunchedEffect
+    val which = returnFocus ?: return@LaunchedEffect
+    returnFocus = null
+    val requester = when (which) {
+      "language" -> languageFocus
+      "city" -> cityFocus
+      else -> offerFocus
+    }
+    runCatching { requester.requestFocus() }
+  }
   val close by rememberUpdatedState(onClose)
   var drag by remember { mutableFloatStateOf(0f) }
   var dragging by remember { mutableStateOf(false) }
@@ -229,6 +250,18 @@ fun DeskScreen(
           stampLine.uppercase(Locale.ROOT), style = MaterialTheme.typography.labelLarge,
           color = colors.dust, textAlign = TextAlign.Center,
         )
+        if (journey.enabled) {
+          KeeperOfferSlot(
+            journey = journey,
+            offerFocus = offerFocus,
+            onOpen = {
+              returnFocus = "offer"
+              actions.keeperJourney.onOpenTicket()
+            },
+            onDismiss = actions.keeperJourney.onDismissOffer,
+            onClarify = actions.keeperJourney.onClarify,
+          )
+        }
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
           KeepStationButton(station, uiState, actions, Modifier.weight(1f))
           DeskButton(
@@ -250,7 +283,20 @@ fun DeskScreen(
         if (uiState.nearbyStations.isNotEmpty()) {
           NearbyStations(station, uiState.nearbyStations, actions)
         }
-        KeeperQuestionPanel(station, uiState, actions)
+        KeeperQuestionPanel(
+          station,
+          uiState,
+          actions,
+          languageFocus = languageFocus,
+          cityFocus = cityFocus,
+          onJourneyChoice = { intent ->
+            returnFocus = if (intent == KeeperJourneyIntent.LANGUAGE_ABROAD) "language" else "city"
+            actions.keeperJourney.onChoice(intent)
+          },
+        )
+      }
+      if (journey.enabled) {
+        KeeperJourneyBottom(journey, actions.keeperJourney)
       }
     }
   }
