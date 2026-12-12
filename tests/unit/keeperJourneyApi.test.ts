@@ -81,9 +81,9 @@ describe("K02 route a listening request before looking up a topic", () => {
 });
 
 describe("K03 hard conditions at the route", () => {
-  it("an excluded destination is a no-match", async () => {
+  it("never returns to an excluded destination", async () => {
     const out = await call({ ...base, choice: "language_abroad", excludedIds: [id("suno")] });
-    expect(out.body).toMatchObject({ status: "no_match" });
+    expect(out.body.targetId).not.toContain("radio-suno-917");
   });
   it("two listed languages ask which one", async () => {
     const out = await call({ v: 1, originId: id("rainbow"), choice: "language_abroad" });

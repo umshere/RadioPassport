@@ -1,4 +1,5 @@
 import type { Station } from "~/types/radio";
+import { ADDED_AFTER_ANDROID_1_6 } from "~/utils/curatedStations";
 import { normalizeLanguages } from "~/utils/languages";
 
 export type JourneyStation = {
@@ -13,6 +14,8 @@ export type JourneyStation = {
   supported?: boolean;
   /** Timestamp of a verified success in milliseconds. No wall clock lookup. */
   healthAt?: number;
+  /** Unknown to an installed app, so ranked after stations it can show. */
+  newer?: boolean;
 };
 
 // ISO 3166-1 alpha-2. In particular, "ZZ" (unknown) is not evidence.
@@ -90,6 +93,7 @@ export function toJourneyStation(station: CatalogStation): JourneyStation {
     tags: station.tagList?.length ? [...station.tagList] : (station.tags ?? "").split(",").map(t => t.trim()).filter(Boolean),
     streamUrl: station.streamUrl?.trim() ?? "",
     ...(failed ? { supported: false } : {}),
+    ...(ADDED_AFTER_ANDROID_1_6.has(station.uuid) ? { newer: true } : {}),
     ...(!failed && healthAt && Number.isFinite(healthAt) ? { healthAt } : {}),
   };
 }
