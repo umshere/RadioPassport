@@ -71,7 +71,7 @@ export function TicketPaper({ proposal, now, onSwitch, onStay }: {
       <h3 className="ew-journey-label">{words.ticketEyebrow}</h3>
       <div className="ew-journey-route">
         <TicketStop station={origin} now={now} />
-        <i aria-hidden="true">→</i>
+        <i aria-hidden="true" />
         <TicketStop station={target} now={now} />
       </div>
       <p>{proposal.intent === "language_abroad"
