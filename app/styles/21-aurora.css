@@ -63,7 +63,7 @@ html.ew-atmosphere-shift .ew-aurora * { transition: none !important; animation: 
   --stage-ribbons: .7;       /* ribbon opacity, paused */
   --stage-beams: .5;         /* beam opacity, paused */
   --stage-live-lift: 1.4;    /* how much brighter it gets while a station plays */
-  --stage-chroma: 1.45;       /* how much colour the pale day palette gains as stage light */
+  --stage-chroma: 1.2;       /* how much colour the pale day palette gains as stage light */
   --au-strength: var(--stage-ribbons);
   /* Stage colours: the hour's own aurora palette, a touch deeper and more saturated so
      it reads as coloured light on cream paper instead of vanishing into it. */
