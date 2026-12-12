@@ -123,6 +123,7 @@ class MainActivity : AppCompatActivity() {
             onOpenCastPicker = { viewModel.openCastPicker(this@MainActivity) },
             keeperJourney = KeeperJourneyActions(
               onVisit = viewModel::onKeeperVisit,
+              onOfferVisibility = viewModel::onKeeperOfferVisibility,
               onSurfaceBlocked = viewModel::onKeeperSurfaceBlocked,
               onInputFocused = viewModel::onKeeperInputFocused,
               onCarSurface = viewModel::onKeeperCarSurface,

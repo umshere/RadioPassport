@@ -426,11 +426,15 @@ internal fun keeperRecoveryStation(
 /**
  * Visit, attention, and detour rules. Only the ViewModel sends requests and tunes.
  */
-class KeeperJourneyController(
+class KeeperJourneyController internal constructor(
   private val readQueue: () -> List<Station>,
   private val available: (Station) -> Boolean,
   private val resolve: (String) -> Station?,
+  private val measurement: KeeperMeasurement?,
 ) {
+  constructor(readQueue: () -> List<Station>, available: (Station) -> Boolean, resolve: (String) -> Station?) :
+    this(readQueue, available, resolve, null)
+
   constructor(readQueue: () -> List<Station>, resolve: (String) -> Station?) :
     this(readQueue, { it.playableUrl != null }, resolve)
 
@@ -475,6 +479,7 @@ class KeeperJourneyController(
 
   fun closeVisit(): KeeperJourneyStep {
     if (!visitOpen) return KeeperJourneyStep()
+    measurement?.closeDesk()
     visitOpen = false
     inputBlocked = false
     clearProposals()
@@ -488,6 +493,7 @@ class KeeperJourneyController(
   }
 
   fun setQuiet(value: Boolean): KeeperJourneyStep {
+    if (value) measurement?.optOut()
     quiet = value
     return afterAttention()
   }
@@ -518,8 +524,12 @@ class KeeperJourneyController(
     quiet: Boolean,
     playbackGeneration: Long = 0,
   ): KeeperJourneyStep {
+    if (quiet) measurement?.optOut()
     val saved = snapshot
-    if (saved != null && saved.generation != playbackGeneration) return KeeperJourneyStep()
+    if (saved != null && saved.generation != playbackGeneration) {
+      measurement?.stopWatching()
+      return KeeperJourneyStep()
+    }
     val changedSource = saved == null && playing != null &&
       (playing?.uuid != station?.uuid || playing?.playableUrl != station?.playableUrl)
     if (changedSource) clearProposals()
@@ -528,6 +538,18 @@ class KeeperJourneyController(
     this.seconds = seconds
     this.reconnecting = reconnecting
     playing = station
+    if (saved != null && measurement != null) {
+      val target = when (val d = ui.detour) {
+        is KeeperDetour.Connecting -> d.target
+        is KeeperDetour.Away -> d.target
+        else -> null
+      }
+      if (target == null || station == null || station.uuid != target.uuid || station.playableUrl != target.playableUrl) {
+        measurement.stopWatching()
+      } else if (ui.detour is KeeperDetour.Away) {
+        measurement.sample(signal == KeeperSignal.LIVE && !reconnecting, seconds)
+      }
+    }
     if (saved != null && !reconnecting && station != null) {
       val detour = ui.detour
       if (detour is KeeperDetour.Connecting && station.uuid == detour.target.uuid) {
@@ -536,11 +558,13 @@ class KeeperJourneyController(
           if (detour.returning) {
             // The live origin selects the exact saved index, also for notification and car hops.
             if (saved.ordered[saved.index].uuid != station.uuid) return onUnrelatedTune()
+            if (station.playableUrl == detour.target.playableUrl) measurement?.returned() else measurement?.retire()
             snapshot = null
             ui = ui.copy(detour = KeeperDetour.Idle)
             return KeeperJourneyStep(changed = true, queue = saved.ordered)
           }
           ui = ui.copy(detour = KeeperDetour.Away(station, saved.origin, detour.intent))
+          measurement?.sample(live = true, continuousSeconds = seconds)
           return KeeperJourneyStep(changed = true)
         }
         if (signal == KeeperSignal.ERROR) return failAttempt()
@@ -582,6 +606,7 @@ class KeeperJourneyController(
     val checked = revalidate()
     if (checked.changed) return checked
     val saved = KeeperQueueSnapshot.capture(origin, readQueue(), listOf(target)) ?: return onUnrelatedTune()
+    if (proposal?.automatic == true) measurement?.tune()
     autoFetched = true
     clearProposals()
     return connect(saved, target, ticket.offer.intent, returning = false).copy(queue = saved.ownedQueue)
@@ -594,6 +619,7 @@ class KeeperJourneyController(
     val away = ui.detour as? KeeperDetour.Away ?: return KeeperJourneyStep()
     val next = stepInQueue(saved.ownedQueue, away.target.uuid, delta) ?: return KeeperJourneyStep()
     if (next != away.target || !available(next)) return KeeperJourneyStep()
+    measurement?.stopWatching()
     return connect(saved.nextAttempt(), next, away.intent, returning = false)
   }
 
@@ -605,11 +631,13 @@ class KeeperJourneyController(
       else -> return KeeperJourneyStep()
     }
     if (saved.ownedQueue != readQueue()) return onUnrelatedTune()
+    measurement?.returnRequested()
     if (unavailable(saved.origin)) {
       // A preflight refusal must leave the current player generation and audio alone.
       ui = ui.copy(detour = KeeperDetour.Failed(saved.origin, saved.origin, intent, returning = true))
       return KeeperJourneyStep(changed = true, unavailable = saved.origin)
     }
+    measurement?.stopWatching()
     return connect(saved.nextAttempt(), saved.origin, intent, returning = true)
   }
 
@@ -617,6 +645,7 @@ class KeeperJourneyController(
     val saved = snapshot ?: return KeeperJourneyStep()
     val failed = ui.detour as? KeeperDetour.Failed ?: return KeeperJourneyStep()
     if (saved.ownedQueue != readQueue()) return onUnrelatedTune()
+    if (!failed.returning) measurement?.retry()
     return connect(saved.nextAttempt(), failed.target, failed.intent, failed.returning)
   }
 
@@ -638,12 +667,14 @@ class KeeperJourneyController(
       is KeeperDetour.Away -> KeeperDetour.Failed(d.target, d.origin, d.intent)
       else -> return KeeperJourneyStep()
     }
+    if (!failed.returning) measurement?.failed()
     ui = ui.copy(detour = failed)
     return KeeperJourneyStep(changed = true)
   }
 
   /** An outside queue change wins even if it picks the same media id. */
   fun onUnrelatedTune(): KeeperJourneyStep {
+    measurement?.retire()
     clearProposals()
     snapshot = null
     playing = null
@@ -799,9 +830,15 @@ class KeeperJourneyController(
     return KeeperJourneyStep(changed = forceChanged || previous != ui)
   }
 
+  fun onOfferVisibility(visibleFraction: Float) {
+    if (visitOpen && ui.offerVisible && attentive()) measurement?.impression(visibleFraction)
+  }
+
   private fun publishVisibility() {
     val visible = visitOpen && ui.offer != null && ui.ticket == null && attentive() && reachedThreshold() &&
       ui.offer?.originId == playing?.uuid && snapshot == null
+    // An attentive, viable opportunity counts before layout, including below the fold.
+    if (visible && !ui.eligible) measurement?.eligible()
     ui = ui.copy(offerVisible = visible, eligible = ui.eligible || visible)
   }
 }

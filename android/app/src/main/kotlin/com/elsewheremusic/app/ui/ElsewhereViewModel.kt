@@ -1,6 +1,7 @@
 package com.elsewheremusic.app.ui
 
 import android.app.Application
+import android.os.SystemClock
 import android.widget.Toast
 import androidx.fragment.app.FragmentActivity
 import androidx.lifecycle.AndroidViewModel
@@ -22,6 +23,7 @@ import com.elsewheremusic.app.data.ElsewhereApi
 import com.elsewheremusic.app.data.GenrePageResponse
 import com.elsewheremusic.app.data.GenreTile
 import com.elsewheremusic.app.data.HourBucket
+import com.elsewheremusic.app.data.InMemoryKeeperSink
 import com.elsewheremusic.app.data.KeeperDetour
 import com.elsewheremusic.app.data.KeeperJourneyClient
 import com.elsewheremusic.app.data.KeeperJourneyController
@@ -31,6 +33,7 @@ import com.elsewheremusic.app.data.KeeperJourneyIntent
 import com.elsewheremusic.app.data.KeeperJourneyStep
 import com.elsewheremusic.app.data.KeeperJourneyTransport
 import com.elsewheremusic.app.data.KeeperJourneyUi
+import com.elsewheremusic.app.data.KeeperMeasurement
 import com.elsewheremusic.app.data.KeeperResponseOutcome
 import com.elsewheremusic.app.data.KeeperSignal
 import com.elsewheremusic.app.data.KeeperTextRoute
@@ -347,7 +350,16 @@ class ElsewhereViewModel(application: Application) : AndroidViewModel(applicatio
   )
 
   private val keeperJourney: KeeperJourneyController? = if (BuildConfig.KEEPER_JOURNEY) {
-    KeeperJourneyController(libraryStore::loadQueue, ::availableDestination, ::curatedJourneyStation)
+    KeeperJourneyController(
+      libraryStore::loadQueue, ::availableDestination, ::curatedJourneyStation,
+      measurement = KeeperMeasurement(
+        sink = InMemoryKeeperSink(),
+        allowed = { !_uiState.value.keeperHushed },
+        casting = { castController.isConnected || playerController.roomState.value.castStatus == CastStatus.CONNECTED },
+        nowMs = SystemClock::elapsedRealtime,
+        positionMs = playerController::confirmedJourneyPositionMs,
+      ),
+    )
   } else {
     null
   }
@@ -1272,6 +1284,10 @@ class ElsewhereViewModel(application: Application) : AndroidViewModel(applicatio
   fun onKeeperVisit(open: Boolean) {
     val journey = keeperJourney ?: return
     applyJourney(if (open) journey.openVisit() else journey.closeVisit())
+  }
+
+  fun onKeeperOfferVisibility(visibleFraction: Float) {
+    keeperJourney?.onOfferVisibility(visibleFraction)
   }
 
   fun onKeeperSurfaceBlocked(blocked: Boolean) {

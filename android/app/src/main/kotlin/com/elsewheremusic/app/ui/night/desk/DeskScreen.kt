@@ -1,5 +1,6 @@
 package com.elsewheremusic.app.ui.night.desk
 
+import androidx.compose.animation.EnterExitState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.snap
 import androidx.compose.animation.core.tween
@@ -55,6 +56,8 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.boundsInWindow
+import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.liveRegion
@@ -77,6 +80,7 @@ import com.elsewheremusic.app.data.distanceKm
 import com.elsewheremusic.app.data.formatDistanceLabel
 import com.elsewheremusic.app.ui.HallUiState
 import com.elsewheremusic.app.ui.night.CountryFlag
+import com.elsewheremusic.app.ui.night.LocalAnimatedVisibilityScope
 import com.elsewheremusic.app.ui.night.LocalNightClock
 import com.elsewheremusic.app.ui.night.LocalReducedMotion
 import com.elsewheremusic.app.ui.night.NightActions
@@ -282,6 +286,10 @@ fun DeskScreen(
           DeskButton("Stop", actions.onStopPlayback, Modifier.weight(1f), icon = Icons.Default.Stop)
         }
         if (journey.enabled) {
+          // Layout can finish while the incoming Desk is still transparent.
+          val transition = LocalAnimatedVisibilityScope.current?.transition
+          val exposed = journey.offerVisible && (transition == null ||
+            (transition.currentState == EnterExitState.Visible && transition.targetState == EnterExitState.Visible))
           KeeperOfferSlot(
             journey = journey,
             offerFocus = offerFocus,
@@ -290,6 +298,12 @@ fun DeskScreen(
               actions.keeperJourney.onOpenTicket()
             },
             onDismiss = actions.keeperJourney.onDismissOffer,
+            // The scroll viewport clips the invitation and excludes the fixed bottom row.
+            modifier = if (!exposed) Modifier else Modifier.onGloballyPositioned { layout ->
+              val bounds = layout.boundsInWindow()
+              val area = layout.size.width.toFloat() * layout.size.height
+              if (area > 0f) actions.keeperJourney.onOfferVisibility(bounds.width * bounds.height / area)
+            },
           )
         }
         if (roomState.hasFailed) {

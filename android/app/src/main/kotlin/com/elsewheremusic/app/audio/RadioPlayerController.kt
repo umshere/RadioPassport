@@ -626,6 +626,15 @@ class RadioPlayerController(
     }
   }
 
+  /** Read only the selected local item. Stamp seconds and receiver state are not playhead evidence. */
+  internal fun confirmedJourneyPositionMs(): Long? {
+    val room = _roomState.value
+    val player = controller ?: return null
+    if (room.castStatus == CastStatus.CONNECTED || room.playbackGeneration == 0L ||
+      !matchesItem(room) || !player.isPlaying || player.playerError != null) return null
+    return player.currentPosition
+  }
+
   private fun matchesItem(room: RoomState): Boolean {
     val item = controller?.currentMediaItem ?: return false
     return item.mediaId == room.station?.uuid && item.keeperGeneration == room.playbackGeneration

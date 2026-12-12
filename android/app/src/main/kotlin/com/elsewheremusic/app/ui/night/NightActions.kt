@@ -20,6 +20,7 @@ data class KeeperJourneyActions(
   val onSwitch: (Station) -> Unit = {},
   val onReturn: () -> Unit = {},
   val onRetry: () -> Unit = {},
+  val onOfferVisibility: (Float) -> Unit = {},
 )
 
 data class NightActions(
