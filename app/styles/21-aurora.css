@@ -161,7 +161,6 @@ html.ew-atmosphere-shift .ew-aurora * { transition: none !important; animation: 
 .ew-flap-line.is-heading .ew-flap { background: transparent; }
 .ew-sky-sub { font: 400 14px/1.4 "Schibsted Grotesk", sans-serif; letter-spacing: 0; text-transform: none; color: var(--ew-dust); opacity: 1; }
 .ew-gates { border-bottom: 0; }
-.ew-gates-passport { border: 0; border-top: 1px solid var(--ew-rule); }
 .ew-home-sky { border: 0; }
 
 /* ---- Calm Hall, part two: the bar, the board and the cards. */

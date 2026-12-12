@@ -619,8 +619,6 @@ export function HomeRedesign() {
         </div>
           <HomeGates
             hour={hour}
-            stamps={journeyReady ? stamps.slice(0, 3) : undefined}
-            onPassport={journeyReady ? () => setPassport(true) : undefined}
             onHourTap={(item) => {
               cancelRequest();
               // The hour shelf answers a gate; the keeper walks to its pick

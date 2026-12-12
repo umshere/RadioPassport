@@ -182,8 +182,6 @@ export const VOICE = {
   homeFresh: "Fresh board",
   homeRecent: "Recent stamps",
   homeRecentOpen: "Open the passport",
-  homePassport: "Your passport",
-  homePassportEmpty: "No stamps yet. Land somewhere and stay a minute.",
   homeLeaving: "Ready",
   homeLanding: "Landing now",
 

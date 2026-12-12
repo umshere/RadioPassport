@@ -118,16 +118,7 @@
 .ew-gates-results { align-self: flex-start; min-height: 44px; margin: 0; padding: 0 12px; border: 1px solid var(--ew-foil-line); font: 500 10px/1.2 "Azeret Mono", ui-monospace, monospace; letter-spacing: .12em; text-transform: uppercase; }
 .ew-gates-results:focus-visible { outline: 1px solid var(--ew-foil); outline-offset: 2px; }
 .ew-home-board-title:focus-visible { outline: 1px solid var(--ew-foil); outline-offset: 4px; }
-.ew-gates-passport { display: none; }
 @container home (min-width: 840px) {
-  .ew-gates-passport { display: grid; gap: 4px; margin-top: 8px; padding-top: 12px; border-top: 1px solid var(--ew-rule); }
-  .ew-gates-passport-count { margin: 0; font: 500 12px/1.2 "Azeret Mono", ui-monospace, monospace; letter-spacing: .1em; text-transform: uppercase; color: var(--ew-foil); }
-  .ew-gates-stamps { display: flex; flex-wrap: wrap; gap: 4px 14px; margin: 0; padding: 0; list-style: none; }
-  .ew-gates-stamps li { display: flex; align-items: baseline; gap: 6px; min-width: 0; }
-  .ew-gates-stamps b { font: 500 13px/1.2 "Schibsted Grotesk", sans-serif; color: var(--ew-bone); }
-  .ew-gates-stamps span { font: 400 11px/1.2 "Schibsted Grotesk", sans-serif; color: var(--ew-dust); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .ew-gates-passport-empty { margin: 0; font: italic 400 14px/1.35 "Newsreader", "Iowan Old Style", serif; color: var(--ew-dust); }
-  .ew-gates-passport-open { justify-self: start; margin-top: 2px; padding-left: 0; }
 }
 
 /* ---- Band 3: the departures board (the desk's .ew-board, inline). */
@@ -289,7 +280,7 @@
   .ew-home-landing > * { min-width: 0; }
   .ew-home-sky-col { display: flex; flex-direction: column; }
   .ew-home-sky, .ew-home-sky[data-compact] { flex: 1 1 auto; min-height: 0; padding: 18px 22px 18px; border: 1px solid var(--ew-foil-line); }
-  .ew-home-landing .ew-gates { position: static; flex-direction: column; justify-content: center; gap: 12px; padding: 16px; border: 1px solid var(--ew-rule); }
+  .ew-home-landing .ew-gates { position: static; align-self: center; flex-direction: column; justify-content: center; gap: 12px; padding: 16px; border: 1px solid var(--ew-rule); }
   .ew-yours, .ew-shelf, .ew-home-board, .ew-home-stamps, .ew-home-foot { padding-right: 0; padding-left: 0; }
   .ew-yours, .ew-shelf { padding-top: 36px; }
 }
@@ -333,7 +324,7 @@
   .ew-home .ew-home-sky, .ew-home .ew-home-sky[data-compact] { flex: none; min-height: 280px; }
   .ew-home .ew-home-sky[data-compact] { min-height: 140px; }
   .ew-home .ew-home-sky .ew-sky-ground { display: flex; }
-  .ew-home .ew-home-landing .ew-gates { position: sticky; top: 0; z-index: 5; flex-direction: column; gap: 10px; padding: 14px 16px; border: 1px solid var(--ew-rule); background: var(--ew-ink); }
+  .ew-home .ew-home-landing .ew-gates { position: sticky; top: 0; z-index: 5; align-self: stretch; flex-direction: column; gap: 10px; padding: 14px 16px; border: 1px solid var(--ew-rule); background: var(--ew-ink); }
   /* Right page: shelves keep their sideways swipe; the page owns vertical. */
   .ew-home .ew-home-main .ew-artists, .ew-home .ew-home-main .ew-genres { padding-top: 16px; }
   .ew-home .ew-yours, .ew-home .ew-shelf { padding-top: 28px; }
