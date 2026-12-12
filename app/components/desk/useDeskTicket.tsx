@@ -18,7 +18,7 @@ const words = VOICE.journey;
 type TicketView =
   | { kind: "offer" | "held" | "preview"; proposal: Proposal; fromOffer: boolean; note?: string }
   | { kind: "pending" }
-  | { kind: "answer"; result: Extract<JourneyResult, { status: "clarify" | "no_match" }> };
+  | { kind: "answer"; result: Extract<JourneyResult, { status: "clarify" | "no_match" }>; input?: JourneyInput };
 
 export type DeskJourneyAsk = {
   question: (text: string, trigger: HTMLElement, passThrough: () => void) => boolean;
@@ -91,7 +91,7 @@ export function useDeskTicket(
       setView({ kind: automatic ? "offer" : "preview", proposal: result, fromOffer: automatic });
     } else if (!automatic) {
       if (result?.status === "clarify" || result?.status === "no_match") {
-        setView({ kind: "answer", result });
+        setView({ kind: "answer", result, input });
       } else {
         setView(null);
         if (result?.status === "pass_through") passThrough?.();
@@ -204,7 +204,7 @@ export function useDeskTicket(
   if (view?.kind === "pending") {
     slot = <div className="ew-journey" role="status">{VOICE.askingNow}</div>;
   } else if (view?.kind === "answer") {
-    const { result } = view;
+    const { result, input } = view;
     slot = (
       <TicketPanel onStay={close}>
         <small className="ew-journey-label">{VOICE.notebook}</small>
@@ -212,7 +212,9 @@ export function useDeskTicket(
           <p>{words.clarify}</p>
           {result.options.map((language) => (
             <button type="button" key={language} onClick={() =>
-              void request(origin, { choice: "language_abroad", language }, trigger.current)}>
+              void request(origin, input && "question" in input
+                ? { question: input.question, language }
+                : { choice: "language_abroad", language }, trigger.current)}>
               {languageLabel(language)}
             </button>
           ))}

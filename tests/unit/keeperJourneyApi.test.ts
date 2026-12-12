@@ -155,7 +155,18 @@ describe("K04 a pending request is charged against the cap once", () => {
     const deps = { env: KEYED, budget, fetchImpl: fetchImpl as unknown as typeof fetch };
     const [a, b] = await Promise.all([call(ambiguous, deps), call(ambiguous, deps)]);
     expect(fetchImpl).toHaveBeenCalledTimes(1);
-    expect([a.body.status, b.body.status].sort()).toEqual(["pass_through", "proposal"]);
+    expect([a.body.status, b.body.status].sort()).toEqual(["clarify", "proposal"]);
+  });
+  it("an ambiguous change with no budget is asked, never handed to Ask", async () => {
+    const out = await call(ambiguous, { env: KEYED });
+    expect(out.body).toMatchObject({ status: "clarify", options: ["ml"] });
+  });
+  it("a rematch never pays for a second interpretation", async () => {
+    const fetchImpl = vi.fn(modelReply);
+    const deps = { env: KEYED, budget: { reserve: async () => true }, fetchImpl: fetchImpl as unknown as typeof fetch };
+    await call(ambiguous, deps);
+    await call({ ...ambiguous, excludedIds: [id("suno")] }, deps);
+    expect(fetchImpl).toHaveBeenCalledTimes(1);
   });
   it("a timed-out call keeps its reservation", async () => {
     let left = 1;

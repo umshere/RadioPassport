@@ -42,8 +42,16 @@ export type PilotRow = {
 
 const rate = (top: number, bottom: number) => (bottom > 0 ? top / bottom : null);
 
-/** Compare like with like: one row per platform and variant over the days given. */
-export function pilotReport(days: ReadonlyArray<{ counts: Record<string, number> }>): PilotRow[] {
+/**
+ * Compare like with like: one row per platform and variant over the days given.
+ * `instrumented` names the steps each platform's build really reports. A count
+ * alone cannot tell "never happened" from "never measured", so a rate that
+ * needs an undeclared step stays unknown.
+ */
+export function pilotReport(
+  days: ReadonlyArray<{ counts: Record<string, number> }>,
+  instrumented: Partial<Record<PilotPlatform, readonly PilotStep[]>> = {},
+): PilotRow[] {
   return PILOT_PLATFORMS.flatMap((platform) =>
     PILOT_VARIANTS.map((variant) => {
       const counts = Object.fromEntries(
@@ -52,17 +60,19 @@ export function pilotReport(days: ReadonlyArray<{ counts: Record<string, number>
           days.reduce((sum, day) => sum + (day.counts[`pilot:${platform}:${variant}:${step}`] ?? 0), 0),
         ]),
       ) as Record<PilotStep, number>;
-      // A platform that never reported an audio start cannot measure listening.
-      const measured = counts.audio_started > 0;
+      const known = (top: PilotStep, bottom: PilotStep) =>
+        instrumented[platform]?.includes(top) && instrumented[platform]?.includes(bottom)
+          ? rate(counts[top], counts[bottom])
+          : null;
       return {
         platform,
         variant,
         counts,
         rates: {
-          listened: measured ? rate(counts.listened_30s, counts.eligible) : null,
-          started: rate(counts.audio_started, counts.tune),
-          failed: rate(counts.tune_failed, counts.tune),
-          returned: rate(counts.return_started, counts.return_requested),
+          listened: known("listened_30s", "eligible"),
+          started: known("audio_started", "tune"),
+          failed: known("tune_failed", "tune"),
+          returned: known("return_started", "return_requested"),
         },
       };
     }),

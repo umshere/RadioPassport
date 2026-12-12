@@ -155,6 +155,12 @@ describe("K06 · Inspect a ticket while continuing to listen", () => {
 });
 
 describe("K06 · A direct request needs no typing lesson", () => {
+  it("keeps the typed question when a clarification adds the language", async () => {
+    const mock = replies(wire);
+    await requestJourney(origin, { question, language: "ml" }, mock);
+    expect(mock.requests).toEqual([["/api/keeper/journey", "POST", { ...base, question, language: "ml" }]]);
+  });
+
   it("takes geography from the catalog when the playing copy has none", async () => {
     const thin = { ...origin, countryCode: null, country: "", city: null, latitude: null, longitude: null };
     const result = await requestJourney(thin, choice, replies(wire));

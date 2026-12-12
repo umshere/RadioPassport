@@ -15,7 +15,7 @@ export function interpretDeskListening(question: string, originLanguages: readon
 
 export type JourneyChoice = "language_abroad" | "city_music";
 export type JourneyInput =
-  | { question: string }
+  | { question: string; language?: string }
   | { choice: "language_abroad"; language?: string }
   | { choice: "city_music" };
 export type Proposal = {
@@ -126,7 +126,7 @@ export async function requestJourney(
     timer = setTimeout(() => { expired = true; resolve(null); }, timeoutMs);
   });
   try {
-    const action = "question" in input ? { question: question! } :
+    const action = "question" in input ? { question: question!, language: chosen } :
       input.choice === "city_music" ? { choice: input.choice } : { choice: input.choice, language: chosen };
     return await Promise.race([read(action), timeout]);
   } catch {

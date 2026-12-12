@@ -61,6 +61,13 @@ export function interpretListening(
   return { intent: "pass_through" };
 }
 
+const AMBIGUOUS = /^(?:take me somewhere (?:different|else)|(?:play |try |give me )?something (?:different|else)|change (?:the )?station|switch stations?)$/;
+
+/** A plain "something else": the only request a model may decide. */
+export function isAmbiguousChange(question: string): boolean {
+  return AMBIGUOUS.test(phrase(question));
+}
+
 /** Only ambiguous, unconstrained changes are eligible for a model decision.
  * Pass the unmodified question so facts, topics and unsupported adjustments
  * stay on their existing path. A model cannot supply destinations or slots. */
@@ -72,6 +79,5 @@ export function mergeListeningChoice(
   if (rules.intent !== "pass_through" || rules.language || rules.excludeCountry) return rules;
   if (!model || !confident(model.confidence)) return rules;
   if (model.choice !== "language_abroad" && model.choice !== "city_music") return rules;
-  const ambiguous = /^(?:take me somewhere (?:different|else)|(?:play |try |give me )?something (?:different|else)|change (?:the )?station|switch stations?)$/;
-  return ambiguous.test(phrase(question)) ? { intent: model.choice } : rules;
+  return isAmbiguousChange(question) ? { intent: model.choice } : rules;
 }

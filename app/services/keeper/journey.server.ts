@@ -7,6 +7,7 @@ import type { Station } from "~/types/radio";
 import { isKeeperJourneyEnabled } from "./flag.server";
 import {
   interpretListening,
+  isAmbiguousChange,
   matchJourney,
   mergeListeningChoice,
   preservedListeningTopic,
@@ -155,13 +156,18 @@ export async function handleKeeperJourney(request: Request, deps: JourneyDeps = 
     listening = interpretListening(question, { originLanguages: from.languages });
     const apiKey = trimEnv(env.TYPESAFE_API_KEY);
     // Only a plainly ambiguous change can be decided by a model; everything else never pays.
-    const ambiguous = mergeListeningChoice(listening, { choice: "language_abroad", confidence: 1 }, question) !== listening;
-    if (ambiguous && apiKey && (await reservePaidCall(deps.budget))) {
-      const model = await askModel(question, apiKey, deps.fetchImpl ?? fetch, deps.timeoutMs ?? JEV_TIMEOUT_MS);
-      listening = mergeListeningChoice(listening, model, question);
-      // Paid once and still unsure: ask the listener. Handing on to Ask would pay twice.
+    if (listening.intent === "pass_through" && isAmbiguousChange(question)) {
+      // A rematch (excludedIds) was already interpreted once; it never pays again.
+      if (apiKey && !excluded.length && (await reservePaidCall(deps.budget))) {
+        const model = await askModel(question, apiKey, deps.fetchImpl ?? fetch, deps.timeoutMs ?? JEV_TIMEOUT_MS);
+        listening = mergeListeningChoice(listening, model, question);
+      }
+      // Unpaid or still unsure: ask the listener. Handing this on to Ask would let
+      // Ask pay for it outside this route's budget.
       if (listening.intent === "pass_through") {
-        return reply({ v: 1, originId: origin.uuid, status: "clarify", intent: "language_abroad", options: from.languages });
+        return from.languages.length
+          ? reply({ v: 1, originId: origin.uuid, status: "clarify", intent: "language_abroad", options: from.languages })
+          : pass();
       }
     }
   } else {
