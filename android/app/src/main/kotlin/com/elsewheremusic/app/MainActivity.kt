@@ -104,6 +104,7 @@ class MainActivity : AppCompatActivity() {
             onRefresh = viewModel::refreshCatalog,
             onAskKeeper = viewModel::askKeeper,
             onAnotherPostcard = viewModel::loadAnotherPostcard,
+            onConfirmArtist = viewModel::confirmKeeperArtist,
             onShareTicket = ::shareStationTicket,
             onHopStation = viewModel::hopStation,
             onStartSleepTimer = viewModel::startSleepTimer,

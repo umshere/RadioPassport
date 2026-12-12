@@ -243,7 +243,24 @@ data class KeeperAskFacts(
 data class KeeperAskRequest(
   val question: String,
   val facts: KeeperAskFacts,
+  /** What was last talked about, so "he" and "tell me more" have a subject. */
+  val about: KeeperAskAbout? = null,
 )
+
+@Serializable
+data class KeeperAskAbout(
+  val topic: String,
+  val kind: String,
+)
+
+@Serializable
+data class KeeperSubjectRequest(val name: String)
+
+@Serializable
+data class KeeperSubjectResponse(val subject: KeeperSubject? = null)
+
+@Serializable
+data class KeeperSubject(val title: String = "")
 
 @Serializable
 data class KeeperAskResponse(
@@ -253,6 +270,7 @@ data class KeeperAskResponse(
   val basis: String? = null,
   val source: String? = null,
   val error: String? = null,
+  val topic: String? = null,
 )
 
 @Serializable

@@ -382,6 +382,15 @@ class ElsewhereApi(
       }
     }
 
+  /** Is this name a person or a group Wikipedia knows? */
+  suspend fun findKeeperSubject(name: String): Result<KeeperSubjectResponse> =
+    withContext(Dispatchers.IO) {
+      runCatching {
+        val payload = json.encodeToString(KeeperSubjectRequest.serializer(), KeeperSubjectRequest(name))
+        json.decodeFromString(KeeperSubjectResponse.serializer(), httpPostJson("$baseUrl/api/keeper/subject", payload))
+      }
+    }
+
   suspend fun askKeeper(request: KeeperAskRequest): Result<KeeperAskResponse> =
     withContext(Dispatchers.IO) {
       runCatching {

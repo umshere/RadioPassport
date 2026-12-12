@@ -40,7 +40,9 @@ import com.elsewheremusic.app.data.KeeperTextRoute
 import com.elsewheremusic.app.data.ApiKeeperJourneyClient
 import com.elsewheremusic.app.data.KeeperAskFacts
 import com.elsewheremusic.app.data.KeeperAskHour
+import com.elsewheremusic.app.data.KeeperAskAbout
 import com.elsewheremusic.app.data.KeeperAskRequest
+import com.elsewheremusic.app.data.keeperTopicKind
 import com.elsewheremusic.app.data.KeeperAskStation
 import com.elsewheremusic.app.data.KeeperAskTrack
 import com.elsewheremusic.app.data.SearchAliases
@@ -113,10 +115,17 @@ data class KeeperPostcard(
   val kind: String,
 )
 
+/** What "he" or "tell me more" refers to: the latest topic asked about on this station. */
+fun HallUiState.keeperAbout(stationId: String): KeeperAskAbout? =
+  keeperHistory.firstOrNull { it.about != null && it.stationId == stationId }?.about
+
 data class KeeperExchange(
   val question: String,
   val answer: String,
   val fromNotebook: Boolean,
+  /** The topic the answer was about, and the station it was asked on. */
+  val about: KeeperAskAbout? = null,
+  val stationId: String? = null,
 )
 
 data class StampToast(
@@ -164,6 +173,8 @@ data class HallUiState(
   val isLoadingPostcard: Boolean = false,
   val keeperHistory: List<KeeperExchange> = emptyList(),
   val isAskingKeeper: Boolean = false,
+  /** Song artists Wikipedia has confirmed, by the name the station sent. */
+  val keeperArtists: Map<String, String> = emptyMap(),
   val keeperHushed: Boolean = false,
   val keeperMurmur: KeeperMurmur? = null,
   val keeperPokeTick: Int = 0,
@@ -249,6 +260,7 @@ data class HallUiState(
 
 class ElsewhereViewModel(application: Application) : AndroidViewModel(application), KeeperJourneyTransport {
   private val api = ElsewhereApi()
+  private val askedArtists = mutableSetOf<String>()
   private val stampStore = StampStore(application)
   private val libraryStore = LibraryStore(application)
   private val playerController = RadioPlayerController(
@@ -1775,17 +1787,30 @@ class ElsewhereViewModel(application: Application) : AndroidViewModel(applicatio
 
     viewModelScope.launch {
       _uiState.update { it.copy(isAskingKeeper = true) }
-      val response = api.askKeeper(KeeperAskRequest(question = question, facts = facts)).getOrNull()
+      val about = _uiState.value.keeperAbout(station.uuid)
+      val response = api.askKeeper(KeeperAskRequest(question = question, facts = facts, about = about)).getOrNull()
       val answer = response?.answer?.trim()?.takeIf { it.isNotBlank() }
         ?: "The desk is quiet right now; the radio’s still on."
       val fromNotebook = response?.basis == "knowledge"
+      val talkedAbout = response?.topic?.takeIf { it.isNotBlank() }
+        ?.let { KeeperAskAbout(it, keeperTopicKind(response.intent)) }
       _uiState.update { state ->
         state.copy(
           isAskingKeeper = false,
-          keeperHistory = listOf(KeeperExchange(question = question, answer = answer, fromNotebook = fromNotebook)) +
-            state.keeperHistory.take(5),
+          keeperHistory = listOf(
+            KeeperExchange(question, answer, fromNotebook, about = talkedAbout, stationId = station.uuid),
+          ) + state.keeperHistory.take(5),
         )
       }
+    }
+  }
+
+  /** Checks a song's artist once, so the Keeper only offers to talk about someone real. */
+  fun confirmKeeperArtist(name: String) {
+    if (name.isBlank() || name in _uiState.value.keeperArtists || !askedArtists.add(name)) return
+    viewModelScope.launch {
+      val found = api.findKeeperSubject(name).getOrNull()?.subject?.title?.takeIf { it.isNotBlank() }
+      if (found != null) _uiState.update { it.copy(keeperArtists = it.keeperArtists + (name to found)) }
     }
   }
 

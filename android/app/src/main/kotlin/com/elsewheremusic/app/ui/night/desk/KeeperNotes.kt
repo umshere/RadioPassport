@@ -42,6 +42,9 @@ import com.elsewheremusic.app.data.classifyJourneyQuestion
 import com.elsewheremusic.app.data.Station
 import com.elsewheremusic.app.data.canonicalLanguageCode
 import com.elsewheremusic.app.data.languageLabel
+import com.elsewheremusic.app.data.keeperPrompts
+import com.elsewheremusic.app.ui.keeperAbout
+import androidx.compose.runtime.LaunchedEffect
 import com.elsewheremusic.app.data.verifiedCity
 import com.elsewheremusic.app.ui.HallUiState
 import com.elsewheremusic.app.ui.night.NightActions
@@ -118,6 +121,7 @@ internal fun KeeperQuestionPanel(
   station: Station,
   state: HallUiState,
   actions: NightActions,
+  songArtist: String?,
   questionFocus: FocusRequester,
   onTypedQuestion: () -> Unit,
   languageFocus: FocusRequester,
@@ -132,6 +136,7 @@ internal fun KeeperQuestionPanel(
   val adjustment = journey.enabled && classifyJourneyQuestion(question) != null
   val tooLong = adjustment && question.trim().length > 200
   val canAsk = !state.isAskingKeeper && question.isNotBlank() && (!adjustment || (canPropose && !tooLong))
+  LaunchedEffect(songArtist) { songArtist?.let(actions.onConfirmArtist) }
   fun ask() {
     if (!canAsk) return
     if (adjustment) onTypedQuestion()
@@ -146,7 +151,7 @@ internal fun KeeperQuestionPanel(
   ) {
     SectionLabel("Ask the Keeper")
     FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-      listOf("Where is this?", "What’s playing?", "Tell me about ${station.primaryCity}").forEach { prompt ->
+      keeperPrompts(station.primaryCity, songArtist?.let(state.keeperArtists::get), state.keeperAbout(station.uuid)).forEach { prompt ->
         DeskButton(prompt, { actions.onAskKeeper(prompt) }, enabled = !state.isAskingKeeper)
       }
       if (state.keeperJourney.enabled) {

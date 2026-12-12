@@ -325,6 +325,7 @@ fun DeskScreen(
           station,
           uiState,
           actions,
+          songArtist = roomState.nowPlayingArtist,
           languageFocus = languageFocus,
           cityFocus = cityFocus,
           questionFocus = questionFocus,

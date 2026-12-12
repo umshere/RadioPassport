@@ -43,6 +43,7 @@ data class NightActions(
   val onRefresh: () -> Unit = {},
   val onAskKeeper: (String) -> Unit = {},
   val onAnotherPostcard: () -> Unit = {},
+  val onConfirmArtist: (String) -> Unit = {},
   val onShareTicket: (Station) -> Unit = {},
   val onHopStation: (Int) -> Unit = {},
   val onStartSleepTimer: (Int) -> Unit = {},
