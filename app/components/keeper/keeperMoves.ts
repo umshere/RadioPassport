@@ -1,7 +1,6 @@
 import type { SolarHour } from "~/utils/localTime";
 import { foldName } from "./keeperAliases";
 import { HOP_LABEL, hopHour, type KeeperFacts } from "./keeperFacts";
-import type { KeeperIntent } from "./keeperIntent";
 import { VOICE } from "./keeperVoice";
 
 /**
@@ -10,19 +9,7 @@ import { VOICE } from "./keeperVoice";
  * Nothing here talks to the network; a move that needs the notebook is simply
  * not offered when the notebook is shut or unreachable.
  */
-export type MoveRole =
-  | "subject"
-  | "facts"
-  | "topic"
-  | "artist"
-  | "playing"
-  | "language"
-  | "city"
-  | "station"
-  | "hop"
-  | "similar"
-  | "ticket"
-  | "hush";
+export type MoveRole = "subject" | "facts" | "topic" | "hop" | "similar" | "ticket" | "hush";
 
 export type Move = {
   /** Stable per station: a used move is not offered again. */
@@ -32,13 +19,11 @@ export type Move = {
   /** Moves that go through the ask (and may be answered from the notebook log). */
   question?: string;
   topic?: string;
-  /** Moves the grounded local answers handle without a network call. */
-  intent?: KeeperIntent;
   hour?: SolarHour;
 };
 
 /** What the counter last said, as far as choosing the next moves goes. */
-export type Last = { role: MoveRole | "opening" | "murmur" | "deadend" | "typed"; topic?: string };
+export type Last = { role: MoveRole | "opening" | "murmur" | "typed"; topic?: string };
 
 export type MoveContext = {
   facts: KeeperFacts;
@@ -47,6 +32,8 @@ export type MoveContext = {
   offline: boolean;
   /** The person or group the station is named for, once Wikipedia confirmed one. */
   subject: string | null;
+  /** The artist in the song title on screen, once Wikipedia confirmed one. */
+  artist?: string | null;
   /** Place, country, language, genre: the topics the notebook can tell about. */
   topics: string[];
   hasSimilar: boolean;
@@ -67,7 +54,6 @@ function catalog(ctx: MoveContext) {
   const { facts } = ctx;
   const music = ctx.focus === "music";
   const notebook = ctx.askEnabled && !ctx.offline;
-  const sent = Boolean(facts.track) || facts.titles === "waiting";
   const subject: Move | null =
     notebook && ctx.subject
       ? { id: "subject", role: "subject", label: VOICE.askAbout(ctx.subject), question: VOICE.askAbout(ctx.subject), topic: ctx.subject }
@@ -84,18 +70,14 @@ function catalog(ctx: MoveContext) {
         .filter((name) => !ctx.subject || foldName(name) !== foldName(ctx.subject))
         .map(topicMove)
     : [];
-  const artist: Move | null = facts.track?.artist ? { id: "artist", role: "artist", label: "Who is this artist?", intent: "artist" } : null;
-  const playing: Move | null =
-    ctx.surface === "desk" || !sent
-      ? null
-      : { id: "playing", role: "playing", label: music ? VOICE.moveSong : "What’s playing?", intent: "track" };
-  const language: Move | null =
-    !music && facts.station.language ? { id: "language", role: "language", label: "What language is this?", intent: "language" } : null;
-  const city: Move | null = !music && facts.hour ? { id: "city", role: "city", label: "What’s the hour there?", intent: "city" } : null;
-  const station: Move | null =
-    ctx.surface === "desk" ? null : { id: "station", role: "station", label: "Who’s this station?", intent: "station" };
+  // Only a question whose answer is not already on screen is offered. The
+  // artist is asked about once Wikipedia has confirmed who that is.
+  const artist: Move | null =
+    notebook && ctx.artist && (!ctx.subject || foldName(ctx.artist) !== foldName(ctx.subject))
+      ? { id: `artist:${foldName(ctx.artist)}`, role: "subject", label: VOICE.askAbout(ctx.artist), question: VOICE.askAbout(ctx.artist), topic: ctx.artist }
+      : null;
   const hour = hopHour(facts);
-  const hop: Move | null = music ? null : { id: "hop", role: "hop", label: HOP_LABEL[hour], intent: "hour_hop", hour };
+  const hop: Move | null = music ? null : { id: "hop", role: "hop", label: HOP_LABEL[hour], hour };
   const similar: Move | null =
     ctx.surface === "desk" || !ctx.hasSimilar ? null : { id: "similar", role: "similar", label: VOICE.moveSimilar };
   const ticket: Move | null = ctx.canShare ? { id: "ticket", role: "ticket", label: VOICE.moveTicket } : null;
@@ -106,13 +88,13 @@ function catalog(ctx: MoveContext) {
   };
   const factsMove = (topic: string): Move | null =>
     notebook ? { id: `facts:${foldName(topic)}`, role: "facts", label: VOICE.moreFacts(topic), question: VOICE.askFacts(topic), topic } : null;
-  return { subject, topics, artist, playing, language, city, station, hop, similar, ticket, hush, factsMove, music };
+  return { subject, topics, artist, hop, similar, ticket, hush, factsMove, music };
 }
 
 /** The first moves, in order: about the music on the sheet, about the place on the desk. */
 function openingList(c: ReturnType<typeof catalog>): Array<Move | null> {
-  if (c.music) return [c.playing, c.artist, c.similar, c.subject, c.topics[0] ?? null, c.station];
-  return [c.subject, c.artist ?? c.playing, c.topics[0] ?? null, c.language, c.hop, c.station, c.city];
+  if (c.music) return [c.artist, c.similar, c.subject, c.topics[0] ?? null];
+  return [c.subject, c.artist, c.topics[0] ?? null, c.hop];
 }
 
 /** Every move the opening could offer, in priority order (the counter shows the first three). */
@@ -142,12 +124,6 @@ export function keeperMoves(ctx: MoveContext): Move[] {
     lists = [nextTopic, c.hop, c.ticket, c.similar];
   } else if (last.role === "topic") {
     lists = [nextTopic, c.hop, c.similar, c.ticket];
-  } else if (last.role === "artist" || last.role === "playing") {
-    lists = [c.artist, nextTopic, c.ticket, c.hop, c.similar];
-  } else if (last.role === "deadend") {
-    lists = [nextTopic, c.similar, c.hop, c.language];
-  } else if (last.role === "station") {
-    lists = [c.similar, c.ticket, c.hop, nextTopic];
   } else if (last.role === "similar") {
     lists = [c.hop, c.ticket, nextTopic];
   } else {

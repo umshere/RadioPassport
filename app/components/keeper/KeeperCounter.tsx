@@ -16,7 +16,7 @@ import { planMurmurs } from "./keeperMurmur";
 import { findSimilar } from "./keeperSimilarClient";
 import type { Similar } from "./keeperSimilar";
 import { useKeeperTalk } from "./useKeeperTalk";
-import { useStationSubject } from "./useStationSubject";
+import { useConfirmedArtist, useStationSubject } from "./useStationSubject";
 import { VOICE } from "./keeperVoice";
 
 const MET_KEY = "elsewhere.keeper.met";
@@ -157,13 +157,14 @@ export function KeeperCounter({
   const setNotice = usePlayerNoticeStore((state) => state.setNotice);
   const stationId = nowStation?.uuid ?? null;
 
-  const { talk, ask, askLocal, answerFromLog, tell, hopTo, interrupt, offline, limited } = useKeeperTalk({
+  const { talk, ask, answerFromLog, tell, hopTo, interrupt, offline, limited } = useKeeperTalk({
     facts,
     askEnabled,
     entries,
     onLeave,
   });
   const subject = useStationSubject(facts, askEnabled);
+  const artist = useConfirmedArtist(facts.track?.artist ?? null, askEnabled);
   const [similar, setSimilar] = useState<Similar | null>(null);
   useEffect(() => {
     if (surface !== "sheet" || !nowStation) return;
@@ -247,6 +248,7 @@ export function KeeperCounter({
     askEnabled,
     offline,
     subject: subject?.title ?? null,
+    artist,
     topics,
     hasSimilar: Boolean(similar),
     canShare: Boolean(nowStation) && surface === "sheet",
@@ -286,23 +288,6 @@ export function KeeperCounter({
       case "topic":
         setLast({ role: "topic", topic: move.topic });
         if (!answerFromLog(move.topic!, move.question!)) void ask(move.question!);
-        return;
-      case "artist":
-        setLast({ role: "artist" });
-        askLocal("artist", move.label);
-        return;
-      case "playing":
-        setLast({ role: facts.track ? "playing" : "deadend" });
-        askLocal("track", move.label, { attachment: "onair" });
-        return;
-      case "language":
-      case "city":
-        setLast({ role: move.role });
-        askLocal(move.intent!, move.label);
-        return;
-      case "station":
-        setLast({ role: "station" });
-        askLocal("station", move.label, { attachment: "station" });
         return;
       case "hop":
         hopTo(move.hour!);

@@ -4,7 +4,7 @@ import { interpretListening } from "~/services/keeper/journey";
 import { useKeeperStore, type KeeperFactEntry } from "~/state/keeperStore";
 import type { SolarHour } from "~/utils/localTime";
 import { foldName } from "./keeperAliases";
-import { askKeeperDetailed } from "./keeperClient";
+import { askKeeperDetailed, type KeeperAbout } from "./keeperClient";
 import { answerLocally, type KeeperFacts } from "./keeperFacts";
 import { ruleClassify, type KeeperIntent } from "./keeperIntent";
 import { speakingDurationMs } from "./keeperState";
@@ -29,6 +29,7 @@ export type KeeperTalk = {
   facts?: string[];
   /** The topic a knowledge answer was about. */
   topic?: string;
+  kind?: string;
   attachment?: TalkAttachment;
 };
 
@@ -62,6 +63,10 @@ export function useKeeperTalk({
   const [talk, setTalk] = useState<KeeperTalk | null>(null);
   const talkRef = useRef<KeeperTalk | null>(null);
   talkRef.current = talk;
+  // The last thing talked about, kept for this station only and never stored.
+  const aboutRef = useRef<(KeeperAbout & { station: string }) | null>(null);
+  const stationKey = facts ? `${facts.station.name}|${facts.city}` : "";
+  if (talk?.topic) aboutRef.current = { station: stationKey, topic: talk.topic, kind: talk.kind ?? "other" };
   /** The line to the notebook is down, or the desk is rationing: both are said once and shape the moves. */
   const [offline, setOffline] = useState(false);
   const [limited, setLimited] = useState(false);
@@ -163,7 +168,9 @@ export function useKeeperTalk({
     );
     if (!growing) setTalk({ question, answer: null });
     setExchange("thinking");
-    const { reply, status } = await askKeeperDetailed(question, facts);
+    const heldAbout = aboutRef.current?.station === stationKey ? aboutRef.current : null;
+    const about = heldAbout ? { topic: heldAbout.topic, kind: heldAbout.kind } : undefined;
+    const { reply, status } = await askKeeperDetailed(question, facts, fetch, undefined, about);
     if (turn.current !== mine) return;
     setOffline(status === "offline");
     setLimited(status === "limited");
@@ -187,6 +194,7 @@ export function useKeeperTalk({
         pageUrl: reply.pageUrl,
         facts: reply.facts,
         topic: reply.topic,
+        kind: reply.intent.startsWith("knowledge_") ? reply.intent.slice("knowledge_".length) : undefined,
       });
       return;
     }
