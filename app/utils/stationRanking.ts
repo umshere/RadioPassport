@@ -1,22 +1,5 @@
 import type { Station } from "~/types/radio";
-
-const VOLATILE_QUERY_KEYS = new Set([
-  "icy",
-  "nocache",
-  "_",
-  "cb",
-  "cachebuster",
-  "rand",
-  "random",
-  "t",
-  "ts",
-  "timestamp",
-  "zs",
-  "zt",
-  "listenerid",
-  "awparams",
-  "uuid",
-]);
+import { normalizedStreamQuery } from "./normalizedStreamQuery.mjs";
 
 function playableStreamUrl(station: Station): string | null {
   const candidate = station.streamUrl?.trim() || station.url?.trim() || "";
@@ -49,14 +32,7 @@ export function normalizeStreamKey(url: string | null | undefined): string {
       (parsed.protocol === "https:" && parsed.port === "443");
     const portSuffix = isDefaultPort ? "" : `:${parsed.port}`;
     const cleanPath = parsed.pathname.replace(/\/+$/, "").toLowerCase();
-    const keptParams = [...parsed.searchParams.entries()]
-      .filter(([key]) => {
-        const lower = key.toLowerCase();
-        return !VOLATILE_QUERY_KEYS.has(lower) && !lower.startsWith("utm_");
-      })
-      .map(([k, v]) => `${k.toLowerCase()}=${v}`)
-      .sort()
-      .join("&");
+    const keptParams = normalizedStreamQuery(parsed.searchParams);
 
     return keptParams ? `${host}${portSuffix}${cleanPath}?${keptParams}` : `${host}${portSuffix}${cleanPath}`;
   } catch {

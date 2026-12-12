@@ -2,7 +2,7 @@
   "generatedAt": "2026-10-17T00:00:00.000Z",
   "model": "jev-1.13.0",
   "vocabulary": ["Malayalam film songs", "News", "Sports", "none"],
-  "vocabularyVersion": "fixture-previous-good",
+  "vocabularyVersion": "3ee3f9ac452a1c465f5bba6b7c94adf02e00cf09d2fefaf0d50439cf61ea81cf",
   "stations": {
     "ew-kept": {
       "name": "Kept FM",
@@ -16,7 +16,7 @@
       "stationId": "ew-kept",
       "sourceFingerprint": "kept-for-the-reader",
       "model": "jev-1.13.0",
-      "vocabularyVersion": "fixture-previous-good"
+      "vocabularyVersion": "3ee3f9ac452a1c465f5bba6b7c94adf02e00cf09d2fefaf0d50439cf61ea81cf"
     }
   }
 }

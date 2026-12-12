@@ -1,11 +1,14 @@
-import { mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
   STATION_LABEL_MIN_CONFIDENCE,
+  allStationShelfLabels,
   stationLabelsFor,
+  stationPrimaryLabel,
+  stationShelfLabels,
   type StationLabelsFile,
 } from "~/services/catalog/stationLabels.server";
 import productionVocab from "~/data/stationLabelVocab.json";
@@ -18,7 +21,10 @@ import {
   CONSERVATIVE_BYTES_PER_TOKEN,
   CONSERVATIVE_TOKEN_OVERHEAD,
   estimateInputTokens,
+  isVerifiedRow,
+  jevTransport,
   normalizeStreamUrl,
+  rowFromPayload,
   planLabelRun,
   runLabelJob,
   sourceFingerprint,
@@ -69,6 +75,7 @@ beforeEach(() => {
 
 afterEach(() => {
   expect(networkCalls).toBe(0);
+  vi.useRealTimers();
   vi.unstubAllGlobals();
 });
 
@@ -205,11 +212,12 @@ describe("K01 Retain evidence and suppress weak or stale classification", () => 
       { stationId: "ew-mango", reason: "duplicate_id", keptId: "ew-mango" },
       { stationId: "ew-mango-mirror", reason: "stream_url", keptId: "ew-mango" },
     ]);
-    expect(plan.cacheHits).toBe(2);
-    expect(plan.cacheHitIds).toEqual(["ew-legacy", "ew-olive"]);
+    expect(plan.cacheHits).toBe(1);
+    expect(plan.cacheHitIds).toEqual(["ew-olive"]);
+    expect(plan.legacy_unverified).toEqual(["ew-legacy"]);
     expect(plan.invalidations).toEqual([{ stationId: "ew-suno", reason: "source_fingerprint" }]);
     expect(plan.batchCeiling).toBe(50_000);
-    expect(plan.toLabelIds).toEqual(["ew-aaa-ok", "ew-bad", "ew-later", "ew-mango", "ew-suno"]);
+    expect(plan.toLabelIds).toEqual(["ew-aaa-ok", "ew-bad", "ew-later", "ew-legacy", "ew-mango", "ew-suno"]);
     expect(plan.deferredIds).toEqual([]);
     const estimate = plan.toLabelIds.reduce((sum: number, id: string) => sum + tokensFor(station(id)), 0);
     expect(plan.estimatedInputTokens).toBe(estimate);
@@ -328,7 +336,9 @@ describe("K01 Retain evidence and suppress weak or stale classification", () => 
         transport: async ({ stationId }: { stationId: string }) => {
           expect(stationId).toBe("ew-mango");
           const mid = readJob(outPath);
-          expect(mid.stations["ew-mango"]).toBeUndefined();
+          expect(mid.stations).toEqual(before.stations);
+          expect(mid.invalidated).toEqual(["ew-mango"]);
+          expect(stationLabelsFor("ew-mango", { file: mid })).toBeNull();
           expect(stationLabelsFor("ew-olive", { file: mid })?.labels).toEqual(["News"]);
           sawWithdrawal = true;
           return payload("ew-mango");
@@ -367,7 +377,7 @@ describe("K01 Retain evidence and suppress weak or stale classification", () => 
         vocab: nextVocab,
         batchCeiling: 100_000,
         transport: async () => {
-          expect(readJob(outPath).stations["ew-mango"]).toBeUndefined();
+          expect(readJob(outPath).invalidated).toEqual(["ew-mango", "ew-olive"]);
           sawVocabWithdrawal = true;
           return payload("ew-mango");
         },
@@ -375,7 +385,8 @@ describe("K01 Retain evidence and suppress weak or stale classification", () => 
       expect(sawVocabWithdrawal).toBe(true);
       const refreshed = readJob(outPath);
       expect(row(refreshed, "ew-mango").vocabularyVersion).toBe(vocabularyVersion(nextVocab));
-      expect(stationLabelsFor("ew-olive", { file: refreshed })?.labels).toEqual(["News"]);
+      expect(refreshed.invalidated).toEqual(["ew-olive"]);
+      expect(stationLabelsFor("ew-olive", { file: refreshed })).toBeNull();
     });
   });
 });
@@ -516,5 +527,188 @@ describe("K01 A partial batch cannot replace the last good index", () => {
       expect(report.published).toBe(true);
       expect(stationLabelsFor("ew-kept", { file: readJob(paths.outPath) })?.labels).toEqual(["News"]);
     });
+  });
+});
+
+describe("K01 offline label regressions", () => {
+  it("W3 reserves every fetch before sending it and preserves uncertain charges on resume", async () => {
+    vi.useFakeTimers();
+    const mango = station("ew-mango");
+    const allowance = tokensFor(mango);
+    await withDir(async ({ outPath, journalPath }) => {
+      const reservations: number[] = [];
+      const send = vi.fn(async () => {
+        reservations.push(existsSync(journalPath) ? JSON.parse(readFileSync(journalPath, "utf8")).tokenUse : 0);
+        if (reservations.length < 4) throw new Error("timeout");
+        return Response.json(payload("ew-mango"));
+      });
+      const options = { stations: [mango], outPath, vocab, transport: jevTransport("fake", send) };
+      const run = async (batchCeiling: number) => {
+        const pending = runLabelJob({ ...options, batchCeiling });
+        await vi.runAllTimersAsync();
+        return pending;
+      };
+      const first = await run(allowance);
+      expect(reservations).toEqual([allowance]);
+      expect(first.calls).toEqual(["ew-mango"]);
+      expect(first.failures).toEqual([{ stationId: "ew-mango", reason: "over_ceiling" }]);
+      expect(first.published).toBe(false);
+      const resumed = await run(allowance);
+      expect(resumed.plan.deferredIds).toEqual(["ew-mango"]);
+      expect(resumed.calls).toEqual([]);
+      expect(resumed.tokenUse).toBe(allowance);
+      expect(resumed.remainingAllowance).toBe(0);
+      const final = await run(allowance * 4);
+      expect(reservations).toEqual([1, 2, 3, 4].map((n) => n * allowance));
+      expect(final.calls).toEqual(Array(3).fill("ew-mango"));
+      expect(final.tokenUse).toBe(allowance * 4);
+      expect(final.published).toBe(true);
+      expect((await run(0)).tokenUse).toBe(0);
+    });
+  });
+
+  it("W3 charges HTTP retries and stops before the next station when allowance runs out", async () => {
+    vi.useFakeTimers();
+    const mango = station("ew-mango");
+    await withDir(async ({ outPath }) => {
+      const send = vi.fn()
+        .mockResolvedValueOnce(new Response(null, { status: 429 }))
+        .mockResolvedValueOnce(new Response(null, { status: 503 }))
+        .mockResolvedValueOnce(Response.json(payload("ew-mango")));
+      const batchCeiling = tokensFor(mango) * 3;
+      const pending = runLabelJob({
+        stations: [mango, station("ew-olive")], outPath, vocab, batchCeiling,
+        transport: jevTransport("fake", send),
+      });
+      await vi.runAllTimersAsync();
+      const report = await pending;
+      expect(send).toHaveBeenCalledTimes(3);
+      expect(report.calls).toEqual(Array(3).fill("ew-mango"));
+      expect(report.tokenUse).toBe(batchCeiling);
+      expect(report.failures).toEqual([{ stationId: "ew-olive", reason: "over_ceiling" }]);
+      expect(report.published).toBe(false);
+
+      // Even a cache-only resume must not publish over the new ceiling.
+      const resumed = await runLabelJob({
+        stations: [mango], outPath, vocab, batchCeiling: 0, transport: jevTransport("fake", send),
+      });
+      expect(resumed.published).toBe(false);
+      expect(resumed.failures[0]?.reason).toBe("over_ceiling");
+      expect(send).toHaveBeenCalledTimes(3);
+      expect(existsSync(outPath)).toBe(false);
+    });
+  });
+
+  it("W3 bounds input by UTF-8 bytes and carries any higher provider usage into resume", async () => {
+    const raw = { ...station("ew-mango"), tags: "റേഡിയോ" };
+    const estimate = tokensFor(raw);
+    expect(estimate).toBeGreaterThanOrEqual(Buffer.byteLength(JSON.stringify(buildRequestBody(raw, vocab))));
+    await withDir(async ({ outPath }) => {
+      const options = { stations: [raw], outPath, vocab, batchCeiling: estimate,
+        transport: async () => ({ ...responsesFile["ew-mango"], usage: { input_tokens: estimate + 10 } }) };
+      const report = await runLabelJob(options);
+      expect(report.published).toBe(false);
+      expect(report.tokenUse).toBe(estimate + 10);
+      expect((await runLabelJob(options)).calls).toEqual([]);
+    });
+  });
+
+  it("W4 preserves every row on ceiling and transport failures, suppressing only stale ids until publication", async () => {
+    await withDir(async ({ outPath, dir }) => {
+      const before = seedSnapshot();
+      writeFileSync(outPath, JSON.stringify(before));
+      const options = { stations: [station("ew-suno")], outPath, vocab, transport: async () => { throw new Error("interrupted"); } };
+      for (const batchCeiling of [0, 100_000]) {
+        expect((await runLabelJob({ ...options, batchCeiling })).published).toBe(false);
+        const file = readJob(outPath);
+        expect(file).toEqual({ ...before, invalidated: ["ew-suno"] });
+        expect(stationLabelsFor("ew-suno", { file })).toBeNull();
+        expect(stationPrimaryLabel("ew-suno", { file })).toBeNull();
+        expect(stationShelfLabels("ew-suno", { file })).toEqual([]);
+        expect(allStationShelfLabels({ file })["ew-suno"]).toBeUndefined();
+        expect(stationPrimaryLabel("ew-legacy", { file })).toBe("News");
+        noTmp(dir);
+      }
+      const report = await runLabelJob({ ...options, batchCeiling: 100_000, transport: async () => payload("ew-suno") });
+      expect(report.published).toBe(true);
+      const after = readJob(outPath);
+      expect(after.invalidated).toEqual([]);
+      expect(stationPrimaryLabel("ew-suno", { file: after })).toBe("Malayalam film songs");
+    });
+  });
+
+  it("W5 schedules legacy rows within the ceiling and keeps them readable until relabelled", async () => {
+    await withDir(async ({ outPath }) => {
+      const raw = station("ew-legacy");
+      const before = seedSnapshot();
+      writeFileSync(outPath, JSON.stringify(before));
+      const options = { stations: [raw], outPath, vocab, transport: async () => payload("ew-olive") };
+      const deferred = await runLabelJob({ ...options, batchCeiling: 0 });
+      expect(deferred.plan.legacy_unverified).toEqual(["ew-legacy"]);
+      expect(deferred.plan.deferredIds).toEqual(["ew-legacy"]);
+      expect(deferred.plan.invalidations).toEqual([]);
+      expect(readJob(outPath)).toEqual(before);
+      expect(stationPrimaryLabel("ew-legacy", { file: readJob(outPath) })).toBe("News");
+      const relabelled = await runLabelJob({ ...options, batchCeiling: tokensFor(raw) });
+      expect(relabelled.calls).toEqual(["ew-legacy"]);
+      expect(isVerifiedRow(row(readJob(outPath), "ew-legacy"), raw, vocab)).toBe(true);
+    });
+  });
+
+  it("W5 checks vocabulary versions even outside the catalog and limit", () => {
+    const snapshot = seedSnapshot();
+    snapshot.stations["ew-olive"].vocabularyVersion = "old";
+    expect(buildServableIndex(snapshot, [], vocab).stations["ew-olive"]).toBeUndefined();
+    const plan = planLabelRun({ stations: [station("ew-mango"), station("ew-olive")], limit: 1, snapshot, vocab });
+    expect(plan.invalidations).toEqual([{ stationId: "ew-olive", reason: "vocabulary_version" }]);
+    expect(plan.toLabelIds).toEqual(["ew-mango"]);
+  });
+
+  it.each([
+    ["format", { choice: "mostly_music", confidence: 2 }],
+    ["family", { choice: "pop", confidence: -1 }],
+    ["family", { choice: "constructor", confidence: 1 }],
+    ["family", { choice: "mostly_music", confidence: 1 }],
+    ["label1", { choice: "pop", confidence: 1 }],
+    ["label2", { choice: "News", confidence: NaN }],
+    ["label3", { choice: "News", confidence: Infinity }],
+    ["label1", { choice: "News" }],
+  ] as const)("W6 rejects malformed %s answers in responses, caches and journals (%j)", (key, answer) => {
+    const raw = station("ew-olive");
+    const valid = responsesFile["ew-olive"];
+    const response = { ...valid, answers: { ...valid.answers, [key]: answer } };
+    const stored = { ...seedSnapshot().stations["ew-olive"], [key]: answer };
+    const file = { stations: { "ew-olive": stored } };
+    expect(rowFromPayload(raw, response, vocab)).toBeNull();
+    expect(isVerifiedRow(stored, raw, vocab)).toBe(false);
+    for (const source of [{ snapshot: file }, { journal: file }]) {
+      expect(planLabelRun({ stations: [raw], vocab, ...source }).callIds).toEqual(["ew-olive"]);
+    }
+    expect(buildServableIndex(file, [], vocab).stations["ew-olive"]).toBeUndefined();
+  });
+
+  it("W6 accepts null and boundary confidences but never serves out-of-range answers", () => {
+    const valid = clone(responsesFile["ew-olive"]);
+    const answers = { ...valid.answers, format: { choice: "mostly_music", confidence: null },
+      family: { choice: "pop", confidence: 0 }, label1: { choice: "News", confidence: 1 } };
+    expect(rowFromPayload(station("ew-olive"), { ...valid, answers }, vocab)).not.toBeNull();
+    const file = { generatedAt: null, model: null, stations: { bad: {
+      format: { choice: "mostly_music", confidence: 2 }, family: { choice: "pop", confidence: NaN },
+      label1: { choice: "News", confidence: Infinity }, label2: { choice: "Sports", confidence: -1 },
+    } } };
+    expect(stationLabelsFor("bad", { file, minConfidence: -2 })).toBeNull();
+    expect(stationPrimaryLabel("bad", { file })).toBeNull();
+    expect(allStationShelfLabels({ file })).toEqual({});
+  });
+
+  it("W9 keeps station selectors distinct in dedupe and fingerprints while ignoring volatile query keys", () => {
+    const music = { ...station("ew-mango"), url: "https://stream.example/live?station=music&lang=en" };
+    const talk = { ...station("ew-olive"), url: "https://stream.example/live?station=talk&lang=en" };
+    const mirror = { ...music, url: "http://stream.example/live/?ts=1&LANG=en&utm_source=x&station=music&icy=1" };
+    expect(planLabelRun({ stations: [music, talk], vocab }).uniqueIds).toEqual(["ew-mango", "ew-olive"]);
+    expect(sourceFingerprint(music)).not.toBe(sourceFingerprint({ ...music, url: talk.url }));
+    expect(sourceFingerprint(music)).toBe(sourceFingerprint(mirror));
+    expect(normalizeStreamUrl("https://stream.example/live?a=x%26b%3Dy"))
+      .not.toBe(normalizeStreamUrl("https://stream.example/live?a=x&b=y"));
   });
 });

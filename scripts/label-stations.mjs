@@ -13,12 +13,13 @@
 // lists unique ids (deduped by id and normalized stream URL), a conservative
 // input-token estimate, cache hits, invalidations (source fingerprint or
 // vocabulary version changed), and the batch ceiling. A completed batch
-// replaces the previous snapshot with one atomic rename. A malformed row or a
-// call that would exceed the ceiling does not. Verified rows are journaled
-// beside the snapshot and skipped on resume. The key comes from the
-// environment only and is never printed.
+// replaces the previous snapshot with one atomic rename. Before publication,
+// only its invalidated ids may change. Legacy rows remain readable while
+// queued for verification. The journal holds verified rows and cumulative
+// reservations until publication, including retries and uncertain attempts.
+// The key comes from the environment only and is never printed.
 //
-// Row evidence, ignored by the current reader and required for a later check:
+// Row evidence:
 // stationId, sourceFingerprint, model, vocabularyVersion. sourceFingerprint is
 // sha256 of the canonical station state (name, tags, language, country,
 // homepage domain, normalized stream). vocabularyVersion is sha256 of the
@@ -27,6 +28,8 @@ import { createHash } from "node:crypto";
 import { closeSync, existsSync, fsyncSync, mkdirSync, openSync, readFileSync, renameSync, unlinkSync, writeFileSync } from "node:fs";
 import { basename, dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
+import { validLabelAnswer } from "../app/services/catalog/stationLabelAnswer.mjs";
+import { normalizedStreamQuery } from "../app/utils/normalizedStreamQuery.mjs";
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const vocab = JSON.parse(readFileSync(resolve(root, "app/data/stationLabelVocab.json"), "utf8"));
@@ -42,10 +45,9 @@ const RB_MIRRORS = [
 const LABEL_SLOTS = 3;
 const ANSWER_KEYS = ["format", "family", "label1", "label2", "label3"];
 
-// Wave 1 measured about 2.6 bytes of this request per input token. Billing 2
-// bytes per token plus a small framing overhead stays above that run. The
-// usual 4 bytes per token would under-count it.
-export const CONSERVATIVE_BYTES_PER_TOKEN = 2;
+// Reserve one token per UTF-8 byte of the full JSON request (byte fallback
+// without any merges), plus framing. Never refund a smaller usage report.
+export const CONSERVATIVE_BYTES_PER_TOKEN = 1;
 export const CONSERVATIVE_TOKEN_OVERHEAD = 64;
 
 let tmpSeq = 0;
@@ -75,7 +77,7 @@ function parseArgs(argv) {
   }
   if (!Number.isInteger(args.limit) || args.limit < 1) throw new Error("--limit must be a positive integer");
   if (!Number.isInteger(args.concurrency) || args.concurrency < 1) throw new Error("--concurrency must be a positive integer");
-  if (args.ceiling != null && (!Number.isInteger(args.ceiling) || args.ceiling < 0)) {
+  if (args.ceiling != null && (!Number.isSafeInteger(args.ceiling) || args.ceiling < 0)) {
     throw new Error("--ceiling must be a non-negative integer");
   }
   return args;
@@ -111,8 +113,7 @@ function streamUrlOf(raw) {
   return "";
 }
 
-// Host, non-default port, and path. http and https match. www, the query, and
-// the fragment do not. A query-only mount of the same path is the same stream.
+// Keep the offline www mirror convention and share query identity with ranking.
 export function normalizeStreamUrl(raw) {
   if (typeof raw !== "string") return null;
   const trimmed = raw.trim();
@@ -129,7 +130,8 @@ export function normalizeStreamUrl(raw) {
   let path = url.pathname || "";
   if (path.length > 1) path = path.replace(/\/+$/, "");
   if (path === "/") path = "";
-  return `${host}${port}${path}`;
+  const query = normalizedStreamQuery(url.searchParams);
+  return `${host}${port}${path}${query ? `?${query}` : ""}`;
 }
 
 function canonical(value) {
@@ -177,12 +179,6 @@ function usageInput(usage) {
   return null;
 }
 
-function chargedInputTokens(body, usage) {
-  const estimate = estimateInputTokens(body);
-  const actual = usageInput(usage);
-  return actual == null ? estimate : Math.max(estimate, actual);
-}
-
 const STATE_NOTE =
   "A radio station as it describes itself in a public directory: its name, the free-text tags its listeners and owners typed (messy, any language), its language, country and website domain. Judge only how the station presents itself, not what is on air right now.";
 
@@ -222,17 +218,10 @@ function hasText(value) {
   return typeof value === "string" && value.trim() !== "";
 }
 
-function wellFormedAnswer(answer) {
-  if (!answer || typeof answer !== "object" || Array.isArray(answer)) return false;
-  if (!hasText(answer.choice)) return false;
-  if (answer.confidence != null && (typeof answer.confidence !== "number" || !Number.isFinite(answer.confidence))) return false;
-  return true;
-}
-
-function rowReadable(row) {
+function rowReadable(row, vocabulary) {
   if (!row || typeof row !== "object" || Array.isArray(row)) return false;
   for (const key of ANSWER_KEYS) {
-    if (row[key] != null && !wellFormedAnswer(row[key])) return false;
+    if (row[key] != null && !validLabelAnswer(key, row[key], vocabulary)) return false;
   }
   if (row.stationId != null && !hasText(row.stationId)) return false;
   if (row.sourceFingerprint != null && !hasText(row.sourceFingerprint)) return false;
@@ -242,34 +231,24 @@ function rowReadable(row) {
 }
 
 export function isVerifiedRow(row, raw, vocabulary) {
-  if (!rowReadable(row)) return false;
+  if (!rowReadable(row, vocabulary)) return false;
   if (row.stationId !== stationIdOf(raw)) return false;
   if (!hasText(row.sourceFingerprint) || row.sourceFingerprint !== sourceFingerprint(raw)) return false;
   if (!hasText(row.vocabularyVersion) || row.vocabularyVersion !== vocabularyVersion(vocabulary)) return false;
   if (!hasText(row.model)) return false;
-  if (!wellFormedAnswer(row.format) || !wellFormedAnswer(row.family)) return false;
-  return true;
+  return Boolean(row.format && row.family);
 }
 
-function isLegacyRow(row) {
-  if (!rowReadable(row)) return false;
-  if (hasText(row.sourceFingerprint) || hasText(row.vocabularyVersion)) return false;
-  return wellFormedAnswer(row.format) || wellFormedAnswer(row.family) || wellFormedAnswer(row.label1);
+function isLegacyRow(row, vocabulary) {
+  return rowReadable(row, vocabulary) && (!row.sourceFingerprint || !row.vocabularyVersion)
+    && Boolean(row.format || row.family || row.label1);
 }
 
-function invalidationReason(row, raw, vocabulary) {
+function invalidationReason(row, raw, version) {
   if (!row || typeof row !== "object") return null;
-  if (hasText(row.sourceFingerprint) && row.sourceFingerprint !== sourceFingerprint(raw)) return "source_fingerprint";
-  if (hasText(row.vocabularyVersion) && row.vocabularyVersion !== vocabularyVersion(vocabulary)) return "vocabulary_version";
+  if (raw && hasText(row.sourceFingerprint) && row.sourceFingerprint !== sourceFingerprint(raw)) return "source_fingerprint";
+  if (hasText(row.vocabularyVersion) && row.vocabularyVersion !== version) return "vocabulary_version";
   return null;
-}
-
-function isServable(row, raw, vocabulary) {
-  if (!rowReadable(row)) return false;
-  if (isVerifiedRow(row, raw, vocabulary) || isLegacyRow(row)) return true;
-  if (invalidationReason(row, raw, vocabulary)) return false;
-  if (hasText(row.sourceFingerprint) && row.sourceFingerprint === sourceFingerprint(raw) && !hasText(row.vocabularyVersion)) return true;
-  return false;
 }
 
 function stationMap(snapshot) {
@@ -277,12 +256,6 @@ function stationMap(snapshot) {
   const stations = snapshot?.stations;
   if (!stations || typeof stations !== "object") return out;
   for (const id of Object.keys(stations)) out[id] = stations[id];
-  return out;
-}
-
-function byStationId(stations) {
-  const out = new Map();
-  for (const raw of stations) out.set(stationIdOf(raw), raw);
   return out;
 }
 
@@ -325,7 +298,7 @@ export function dedupeStations(list) {
     duplicates.push({ stationId: stationIdOf(raw), reason: "stream_url", keptId: stationIdOf(previous) });
   }
   const unique = sortById([...noStream, ...streamWinner.values()]);
-  return { unique, duplicates, uniqueIds: unique.map((raw) => stationIdOf(raw)) };
+  return { unique, duplicates, uniqueIds: unique.map((raw) => stationIdOf(raw)), byId };
 }
 
 function emptySnapshot(vocabulary) {
@@ -340,7 +313,7 @@ function emptySnapshot(vocabulary) {
 
 function cleanCeiling(value) {
   if (value == null) return null;
-  if (!Number.isInteger(value) || value < 0) throw new Error("batch ceiling must be a non-negative integer");
+  if (!Number.isSafeInteger(value) || value < 0) throw new Error("batch ceiling must be a non-negative integer");
   return value;
 }
 
@@ -350,22 +323,19 @@ function cleanLimit(value) {
   return value;
 }
 
-function lookupRow(snapshot, id) {
-  const stations = stationMap(snapshot);
-  return Object.prototype.hasOwnProperty.call(stations, id) ? stations[id] : undefined;
+function reusableRow(raw, snapshot, journal, vocabulary) {
+  const id = stationIdOf(raw);
+  const row = snapshot?.stations?.[id];
+  if (!snapshot?.invalidated?.includes(id) && isVerifiedRow(row, raw, vocabulary)) return row;
+  const pending = journal?.stations?.[id];
+  return isVerifiedRow(pending, raw, vocabulary) ? pending : null;
 }
 
-function classifyStation(raw, snapshot, journal, vocabulary) {
-  const id = stationIdOf(raw);
-  const snapshotRow = lookupRow(snapshot, id);
-  const journalRow = lookupRow(journal, id);
-  if (isVerifiedRow(snapshotRow, raw, vocabulary)) return { kind: "hit", row: snapshotRow, legacy: false };
-  if (isVerifiedRow(journalRow, raw, vocabulary)) return { kind: "hit", row: journalRow, legacy: false };
-  const reason = invalidationReason(snapshotRow, raw, vocabulary) || invalidationReason(journalRow, raw, vocabulary);
-  if (reason) return { kind: "invalidate", reason };
-  if (isLegacyRow(snapshotRow)) return { kind: "hit", row: snapshotRow, legacy: true };
-  if (isLegacyRow(journalRow)) return { kind: "hit", row: journalRow, legacy: true };
-  return { kind: "miss" };
+function reservedTokens(journal) {
+  // Pre-reservation journals contain verified rows only.
+  if (!journal || !Object.hasOwn(journal, "tokenUse")) return 0;
+  if (!Number.isSafeInteger(journal.tokenUse) || journal.tokenUse < 0) throw new Error("invalid journal tokenUse");
+  return journal.tokenUse;
 }
 
 /**
@@ -383,24 +353,39 @@ export function planLabelRun({
   if (!vocabulary) throw new Error("vocab is required");
   const ceiling = cleanCeiling(batchCeiling);
   const capped = cleanLimit(limit);
-  const { unique, duplicates, uniqueIds } = dedupeStations(stations);
-  const inScope = sortById(unique).slice(0, capped);
+  const { unique, duplicates, uniqueIds, byId: catalog } = dedupeStations(stations);
+  const inScope = unique.slice(0, capped);
   const cacheHitIds = [];
   const invalidations = [];
+  const invalidated = new Set(snapshot?.invalidated ?? []);
+  const version = vocabularyVersion(vocabulary);
+  // Even rows beyond the limit (or absent from the pool) can have stale vocabulary.
+  for (const [id, row] of Object.entries(stationMap(snapshot))) {
+    const reason = invalidationReason(row, catalog.get(id), version);
+    if (reason) {
+      invalidations.push({ stationId: id, reason });
+      invalidated.add(id);
+    }
+  }
+  invalidations.sort((a, b) => a.stationId.localeCompare(b.stationId));
+  const legacy = [];
   const toLabel = [];
   for (const raw of inScope) {
-    const classified = classifyStation(raw, snapshot, journal, vocabulary);
-    if (classified.kind === "hit") cacheHitIds.push(stationIdOf(raw));
-    else if (classified.kind === "invalidate") {
-      invalidations.push({ stationId: stationIdOf(raw), reason: classified.reason });
-      toLabel.push(raw);
-    } else toLabel.push(raw);
+    const id = stationIdOf(raw);
+    if (reusableRow(raw, snapshot, journal, vocabulary)) {
+      cacheHitIds.push(id);
+      continue;
+    }
+    const row = snapshot?.stations?.[id] ?? journal?.stations?.[id];
+    if (!invalidated.has(id) && isLegacyRow(row, vocabulary)) legacy.push(id);
+    toLabel.push(raw);
   }
   const estimates = toLabel.map((raw) => ({
     id: stationIdOf(raw),
     tokens: estimateInputTokens(buildRequestBody(raw, vocabulary)),
   }));
-  let running = 0;
+  const reservedInputTokens = reservedTokens(journal);
+  let running = reservedInputTokens;
   let ceilingHit = false;
   const deferredIds = [];
   for (const item of estimates) {
@@ -418,6 +403,8 @@ export function planLabelRun({
     uniqueIds,
     duplicates,
     estimatedInputTokens: estimates.reduce((sum, item) => sum + item.tokens, 0),
+    reservedInputTokens,
+    legacy_unverified: legacy,
     cacheHits: cacheHitIds.length,
     cacheHitIds,
     invalidations,
@@ -436,14 +423,16 @@ export function planLabelRun({
  * @returns {any}
  */
 export function buildServableIndex(snapshot, stations, vocabulary) {
-  const { unique, duplicates } = dedupeStations(stations);
-  const byId = byStationId(unique);
+  const { byId, duplicates } = dedupeStations(stations);
   const dropped = new Set(duplicates.filter((item) => item.reason === "stream_url").map((item) => item.stationId));
-  const out = {};
+  const out = Object.create(null);
+  const invalidated = new Set(snapshot?.invalidated ?? []);
+  const version = vocabularyVersion(vocabulary);
   for (const [id, row] of Object.entries(stationMap(snapshot))) {
-    if (dropped.has(id) || !rowReadable(row)) continue;
+    if (dropped.has(id) || invalidated.has(id) || !rowReadable(row, vocabulary)) continue;
     const raw = byId.get(id);
-    if (!raw || isServable(row, raw, vocabulary)) out[id] = row;
+    if (invalidationReason(row, raw, version)) continue;
+    if (!raw || isVerifiedRow(row, raw, vocabulary) || isLegacyRow(row, vocabulary)) out[id] = row;
   }
   return {
     generatedAt: snapshot?.generatedAt ?? null,
@@ -451,16 +440,6 @@ export function buildServableIndex(snapshot, stations, vocabulary) {
     vocabulary: vocabulary.labels,
     vocabularyVersion: vocabularyVersion(vocabulary),
     stations: out,
-  };
-}
-
-function answerFrom(value) {
-  if (value == null) return null;
-  if (!wellFormedAnswer(value)) return undefined;
-  return {
-    choice: value.choice,
-    confidence: typeof value.confidence === "number" ? value.confidence : null,
-    probabilities: value.probabilities ?? null,
   };
 }
 
@@ -474,9 +453,9 @@ export function rowFromPayload(raw, payload, vocabulary) {
       answers[key] = null;
       continue;
     }
-    const picked = answerFrom(payload.answers[key]);
-    if (picked === undefined) return null;
-    answers[key] = picked;
+    const answer = payload.answers[key];
+    if (!validLabelAnswer(key, answer, vocabulary)) return null;
+    answers[key] = { choice: answer.choice, confidence: answer.confidence, probabilities: answer.probabilities ?? null };
   }
   if (!answers.format || !answers.family) return null;
   return {
@@ -536,9 +515,9 @@ function writeJsonAtomic(path, value) {
   }
 }
 
-function publishSnapshot(path, snapshot) {
+function publishSnapshot(path, snapshot, vocabulary) {
   for (const [id, row] of Object.entries(snapshot.stations)) {
-    if (!rowReadable(row)) return { ok: false, stationId: id, reason: "malformed" };
+    if (!rowReadable(row, vocabulary)) return { ok: false, stationId: id, reason: "malformed" };
   }
   writeJsonAtomic(path, snapshot);
   return { ok: true };
@@ -549,28 +528,15 @@ function remainingAllowance(ceiling, tokenUse) {
   return Math.max(0, ceiling - tokenUse);
 }
 
-function journalStores(journal) {
-  if (!journal || typeof journal !== "object" || !journal.stations || typeof journal.stations !== "object") {
-    return { stations: {} };
-  }
-  return journal;
-}
-
-function collectReusable(inScope, snapshot, journal, vocabulary) {
-  const verified = new Map();
-  for (const raw of inScope) {
-    const id = stationIdOf(raw);
-    const classified = classifyStation(raw, snapshot, journal, vocabulary);
-    if (classified.kind === "hit") verified.set(id, classified.row);
-  }
-  return verified;
-}
-
 function assembleSnapshot(snapshot, stations, vocabulary, verified, model) {
   const index = buildServableIndex(snapshot, stations, vocabulary);
+  // A successful subset must not reactivate unrelated withdrawn rows.
+  index.invalidated = (snapshot.invalidated ?? []).filter((id) => !verified.has(id));
+  for (const id of index.invalidated) {
+    const row = snapshot.stations[id];
+    if (rowReadable(row, vocabulary)) index.stations[id] = row;
+  }
   for (const [id, row] of verified) index.stations[id] = row;
-  index.vocabulary = vocabulary.labels;
-  index.vocabularyVersion = vocabularyVersion(vocabulary);
   if (model) index.model = model;
   return index;
 }
@@ -596,7 +562,8 @@ export async function runLabelJob({
   if (!dryRun && !outPath) throw new Error("outPath is required");
   const ceiling = cleanCeiling(batchCeiling);
   const onDisk = snapshot ?? (outPath ? readJsonIfExists(outPath) : null) ?? emptySnapshot(vocabulary);
-  let journalFile = journalStores(journal ?? (journalPath ? readJsonIfExists(journalPath) : null));
+  const saved = readJsonIfExists(journalPath) ?? journal;
+  const journalFile = { tokenUse: reservedTokens(saved), stations: stationMap(saved) };
   const plan = planLabelRun({
     stations,
     snapshot: onDisk,
@@ -608,8 +575,8 @@ export async function runLabelJob({
   const report = {
     plan,
     failures: [],
-    tokenUse: 0,
-    remainingAllowance: remainingAllowance(ceiling, 0),
+    tokenUse: journalFile.tokenUse,
+    remainingAllowance: remainingAllowance(ceiling, journalFile.tokenUse),
     published: false,
     staleWithdrawn: false,
     calls: [],
@@ -617,93 +584,81 @@ export async function runLabelJob({
   if (dryRun) return report;
   if (typeof transport !== "function") throw new Error("a transport is required");
 
-  const { unique } = dedupeStations(stations);
-  const inScope = sortById(unique).filter((raw) => plan.inScopeIds.includes(stationIdOf(raw)));
-  const scopeById = byStationId(inScope);
-  let current = onDisk;
-
-  let journalDirty = false;
-  for (const item of plan.invalidations) {
-    const raw = scopeById.get(item.stationId);
-    const stored = lookupRow(journalFile, item.stationId);
-    if (stored && raw && !isVerifiedRow(stored, raw, vocabulary)) {
-      delete journalFile.stations[item.stationId];
-      journalDirty = true;
-    }
-  }
-  if (journalDirty && journalPath) writeJsonAtomic(journalPath, journalFile);
-
-  if (plan.invalidations.length) {
-    const gated = buildServableIndex(current, stations, vocabulary);
-    if (stationsDiffer(gated.stations, stationMap(current))) {
-      gated.generatedAt = now();
-      const wrote = publishSnapshot(outPath, gated);
-      if (!wrote.ok) {
-        report.failures.push({ stationId: wrote.stationId, reason: "malformed" });
-        report.remainingAllowance = remainingAllowance(ceiling, report.tokenUse);
-        return report;
-      }
-      current = gated;
-      report.staleWithdrawn = true;
-    }
+  if (ceiling == null || !journalPath) throw new Error("a ceiling and journal are required for a paid run");
+  const { byId: scopeById } = dedupeStations(stations);
+  const invalidated = new Set(onDisk.invalidated ?? []);
+  for (const item of plan.invalidations) invalidated.add(item.stationId);
+  const current = { ...onDisk, invalidated: [...invalidated].sort() };
+  if (invalidated.size > (onDisk.invalidated?.length ?? 0)) {
+    // Preserve every row and the original generation metadata, even on failure.
+    writeJsonAtomic(outPath, current);
+    report.staleWithdrawn = true;
   }
 
-  const verified = collectReusable(inScope, current, journalFile, vocabulary);
-  let blocked = null;
+  // A lower ceiling on resume also applies when every row is in the journal.
+  if (report.tokenUse > ceiling) {
+    report.failures.push({ stationId: plan.toLabelIds[0] ?? null, reason: "over_ceiling" });
+    return report;
+  }
+
+  function charge(tokens) {
+    report.tokenUse += tokens;
+    journalFile.tokenUse = report.tokenUse;
+    writeJsonAtomic(journalPath, journalFile);
+  }
+
+  const verified = new Map();
+  for (const id of plan.cacheHitIds) {
+    verified.set(id, reusableRow(scopeById.get(id), current, journalFile, vocabulary));
+  }
   let model = current.model ?? null;
   for (const id of plan.toLabelIds) {
     const raw = scopeById.get(id);
     const body = buildRequestBody(raw, vocabulary);
     const estimate = estimateInputTokens(body);
-    if (blocked === "over_ceiling" || (blocked !== "transport" && ceiling != null && report.tokenUse + estimate > ceiling)) {
-      report.failures.push({ stationId: id, reason: "over_ceiling" });
-      blocked = "over_ceiling";
-      continue;
+    const reserve = () => {
+      if (report.tokenUse + estimate > ceiling) return false;
+      charge(estimate);
+      report.calls.push(id);
+      return true;
+    };
+    const { payload, failure } = await callWithRetry(transport, { stationId: id, body, estimate }, reserve);
+    if (failure) {
+      report.failures.push({ stationId: id, reason: failure });
+      break;
     }
-    if (blocked === "transport") continue;
-    report.calls.push(id);
-    let payload;
-    try {
-      payload = await transport({ stationId: id, body, estimate });
-    } catch {
-      // An interrupted call still costs the estimate. Later stations stay
-      // unlabeled so resume can send them; they are not ceiling failures.
-      report.tokenUse += estimate;
-      report.failures.push({ stationId: id, reason: "transport" });
-      blocked = "transport";
-      continue;
+    const actual = usageInput(payload?.usage);
+    if (actual != null && actual > estimate) {
+      charge(Math.ceil(actual) - estimate);
+      if (report.tokenUse > ceiling) {
+        report.failures.push({ stationId: id, reason: "over_ceiling" });
+        break;
+      }
     }
-    report.tokenUse += chargedInputTokens(body, payload?.usage);
     const row = rowFromPayload(raw, payload, vocabulary);
     if (!row) {
       report.failures.push({ stationId: id, reason: "malformed" });
-      if (ceiling != null && report.tokenUse > ceiling) blocked = "over_ceiling";
       continue;
     }
-    if (ceiling != null && report.tokenUse > ceiling) {
-      report.failures.push({ stationId: id, reason: "over_ceiling" });
-      blocked = "over_ceiling";
-      continue;
-    }
-    if (typeof payload.model === "string" && payload.model.trim()) model = payload.model.trim();
+    model = row.model;
     verified.set(id, row);
-    journalFile = journalStores(journalFile);
     journalFile.stations[id] = row;
-    if (journalPath) writeJsonAtomic(journalPath, journalFile);
+    writeJsonAtomic(journalPath, journalFile);
   }
 
   report.remainingAllowance = remainingAllowance(ceiling, report.tokenUse);
   if (report.failures.length) return report;
 
   const candidate = assembleSnapshot(current, stations, vocabulary, verified, model);
-  candidate.generatedAt = current.generatedAt;
-  if (!stationsDiffer(candidate.stations, stationMap(current))) return report;
+  if (!stationsDiffer(candidate.stations, current.stations) && candidate.invalidated.length === current.invalidated.length) return report;
   candidate.generatedAt = now();
-  const wrote = publishSnapshot(outPath, candidate);
+  const wrote = publishSnapshot(outPath, candidate, vocabulary);
   if (!wrote.ok) {
     report.failures.push({ stationId: wrote.stationId, reason: "malformed" });
     return report;
   }
+  // A completed publication ends this batch. Failed runs keep their reservations.
+  if (existsSync(journalPath)) unlinkSync(journalPath);
   report.published = true;
   return report;
 }
@@ -725,36 +680,37 @@ async function fetchPool(limit) {
   throw new Error(`Radio Browser unreachable (${lastError})`);
 }
 
-async function callJev(body, apiKey) {
-  const started = Date.now();
-  let res;
-  try {
-    res = await fetch(JEV_URL, {
-      method: "POST",
-      headers: { "Content-Type": "application/json", Authorization: `Bearer ${apiKey}` },
-      body: JSON.stringify(body),
-      signal: AbortSignal.timeout(30000),
-    });
-  } catch {
-    // Network level (DNS, reset, timeout): worth retrying. Message omitted on purpose.
-    throw Object.assign(new Error("jev network error"), { network: true });
-  }
-  const latencyMs = Date.now() - started;
-  // Status only: never echo the body or headers.
-  if (!res.ok) throw Object.assign(new Error(`jev ${res.status}`), { status: res.status });
-  return { payload: await res.json(), latencyMs };
+// One transport invocation is one physical attempt. The job owns retries.
+export function jevTransport(apiKey, fetchImpl = fetch) {
+  return async ({ body }) => {
+    let res;
+    try {
+      res = await fetchImpl(JEV_URL, {
+        method: "POST",
+        redirect: "error",
+        headers: { "Content-Type": "application/json", Authorization: `Bearer ${apiKey}` },
+        body: JSON.stringify(body),
+        signal: AbortSignal.timeout(30000),
+      });
+    } catch {
+      throw Object.assign(new Error("jev network error"), { network: true });
+    }
+    if (!res.ok) throw Object.assign(new Error(`jev ${res.status}`), { status: res.status });
+    return res.json();
+  };
 }
 
-async function callWithRetry(body, apiKey) {
-  let attempt = 0;
-  for (;;) {
+async function callWithRetry(transport, request, reserve) {
+  for (let attempt = 0; ; attempt++) {
+    // A failed journal write must propagate before fetch, never as a retry.
+    if (!reserve()) return { failure: "over_ceiling" };
     try {
-      return await callJev(body, apiKey);
+      return { payload: await transport(request) };
     } catch (e) {
-      const status = e.status;
-      const retryable = e.network === true || status === 429 || (typeof status === "number" && status >= 500);
-      if (!retryable || attempt >= 3) throw e;
-      await new Promise((r) => setTimeout(r, 1000 * 2 ** attempt++));
+      const status = e?.status;
+      const retryable = e?.network === true || status === 429 || (typeof status === "number" && status >= 500);
+      if (!retryable || attempt >= 3) return { failure: "transport" };
+      await new Promise((r) => setTimeout(r, 1000 * 2 ** attempt));
     }
   }
 }
@@ -780,16 +736,14 @@ async function main() {
   const args = parseArgs(process.argv.slice(2));
   const outPath = resolve(root, args.out);
   const vocabulary = args.vocab ? JSON.parse(readFileSync(resolve(root, args.vocab), "utf8")) : vocab;
-  const snapshot = existsSync(outPath) ? JSON.parse(readFileSync(outPath, "utf8")) : null;
   const journalPath = `${outPath}.journal`;
-  const journal = existsSync(journalPath) ? JSON.parse(readFileSync(journalPath, "utf8")) : null;
 
   if (args.dryRun) {
     const stations = args.catalog ? readCatalog(resolve(root, args.catalog)) : [SAMPLE];
     const plan = planLabelRun({
       stations,
-      snapshot,
-      journal,
+      snapshot: readJsonIfExists(outPath),
+      journal: readJsonIfExists(journalPath),
       vocab: vocabulary,
       batchCeiling: args.ceiling,
       limit: args.limit,
@@ -807,12 +761,10 @@ async function main() {
     stations,
     outPath,
     journalPath,
-    snapshot,
-    journal,
     vocab: vocabulary,
     batchCeiling: args.ceiling,
     limit: args.limit,
-    transport: async ({ body }) => (await callWithRetry(body, apiKey)).payload,
+    transport: jevTransport(apiKey),
   });
   const summary = {
     published: report.published,
@@ -823,6 +775,7 @@ async function main() {
     calls: report.calls.length,
     cacheHits: report.plan.cacheHits,
     invalidations: report.plan.invalidations,
+    legacy_unverified: report.plan.legacy_unverified,
     estimatedInputTokens: report.plan.estimatedInputTokens,
     batchCeiling: report.plan.batchCeiling,
   };
