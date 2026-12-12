@@ -62,7 +62,7 @@ describe("app icon shortcuts", () => {
     const manifest = JSON.parse(read("public/manifest.json"));
     const shortcuts = manifest.shortcuts as Array<{ name: string; url: string }>;
     expect(shortcuts.map((s) => s.name)).toEqual(["Surprise me", "Last station", "Passport"]);
-    expect(shortcuts.map((s) => s.url)).toEqual(["/?surprise=1", "/listen", "/?passport=1"]);
+    expect(shortcuts.map((s) => s.url)).toEqual(["/?surprise=1", "/listen", "/passport"]);
   });
 
   it("takes the surprise turn once on arrival and clears the address", () => {

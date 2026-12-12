@@ -123,8 +123,6 @@ export function HomeRedesign() {
   const favoriteSnapshots = useJourneyStore((state) => state.favoriteStations);
   const stamps = useJourneyStore((state) => state.stamps);
   const played = useJourneyStore((state) => state.playedStationIds);
-  const memberSince = useJourneyStore((state) => state.memberSince);
-  const travelerNumber = useJourneyStore((state) => state.travelerNumber);
   const journeyReady = useJourneyStore((state) => state.hydrated);
   const toggleFavorite = useJourneyStore((state) => state.toggleFavorite);
   const openKeeperSheet = useKeeperStore((state) => state.openSheet);
@@ -742,16 +740,7 @@ export function HomeRedesign() {
       {tripFor ? <TripPicker station={tripFor.station} from={tripFor.from} onClose={closeTrip} /> : null}
       <HomeOverlays
         overlays={overlays}
-        stations={initialStations}
-        catalog={catalog}
         favorites={favorites}
-        favoriteStations={favoriteStations}
-        stamps={stamps}
-        playedCount={played.length}
-        memberSince={memberSince}
-        travelerNumber={travelerNumber}
-        selectedPool={selectedPool}
-        play={play}
         playAtlas={playAtlas}
         toggleFavorite={toggleFavorite}
       />

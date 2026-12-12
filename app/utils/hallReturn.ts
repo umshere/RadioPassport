@@ -1,5 +1,5 @@
 export type HallReturnContext = {
-  /** The page the listener left for the Desk ("/" or "/atlas"). */
+  /** The page the listener left for the Desk ("/", "/atlas" or "/passport"). */
   pathname?: string;
   search: string;
   country: string | null;
@@ -56,13 +56,16 @@ export function hallReturnFromState(state: unknown): HallReturnContext | null {
 
 export function hallReturnLink(state: unknown) {
   const context = hallReturnFromState(state);
-  return context ? { pathname: context.pathname === "/atlas" ? "/atlas" : "/", search: context.search } : "/";
+  if (!context) return "/";
+  const pathname = context.pathname === "/atlas" || context.pathname === "/passport" ? context.pathname : "/";
+  return { pathname, search: context.search };
 }
 
 export function hallReturnLabel(state: unknown) {
   const context = hallReturnFromState(state);
   const place = context?.language || context?.country;
   if (place) return `Back to ${place} stations`;
+  if (context?.pathname === "/passport") return "Back to your Passport";
   return context?.pathname === "/atlas" ? "Back to the Atlas" : "Back to the Hall";
 }
 

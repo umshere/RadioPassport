@@ -19,9 +19,9 @@ import {
 const EMPTY_STATIONS: Station[] = [];
 
 /**
- * The layers above the home: the Passport, and a country drilldown opened
- * from a stamp. The Atlas is a page of its own (/atlas): every door to it,
- * here, is a navigation. Owns the open state, the window events, the drilldown
+ * The home's doors out, and its one remaining layer (a country drilldown).
+ * The Atlas (/atlas) and the Passport (/passport) are pages of their own:
+ * every door to them, here, is a navigation. Owns the open state, the window events, the drilldown
  * cache and the secret-trail visits.
  */
 export function useHomeOverlays(search: string, returnContext?: HallReturnContext | null) {
@@ -45,15 +45,16 @@ export function useHomeOverlays(search: string, returnContext?: HallReturnContex
   const [countryCache, setCountryCache] = useState<
     Record<string, CountryDrilldownState>
   >({});
-  const [passport, setPassport] = useState(false);
+  const setPassport = useCallback(
+    (open: boolean) => {
+      if (open) navigate("/passport");
+    },
+    [navigate],
+  );
 
   const trailStage = useSecretTrail((state) => state.stage);
   const trailHydrate = useSecretTrail((state) => state.hydrate);
-  const trailVisitPassport = useSecretTrail((state) => state.visitPassport);
   useEffect(() => trailHydrate(), [trailHydrate]);
-  useEffect(() => {
-    if (passport && trailStage === "passport") trailVisitPassport();
-  }, [passport, trailStage, trailVisitPassport]);
 
   const loadCountry = useCallback(
     async (next: string, force = false) => {
@@ -102,16 +103,16 @@ export function useHomeOverlays(search: string, returnContext?: HallReturnContex
   const countryStations = countryDrilldown?.stations ?? EMPTY_STATIONS;
 
   useEffect(() => {
-    if (passportRequested(search)) setPassport(true);
+    if (passportRequested(search)) navigate("/passport", { replace: true });
     // An old ?atlas=1 link: the Atlas is its own page now.
     if (atlasRequested(search)) navigate("/atlas", { replace: true });
   }, [search, navigate]);
 
   useEffect(() => {
-    const open = () => setPassport(true);
+    const open = () => navigate("/passport");
     window.addEventListener(OPEN_PASSPORT_EVENT, open);
     return () => window.removeEventListener(OPEN_PASSPORT_EVENT, open);
-  }, []);
+  }, [navigate]);
 
   useEffect(() => {
     const open = () => navigate("/atlas");
@@ -132,7 +133,6 @@ export function useHomeOverlays(search: string, returnContext?: HallReturnContex
     countryStations,
     loadCountry,
     chooseCountry,
-    passport,
     setPassport,
   };
 }

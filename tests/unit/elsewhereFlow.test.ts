@@ -536,8 +536,9 @@ describe("Icons that look live must land somewhere", () => {
     expect(passportRequested("?passport=1")).toBe(true);
     expect(passportRequested("passport=1")).toBe(true);
     expect(passportRequested("")).toBe(false);
-    expect(homeWithPassportHref()).toBe("/?passport=1");
-    expect(openPassportNow("/", () => undefined)).toBe("event");
+    // The Passport is a page of its own: every door is a navigation, from anywhere.
+    expect(homeWithPassportHref()).toBe("/passport");
+    expect(openPassportNow("/", () => undefined)).toBe("route");
     let routed = false;
     expect(
       openPassportNow("/listen", () => {

@@ -1,50 +1,17 @@
 import type { Station } from "~/types/radio";
-import type { PassportStamp } from "~/state/journeyStore";
 import type { useHomeOverlays } from "~/hooks/home/useHomeOverlays";
-import {
-  findCityFromPassport,
-  resolveStampReplay,
-} from "./productFlow";
-import { CountryOverlay, PassportOverlay } from "./Overlays";
+import { CountryOverlay } from "./Overlays";
 import { TrailWhisper } from "./TrailWhisper";
-
 
 type Props = {
   overlays: ReturnType<typeof useHomeOverlays>;
-  stations: Station[];
-  catalog: Station[];
   favorites: string[];
-  favoriteStations: Station[];
-  stamps: PassportStamp[];
-  playedCount: number;
-  memberSince: React.ComponentProps<typeof PassportOverlay>["memberSince"];
-  travelerNumber: React.ComponentProps<typeof PassportOverlay>["travelerNumber"];
-  selectedPool: Station[];
-  play: (
-    station: Station,
-    pool?: Station[],
-    label?: string,
-  ) => void;
   playAtlas: (station: Station, pool: Station[], label: string) => void;
   toggleFavorite: (id: string, station?: Station) => void;
 };
 
-/** Atlas, country drilldown and Passport: the layers above the home. */
-export function HomeOverlays({
-  overlays,
-  stations,
-  catalog,
-  favorites,
-  favoriteStations,
-  stamps,
-  playedCount,
-  memberSince,
-  travelerNumber,
-  selectedPool,
-  play,
-  playAtlas,
-  toggleFavorite,
-}: Props) {
+/** What is left above the home: a country drilldown and the trail whisper. */
+export function HomeOverlays({ overlays, favorites, playAtlas, toggleFavorite }: Props) {
   const {
     setAtlas,
     country,
@@ -53,21 +20,17 @@ export function HomeOverlays({
     countryDrilldown,
     countryStations,
     loadCountry,
-    chooseCountry,
-    passport,
     setPassport,
   } = overlays;
   const openBook = () => {
-    setAtlas(false);
     closeCountry();
     setPassport(true);
   };
-  const countryPage = (page: boolean) =>
+  const countryPage = () =>
     country ? (
       <CountryOverlay
         key={country}
-        page={page}
-        country={country}
+                country={country}
         initialLanguageFilter={countryView?.language}
         returnScrollTop={countryView?.scrollTop}
         stations={countryStations}
@@ -85,47 +48,8 @@ export function HomeOverlays({
     ) : null;
   return (
     <>
-      {country ? countryPage(false) : null}
-      {passport && (
-        <PassportOverlay
-          stamps={stamps}
-          playedCount={playedCount}
-          memberSince={memberSince}
-          travelerNumber={travelerNumber}
-          favorites={favoriteStations}
-          close={() => setPassport(false)}
-          onFindCity={() => {
-            const next = findCityFromPassport();
-            setPassport(next.passport);
-            setAtlas(next.atlas);
-          }}
-          onReplay={(stamp) => {
-            const resolved = resolveStampReplay(stamp, [
-              ...stations,
-              ...catalog,
-              ...countryStations,
-            ]);
-            if (resolved.station) {
-              play(resolved.station, selectedPool, stamp.city);
-              setPassport(false);
-              return;
-            }
-            setPassport(false);
-            if (resolved.fallback === "country" && stamp.country) {
-              chooseCountry(stamp.country);
-              return;
-            }
-            setAtlas(true);
-          }}
-          onPlayFavorite={(station) => {
-            play(station, selectedPool, "Favorites");
-            setPassport(false);
-          }}
-          onFavorite={(station) => toggleFavorite(station.uuid, station)}
-          trailFootnote={<TrailWhisper onOpenBook={openBook} />}
-        />
-      )}
-      {!country && !passport ? <TrailWhisper onOpenBook={openBook} /> : null}
+      {country ? countryPage() : null}
+      {!country ? <TrailWhisper onOpenBook={openBook} /> : null}
     </>
   );
 }

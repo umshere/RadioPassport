@@ -534,3 +534,9 @@
   .ew-atlas-route[data-country="open"] .ew-atlas-page-left,
   .ew-atlas-route[data-country="none"] .ew-atlas-page-right { display: none; }
 }
+
+/* ---- The Passport as a page (/passport): the book, a sheet of paper standing
+   in the stage light. The home frame scrolls it. */
+.ew-passport-route { padding: 16px max(16px, env(safe-area-inset-right, 0px)) calc(var(--home-floor, 0px) + 24px) max(16px, env(safe-area-inset-left, 0px)); }
+.ew-passport-page { width: 100%; max-width: 920px; margin: 0 auto; padding: 24px 20px 0; border: 1px solid var(--ew-rule); background: color-mix(in srgb, var(--ew-ink) 86%, transparent); }
+.ew-passport-page h2 { margin: 0; overflow-wrap: anywhere; }

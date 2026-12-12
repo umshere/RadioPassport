@@ -87,18 +87,12 @@ export function passportRequested(search: string) {
 }
 
 export function homeWithPassportHref() {
-  return "/?passport=1";
+  return "/passport";
 }
 
-export function openPassportNow(
-  pathname: string,
-  goHomeWithPassport: () => void,
-) {
-  if (pathname === "/") {
-    requestOpenPassport();
-    return "event";
-  }
-  goHomeWithPassport();
+/** The Passport is a page of its own now: every door is a plain navigation. */
+export function openPassportNow(_pathname: string, goPassport: () => void) {
+  goPassport();
   return "route";
 }
 

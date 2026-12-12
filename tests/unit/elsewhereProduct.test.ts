@@ -299,6 +299,8 @@ describe("home: the departures hall", () => {
     expect(indexRoute).toContain('redirect("/atlas"');
     const atlasRoute = readFileSync(new URL("../../app/routes/atlas.tsx", import.meta.url), "utf8");
     expect(atlasRoute).toContain("AtlasPage");
+    expect(indexRoute).toContain('redirect("/passport"');
+    expect(readFileSync(new URL("../../app/routes/passport.tsx", import.meta.url), "utf8")).toContain("PassportPage");
     expect(band).toContain("preventScrollReset");
     const homeOverlaysHook = readFileSync(
       new URL("../../app/hooks/home/useHomeOverlays.ts", import.meta.url),

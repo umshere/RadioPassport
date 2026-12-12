@@ -64,7 +64,7 @@
       "name": "Passport",
       "short_name": "Passport",
       "description": "Your stamps and kept signals",
-      "url": "/?passport=1",
+      "url": "/passport",
       "icons": [
         {
           "src": "/icons/icon-192.png",

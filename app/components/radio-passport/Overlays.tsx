@@ -536,7 +536,10 @@ export function PassportOverlay({
   onFavorite,
   onFindCity,
   trailFootnote,
+  page = false,
 }: {
+  /** The book stands on its own page (/passport), not in a sheet. */
+  page?: boolean;
   stamps: PassportStamp[];
   playedCount: number;
   memberSince: number;
@@ -554,8 +557,8 @@ export function PassportOverlay({
     stamps.map((stamp) => stamp.language).filter(Boolean)
   );
   const ghosts = passportGhostSlots(stamps.length);
-  return (
-    <Sheet close={close} label="Your Passport" className="ew-passport-overlay">
+  const book = (
+    <>
       <div className="ew-passport-book">
       <header className="ew-passport-head">
         <p className="ew-passport-edition"><span />Elsewhere<span /></p>
@@ -722,6 +725,12 @@ export function PassportOverlay({
       </div>
       {trailFootnote}
       </div>
+    </>
+  );
+  if (page) return <div className="ew-passport-page">{book}</div>;
+  return (
+    <Sheet close={close} label="Your Passport" className="ew-passport-overlay">
+      {book}
     </Sheet>
   );
 }
