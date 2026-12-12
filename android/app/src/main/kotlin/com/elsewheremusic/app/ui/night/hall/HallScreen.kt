@@ -147,7 +147,7 @@ fun HallScreen(
     }
   }
 
-  LazyColumn(state = listState, modifier = modifier, contentPadding = PaddingValues(bottom = 72.dp)) {
+  LazyColumn(state = listState, modifier = modifier, contentPadding = PaddingValues(bottom = 28.dp)) {
     if (!seeking && places.isNotEmpty()) {
       item(key = "place-pager") {
         HallPlacePager(places, now, roomState, uiState.stampedIds, actions, onPeek, selectedHour to country)

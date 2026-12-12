@@ -555,18 +555,6 @@ fun NightRoot(uiState: HallUiState, roomState: RoomState, actions: NightActions)
                             }
                           }
                         }
-                        if (tourStep == null && uiState.incomingTicket == null) {
-                          // One-handed: search lives where the thumb is, above the tab bar.
-                          IconButton(
-                            onClick = { navigate(ActiveOverlay.NONE); searchTick++ },
-                            modifier = Modifier.align(Alignment.BottomEnd).padding(end = 12.dp, bottom = 10.dp)
-                              .size(52.dp)
-                              .background(colors.hide, androidx.compose.foundation.shape.CircleShape)
-                              .border(1.dp, colors.foilLine, androidx.compose.foundation.shape.CircleShape),
-                          ) {
-                            Icon(Icons.Filled.Search, "Search stations", tint = colors.bone)
-                          }
-                        }
                         if (tab == NightTab.HALL && tourStep != null) {
                           Box(if (backLayer == BackLayer.TOUR) Modifier.predictiveTravel(layerTravel) else Modifier) {
                           TourCard(
@@ -586,6 +574,25 @@ fun NightRoot(uiState: HallUiState, roomState: RoomState, actions: NightActions)
                             },
                           )
                           }
+                        }
+                      }
+                      if (tourStep == null) {
+                        // One-handed: search sits at the bottom, in thumb reach, taking its own room.
+                        Row(
+                          Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 6.dp)
+                            .heightIn(min = 48.dp)
+                            .background(colors.hide)
+                            .border(1.dp, colors.foilLine)
+                            .clickable(role = Role.Button, onClickLabel = "Search stations") {
+                              navigate(ActiveOverlay.NONE); searchTick++
+                            }
+                            .padding(horizontal = 14.dp),
+                          verticalAlignment = Alignment.CenterVertically,
+                          horizontalArrangement = Arrangement.spacedBy(10.dp),
+                        ) {
+                          Icon(Icons.Filled.Search, null, tint = colors.bone)
+                          Text("Search stations, places or sounds", color = colors.dust,
+                            style = MaterialTheme.typography.bodyMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
                         }
                       }
                       if (roomState.station != null) {
