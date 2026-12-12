@@ -1,7 +1,7 @@
 import { estimatedLongitude } from "~/utils/countryCentroids";
 import { readFileSync } from "node:fs";
 import { readAppCss } from "./appCss";
-import { beforeEach, describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import {
   formatLocalLabel,
   localDateAtLongitude,
@@ -30,7 +30,7 @@ import {
 } from "~/components/radio-passport/countryData";
 import type { Station } from "~/types/radio";
 import { getGatewayConfig } from "~/services/ai/gateway";
-import { getGeminiModel, trimEnv } from "~/services/ai/completeFallback";
+import { completeGeminiJson, getGeminiModel, trimEnv } from "~/services/ai/completeFallback";
 import { getProvider, resetProviderCache } from "~/services/ai/providers";
 import { HeuristicsProvider } from "~/services/ai/providers/HeuristicsProvider";
 import { FallbackProvider } from "~/services/ai/providers/FallbackProvider";
@@ -163,8 +163,8 @@ describe("Gemini free-tier model", () => {
   it("prefers 2.5 Flash and strips Vercel newlines", () => {
     const previous = process.env.GEMINI_MODEL;
     delete process.env.GEMINI_MODEL;
-    expect(getGeminiModel({} as NodeJS.ProcessEnv)).toBe("gemini-2.5-flash");
-    expect(trimEnv("gemini-2.5-flash-lite\\n")).toBe("gemini-2.5-flash-lite");
+    expect(getGeminiModel({} as NodeJS.ProcessEnv)).toBe("gemini-3.5-flash-lite");
+    expect(trimEnv("gemini-3.5-flash-lite\\n")).toBe("gemini-3.5-flash-lite");
     expect(trimEnv("gemini\n")).toBe("gemini");
     process.env.GEMINI_MODEL = previous;
   });
@@ -437,5 +437,29 @@ describe("ship command", () => {
     expect(deploy).toContain("npm run ship -- --watch");
     expect(deploy).not.toContain("vercel ls -m githubCommitSha");
     expect(deploy).toContain("never `vercel --prod` after a push");
+  });
+});
+
+describe("completeGeminiJson thinking settings", () => {
+  it.each([
+    ["gemini-3.5-flash-lite", { thinkingLevel: "minimal" }],
+    ["gemini-3.8-flash", { thinkingLevel: "low" }],
+    ["gemini-flash-latest", { thinkingLevel: "low" }],
+    ["gemini-2.5-flash", undefined],
+  ])("sends %s only what it accepts", async (model, thinkingConfig) => {
+    vi.stubEnv("GEMINI_API_KEY", "test-key");
+    vi.stubEnv("GEMINI_MODEL", model);
+    const fetchImpl = vi.fn(async (_url: unknown, _init?: RequestInit) =>
+      Response.json({ candidates: [{ content: { parts: [{ text: "{}" }] } }] }),
+    );
+    await completeGeminiJson({
+      system: "s",
+      user: "u",
+      noThinking: true,
+      fetchImpl: fetchImpl as unknown as typeof fetch,
+    });
+    const body = JSON.parse(String(fetchImpl.mock.calls[0]![1]?.body));
+    expect(body.generationConfig.thinkingConfig).toEqual(thinkingConfig);
+    vi.unstubAllEnvs();
   });
 });

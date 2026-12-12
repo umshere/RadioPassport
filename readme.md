@@ -22,7 +22,7 @@ npm run typecheck
 npm run lint
 ```
 
-Local AI uses a Heuristics LiteLLM gateway (`HEURISTICS_BASE_URL`, `HEURISTICS_API_KEY`) running DeepSeek V4 Flash. Production uses Gemini 2.5 Flash. The Keeper's question box is off unless `KEEPER_ASK_ENABLED=true`. Radio Browser is the catalog; some streams fail, and the player retries then skips.
+Local AI uses a Heuristics LiteLLM gateway (`HEURISTICS_BASE_URL`, `HEURISTICS_API_KEY`) running DeepSeek V4 Flash. Production uses Gemini (default 3.5 Flash-Lite). The Keeper's question box is off unless `KEEPER_ASK_ENABLED=true`. Radio Browser is the catalog; some streams fail, and the player retries then skips.
 
 ## What you can do
 

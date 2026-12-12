@@ -51,7 +51,7 @@ KEEPER_ASK_ENABLED=false   # true turns on the Keeper's questions
 TYPESAFE_API_KEY=          # optional, Jev routing; empty uses keyword rules
 ```
 
-Gateway model is fixed to `deepseek-v4-flash`; production uses Gemini 2.5 Flash. All variables: `docs/ENVIRONMENT.md`.
+Gateway model is fixed to `deepseek-v4-flash`; production uses Gemini (default 3.5 Flash-Lite). All variables: `docs/ENVIRONMENT.md`.
 
 ## Docs
 

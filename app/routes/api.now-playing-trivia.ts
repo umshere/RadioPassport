@@ -458,7 +458,7 @@ async function fetchAiTrivia(
       pushIf(n, hasOllama, () => fetchOllamaTrivia(prompt, system));
   };
 
-  // Flash locally when the gateway is up. Gemini 2.5 Flash next (free, better than Lite).
+  // Flash locally when the gateway is up. Gemini next (free tier).
   enqueueByName("heuristics");
   enqueueByName(AI_PROVIDER);
   ["gemini", "openrouter", "openai", "ollama"].forEach(enqueueByName);

@@ -130,7 +130,7 @@ describe("GeminiProvider", () => {
       "/v1beta/models/non-existent-model"
     );
     expect(fetchMock.mock.calls[1][0]).toContain(
-      "/v1beta/models/gemini-2.5-flash"
+      "/v1beta/models/gemini-3.5-flash-lite"
     );
 
     expect(descriptor.visual).toBe("atlas");
@@ -360,13 +360,13 @@ describe("GeminiProvider", () => {
 
     expect(fetchMock).toHaveBeenCalledTimes(3);
     expect(fetchMock.mock.calls[0][0]).toContain(
-      "/v1beta/models/gemini-2.5-flash"
+      "/v1beta/models/gemini-3.5-flash-lite"
     );
     expect(fetchMock.mock.calls[1][0]).toContain(
-      "/v1beta/models/gemini-2.5-flash-lite"
+      "/v1beta/models/gemini-3.8-flash"
     );
     expect(fetchMock.mock.calls[2][0]).toContain(
-      "/v1beta/models/gemini-2.5-pro"
+      "/v1beta/models/gemini-flash-latest"
     );
     expect(descriptor.stations[0]?.uuid).toBe("station-two");
   });

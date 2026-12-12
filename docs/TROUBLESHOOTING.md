@@ -88,7 +88,7 @@ The catalog is Radio Browser. An outage serves the last good board from the serv
 
 ## Prod writes worse than local / no captions
 
-Prod is `AI_PROVIDER=gemini`, `GEMINI_MODEL=gemini-2.5-flash` (no Heuristics gateway there). Env edits need a redeploy. Never put AI on the audio path. See [ENVIRONMENT.md](./ENVIRONMENT.md).
+Prod is `AI_PROVIDER=gemini`, `GEMINI_MODEL=gemini-2.5-flash` (no Heuristics gateway there; that model is retired, see [ENVIRONMENT.md](./ENVIRONMENT.md#production)). Env edits need a redeploy. Never put AI on the audio path. See [ENVIRONMENT.md](./ENVIRONMENT.md).
 
 ## `git push` 403 / `Permission denied (publickey)`
 

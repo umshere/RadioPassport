@@ -2,7 +2,7 @@
 
 Elsewhere uses the Heuristics LiteLLM gateway first when a key is present. **That model is locked to `deepseek-v4-flash`** in `app/services/ai/gateway.ts`.
 
-Vercel production has no Heuristics gateway (the gateway is local dev only). There we use **Gemini 2.5 Flash** (free tier, better writing than Flash-Lite). Pro is paid-only and is not the default.
+Vercel production has no Heuristics gateway (the gateway is local dev only). There the code defaults to **Gemini 3.5 Flash-Lite** (free tier), Google's replacement for the retired 2.5 Flash; a `GEMINI_MODEL` value overrides it. Pro has no free-tier quota and is not used.
 
 ## Calls
 

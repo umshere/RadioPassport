@@ -12,10 +12,25 @@ export function trimEnv(value?: string | null) {
     .trim();
 }
 
-export const DEFAULT_GEMINI_MODEL = "gemini-2.5-flash";
+export const DEFAULT_GEMINI_MODEL = "gemini-3.5-flash-lite";
 
 export function getGeminiModel(env: NodeJS.ProcessEnv = process.env) {
   return trimEnv(env.GEMINI_MODEL) || DEFAULT_GEMINI_MODEL;
+}
+
+/**
+ * The least thinking each model accepts. 3.5 Flash-Lite rejects `thinkingBudget`
+ * and 3.8 Flash rejects "minimal" (both 400), so a retired or unknown name in
+ * `GEMINI_MODEL` gets no setting at all.
+ */
+function leastThinking(model: string) {
+  if (/^gemini-3(\.\d+)?-flash-lite/.test(model)) {
+    return { thinkingConfig: { thinkingLevel: "minimal" } };
+  }
+  if (/^gemini-([34]|flash-latest)/.test(model)) {
+    return { thinkingConfig: { thinkingLevel: "low" } };
+  }
+  return {};
 }
 
 export function hasGeminiKey(env: NodeJS.ProcessEnv = process.env) {
@@ -24,7 +39,7 @@ export function hasGeminiKey(env: NodeJS.ProcessEnv = process.env) {
 
 export async function completeGeminiJson<T>(
   options: Pick<GatewayChatOptions, "system" | "user" | "timeoutMs" | "fetchImpl"> & {
-    /** Skip Gemini 2.5's hidden reasoning: short factual answers come back in ~1s, not ~5s. */
+    /** Keep hidden reasoning to a minimum: short factual answers come back sooner. */
     noThinking?: boolean;
   }
 ): Promise<T> {
@@ -45,8 +60,7 @@ export async function completeGeminiJson<T>(
       systemInstruction: { parts: [{ text: options.system }] },
       contents: [{ role: "user", parts: [{ text: options.user }] }],
       generationConfig: {
-        temperature: 0.5,
-        ...(options.noThinking ? { thinkingConfig: { thinkingBudget: 0 } } : {}),
+        ...(options.noThinking ? leastThinking(model) : {}),
         ...(apiVersion === "v1beta"
           ? { responseMimeType: "application/json" }
           : {}),

@@ -81,7 +81,7 @@ Remix 2 + Vite, React 18, Tailwind 3 plus hand-written CSS, Zustand-lite stores 
 - The dock is the only writer of the Room; home, desk and Keeper read it.
 - Search, hours, overlays and the Keeper never call `stop()`.
 - Keeper words live in `keeperVoice.ts` only. Ticket words live in `ticketVoice.ts`.
-- Model on the gateway is hard-coded to `deepseek-v4-flash`. Local dev uses the gateway; production uses Gemini 2.5 Flash. Env details: `docs/ENVIRONMENT.md` (variables) and `docs/ENVIRONMENT_LIGHT.md` (the light, a different thing).
+- Model on the gateway is hard-coded to `deepseek-v4-flash`. Local dev uses the gateway; production uses Gemini (default 3.5 Flash-Lite). Env details: `docs/ENVIRONMENT.md` (variables) and `docs/ENVIRONMENT_LIGHT.md` (the light, a different thing).
 - One-off helper scripts go in `tmp/` and get cleaned up.
 - Before pushing: `npm test`, `npm run typecheck`, commit only what the change needs.
 

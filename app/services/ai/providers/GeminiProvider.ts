@@ -1,4 +1,5 @@
 import { parseSceneDescriptor } from "./sceneDescriptorParser";
+import { DEFAULT_GEMINI_MODEL } from "~/services/ai/completeFallback";
 import type { AiProvider, ProviderSceneContext, ProviderSceneIntent } from "./BaseProvider";
 import {
   dedupeStations,
@@ -10,15 +11,10 @@ import type { Station } from "~/types/radio";
 import { rbFetchJson } from "~/utils/radioBrowser";
 import { normalizeStations } from "~/utils/stations";
 
-const DEFAULT_GEMINI_MODEL = "gemini-2.5-flash";
-
 const PREFERRED_MODEL_ORDER = [
   DEFAULT_GEMINI_MODEL,
-  "gemini-2.5-flash-lite",
-  "gemini-2.5-pro",
-  "gemini-2.0-flash-exp",
+  "gemini-3.8-flash",
   "gemini-flash-latest",
-  "gemini-pro-latest",
 ];
 
 const DEFAULT_GEMINI_API_VERSION = "v1beta";
@@ -47,9 +43,7 @@ function getApiVersions(): string[] {
 }
 
 function buildGenerationConfig(apiVersion: string) {
-  const baseConfig = {
-    temperature: 0.8,
-  };
+  const baseConfig = {};
 
   // Only v1beta supports responseMimeType for JSON output
   // v1 does NOT support this field at all

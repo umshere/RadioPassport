@@ -14,7 +14,7 @@ Not to be confused with [ENVIRONMENT_LIGHT.md](./ENVIRONMENT_LIGHT.md), the foli
 | `HEURISTICS_API_KEY` | Gateway key. Turns the heuristics provider on |
 | `HEURISTICS_MODEL`, `HEURISTICS_FALLBACK_MODEL` | In `.env.example` but **not read**. The gateway model is hard-coded to `deepseek-v4-flash` in `app/services/ai/gateway.ts` (cost lock) |
 | `GEMINI_API_KEY` | Turns Gemini on. Used by the provider chain, trivia and the Keeper |
-| `GEMINI_MODEL` | Default `gemini-2.5-flash` |
+| `GEMINI_MODEL` | Default `gemini-3.5-flash-lite` |
 | `GEMINI_API_VERSION` | Default `v1beta`, falls back to `v1`. `v1` does not support JSON output |
 | `OPENROUTER_API_KEY` | Turns OpenRouter on. Also the Keeper's last fallback |
 | `OPENROUTER_MODEL` | Default `openrouter/free` |
@@ -50,7 +50,7 @@ Not to be confused with [ENVIRONMENT_LIGHT.md](./ENVIRONMENT_LIGHT.md), the foli
 
 ## Production
 
-Vercel project `radio-passport`: `AI_PROVIDER=gemini`, `GEMINI_MODEL=gemini-2.5-flash`, `GEMINI_API_KEY`, `KEEPER_ASK_ENABLED=true`, `TYPESAFE_API_KEY` (set by the owner in Vercel; never paste keys into chat or commit them). There is no Heuristics gateway in production. **An env change needs a redeploy**: `npm run ship -- --skip-push`. See [DEPLOY.md](./DEPLOY.md).
+Vercel project `radio-passport`: `AI_PROVIDER=gemini`, `GEMINI_MODEL=gemini-2.5-flash`, `GEMINI_API_KEY`, `KEEPER_ASK_ENABLED=true`, `TYPESAFE_API_KEY` (set by the owner in Vercel; never paste keys into chat or commit them). There is no Heuristics gateway in production. `gemini-2.5-flash` shut down on 2026-12-01; set the variable to `gemini-3.5-flash-lite` or remove it. **An env change needs a redeploy**: `npm run ship -- --skip-push`. See [DEPLOY.md](./DEPLOY.md).
 
 Audio recognition (to name a song when a station sends no title) is not built. It would need a recognition service key added in Vercel by the owner. See [ROADMAP.md](./ROADMAP.md).
 
