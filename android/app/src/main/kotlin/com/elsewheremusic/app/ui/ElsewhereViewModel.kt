@@ -1,12 +1,15 @@
 package com.elsewheremusic.app.ui
 
 import android.app.Application
+import android.widget.Toast
 import androidx.fragment.app.FragmentActivity
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.elsewheremusic.app.BuildConfig
 import com.elsewheremusic.app.LauncherShortcut
 import com.elsewheremusic.app.audio.CastController
+import com.elsewheremusic.app.audio.CastStatus
+import com.elsewheremusic.app.audio.canPlayJourneyStation
 import com.elsewheremusic.app.audio.PlaybackHopBridge
 import com.elsewheremusic.app.audio.RadioPlayerController
 import com.elsewheremusic.app.audio.RoomState
@@ -22,6 +25,7 @@ import com.elsewheremusic.app.data.HourBucket
 import com.elsewheremusic.app.data.KeeperDetour
 import com.elsewheremusic.app.data.KeeperJourneyClient
 import com.elsewheremusic.app.data.KeeperJourneyController
+import com.elsewheremusic.app.data.KeeperJourneyCopy
 import com.elsewheremusic.app.data.KeeperJourneyFixture
 import com.elsewheremusic.app.data.KeeperJourneyIntent
 import com.elsewheremusic.app.data.KeeperJourneyStep
@@ -47,6 +51,8 @@ import com.elsewheremusic.app.data.stepInQueue
 import com.elsewheremusic.app.data.extractArtistId
 import com.elsewheremusic.app.data.extractGenreSlug
 import com.elsewheremusic.app.data.extractTicketUuid
+import com.elsewheremusic.app.data.keeperRecoveryStation
+import com.elsewheremusic.app.data.languageLabel
 import com.elsewheremusic.app.data.languageChipsFromStations
 import com.elsewheremusic.app.data.nearbyStations
 import com.elsewheremusic.app.data.rankAndMergeStations
@@ -260,37 +266,7 @@ class ElsewhereViewModel(application: Application) : AndroidViewModel(applicatio
         ARTIST_CHIPS.map { it.station },
       )
     },
-    onExternalStation = { station -> followStation(station) },
-  )
-
-  private val castController: CastController = CastController(
-    context = application,
-    onUiStateChanged = { castUi ->
-      playerController.setCastUiState(castUi.status, castUi.deviceName, castUi.notice)
-      if (!castUi.notice.isNullOrBlank()) {
-        _uiState.update { it.copy(keeperNotice = castUi.notice) }
-      }
-    },
-    onSessionConnected = { deviceName ->
-      playerController.pauseLocalForCast()
-      val activeStation = roomState.value.station
-      if (activeStation != null) {
-        playerController.tuneForCast(activeStation)
-        castController.loadStation(activeStation)
-          .onFailure { err ->
-            _uiState.update { it.copy(keeperNotice = err.message ?: "$deviceName couldn’t play this station.") }
-          }
-      } else {
-        _uiState.update { it.copy(keeperNotice = "Speaker ready on $deviceName. Pick a station to cast.") }
-      }
-    },
-    onSessionDisconnected = {
-      _uiState.update { it.copy(keeperNotice = "Speaker disconnected. Paused on this device.") }
-      playerController.syncRemoteSignal(isPlaying = false, isConfirmed = false)
-    },
-    onRemotePlayStateChanged = { remotePlaying, confirmed ->
-      playerController.syncRemoteSignal(remotePlaying, confirmed)
-    },
+    onExternalStation = ::followStation,
   )
 
   private val _uiState = MutableStateFlow(
@@ -331,10 +307,46 @@ class ElsewhereViewModel(application: Application) : AndroidViewModel(applicatio
     },
   )
   val uiState: StateFlow<HallUiState> = _uiState.asStateFlow()
-  val roomState: StateFlow<RoomState> = playerController.roomState
+  // Keep the last scene on screen during a journey load. The transport always
+  // reads its own real item, including for a notification hop during connection.
+  private val journeyRoom = if (BuildConfig.KEEPER_JOURNEY) MutableStateFlow(playerController.roomState.value) else null
+  val roomState: StateFlow<RoomState> = journeyRoom ?: playerController.roomState
+
+  // Attaching an already-connected receiver can synchronously publish UI state.
+  private val castController: CastController = CastController(
+    context = application,
+    onUiStateChanged = { castUi ->
+      playerController.setCastUiState(castUi.status, castUi.deviceName, castUi.notice)
+      if (!castUi.notice.isNullOrBlank()) {
+        _uiState.update { it.copy(keeperNotice = castUi.notice) }
+      }
+    },
+    onSessionConnected = { deviceName ->
+      playerController.pauseLocalForCast()
+      val room = playerController.roomState.value
+      val activeStation = room.station
+      if (activeStation != null) {
+        playerController.tuneForCast(activeStation, room.playbackGeneration)
+        castController.loadStation(activeStation, room.playbackGeneration)
+          .onFailure { err ->
+            playerController.failCastAttempt(room.playbackGeneration)
+            _uiState.update { it.copy(keeperNotice = err.message ?: "$deviceName couldn’t play this station.") }
+          }
+      } else {
+        _uiState.update { it.copy(keeperNotice = "Speaker ready on $deviceName. Pick a station to cast.") }
+      }
+    },
+    onSessionDisconnected = { generation ->
+      playerController.castDisconnected(generation)
+      _uiState.update { it.copy(keeperNotice = "Speaker disconnected. Paused on this device.") }
+      playerController.syncRemoteSignal(isPlaying = false, isConfirmed = false)
+    },
+    onRemotePlayStateChanged = playerController::syncRemoteSignal,
+    onLoadFailed = playerController::failCastAttempt,
+  )
 
   private val keeperJourney: KeeperJourneyController? = if (BuildConfig.KEEPER_JOURNEY) {
-    KeeperJourneyController(::resolveJourneyStation)
+    KeeperJourneyController(libraryStore::loadQueue, ::resolveJourneyStation)
   } else {
     null
   }
@@ -345,7 +357,7 @@ class ElsewhereViewModel(application: Application) : AndroidViewModel(applicatio
   } else {
     ApiKeeperJourneyClient(api)
   }
-  private var ownedJourneyTuneId: String? = null
+  private var connectingFrom: Station? = null
   private var bypassKeeperJourney = false
   private var journeyJob: Job? = null
 
@@ -394,18 +406,40 @@ class ElsewhereViewModel(application: Application) : AndroidViewModel(applicatio
     refreshCatalog()
     val journey = keeperJourney
     if (journey != null) {
+      PlaybackHopBridge.onQueueReplaced = {
+        retireJourney()
+        _uiState.update { it.copy(playQueue = libraryStore.loadQueue()) }
+      }
       _uiState.update { it.copy(keeperJourney = journey.ui) }
       viewModelScope.launch {
         playerController.roomState.collect { room ->
+          if (room.castStatus == CastStatus.CONNECTED && journey.ui.ticket != null) rejectUnsupportedTicket()
+          val before = journey.ui.detour
+          val previous = journeyRoom?.value
           val step = journey.onRoom(
             station = room.station,
             signal = room.signal.toKeeperSignal(),
             seconds = room.listenSeconds,
             reconnecting = room.isReconnecting,
             quiet = _uiState.value.keeperHushed,
+            playbackGeneration = room.playbackGeneration,
           )
-          if (step.changed) publishKeeperJourney()
-          launchKeeperJourney(step)
+          applyJourney(step)
+          val after = journey.ui.detour
+          val scene = connectingFrom
+          journeyRoom?.value = if (after is KeeperDetour.Connecting && scene != null) {
+            room.copy(station = scene, nowPlayingTitle = null, nowPlayingArtist = null, nowPlayingTrackTitle = null)
+          } else room
+          if (after !is KeeperDetour.Connecting) connectingFrom = null
+          if (before is KeeperDetour.Connecting && (after is KeeperDetour.Away || step.queue != null)) {
+            room.station?.let(::showArrival)
+          }
+          if (before !is KeeperDetour.Failed && after is KeeperDetour.Failed) {
+            reportJourneyFailure(after.target)
+          } else if (after is KeeperDetour.Idle && room.signal == SignalState.ERROR && !room.isReconnecting &&
+            (previous?.signal != SignalState.ERROR || previous.station?.uuid != room.station?.uuid)) {
+            room.station?.let { reportJourneyFailure(it, notify = false) }
+          }
         }
       }
     }
@@ -676,7 +710,7 @@ class ElsewhereViewModel(application: Application) : AndroidViewModel(applicatio
 
   fun hopStation(delta: Int) {
     val state = _uiState.value
-    val current = roomState.value.station ?: state.arrivalStation
+    val current = playerController.roomState.value.station ?: state.arrivalStation
     var queue = libraryStore.loadQueue()
     if (queue.size < 2) {
       queue = buildPlayQueue(current ?: state.catalogStations.firstOrNull() ?: return, null, queuePool(current))
@@ -1256,7 +1290,8 @@ class ElsewhereViewModel(application: Application) : AndroidViewModel(applicatio
 
   fun onKeeperOpenTicket() {
     val journey = keeperJourney ?: return
-    applyJourney(journey.openTicket())
+    val step = journey.openTicket()
+    if (!rejectUnsupportedTicket()) applyJourney(step)
   }
 
   fun onKeeperStay() {
@@ -1284,12 +1319,18 @@ class ElsewhereViewModel(application: Application) : AndroidViewModel(applicatio
 
   override fun onSwitch(target: Station) {
     val journey = keeperJourney ?: return
-    applyJourney(journey.confirmSwitch(target))
+    val ticket = journey.ui.ticket ?: return
+    if (ticket.target != target || ticket.origin.uuid != playerController.roomState.value.station?.uuid) return
+    if (rejectUnsupportedTicket()) return
+    val away = buildPlayQueue(target, null, queuePool(target))
+    applyJourney(journey.confirmSwitch(target, away))
   }
 
   override fun onReturn() {
     val journey = keeperJourney ?: return
-    applyJourney(journey.confirmReturn())
+    applyJourney(journey.confirmReturn { origin ->
+      !canPlay(origin) || origin.uuid in playerController.failedStationIds.value
+    })
   }
 
   override fun onRetry() {
@@ -1297,12 +1338,65 @@ class ElsewhereViewModel(application: Application) : AndroidViewModel(applicatio
     applyJourney(journey.confirmRetry())
   }
 
+  private fun canPlay(station: Station): Boolean =
+    canPlayJourneyStation(station, playerController.roomState.value.castStatus, castController.isConnected)
+
+  private fun rejectUnsupportedTicket(): Boolean {
+    val journey = keeperJourney ?: return false
+    val target = journey.ui.ticket?.target ?: return false
+    if (canPlay(target) && target.uuid !in playerController.failedStationIds.value) return false
+    journey.closeTicket()
+    journey.dismissOffer()
+    publishKeeperJourney()
+    reportJourneyFailure(target)
+    return true
+  }
+
+  private fun reportJourneyFailure(station: Station, notify: Boolean = true) {
+    val room = playerController.roomState.value
+    val current = room.station
+    val message = when {
+      (room.castStatus == CastStatus.CONNECTED || room.castStatus == CastStatus.CONNECTING) &&
+        !canPlay(station) -> KeeperJourneyCopy.CAST_UNSUPPORTED
+      current != null && current.uuid != station.uuid && room.signal == SignalState.LIVE &&
+        (detour as? KeeperDetour.Failed)?.returning == true -> KeeperJourneyCopy.originDown(station.name, current.name)
+      else -> KeeperJourneyCopy.failed(station.name)
+    }
+    val nearby = computeNearbyFor(station)
+    val other = keeperRecoveryStation(
+      station, current, nearby + _uiState.value.playQueue + CuratedStations.all + _uiState.value.catalogStations,
+      playerController.failedStationIds.value, ::canPlay,
+    )
+    val suggestion = other?.let { KeeperJourneyCopy.alternate(it.name, languageLabel(station.language).orEmpty()) }
+    val answer = listOfNotNull(message, suggestion).joinToString(" ")
+    // The existing Desk renders exchanges even when the Keeper is quiet.
+    _uiState.update { state ->
+      state.copy(
+        keeperNotice = answer,
+        keeperHistory = listOf(KeeperExchange(station.name, answer, fromNotebook = true)) + state.keeperHistory.take(5),
+        nearbyStations = if (room.signal == SignalState.ERROR) nearby else state.nearbyStations,
+      )
+    }
+    if (notify) Toast.makeText(getApplication<Application>(), message, Toast.LENGTH_LONG).show()
+  }
+
   private fun applyJourney(step: KeeperJourneyStep) {
+    step.queue?.let(::saveQueue)
     if (step.changed) publishKeeperJourney()
     launchKeeperJourney(step)
+    step.unavailable?.let { reportJourneyFailure(it) }
     val next = step.tune ?: return
-    ownedJourneyTuneId = next.uuid
-    tune(next)
+    if (!canPlay(next)) {
+      keeperJourney?.failAttempt()
+      publishKeeperJourney()
+      reportJourneyFailure(next)
+      return
+    }
+    defaultQueueFor = null
+    nearbyJob?.cancel()
+    connectingFrom = roomState.value.station
+    cancelPendingBoarding()
+    playStation(next, step.playbackGeneration)
   }
 
   private fun publishKeeperJourney() {
@@ -1325,7 +1419,7 @@ class ElsewhereViewModel(application: Application) : AndroidViewModel(applicatio
       }
       val journey = keeperJourney ?: return@launch
       val outcome = journey.onResponse(generation, result)
-      publishKeeperJourney()
+      if (!rejectUnsupportedTicket()) publishKeeperJourney()
       if (outcome == KeeperResponseOutcome.PassThrough) {
         val question = passThrough?.trim().orEmpty()
         if (question.isNotEmpty()) {
@@ -1379,43 +1473,55 @@ class ElsewhereViewModel(application: Application) : AndroidViewModel(applicatio
     return pools.firstNotNullOfOrNull { pool -> pool.firstOrNull { it.uuid == id } }
   }
 
+  private fun retireJourney() {
+    val journey = keeperJourney ?: return
+    defaultQueueFor = null
+    connectingFrom = null
+    journeyJob?.cancel()
+    journey.onUnrelatedTune()
+    publishKeeperJourney()
+  }
+
   fun tune(station: Station, from: List<Station>? = null) {
-    if (ownedJourneyTuneId != null && ownedJourneyTuneId == station.uuid) {
-      ownedJourneyTuneId = null
-    } else if (keeperJourney != null) {
-      val step = keeperJourney.onUnrelatedTune(station.uuid)
-      if (step.changed) publishKeeperJourney()
-      journeyJob?.cancel()
-    }
+    retireJourney()
+    cancelPendingBoarding()
+    queueFor(station, from)
+    showArrival(station)
+    playStation(station)
+  }
+
+  private fun cancelPendingBoarding() {
     // A newer choice wins over a Surprise me or an artist page still loading.
     shortcutJob?.cancel()
     shortcutJob = null
     pendingArtistAutoPlay = null
-    queueFor(station, from)
-    showArrival(station)
+  }
+
+  private fun playStation(station: Station, generation: Long = 0) {
     if (castController.isConnected) {
-      playerController.tuneForCast(station)
-      castController.loadStation(station)
+      playerController.tuneForCast(station, generation)
+      castController.loadStation(station, generation)
         .onFailure { err ->
+          playerController.failCastAttempt(generation)
           _uiState.update {
             it.copy(keeperNotice = err.message ?: "Speaker couldn’t play ${station.name}.")
           }
         }
     } else {
-      playerController.tune(station)
+      playerController.tune(station, generation)
     }
   }
 
-  /** The player changed station on its own: show it, without starting anything. */
-  private fun followStation(station: Station) {
-    keeperJourney?.let { journey ->
-      val step = journey.onUnrelatedTune(station.uuid)
-      if (step.changed) publishKeeperJourney()
-      journeyJob?.cancel()
-    }
+  /** An automatic Media3 transition isn't an explicit choice by the listener. */
+  private fun followStation(station: Station, automatic: Boolean) {
     pendingArtistAutoPlay = null
     defaultQueueFor = null
-    queueFor(station, null)
+    if (automatic && keeperJourney != null && detour !is KeeperDetour.Idle) {
+      applyJourney(keeperJourney.failAttempt())
+    } else {
+      retireJourney()
+      queueFor(station, null)
+    }
     showArrival(station)
   }
 
@@ -1467,6 +1573,7 @@ class ElsewhereViewModel(application: Application) : AndroidViewModel(applicatio
   }
 
   fun retryCurrentStation() {
+    if (keeperJourney != null && detour is KeeperDetour.Failed) return onRetry()
     val station = roomState.value.station ?: return
     playerController.clearStationFailure(station.uuid)
     tune(station)
@@ -1683,17 +1790,21 @@ class ElsewhereViewModel(application: Application) : AndroidViewModel(applicatio
   }
 
   fun togglePlayPause() {
+    if (keeperJourney != null && detour is KeeperDetour.Failed && playerController.roomState.value.signal == SignalState.ERROR) {
+      return onRetry()
+    }
     pendingArtistAutoPlay = null
     shortcutJob?.cancel()
     shortcutJob = null
     if (castController.isConnected) {
-      castController.togglePlayPause(roomState.value.station)
+      castController.togglePlayPause(playerController.roomState.value.station)
     } else {
       playerController.togglePlayPause()
     }
   }
 
   fun stopPlayback() {
+    retireJourney()
     pendingArtistAutoPlay = null
     postcardJob?.cancel()
     toastJob?.cancel()
@@ -1723,6 +1834,7 @@ class ElsewhereViewModel(application: Application) : AndroidViewModel(applicatio
 
   override fun onCleared() {
     PlaybackHopBridge.onHopRequest = null
+    if (BuildConfig.KEEPER_JOURNEY) PlaybackHopBridge.onQueueReplaced = null
     castController.release()
     playerController.release()
     super.onCleared()

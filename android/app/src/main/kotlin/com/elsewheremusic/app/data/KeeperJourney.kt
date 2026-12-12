@@ -2,6 +2,7 @@ package com.elsewheremusic.app.data
 
 import android.content.res.Configuration
 import java.time.Instant
+import java.util.concurrent.atomic.AtomicLong
 import kotlinx.serialization.Serializable
 
 const val KEEPER_JOURNEY_VERSION = 1
@@ -71,11 +72,7 @@ sealed interface KeeperDetour {
   ) : KeeperDetour
 }
 
-/**
- * The next task owns the queue snapshot. Until then the ViewModel may answer
- * [onSwitch] by calling its existing play-station entry, once.
- * A second [onSwitch] while [KeeperDetour.Connecting] to that station sends nothing.
- */
+/** Only a confirmed action may issue a player command. */
 interface KeeperJourneyTransport {
   val detour: KeeperDetour
   fun onSwitch(target: Station)
@@ -148,6 +145,10 @@ data class KeeperJourneyStep(
   val generation: Int = 0,
   val changed: Boolean = false,
   val tune: Station? = null,
+  val playbackGeneration: Long = 0,
+  /** Install the outbound list before tuning, or the original list after a live return. */
+  val queue: List<Station>? = null,
+  val unavailable: Station? = null,
   val passThroughQuestion: String? = null,
 )
 
@@ -221,6 +222,7 @@ object KeeperJourneyCopy {
   fun noMatchLanguage(language: String, country: String) = NO_MATCH_LANGUAGE.format(language, country)
   fun noMatchCity(city: String) = NO_MATCH_CITY.format(city)
   fun originDown(origin: String, station: String) = ORIGIN_DOWN.format(origin, station)
+  fun alternate(station: String, language: String) = "$station also broadcasts in $language."
 }
 
 /** Verified city, otherwise the country. Never a state standing in for a city. */
@@ -376,15 +378,60 @@ private data class Inflight(
 )
 
 /**
+ * In memory for the lifetime of one ViewModel. Media3 plays one item at a time.
+ * The selected index for both the service and the app is that item's UUID in
+ * the saved, UUID-unique list. Never run a returning list through buildPlayQueue.
+ */
+internal data class KeeperQueueSnapshot(
+  val origin: Station,
+  val ordered: List<Station>,
+  val index: Int,
+  val ownedQueue: List<Station>,
+  val generation: Long,
+) {
+  fun nextAttempt() = copy(generation = generations.incrementAndGet())
+
+  companion object {
+    private val generations = AtomicLong()
+
+    fun capture(origin: Station, saved: List<Station>, away: List<Station>): KeeperQueueSnapshot? {
+      val index = saved.indexOfFirst { it.uuid == origin.uuid }
+      if (index < 0) return null // The service already moved on.
+      return KeeperQueueSnapshot(origin, saved.toList(), index, away.toList(), generations.incrementAndGet())
+    }
+  }
+}
+
+/** One evidenced alternative, without starting another stream or asking a model. */
+internal fun keeperRecoveryStation(
+  failed: Station,
+  current: Station?,
+  candidates: List<Station>,
+  failedIds: Set<String>,
+  compatible: (Station) -> Boolean,
+): Station? {
+  val language = languageLabel(failed.language) ?: return null
+  val excluded = candidates.filter { it.uuid in failedIds } + listOfNotNull(failed, current)
+  val streams = excluded.map { normalizeStreamKey(it.playableUrl) }.toSet()
+  return candidates.firstOrNull {
+    it.uuid.isNotBlank() && it.uuid != failed.uuid && it.uuid != current?.uuid && it.uuid !in failedIds &&
+      it.playableUrl != null && normalizeStreamKey(it.playableUrl) !in streams &&
+      stationSpeaksLanguage(it, language) && compatible(it)
+  }
+}
+
+/**
  * Visit, attention, and detour rules. The ViewModel performs the one network call
  * and the one tune. This class never touches the player.
  */
 class KeeperJourneyController(
+  private val readQueue: () -> List<Station>,
   private val resolve: (String) -> Station?,
 ) {
   var ui: KeeperJourneyUi = KeeperJourneyUi(enabled = true)
     private set
 
+  private var snapshot: KeeperQueueSnapshot? = null
   private var visitOpen = false
   private var visitId = 0L
   private var dismissed = false
@@ -453,14 +500,37 @@ class KeeperJourneyController(
     seconds: Int,
     reconnecting: Boolean,
     quiet: Boolean,
+    playbackGeneration: Long = 0,
   ): KeeperJourneyStep {
+    val saved = snapshot
+    if (saved != null && saved.generation != playbackGeneration) return KeeperJourneyStep()
     this.quiet = quiet
     this.signal = signal
     this.seconds = seconds
     this.reconnecting = reconnecting
     playing = station
-    val detourChanged = reduceDetour(station, signal, reconnecting)
-    return afterAttention(forceChanged = detourChanged)
+    if (saved != null && !reconnecting && station != null) {
+      val detour = ui.detour
+      if (detour is KeeperDetour.Connecting && station.uuid == detour.target.uuid) {
+        if (signal == KeeperSignal.LIVE) {
+          if (saved.ownedQueue != readQueue()) return onUnrelatedTune()
+          if (detour.returning) {
+            // The live origin selects the exact saved index, also for notification and car hops.
+            if (saved.ordered[saved.index].uuid != station.uuid) return onUnrelatedTune()
+            snapshot = null
+            ui = ui.copy(detour = KeeperDetour.Idle)
+            return KeeperJourneyStep(changed = true, queue = saved.ordered)
+          }
+          ui = ui.copy(detour = KeeperDetour.Away(station, saved.origin, detour.intent))
+          return KeeperJourneyStep(changed = true)
+        }
+        if (signal == KeeperSignal.ERROR) return failAttempt()
+      }
+      if (detour is KeeperDetour.Away && station.uuid == detour.target.uuid && signal == KeeperSignal.ERROR) {
+        return failAttempt()
+      }
+    }
+    return afterAttention()
   }
 
   fun dismissOffer(): KeeperJourneyStep {
@@ -485,76 +555,70 @@ class KeeperJourneyController(
     return KeeperJourneyStep(changed = true)
   }
 
-  fun confirmSwitch(target: Station): KeeperJourneyStep {
+  fun confirmSwitch(target: Station, awayQueue: List<Station>): KeeperJourneyStep {
     val ticket = ui.ticket ?: return KeeperJourneyStep()
-    if (ticket.target.uuid != target.uuid) return KeeperJourneyStep()
-    val detour = ui.detour
-    if (detour is KeeperDetour.Connecting && detour.target.uuid == target.uuid && !detour.returning) {
-      return KeeperJourneyStep()
-    }
-    ui = ui.copy(
-      detour = KeeperDetour.Connecting(
-        target = ticket.target,
-        origin = ticket.origin,
-        intent = ticket.offer.intent,
-      ),
-    )
-    return KeeperJourneyStep(changed = true, tune = ticket.target)
+    if (ticket.target != target || snapshot != null || ui.detour !is KeeperDetour.Idle) return KeeperJourneyStep()
+    val origin = playing?.takeIf { it.uuid == ticket.origin.uuid } ?: return onUnrelatedTune()
+    val saved = KeeperQueueSnapshot.capture(origin, readQueue(), awayQueue) ?: return onUnrelatedTune()
+    generation += 1
+    inflight = null
+    ui = ui.copy(offer = null, ticket = null, pending = false, offerVisible = false, notice = null)
+    return connect(saved, ticket.target, ticket.offer.intent, returning = false).copy(queue = saved.ownedQueue)
   }
 
-  fun confirmReturn(): KeeperJourneyStep {
-    val detour = ui.detour
-    val origin = when (detour) {
-      is KeeperDetour.Away -> detour.origin
-      is KeeperDetour.Failed -> detour.origin
-      else -> return KeeperJourneyStep()
-    }
-    val intent = when (detour) {
+  fun confirmReturn(unavailable: (Station) -> Boolean = { false }): KeeperJourneyStep {
+    val saved = snapshot ?: return KeeperJourneyStep()
+    val intent = when (val detour = ui.detour) {
       is KeeperDetour.Away -> detour.intent
       is KeeperDetour.Failed -> detour.intent
       else -> return KeeperJourneyStep()
     }
-    ui = ui.copy(
-      detour = KeeperDetour.Connecting(
-        target = origin,
-        origin = origin,
-        intent = intent,
-        returning = true,
-      ),
-    )
-    return KeeperJourneyStep(changed = true, tune = origin)
+    if (saved.ownedQueue != readQueue()) return onUnrelatedTune()
+    if (unavailable(saved.origin)) {
+      // A preflight refusal must leave the current player generation and audio alone.
+      ui = ui.copy(detour = KeeperDetour.Failed(saved.origin, saved.origin, intent, returning = true))
+      return KeeperJourneyStep(changed = true, unavailable = saved.origin)
+    }
+    return connect(saved.nextAttempt(), saved.origin, intent, returning = true)
   }
 
   fun confirmRetry(): KeeperJourneyStep {
+    val saved = snapshot ?: return KeeperJourneyStep()
     val failed = ui.detour as? KeeperDetour.Failed ?: return KeeperJourneyStep()
-    ui = ui.copy(
-      detour = KeeperDetour.Connecting(
-        target = failed.target,
-        origin = failed.origin,
-        intent = failed.intent,
-        returning = failed.returning,
-      ),
-    )
-    return KeeperJourneyStep(changed = true, tune = failed.target)
+    if (saved.ownedQueue != readQueue()) return onUnrelatedTune()
+    return connect(saved.nextAttempt(), failed.target, failed.intent, failed.returning)
   }
 
-  /** A boarding this journey did not ask for. Drops stale work and retires the way back. */
-  fun onUnrelatedTune(stationId: String): KeeperJourneyStep {
+  private fun connect(
+    saved: KeeperQueueSnapshot,
+    target: Station,
+    intent: KeeperJourneyIntent,
+    returning: Boolean,
+  ): KeeperJourneyStep {
+    snapshot = saved
+    ui = ui.copy(detour = KeeperDetour.Connecting(target, saved.origin, intent, returning))
+    return KeeperJourneyStep(changed = true, tune = target, playbackGeneration = saved.generation)
+  }
+
+  /** Also used for a rejected load or automatic substitution. Neither is an arrival. */
+  fun failAttempt(): KeeperJourneyStep {
+    val failed = when (val d = ui.detour) {
+      is KeeperDetour.Connecting -> KeeperDetour.Failed(d.target, d.origin, d.intent, d.returning)
+      is KeeperDetour.Away -> KeeperDetour.Failed(d.target, d.origin, d.intent)
+      else -> return KeeperJourneyStep()
+    }
+    ui = ui.copy(detour = failed)
+    return KeeperJourneyStep(changed = true)
+  }
+
+  /** An outside queue change wins even if it picks the same media id. */
+  fun onUnrelatedTune(): KeeperJourneyStep {
     generation += 1
     inflight = null
-    val detour = ui.detour
-    val stillOnTarget = when (detour) {
-      is KeeperDetour.Connecting -> detour.target.uuid == stationId
-      is KeeperDetour.Away -> detour.target.uuid == stationId
-      else -> false
-    }
+    snapshot = null
     ui = ui.copy(
-      offer = null,
-      offerVisible = false,
-      ticket = if (stillOnTarget) ui.ticket else null,
-      notice = null,
-      pending = false,
-      detour = if (stillOnTarget) detour else KeeperDetour.Idle,
+      offer = null, offerVisible = false, ticket = null, notice = null, pending = false,
+      detour = KeeperDetour.Idle,
     )
     return KeeperJourneyStep(changed = true)
   }
@@ -565,6 +629,7 @@ class KeeperJourneyController(
     question: String?,
     languageOverride: String? = null,
   ): KeeperJourneyStep {
+    if (snapshot != null) return KeeperJourneyStep()
     val asked = question?.trim()?.take(200)?.takeIf { it.isNotEmpty() }
     if (question != null && asked == null) return KeeperJourneyStep()
     generation += 1
@@ -720,26 +785,6 @@ class KeeperJourneyController(
     if (ui.detour !is KeeperDetour.Idle) return false
     if (playing?.uuid != offer.originId) return false
     return true
-  }
-
-  private fun reduceDetour(station: Station?, signal: KeeperSignal, reconnecting: Boolean): Boolean {
-    val detour = ui.detour as? KeeperDetour.Connecting ?: return false
-    if (station?.uuid != detour.target.uuid) return false
-    if (signal == KeeperSignal.LIVE && !reconnecting) {
-      ui = if (detour.returning) {
-        ui.copy(detour = KeeperDetour.Idle, ticket = null)
-      } else {
-        ui.copy(detour = KeeperDetour.Away(detour.target, detour.origin, detour.intent))
-      }
-      return true
-    }
-    if (signal == KeeperSignal.ERROR && !reconnecting) {
-      ui = ui.copy(
-        detour = KeeperDetour.Failed(detour.target, detour.origin, detour.intent, detour.returning),
-      )
-      return true
-    }
-    return false
   }
 
   private fun responseApplies(flight: Inflight, body: KeeperJourneyResponse): Boolean {
