@@ -555,12 +555,12 @@ fun NightRoot(uiState: HallUiState, roomState: RoomState, actions: NightActions)
                             }
                           }
                         }
-                        if (tourStep == null) {
+                        if (tourStep == null && uiState.incomingTicket == null) {
                           // One-handed: search lives where the thumb is, above the tab bar.
                           IconButton(
                             onClick = { navigate(ActiveOverlay.NONE); searchTick++ },
-                            modifier = Modifier.align(Alignment.BottomEnd).padding(end = 16.dp, bottom = 12.dp)
-                              .size(56.dp)
+                            modifier = Modifier.align(Alignment.BottomEnd).padding(end = 12.dp, bottom = 10.dp)
+                              .size(52.dp)
                               .background(colors.hide, androidx.compose.foundation.shape.CircleShape)
                               .border(1.dp, colors.foilLine, androidx.compose.foundation.shape.CircleShape),
                           ) {

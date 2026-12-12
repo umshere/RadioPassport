@@ -124,7 +124,7 @@ internal fun CountryRegister(
   ) {
     LazyColumn(
       modifier = Modifier.fillMaxSize().imePadding(),
-      contentPadding = PaddingValues(bottom = 28.dp),
+      contentPadding = PaddingValues(bottom = 88.dp),
     ) {
       stickyHeader(key = "header", contentType = "header") {
         RegisterHeader(

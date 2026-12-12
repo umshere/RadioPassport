@@ -93,7 +93,7 @@ internal fun PlacesPane(
 
   LazyColumn(
     modifier = modifier.fillMaxSize().imePadding(),
-    contentPadding = PaddingValues(bottom = 28.dp),
+    contentPadding = PaddingValues(bottom = 88.dp),
   ) {
     item(key = "search", contentType = "search") {
       RegisterSearch(query = query, onQueryChange = { query = it })
