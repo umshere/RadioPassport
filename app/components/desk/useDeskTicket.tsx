@@ -1,7 +1,9 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { tidyStationName } from "~/components/keeper/keeperFacts";
 import { VOICE } from "~/components/keeper/keeperVoice";
-import { canInvite, matchesStationAudio, watchTicketMinute } from "./ticketInvitation";
+import { bindPilotMinute, bindPilotOffer, notePilotTune } from "~/utils/pilotMeasure";
+import type { PilotVariant } from "~/utils/pilot";
+import { canInvite, matchesStationAudio } from "./ticketInvitation";
 import {
   interpretDeskListening, journeyLanguages, journeyPlayable, languageLabel, requestJourney,
   type JourneyInput, type JourneyResult, type Proposal,
@@ -56,6 +58,11 @@ export function useDeskTicket(
   const origin = enabled && transport.state === "idle" && station &&
     CURATED_STATIONS.some((item) => item.uuid === station.uuid) ? station : null;
   const [view, setView] = useState<TicketView | null>(null);
+  const [arm, setArm] = useState<PilotVariant | null>(null);
+  const armRef = useRef<PilotVariant | null>(null);
+  const offerRef = useCallback((node: HTMLDivElement | null) => {
+    if (armRef.current === "treatment") bindPilotOffer(node);
+  }, []);
   const attempted = useRef(false);
   const entered = useRef(false);
   const generation = useRef(0);
@@ -114,12 +121,16 @@ export function useDeskTicket(
     const check = () => {
       if (generation.current === offerGeneration && !attentionFree(carSurface)) retire();
     };
-    const stopWatching = watchTicketMinute(audio, !entered.current, () => {
+    const stopWatching = bindPilotMinute(audio, !entered.current, () => {
       const player = usePlayerStore.getState();
       return player.isPlaying && player.nowPlaying?.uuid === origin.uuid && matchesStationAudio(audio, origin);
     }, () => !attempted.current && attentionFree(carSurface), () => {
       void request(origin, choice, null);
       offerGeneration = generation.current;
+    }, (next) => {
+      if (armRef.current === next) return;
+      armRef.current = next;
+      setArm(next);
     });
     entered.current = true;
     document.addEventListener("focusin", check);
@@ -183,9 +194,9 @@ export function useDeskTicket(
   if (transport.state !== "idle") {
     const status = <TicketStatus transport={transport} />;
     const pending = transport.state === "connecting" || transport.state === "returning";
-    return { ask, slot: pending ? status : false, bar: pending ? null : status };
+    return { ask, arm, slot: pending ? status : false, bar: pending ? null : status };
   }
-  if (!origin) return {};
+  if (!origin) return { arm };
   const controls = (
     <div className="ew-journey-choices" ref={chips}>
       {journeyLanguages(origin).map((language) => (
@@ -231,7 +242,7 @@ export function useDeskTicket(
     slot = (
       <>
         {view.fromOffer && (
-          <div className="ew-journey is-offer" hidden={view.kind === "preview" || !playing}>
+          <div className="ew-journey is-offer" hidden={view.kind === "preview" || !playing} ref={offerRef}>
             {view.kind !== "preview" && <>
               <small className="ew-journey-label">{VOICE.notebook}</small>
               <p>{proposal.intent === "language_abroad"
@@ -253,7 +264,7 @@ export function useDeskTicket(
                 if (usePlayerStore.getState().nowPlaying?.uuid !== origin.uuid) return;
                 if (!compatible(target)) return unavailable();
                 cancel();
-                transport.onSwitch(target, proposal.intent);
+                notePilotTune(target.uuid, () => transport.onSwitch(target, proposal.intent));
               }} />
             {view.note && <p role="status">{view.note}</p>}
           </TicketPanel>
@@ -261,5 +272,5 @@ export function useDeskTicket(
       </>
     );
   }
-  return { ask, controls, slot };
+  return { ask, arm, controls, slot };
 }

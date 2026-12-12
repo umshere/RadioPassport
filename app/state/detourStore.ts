@@ -11,6 +11,7 @@ import type { QueueSourceContext, QueueSourceType, QueueSession, Station } from 
 import { CURATED_STATIONS } from "~/utils/curatedStations";
 import { hlsFor } from "~/utils/hlsPlayback";
 import { normalizeLanguages } from "~/utils/languages";
+import { notePilotReturnRequested, notePilotReturnStarted, notePilotTuneFailed } from "~/utils/pilotMeasure";
 import { logUsage } from "~/utils/usage";
 import { create } from "~/utils/zustand-lite";
 
@@ -231,6 +232,7 @@ export function claimDetourFailure(stationId: string): boolean {
   if (stationId !== target.uuid || !destinationOpen) return false;
   if (trip.phase === "connecting" || trip.phase === "away") {
     player.setIsPlaying(false);
+    notePilotTuneFailed();
     useDetourStore.setState({
       phase: "failed",
       alternate: recoveryAlternate({
@@ -256,6 +258,7 @@ function handlePlaying() {
     if (!matchesStationAudio(audio, snapshot.origin)) return;
     // Back on the original station. The stamp clock starts over with this play;
     // nothing heard on the detour is copied across, and no stamp is written here.
+    notePilotReturnStarted();
     useDetourStore.setState({ ...idle, command: trip.command + 1 });
     return;
   }
@@ -300,6 +303,7 @@ function observeExternal() {
   }
   if (player.tuneCause === "automatic") {
     const returning = trip.phase === "returning";
+    if (!returning) notePilotTuneFailed();
     const failed = returning ? trip.snapshot?.origin : trip.target;
     const held = returning ? trip.target?.uuid : trip.snapshot?.origin.uuid;
     useDetourStore.setState({
@@ -361,6 +365,7 @@ export const useDetourStore = create<DetourState>((set, get) => ({
       usePlayerStore.getState().startStation(target, { autoPlay: true, detour: true });
     });
     if (!tuned && get().phase === "connecting" && get().command === command) {
+      notePilotTuneFailed();
       set({
         phase: "failed",
         alternate: recoveryAlternate({
@@ -382,6 +387,7 @@ export const useDetourStore = create<DetourState>((set, get) => ({
     if (!snapshot || trip.phase === "idle" || trip.phase === "connecting" || trip.phase === "returning") return;
     const player = usePlayerStore.getState();
     if (player.playbackGeneration !== trip.ownedGeneration) return;
+    notePilotReturnRequested();
     const failure = useStationAvailabilityStore.getState().failuresById[snapshot.origin.uuid];
     if (isStationTemporarilyUnavailable(failure)) {
       const here = player.nowPlaying ?? trip.target;

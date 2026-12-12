@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { PILOT_STEPS, pilotField, pilotReport } from "~/utils/pilot";
+import { WEB_INSTRUMENTED_STEPS } from "~/utils/pilotMeasure";
 
 /* features/04-evidence.feature @K10, server scenarios. */
 
@@ -67,7 +68,7 @@ describe("Separate variants without changing existing reporting", () => {
       "pilot:web:treatment:listened_30s": 2,
       "pilot:android:treatment:eligible": 5,
     });
-    const rows = pilotReport([{ counts }], { web: PILOT_STEPS });
+    const rows = pilotReport([{ counts }], { web: WEB_INSTRUMENTED_STEPS });
     const web = rows.find((r) => r.platform === "web" && r.variant === "treatment")!;
     const droid = rows.find((r) => r.platform === "android" && r.variant === "treatment")!;
     expect(web.rates).toEqual({ listened: 0.2, started: 0.75, failed: 0, returned: null });

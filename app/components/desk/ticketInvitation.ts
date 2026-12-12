@@ -26,6 +26,8 @@ export function watchTicketMinute(
   matches: () => boolean,
   free: () => boolean,
   invite: () => void,
+  /** Fires once the minute is earned, even when the offer stays hidden. */
+  opportunity?: () => void,
 ) {
   const progress = { played: 0, lastTime: null as number | null };
   const ranges = audio.played;
@@ -35,6 +37,7 @@ export function watchTicketMinute(
     progress.played = Math.max(0, audio.currentTime - ranges.start(end));
   }
   let offered = false;
+  let noted = false;
   const reset = () => {
     progress.played = 0;
     progress.lastTime = null;
@@ -46,6 +49,10 @@ export function watchTicketMinute(
       playing: !audio.paused && !audio.ended && !audio.error,
       seeking: audio.seeking, ready: audio.readyState >= 3, currentTime: audio.currentTime,
     });
+    if (progress.played >= 60 && !noted) {
+      noted = true;
+      opportunity?.();
+    }
     if (progress.played >= 60 && free()) {
       offered = true;
       invite();

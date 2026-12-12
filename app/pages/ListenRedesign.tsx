@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type CSSProperties } from "react";
+import { useCallback, useEffect, useRef, useState, type CSSProperties } from "react";
 import { useLoaderData } from "@remix-run/react";
 import type { loader } from "~/routes/listen";
 import { logUsage } from "~/utils/usage";
@@ -49,6 +49,7 @@ import { useStationAvailabilityStore } from "~/state/stationAvailabilityStore";
 import type { NowPlayingTrack } from "~/types/nowPlaying";
 import { useFloorClearance, useMinuteClock } from "~/components/desk/deskHooks";
 import { useDeskRecommendationMetrics } from "~/hooks/useDeskRecommendationMetrics";
+import { bindPilotOffer, notePilotTune, pinDeskVisit, setPilotEnabled, unpinDeskVisit } from "~/utils/pilotMeasure";
 
 /**
  * The desk: the keeper's own page for the station you are inside. A compact
@@ -101,6 +102,17 @@ export function ListenRedesign({ transport, carSurface }: { transport?: TicketTr
   const picks = similar && similar.station === nowPlaying?.uuid ? similar.found : null;
   const pick = picks?.stations[0] ?? null;
   const { exposureRef, trackTune, trackSeeAll } = useDeskRecommendationMetrics(Boolean(pick && !journey.slot && !journey.bar));
+  const pilotArm = journey.arm ?? null;
+  const recommendationRef = useCallback((node: HTMLDivElement | null) => {
+    exposureRef(node);
+    if (pilotArm === "control") bindPilotOffer(node);
+  }, [exposureRef, pilotArm]);
+
+  useEffect(() => {
+    setPilotEnabled(keeperJourneyUIEnabled);
+    pinDeskVisit();
+    return () => unpinDeskVisit();
+  }, [keeperJourneyUIEnabled]);
 
   useEffect(() => {
     logUsage("desk_view");
@@ -295,8 +307,12 @@ export function ListenRedesign({ transport, carSurface }: { transport?: TicketTr
                 pick={pick}
                 ticket={journey.slot}
                 reason={picks?.label ?? null}
-                recommendationRef={exposureRef}
-                onTune={pick ? () => trackTune(pick.uuid, () => startStation(pick, { preserveQueue: true, autoPlay: true })) : undefined}
+                recommendationRef={recommendationRef}
+                onTune={pick ? () => {
+                  const tune = () => startStation(pick, { preserveQueue: true, autoPlay: true });
+                  if (journey.arm === "control") notePilotTune(pick.uuid, () => trackTune(pick.uuid, tune));
+                  else trackTune(pick.uuid, tune);
+                } : undefined}
                 onSeeAll={onSeeAllSimilar}
               />
               <DeskPlays labels={shelfLabels[nowPlaying.uuid] ?? null} tags={facts.station.tags} />
