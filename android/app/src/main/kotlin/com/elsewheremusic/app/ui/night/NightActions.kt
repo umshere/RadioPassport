@@ -12,6 +12,8 @@ data class NightActions(
   val onOpenOverlay: (ActiveOverlay) -> Unit = {},
   val onCloseOverlay: () -> Unit = {},
   val onTuneStation: (Station) -> Unit = {},
+  /** A tap inside a list: that list becomes what Next and Previous walk. */
+  val onTuneFrom: (Station, List<Station>) -> Unit = { _, _ -> },
   val onOpenSwipePlayer: () -> Unit = {},
   val onTogglePlayPause: () -> Unit = {},
   val onStopPlayback: () -> Unit = {},

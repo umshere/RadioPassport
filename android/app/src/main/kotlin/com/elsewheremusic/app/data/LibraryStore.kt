@@ -21,6 +21,7 @@ class LibraryStore(context: Context) {
   private val dir = context.applicationContext.filesDir
   private val keptFile = File(dir, "kept_stations.json")
   private val recentFile = File(dir, "recent_stations.json")
+  private val queueFile = File(dir, "play_queue.json")
   private val json = Json {
     ignoreUnknownKeys = true
     isLenient = true
@@ -34,6 +35,11 @@ class LibraryStore(context: Context) {
   fun loadRecent(): List<Station> = read(recentFile)
 
   fun saveRecent(stations: List<Station>) = write(recentFile, stations)
+
+  /** Read from disk each time: a car can replace the queue while the UI is alive. */
+  fun loadQueue(): List<Station> = read(queueFile)
+
+  fun saveQueue(stations: List<Station>) = write(queueFile, stations)
 
   /** Reads from disk each time: the service records stations the UI never saw. */
   fun recordBoarding(station: Station): List<Station> =

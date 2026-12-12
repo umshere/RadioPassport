@@ -29,6 +29,8 @@ import com.elsewheremusic.app.data.StampStore
 import com.elsewheremusic.app.data.ThemePreference
 import com.elsewheremusic.app.data.StampedStationRecord
 import com.elsewheremusic.app.data.Station
+import com.elsewheremusic.app.data.buildPlayQueue
+import com.elsewheremusic.app.data.stepInQueue
 import com.elsewheremusic.app.data.extractArtistId
 import com.elsewheremusic.app.data.extractGenreSlug
 import com.elsewheremusic.app.data.extractTicketUuid
@@ -145,6 +147,8 @@ data class HallUiState(
   val failedStationIds: Set<String> = emptySet(),
   val nearbyStations: List<Station> = emptyList(),
   val resumeStation: Station? = null,
+  /** What Next and Previous walk; also the swipe player's pages. */
+  val playQueue: List<Station> = emptyList(),
 ) {
   val isAnyLoading: Boolean
     get() = isLoading || isSearching || isLoadingArtist || isLoadingGenre || isAskingKeeper || isLoadingCountry || isLoadingLanguage || isLoadingState
@@ -226,6 +230,7 @@ class ElsewhereViewModel(application: Application) : AndroidViewModel(applicatio
       val state = _uiState.value
       RadioPlayerController.resolveStationById(
         uuid,
+        libraryStore.loadQueue(),
         state.recentStations,
         state.keptStations,
         state.catalogStations,
@@ -234,6 +239,7 @@ class ElsewhereViewModel(application: Application) : AndroidViewModel(applicatio
         ARTIST_CHIPS.map { it.station },
       )
     },
+    onExternalStation = { station -> followStation(station) },
   )
 
   private val castController: CastController = CastController(
@@ -297,6 +303,7 @@ class ElsewhereViewModel(application: Application) : AndroidViewModel(applicatio
         isDarkAtmosphere = stampStore.loadThemePreference().resolve(systemIsDark = true),
         themePreference = stampStore.loadThemePreference(),
         keeperHushed = hushed,
+        playQueue = libraryStore.loadQueue(),
         hasSeenTour = seenTour,
         tourStep = if (!seenTour && cachedStations.isNotEmpty()) 0 else null,
       )
@@ -321,6 +328,10 @@ class ElsewhereViewModel(application: Application) : AndroidViewModel(applicatio
   private val countryStateCache = mutableMapOf<String, List<Station>>()
   private var postcardCycleIndex: Int = 0
   private var pokeLineIndex: Int = 0
+  /** Set while an artist page without a preset station is loading and will start one. */
+  private var pendingArtistAutoPlay: String? = null
+  /** The station whose queue was made up from its country, so a later fetch may fill it out. */
+  private var defaultQueueFor: String? = null
 
   init {
     PlaybackHopBridge.onHopRequest = { delta -> hopStation(delta) }
@@ -457,6 +468,7 @@ class ElsewhereViewModel(application: Application) : AndroidViewModel(applicatio
       tune(seed.station)
     }
     artistJob?.cancel()
+    pendingArtistAutoPlay = artistId.takeIf { autoPlay && seed == null }
     _uiState.update {
       it.copy(
         activeOverlay = ActiveOverlay.ARTIST,
@@ -469,9 +481,11 @@ class ElsewhereViewModel(application: Application) : AndroidViewModel(applicatio
     artistJob = viewModelScope.launch {
       api.fetchArtistPage(artistId)
         .onSuccess { page ->
-          if (autoPlay && seed == null) {
+          // Skipped if the listener picked or stopped something while the page loaded.
+          if (pendingArtistAutoPlay == artistId) {
+            pendingArtistAutoPlay = null
             page.route.stops.firstOrNull()?.station?.let { st ->
-              if (roomState.value.station?.uuid != st.uuid) tune(st)
+              if (roomState.value.station?.uuid != st.uuid) tune(st, listOf(st) + page.sound)
             }
           }
           _uiState.update { state ->
@@ -604,26 +618,42 @@ class ElsewhereViewModel(application: Application) : AndroidViewModel(applicatio
 
   fun hopStation(delta: Int) {
     val state = _uiState.value
-    val pool = state.visibleStations
-      .ifEmpty { state.catalogStations }
-      .filter { it.playableUrl != null }
-    if (pool.isEmpty()) return
-    val currentId = roomState.value.station?.uuid ?: state.arrivalStation?.uuid
-    val idx = pool.indexOfFirst { it.uuid == currentId }
-    val startIdx = if (idx == -1) {
-      0
-    } else {
-      ((idx + delta) % pool.size + pool.size) % pool.size
+    val current = roomState.value.station ?: state.arrivalStation
+    var queue = libraryStore.loadQueue()
+    if (queue.size < 2) {
+      queue = buildPlayQueue(current ?: state.catalogStations.firstOrNull() ?: return, null, queuePool(current))
+      saveQueue(queue)
     }
-    val step = if (delta >= 0) 1 else -1
-    val failedIds = state.failedStationIds
-    val preferred = (0 until pool.size)
-      .asSequence()
-      .map { offset -> pool[((startIdx + offset * step) % pool.size + pool.size) % pool.size] }
-      .firstOrNull { candidate ->
-        candidate.uuid !in failedIds && (pool.size == 1 || candidate.uuid != currentId)
-      }
-    tune(preferred ?: pool[startIdx])
+    val next = stepInQueue(queue, current?.uuid, delta, state.failedStationIds) ?: return
+    tune(next)
+  }
+
+  private fun queuePool(station: Station?): List<Station> {
+    val country = station?.country?.trim()?.lowercase().orEmpty()
+    return rankAndMergeStations(
+      countryCache[country].orEmpty(),
+      _uiState.value.catalogStations,
+      CuratedStations.all,
+      failedIds = _uiState.value.failedStationIds,
+    )
+  }
+
+  private fun saveQueue(queue: List<Station>) {
+    libraryStore.saveQueue(queue)
+    _uiState.update { it.copy(playQueue = queue) }
+  }
+
+  /** [from] is the list the station was tapped in. Without one, a station already queued keeps the queue. */
+  private fun queueFor(station: Station, from: List<Station>?) {
+    val saved = libraryStore.loadQueue()
+    if (from == null && saved.size > 1 && saved.any { it.uuid == station.uuid }) {
+      _uiState.update { it.copy(playQueue = saved) }
+      return
+    }
+    val queue = buildPlayQueue(station, from, queuePool(station))
+    val tappedList = from != null && from.size > 1 && from.any { it.uuid == station.uuid }
+    defaultQueueFor = station.uuid.takeUnless { tappedList }
+    saveQueue(queue)
   }
 
   fun startSleepTimer(minutes: Int) = playerController.startSleepTimer(minutes)
@@ -1141,10 +1171,35 @@ class ElsewhereViewModel(application: Application) : AndroidViewModel(applicatio
     _uiState.update { it.copy(recentStations = updatedRecent) }
   }
 
-  fun tune(station: Station) {
-    // A newer choice wins over a Surprise me still waiting for the catalog.
+  fun tune(station: Station, from: List<Station>? = null) {
+    // A newer choice wins over a Surprise me or an artist page still loading.
     shortcutJob?.cancel()
     shortcutJob = null
+    pendingArtistAutoPlay = null
+    queueFor(station, from)
+    showArrival(station)
+    if (castController.isConnected) {
+      playerController.tuneForCast(station)
+      castController.loadStation(station)
+        .onFailure { err ->
+          _uiState.update {
+            it.copy(keeperNotice = err.message ?: "Speaker couldn’t play ${station.name}.")
+          }
+        }
+    } else {
+      playerController.tune(station)
+    }
+  }
+
+  /** The player changed station on its own: show it, without starting anything. */
+  private fun followStation(station: Station) {
+    pendingArtistAutoPlay = null
+    defaultQueueFor = null
+    queueFor(station, null)
+    showArrival(station)
+  }
+
+  private fun showArrival(station: Station) {
     postcardCycleIndex = 0
     nearbyJob?.cancel()
     val initialNearby = computeNearbyFor(station)
@@ -1158,17 +1213,6 @@ class ElsewhereViewModel(application: Application) : AndroidViewModel(applicatio
         keeperHistory = emptyList(),
         keeperMurmur = null,
       )
-    }
-    if (castController.isConnected) {
-      playerController.tuneForCast(station)
-      castController.loadStation(station)
-        .onFailure { err ->
-          _uiState.update {
-            it.copy(keeperNotice = err.message ?: "Speaker couldn’t play ${station.name}.")
-          }
-        }
-    } else {
-      playerController.tune(station)
     }
     loadKeeperPostcard(station, cycleOffset = 0)
     startMurmurLoop(station)
@@ -1185,6 +1229,9 @@ class ElsewhereViewModel(application: Application) : AndroidViewModel(applicatio
               failedIds = _uiState.value.failedStationIds,
             )
             countryCache[countryKey] = merged
+            if (defaultQueueFor == station.uuid && roomState.value.station?.uuid == station.uuid) {
+              saveQueue(buildPlayQueue(station, null, queuePool(station)))
+            }
             if (roomState.value.station?.uuid == station.uuid) {
               _uiState.update { state ->
                 if (roomState.value.station?.uuid == station.uuid) {
@@ -1415,6 +1462,7 @@ class ElsewhereViewModel(application: Application) : AndroidViewModel(applicatio
   }
 
   fun togglePlayPause() {
+    pendingArtistAutoPlay = null
     shortcutJob?.cancel()
     shortcutJob = null
     if (castController.isConnected) {
@@ -1425,6 +1473,7 @@ class ElsewhereViewModel(application: Application) : AndroidViewModel(applicatio
   }
 
   fun stopPlayback() {
+    pendingArtistAutoPlay = null
     postcardJob?.cancel()
     toastJob?.cancel()
     murmurJob?.cancel()

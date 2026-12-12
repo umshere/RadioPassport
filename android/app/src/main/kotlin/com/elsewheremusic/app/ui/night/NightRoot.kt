@@ -98,7 +98,6 @@ import com.elsewheremusic.app.ui.night.hall.HallScreen
 import com.elsewheremusic.app.ui.night.passport.PassportScreen
 import com.elsewheremusic.app.ui.night.passport.SettingsSheet
 import com.elsewheremusic.app.ui.night.swipe.SwipePlayerScreen
-import com.elsewheremusic.app.ui.night.swipe.SwipeQueueSource
 import com.elsewheremusic.app.ui.night.pages.AboutPage
 import com.elsewheremusic.app.ui.night.pages.DetailContent
 import com.elsewheremusic.app.ui.night.pages.DetailKind
@@ -151,8 +150,6 @@ fun NightRoot(uiState: HallUiState, roomState: RoomState, actions: NightActions)
   val tourStep = uiState.tourStep.takeIf { tourRequested }
   var peekStation by remember { mutableStateOf<Station?>(null) }
   var swipePlayerOpen by rememberSaveable { mutableStateOf(false) }
-  var swipeStations by remember { mutableStateOf(emptyList<Station>()) }
-  var swipeSource by remember { mutableStateOf(SwipeQueueSource.ELSEWHERE) }
   var swipeBackProgress by remember { mutableStateOf(0f) }
   val tab = selectedTab ?: lastTab
   val hasLegacyOverlay = overlay == ActiveOverlay.ABOUT || overlay == ActiveOverlay.KEEPER_SHEET
@@ -183,20 +180,6 @@ fun NightRoot(uiState: HallUiState, roomState: RoomState, actions: NightActions)
     mutableStateOf(NightPageStack(listOfNotNull(externalDetail)))
   }
   fun openSwipePlayer() {
-    when {
-      pages.top?.kind == DetailKind.GENRE -> {
-        swipeSource = SwipeQueueSource.SOUND
-        swipeStations = uiState.genrePage?.stations.orEmpty()
-      }
-      pages.top?.kind == DetailKind.COUNTRY || uiState.selectedCountry != null -> {
-        swipeSource = SwipeQueueSource.PLACE
-        swipeStations = uiState.countryVisibleStations
-      }
-      else -> {
-        swipeSource = SwipeQueueSource.ELSEWHERE
-        swipeStations = uiState.catalogStations
-      }
-    }
     swipePlayerOpen = true
   }
   val swipeActions = actions.copy(onOpenSwipePlayer = ::openSwipePlayer)
@@ -670,8 +653,7 @@ fun NightRoot(uiState: HallUiState, roomState: RoomState, actions: NightActions)
         }
         if (swipePlayerOpen) {
           SwipePlayerScreen(
-            stations = swipeStations,
-            source = swipeSource,
+            stations = uiState.playQueue,
             roomState = roomState,
             actions = swipeActions,
             reducedMotion = reducedMotion,

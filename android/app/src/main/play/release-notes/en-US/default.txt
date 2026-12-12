@@ -1,1 +1,3 @@
-A calmer, roomier layout: search now lives in the bottom bar, the tab bar is icons only, and the mini player sits flush above it so lists get more of the screen. Plus a Land here card, swipe-player controls and one-handed reach fixes.
+Next and Previous now stay in the list you started playing from, even while you browse elsewhere. Also fixed: the full-screen player after a notification or headset skip and after rotating.
+
+New layout: search in the bottom bar, icon-only tabs, more room for lists, a Land here card and easier one-handed reach.

@@ -155,7 +155,7 @@ fun HallScreen(
     }
     if (!seeking && keptStations.isNotEmpty()) {
       item(key = "kept-heading") { ShelfHeading("Kept") }
-      stationItems("kept", keptStations, keptIds, activeId, actions.onTuneStation, onPeek, reducedMotion)
+      stationItems("kept", keptStations, keptIds, activeId, { actions.onTuneFrom(it, keptStations) }, onPeek, reducedMotion)
     }
     if (!seeking) {
       item(key = "place-hour-shortcuts") {
@@ -215,7 +215,7 @@ fun HallScreen(
       }
     }
     if (!seeking || !loading) {
-      stationItems("departure", shownDepartures, keptIds, activeId, actions.onTuneStation, onPeek, reducedMotion)
+      stationItems("departure", shownDepartures, keptIds, activeId, { actions.onTuneFrom(it, departures) }, onPeek, reducedMotion)
     }
     if (!seeking) {
       if (!fullBoard && shownDepartures.size < departures.size) {
@@ -236,7 +236,7 @@ fun HallScreen(
       item(key = "artists") { HallArtists(activeId, actions.onOpenArtist) }
       if (uiState.recentStations.isNotEmpty()) {
         item(key = "recent-heading") { ShelfHeading("Recently played") }
-        stationItems("recent", uiState.recentStations, keptIds, activeId, actions.onTuneStation, onPeek, reducedMotion)
+        stationItems("recent", uiState.recentStations, keptIds, activeId, { actions.onTuneFrom(it, uiState.recentStations) }, onPeek, reducedMotion)
       }
     }
   }

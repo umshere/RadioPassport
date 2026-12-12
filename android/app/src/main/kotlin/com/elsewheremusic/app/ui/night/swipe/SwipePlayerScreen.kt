@@ -33,6 +33,10 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.snapshotFlow
+import kotlinx.coroutines.flow.drop
 import androidx.compose.animation.core.snap
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -66,7 +70,6 @@ import kotlinx.coroutines.launch
 @Composable
 internal fun SwipePlayerScreen(
   stations: List<Station>,
-  source: SwipeQueueSource,
   roomState: RoomState,
   actions: NightActions,
   reducedMotion: Boolean,
@@ -75,20 +78,34 @@ internal fun SwipePlayerScreen(
   backProgress: Float = 0f,
 ) {
   val now = LocalNightClock.current ?: Instant.now()
-  val openingStation = androidx.compose.runtime.remember { roomState.station }
-  val queue = androidx.compose.runtime.remember(stations, source, openingStation?.uuid) {
-    buildSwipeQueue(stations, source, now, openingStation)
+  val playing = roomState.station
+  // The play queue itself; a station that is somehow outside it still gets a page.
+  val queue = androidx.compose.runtime.remember(stations, playing?.uuid) {
+    if (playing == null || stations.any { it.uuid == playing.uuid }) stations else listOf(playing) + stations
   }
   val currentId = roomState.station?.uuid
   if (queue.isEmpty()) {
     EmptySwipePlayer(onClose)
     return
   }
-  val pager = rememberPagerState(initialPage = 0, pageCount = { queue.size })
+  val pager = rememberPagerState(
+    initialPage = queue.indexOfFirst { it.uuid == currentId }.coerceAtLeast(0),
+    pageCount = { queue.size },
+  )
   val settleSpec = if (reducedMotion) snap() else androidx.compose.animation.core.tween<Float>(220, easing = SettleEasing)
   val scope = rememberCoroutineScope()
-  LaunchedEffect(pager.currentPage, queue.getOrNull(pager.currentPage)?.uuid, currentId) {
-    queue.getOrNull(pager.currentPage)?.takeIf { it.uuid != currentId }?.let(actions.onTuneStation)
+  val latestQueue by rememberUpdatedState(queue)
+  val latestId by rememberUpdatedState(currentId)
+  // Only a page the listener moves to tunes. The first one, or a restored one, does not.
+  LaunchedEffect(pager) {
+    snapshotFlow { pager.settledPage }.drop(1).collect { page ->
+      latestQueue.getOrNull(page)?.takeIf { it.uuid != latestId }?.let(actions.onTuneStation)
+    }
+  }
+  // Next from the notification, headset or car turns the page to match.
+  LaunchedEffect(currentId, queue) {
+    val index = queue.indexOfFirst { it.uuid == currentId }
+    if (index >= 0 && index != pager.currentPage) pager.scrollToPage(index)
   }
   val colors = LocalElsewhereColors.current
   Box(Modifier.fillMaxSize().graphicsLayer {

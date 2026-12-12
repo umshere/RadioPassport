@@ -28,6 +28,8 @@ import com.elsewheremusic.app.data.Station
 import com.elsewheremusic.app.data.ElsewhereApi
 import com.elsewheremusic.app.data.CatalogResponse
 import com.elsewheremusic.app.data.StampStore
+import com.elsewheremusic.app.data.buildPlayQueue
+import com.elsewheremusic.app.data.stepInQueue
 import com.google.android.gms.cast.framework.CastContext
 import java.util.concurrent.Executors
 import kotlinx.coroutines.runBlocking
@@ -178,8 +180,12 @@ class ElsewherePlaybackService : MediaLibraryService() {
       ): ListenableFuture<MutableList<MediaItem>> {
         ensureBrowseCatalog()
         val tree = browseTree()
+        // The app's own items arrive complete; only an outside pick needs resolving and a new queue.
+        val fromOutside = controller.packageName != packageName
         val resolved = mediaItems.map { item ->
-          findEntry(tree, item.mediaId)?.takeIf(AutoBrowseEntry::isPlayable)?.let(::mediaItem) ?: item
+          val entry = findEntry(tree, item.mediaId)?.takeIf(AutoBrowseEntry::isPlayable) ?: return@map item
+          if (fromOutside && mediaItems.size == 1) saveCarQueue(tree, entry)
+          entry.station?.let(::playerItem) ?: item
         }.toMutableList()
         return Futures.immediateFuture(resolved)
       }
@@ -203,6 +209,34 @@ class ElsewherePlaybackService : MediaLibraryService() {
 
   private fun findEntry(entry: AutoBrowseEntry, id: String): AutoBrowseEntry? =
     if (entry.id == id) entry else entry.children.firstNotNullOfOrNull { findEntry(it, id) }
+
+  /** Next in the car walks the folder the station was picked from. */
+  private fun saveCarQueue(tree: AutoBrowseEntry, picked: AutoBrowseEntry) {
+    val station = picked.station ?: return
+    val folder = findParent(tree, picked.id)?.children.orEmpty().mapNotNull { it.station }
+    LibraryStore(this).saveQueue(buildPlayQueue(station, folder, browseStations))
+  }
+
+  private fun findParent(entry: AutoBrowseEntry, id: String): AutoBrowseEntry? =
+    if (entry.children.any { it.id == id }) entry
+    else entry.children.firstNotNullOfOrNull { findParent(it, id) }
+
+  /** The same shape the app sends: the media id is the station's uuid, everywhere. */
+  private fun playerItem(station: Station): MediaItem {
+    val metadata = MediaMetadata.Builder()
+      .setTitle(station.name)
+      .setArtist(station.placeLabel)
+      .setStation(station.name)
+      .apply {
+        station.favicon.takeIf { it.isNotBlank() }?.let { setArtworkUri(Uri.parse(it)) }
+      }
+      .build()
+    return MediaItem.Builder()
+      .setUri(station.playableUrl)
+      .setMediaId(station.uuid)
+      .setMediaMetadata(metadata)
+      .build()
+  }
 
   private fun browseTree(): AutoBrowseEntry {
     // Cheap local reads, as before: the kept list and the cached catalog are always current.
@@ -291,34 +325,13 @@ class ElsewherePlaybackService : MediaLibraryService() {
       mainHandler.post { activeHandler(delta) }
       return
     }
-    // Fallback when UI was swiped away: hop directly using the cached catalog on disk.
-    val stations = StampStore(this)
-      .loadCachedCatalog()
-      ?.stations
-      ?.filter { it.playableUrl != null }
-      .orEmpty()
-    if (stations.isEmpty()) return
-    val currentId = exoPlayer.currentMediaItem?.mediaId
-    val idx = stations.indexOfFirst { it.uuid == currentId }
-    val nextIdx = if (idx == -1) 0 else ((idx + delta) % stations.size + stations.size) % stations.size
-    val station = stations[nextIdx]
-    val streamUrl = station.playableUrl ?: return
+    // Fallback when UI was swiped away: walk the saved queue, or the cached catalog without one.
+    val queue = LibraryStore(this).loadQueue().takeIf { it.size > 1 }
+      ?: StampStore(this).loadCachedCatalog()?.stations.orEmpty().filter { it.playableUrl != null }
+    val station = stepInQueue(queue, exoPlayer.currentMediaItem?.mediaId, delta) ?: return
+    if (station.playableUrl == null) return
     hopAwaitingLive = station
-
-    val metadata = MediaMetadata.Builder()
-      .setTitle(station.name)
-      .setArtist(station.placeLabel)
-      .setStation(station.name)
-      .apply {
-        station.favicon.takeIf { it.isNotBlank() }?.let { setArtworkUri(Uri.parse(it)) }
-      }
-      .build()
-
-    val item = MediaItem.Builder()
-      .setUri(streamUrl)
-      .setMediaId(station.uuid)
-      .setMediaMetadata(metadata)
-      .build()
+    val item = playerItem(station)
 
     exoPlayer.volume = 1f
     exoPlayer.setMediaItem(item)

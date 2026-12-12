@@ -105,7 +105,10 @@ private fun DetailBody(
         roomState = roomState,
         keptIds = uiState.keptIds,
         onClose = onClose,
-        onTuneStation = actions.onTuneStation,
+        onTuneStation = { station ->
+          val stop = artist?.response?.route?.stops?.firstOrNull()?.station
+          actions.onTuneFrom(station, listOfNotNull(stop) + artist?.response?.sound.orEmpty())
+        },
         onTogglePlayPause = actions.onTogglePlayPause,
         onToggleKeep = actions.onToggleKeep,
         onOpenGenre = actions.onOpenGenre,
@@ -121,7 +124,7 @@ private fun DetailBody(
         errorMessage = genre?.error,
         roomState = roomState,
         onClose = onClose,
-        onTuneStation = actions.onTuneStation,
+        onTuneStation = { actions.onTuneFrom(it, genre?.response?.stations.orEmpty()) },
         onOpenGenre = actions.onOpenGenre,
       )
     }
@@ -143,7 +146,7 @@ private fun DetailBody(
         onBack = onClose,
         onSelectLanguage = actions.onSelectCountryLanguage,
         onSelectRegion = actions.onSelectCountryState,
-        onTune = actions.onTuneStation,
+        onTune = { actions.onTuneFrom(it, country?.stations.orEmpty()) },
         onPeek = onPeek,
         onRetry = { actions.onSelectCountry(page.id) },
         modifier = Modifier.fillMaxSize(),

@@ -63,6 +63,8 @@ class RadioPlayerController(
   private val onStationLive: (Station) -> Unit = {},
   /** Finds a station by uuid, so a new controller can adopt what the playback service is already playing. */
   private val resolveStation: (String) -> Station? = { null },
+  /** The player moved to a station this controller did not tune: a car, or a session already playing. */
+  private val onExternalStation: (Station) -> Unit = {},
   private val healthTracker: StreamHealthTracker = StreamHealthTracker(),
 ) {
   private val appContext = context.applicationContext
@@ -109,6 +111,17 @@ class RadioPlayerController(
   }
 
   private val listener = object : Player.Listener {
+    override fun onMediaItemTransition(mediaItem: MediaItem?, reason: Int) {
+      val connected = controller ?: return
+      val item = mediaItem ?: return
+      val current = _roomState.value
+      if (pendingStation != null || current.castStatus == CastStatus.CONNECTED) return
+      // Our own tunes set the room first, so only a change from elsewhere differs here.
+      if (item.mediaId.isBlank() || item.mediaId == current.station?.uuid) return
+      if (connected.currentMediaItem?.mediaId != item.mediaId) return
+      follow(connected, item)
+    }
+
     override fun onPlaybackStateChanged(playbackState: Int) {
       updateSignalFromPlayer()
     }
@@ -121,7 +134,9 @@ class RadioPlayerController(
       val activeStationName = _roomState.value.station?.name
       val title = mediaMetadata.title?.toString()?.trim()?.takeIf { it.isNotBlank() }
       val artist = mediaMetadata.artist?.toString()?.trim()?.takeIf { it.isNotBlank() }
-      if (title != null && title == activeStationName && artist == _roomState.value.station?.placeLabel) {
+      // Our own station label is not a song title.
+      if (title != null && (title == mediaMetadata.station?.toString() ||
+          title == activeStationName && artist == _roomState.value.station?.placeLabel)) {
         return
       }
       val formatted = when {
@@ -230,22 +245,29 @@ class RadioPlayerController(
   private fun adoptSessionItem(connected: MediaController) {
     val item = connected.currentMediaItem ?: return
     if (!shouldAdoptSessionItem(_roomState.value.station?.uuid, item.mediaId)) return
+    follow(connected, item)
+  }
+
+  private fun follow(connected: MediaController, item: MediaItem) {
     val station = resolveStation(item.mediaId) ?: stationFromMediaItem(item)
+    reconnectJob?.cancel()
     autoStampedStationId = null
     // It may have gone live with no UI to see it, so record it now; recording twice is harmless.
     recordedLiveForCurrentTune = connected.isPlaying
+    healthTracker.recordAttemptStart(station.uuid)
     if (connected.isPlaying) onStationLive(station)
-    _roomState.update {
-      it.copy(
-        station = station,
-        signal = SignalState.IDLE,
-        errorMessage = null,
-        listenSeconds = 0,
-        isReconnecting = false,
-        retryAttempt = 0,
-      )
-    }
+    val previous = _roomState.value
+    _roomState.value = RoomState(
+      station = station,
+      sleepMinutesSelected = previous.sleepMinutesSelected,
+      sleepEndsAtMs = previous.sleepEndsAtMs,
+      sleepMinutesLeft = previous.sleepMinutesLeft,
+      castStatus = previous.castStatus,
+      castDeviceName = previous.castDeviceName,
+    )
     station.playableUrl?.let(::startNowPlayingPoll)
+    onExternalStation(station)
+    updateSignalFromPlayer()
   }
 
   fun tune(station: Station) {
