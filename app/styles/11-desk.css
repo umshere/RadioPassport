@@ -532,6 +532,8 @@
   cursor: pointer;
   scroll-margin-block: 10px calc(var(--desk-floor, 0px) + 10px);
 }
+.ew-journey button small { display: block; width: 100%; font-size: 12px; color: var(--ew-bone); }
+.ew-journey button:has(small) { flex-wrap: wrap; text-align: left; }
 .ew-journey button:disabled { opacity: 1; cursor: progress; }
 .ew-journey button:focus-visible, .ew-journey-choices button:focus-visible {
   outline: 2px solid currentColor;
