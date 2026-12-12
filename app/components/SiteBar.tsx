@@ -11,7 +11,6 @@ import {
 } from "~/components/radio-passport/productFlow";
 import { useHydrated } from "~/hooks/useHydrated";
 import { useJourneyStore } from "~/state/journeyStore";
-import { Button } from "~/components/ui/Button";
 import { GlobalSearch } from "~/components/GlobalSearch";
 import { hallReturnLabel, hallReturnLink, siteBackFor } from "~/utils/hallReturn";
 import { SettingsSheet } from "~/components/settings/SettingsSheet";
@@ -92,8 +91,8 @@ export default function SiteBar() {
       <BandNav variant="rail" />
       <nav className="ew-site-bar-side" aria-label="Site">
         <GlobalSearch />
-        <Button
-          variant="frame"
+        <IconButton
+          strong
           onClick={() =>
             openPassportNow(location.pathname, () =>
               navigate(homeWithPassportHref())
@@ -102,15 +101,16 @@ export default function SiteBar() {
           aria-label={`Open passport ${String(count).padStart(2, "0")} — ${count} places stamped`}
           {...keeperAnchor("passport")}
           data-keeper-below="true"
-        >
-          {/* Phones show the book as an icon with its page count; wider screens keep the word. */}
-          <svg className="ew-passport-glyph" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" strokeWidth="1.4" aria-hidden="true">
-            <rect x="5" y="3" width="14" height="18" />
-            <circle cx="12" cy="10.5" r="3.2" />
-            <path d="M8.8 10.5h6.4M12 7.3c1.3 1.6 1.3 4.8 0 6.4M12 7.3c-1.3 1.6-1.3 4.8 0 6.4M9 17h6" />
-          </svg>
-          <span className="ew-passport-word">Passport</span> <b>{String(count).padStart(2, "0")}</b>
-        </Button>
+          label="Passport"
+          badge={String(count).padStart(2, "0")}
+          icon={
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.4" aria-hidden="true">
+              <rect x="5" y="3" width="14" height="18" />
+              <circle cx="12" cy="10.5" r="3.2" />
+              <path d="M8.8 10.5h6.4M12 7.3c1.3 1.6 1.3 4.8 0 6.4M12 7.3c-1.3 1.6-1.3 4.8 0 6.4M9 17h6" />
+            </svg>
+          }
+        />
         <IconButton aria-label="Settings" title="Settings" onClick={() => setSettingsOpen(true)} icon={
           <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
             <path d="M4 7h9M17 7h3M4 17h3M11 17h9" />
