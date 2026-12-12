@@ -32,6 +32,7 @@ export function EnvLayer() {
   const { pathname } = useLocation();
   const homeHour = useEnvStore((state) => state.homeHour);
   const nowPlaying = usePlayerStore((state) => state.nowPlaying);
+  const isPlaying = usePlayerStore((state) => state.isPlaying);
   const [clock, setClock] = useState<EnvHour | null>(null);
   const [lite, setLite] = useState<Lite>(undefined);
   const [saver, setSaver] = useState(false);
@@ -266,7 +267,7 @@ export function EnvLayer() {
 
   return (
     <>
-    <div className="ew-aurora" data-hour={hour} aria-hidden="true">
+    <div className="ew-aurora" data-hour={hour} data-live={isPlaying || undefined} aria-hidden="true">
       <span className="ew-aurora-wash is-a" />
       <span className="ew-aurora-wash is-b" />
       <span className="ew-aurora-wash is-c" />

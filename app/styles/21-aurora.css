@@ -52,6 +52,94 @@
 html.ew-atmosphere-shift .ew-aurora,
 html.ew-atmosphere-shift .ew-aurora * { transition: none !important; animation: none !important; }
 
+/* ---- Day room: the stage. The page is a stage; the leaf/figure shade in .ew-env
+   (z 20, in front) is the band in silhouette. Behind it, the aurora becomes stage
+   light: three long ribbons of the hour's colour across the upper third, and two
+   soft beams falling from above, all drifting on incommensurate periods so the
+   sum never visibly loops. Playing (data-live) the light rises and breathes; paused
+   it settles, dimmer but still there. Transform and opacity only, plain gradients,
+   no filters. Knobs: --stage-ribbons, --stage-beams, --stage-live-lift. */
+:root[data-atmosphere="day"] .ew-aurora {
+  --stage-ribbons: .7;       /* ribbon opacity, paused */
+  --stage-beams: .5;         /* beam opacity, paused */
+  --stage-live-lift: 1.4;    /* how much brighter it gets while a station plays */
+  --stage-chroma: 1.45;       /* how much colour the pale day palette gains as stage light */
+  --au-strength: var(--stage-ribbons);
+  /* Stage colours: the hour's own aurora palette, a touch deeper and more saturated so
+     it reads as coloured light on cream paper instead of vanishing into it. */
+  --st-a: var(--au-a); --st-b: var(--au-b); --st-c: var(--au-c);
+  --stage-beam-a: var(--stage-beams);
+}
+@supports (color: oklch(from red l c h)) {
+  :root[data-atmosphere="day"] .ew-aurora {
+    --st-a: oklch(from var(--au-a) calc(l - .03) calc(c * var(--stage-chroma)) h);
+    --st-b: oklch(from var(--au-b) calc(l - .04) calc(c * var(--stage-chroma)) h);
+    --st-c: oklch(from var(--au-c) calc(l - .06) calc(c * var(--stage-chroma) * 1.3) h);
+  }
+}
+:root[data-atmosphere="day"] .ew-aurora[data-live] {
+  --au-strength: min(1, calc(var(--stage-ribbons) * var(--stage-live-lift)));
+  --stage-beam-a: min(1, calc(var(--stage-beams) * var(--stage-live-lift) * 1.25));
+  animation: ew-stage-breathe 7.3s ease-in-out infinite alternate;
+}
+:root[data-atmosphere="day"] .ew-aurora-wash { transition: opacity 1.6s ease; }
+/* Ribbons: wide flat ellipses (closest-side in a wide box), tilted, high on the page. */
+:root[data-atmosphere="day"] .ew-aurora-wash.is-a { left: -30vw; top: -14vh; right: auto; bottom: auto; width: 120vw; height: 46vh; rotate: -7deg; background: radial-gradient(closest-side, var(--st-a), color-mix(in srgb, var(--st-a) 40%, transparent) 55%, transparent); animation: ew-stage-a 41s ease-in-out infinite alternate; }
+:root[data-atmosphere="day"] .ew-aurora-wash.is-b { left: 18vw; top: 4vh; right: auto; bottom: auto; width: 110vw; height: 38vh; rotate: 6deg; background: radial-gradient(closest-side, var(--st-b), color-mix(in srgb, var(--st-b) 40%, transparent) 55%, transparent); animation: ew-stage-b 59s ease-in-out infinite alternate; }
+:root[data-atmosphere="day"] .ew-aurora-wash.is-c { left: -10vw; top: 22vh; right: auto; bottom: auto; width: 130vw; height: 34vh; rotate: -3deg; background: radial-gradient(closest-side, var(--st-c), color-mix(in srgb, var(--st-c) 35%, transparent) 55%, transparent); animation: ew-stage-c 73s ease-in-out infinite alternate; }
+/* The fourth wash stays as a low floor glow, fainter, so the bottom of the stage is not bare. */
+:root[data-atmosphere="day"] .ew-aurora-wash.is-d { opacity: calc(var(--au-strength) * .55); }
+
+@keyframes ew-stage-a { from { transform: translate3d(-6vw, 0, 0) scale(1, 1); } to { transform: translate3d(22vw, 5vh, 0) scale(1.08, .9); } }
+@keyframes ew-stage-b { from { transform: translate3d(8vw, 2vh, 0) scale(.95, 1.05); } to { transform: translate3d(-24vw, -3vh, 0) scale(1.1, .92); } }
+@keyframes ew-stage-c { from { transform: translate3d(-10vw, -2vh, 0) scale(1.05, .9); } to { transform: translate3d(14vw, 6vh, 0) scale(.94, 1.08); } }
+/* Playing: a slow swell of the whole light, ~7s each way; far below any flash rate. */
+@keyframes ew-stage-breathe { from { opacity: .86; } to { opacity: 1; } }
+
+/* Beams: two soft cones from above the stage (conic gradients, faded downward by a
+   static mask), swaying slowly about their top point. */
+:root[data-atmosphere="day"] .ew-aurora::before,
+:root[data-atmosphere="day"] .ew-aurora::after {
+  content: "";
+  position: absolute;
+  top: -18vh;
+  width: 80vw;
+  height: 120vh;
+  transform-origin: 50% 0;
+  opacity: var(--stage-beam-a);
+  transition: opacity 1.6s ease;
+  -webkit-mask-image: linear-gradient(to bottom, black 0%, rgb(0 0 0 / .7) 35%, transparent 88%);
+  mask-image: linear-gradient(to bottom, black 0%, rgb(0 0 0 / .7) 35%, transparent 88%);
+  will-change: transform;
+  pointer-events: none;
+}
+:root[data-atmosphere="day"] .ew-aurora::before {
+  left: -8vw;
+  background: conic-gradient(from 160deg at 50% 0%, transparent 0deg, color-mix(in srgb, var(--st-a) 35%, transparent) 9deg, var(--st-a) 20deg, color-mix(in srgb, var(--st-a) 35%, transparent) 31deg, transparent 40deg);
+  animation: ew-stage-beam-a 23s ease-in-out infinite alternate;
+}
+:root[data-atmosphere="day"] .ew-aurora::after {
+  right: -10vw;
+  background: conic-gradient(from 163deg at 50% 0%, transparent 0deg, color-mix(in srgb, var(--st-c) 35%, transparent) 8deg, var(--st-c) 17deg, color-mix(in srgb, var(--st-c) 35%, transparent) 26deg, transparent 34deg);
+  animation: ew-stage-beam-b 31s ease-in-out infinite alternate;
+}
+@keyframes ew-stage-beam-a { from { transform: rotate(-16deg); } to { transform: rotate(12deg); } }
+@keyframes ew-stage-beam-b { from { transform: rotate(14deg); } to { transform: rotate(-18deg); } }
+
+:root[data-atmosphere="day"] .ew-aurora.is-paused,
+:root[data-atmosphere="day"] .ew-aurora.is-paused::before,
+:root[data-atmosphere="day"] .ew-aurora.is-paused::after { animation-play-state: paused; }
+
+/* Reduced motion: the stage light stays, lit and still. No drift, sway or breathing. */
+@media (prefers-reduced-motion: reduce) {
+  :root[data-atmosphere="day"] .ew-aurora,
+  :root[data-atmosphere="day"] .ew-aurora::before,
+  :root[data-atmosphere="day"] .ew-aurora::after,
+  :root[data-atmosphere="day"] .ew-aurora-wash { animation: none; }
+  :root[data-atmosphere="day"] .ew-aurora::before { transform: rotate(-6deg); }
+  :root[data-atmosphere="day"] .ew-aurora::after { transform: rotate(6deg); }
+}
+
 /* Every page sits on the aurora: the page shell lets it through. Cards, rows and
    panels inside keep their own ink where they carry text. */
 .rp-home { background: transparent; }
@@ -115,3 +203,16 @@ html.ew-atmosphere-shift .ew-aurora * { transition: none !important; animation: 
 .ew-place-grid, .ew-place-stamp { border-color: var(--ew-rule); }
 .rp-chip { border-color: var(--ew-rule); }
 .ew-shelf-card { border-color: transparent; background: color-mix(in srgb, var(--ew-ink) 52%, transparent); }
+
+/* Atlas, Passport and country sheets are full-screen veils at 97% paper, which
+   painted the room out: the stage light vanished the moment a sheet opened.
+   The veil stays opaque (the page behind must not bleed through the list) but
+   carries its own stage glow along the top, in the hour's colours. */
+:root[data-atmosphere="day"] .rp-overlay {
+  background:
+    radial-gradient(120% 38% at 12% 0%, color-mix(in srgb, var(--ew-hour-dawn) 34%, transparent), transparent 72%),
+    radial-gradient(100% 34% at 92% 4%, color-mix(in srgb, var(--ew-ether) 30%, transparent), transparent 72%),
+    radial-gradient(90% 30% at 55% 0%, color-mix(in srgb, var(--ew-hour-dusk) 18%, transparent), transparent 70%),
+    var(--ew-veil);
+  background-attachment: local, local, local, scroll;
+}

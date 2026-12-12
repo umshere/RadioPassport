@@ -317,7 +317,8 @@ describe("home: the departures hall", () => {
     expect(homePlay).toContain('sourceType: "atlas"');
     expect(homePlay).toContain("playAtlas");
     expect(band).toContain("useOpenDesk()");
-    expect(band).toContain("hallReturnLink(location.state)");
+    // The Elsewhere tab is the plain Hall; only the back arrow replays the Atlas or country sheet.
+    expect(band).not.toContain("hallReturnLink");
     // The instant-board derivation lives in the home stations hook.
     const homeStations = readFileSync(
       new URL("../../app/hooks/home/useHomeStations.ts", import.meta.url),

@@ -10,7 +10,6 @@ import {
 import { useHydrated } from "~/hooks/useHydrated";
 import { usePlayerStore } from "~/state/playerStore";
 import { useOpenDesk } from "~/hooks/useOpenDesk";
-import { hallReturnLink } from "~/utils/hallReturn";
 
 const SLOTS = [
   { id: "elsewhere", label: "Elsewhere", to: "/" },
@@ -119,10 +118,9 @@ export default function BandNav({ variant }: { variant: "band" | "rail" }) {
         return (
           <Link
             key={slot.id}
-            to={slot.id === "elsewhere" && location.pathname === "/listen"
-              ? hallReturnLink(location.state)
-              : slot.to}
-            state={slot.id === "elsewhere" && location.pathname === "/listen" ? location.state : undefined}
+            // The Elsewhere tab is the Hall itself, never "wherever I was":
+            // the back arrow carries the Atlas or country sheet you came from.
+            to={slot.to}
             className={className}
             aria-current={isCurrent ? "page" : undefined}
             prefetch="intent"

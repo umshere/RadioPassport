@@ -19,7 +19,7 @@
   --env-ease: cubic-bezier(.33, 0, .15, 1);
   --env-tint: var(--ew-hour-midday);
   --env-tint-a: .015;
-  --env-peak: .055;
+  --env-peak: .085;
   --env-soft: .85;
   --env-px: 0;
   --env-py: 0;
@@ -33,9 +33,9 @@
 .ew-env[data-hour="night"]  { --env-hue: var(--ew-hour-night); --env-angle: -2deg; --env-stretch: 1.04; --env-tx: 1vmin;  --env-ty: 1vmin;  --env-far: .48; --env-amp: .35; --env-breeze: .3; --env-tint: var(--ew-hour-night);  --env-tint-a: .02;  --env-peak: .10; }
 /* Day room: shade is a little stronger, tints a little different. */
 :root[data-atmosphere="day"] .ew-env[data-hour="dawn"]   { --env-tint-a: .03;  --env-peak: .055; }
-:root[data-atmosphere="day"] .ew-env[data-hour="midday"] { --env-tint-a: .01;  --env-peak: .065; }
-:root[data-atmosphere="day"] .ew-env[data-hour="dusk"]   { --env-tint-a: .035; --env-peak: .06; }
-:root[data-atmosphere="day"] .ew-env[data-hour="night"]  { --env-tint-a: .04;  --env-peak: .065; }
+:root[data-atmosphere="day"] .ew-env[data-hour="midday"] { --env-tint-a: .01;  --env-peak: .10; }
+:root[data-atmosphere="day"] .ew-env[data-hour="dusk"]   { --env-tint-a: .035; --env-peak: .09; }
+:root[data-atmosphere="day"] .ew-env[data-hour="night"]  { --env-tint-a: .04;  --env-peak: .10; }
 
 .ew-env[data-lite] { --env-mob: .85; }
 
@@ -81,7 +81,8 @@
   background-color: var(--env-hue, var(--ew-hour-midday));
   transition: background-color var(--env-dur) var(--env-ease);
 }
-:root[data-atmosphere="day"] .ew-env-img { background-color: color-mix(in srgb, var(--env-hue, var(--ew-hour-midday)) 55%, var(--ew-bone)); }
+:root[data-atmosphere="day"] .ew-env { --env-clipboost: 2.6; }
+:root[data-atmosphere="day"] .ew-env-img { background-color: color-mix(in srgb, var(--env-hue, var(--ew-hour-midday)) 32%, var(--ew-bone)); }
 
 /* Idle: incommensurate periods so the sum does not visibly repeat. Amplitude
    is the hour's own (--env-amp), so night barely moves. */
