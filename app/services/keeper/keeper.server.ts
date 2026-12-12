@@ -7,6 +7,7 @@ import {
 } from "~/components/keeper/keeperFacts";
 import { KEEPER_QUESTION_MAX, type KeeperIntent } from "~/components/keeper/keeperIntent";
 import type { KeeperState } from "~/components/keeper/keeperState";
+import { VOICE } from "~/components/keeper/keeperVoice";
 import {
   completeGeminiJson,
   completeJsonPreferringGateway,
@@ -17,6 +18,7 @@ import { getOpenRouterModelRotation } from "~/services/ai/providers/openRouterMo
 import { parseJsonObjectFromText } from "~/services/ai/providers/providerUtils";
 import type { SolarHour } from "~/utils/localTime";
 import { isKeeperAskEnabled } from "./flag.server";
+import { interpretListening, preservedListeningTopic } from "./journey";
 import { classifyKeeperQuestion, decideHomeAsk } from "./jev.server";
 import { extractTopic, isNowPlayingQuestion, looksLikeInjection } from "~/components/keeper/keeperTopic";
 import { resolveAlias } from "~/components/keeper/keeperAliases";
@@ -339,7 +341,13 @@ export async function handleKeeperAsk(request: Request, deps: KeeperDeps = {}) {
   // general knowledge and labelled as such. Anything that smells of the air
   // right now — or of an injection — stays strictly on the station's facts.
   const strict = looksLikeInjection(parsed.question) || isNowPlayingQuestion(parsed.question);
-  const topic = strict ? null : extractTopic(parsed.question, facts.station.tags);
+  // A request to change what is playing is neither a topic nor an hour hop.
+  // Older clients get an honest line; nothing is looked up and nothing tunes.
+  const listening = strict ? null : interpretListening(parsed.question);
+  if (listening?.intent === "language_abroad" || listening?.intent === "city_music") {
+    return reply({ answer: VOICE.askListeningChange, state: "speaking", intent: "unknown", source: "rules+listening" });
+  }
+  const topic = strict ? null : preservedListeningTopic(parsed.question) ?? extractTopic(parsed.question, facts.station.tags);
   if (topic) {
     const snippet = await fetchKnowledgeSnippet(topic.canonical, topic.kind, { fetchImpl });
     const onAirArtist = facts.track?.artist ?? null;

@@ -17,6 +17,8 @@ export const VOICE = {
   reading: (place: string) => `Reading up on ${place}…`,
   askPlaceholder: "Ask me: where, when, who…",
   askOff: "The desk is closed to questions for now. These I can still answer.",
+  /** A change request that reached Ask instead of the ticket: say so, move nothing. */
+  askListeningChange: "That’s a change of dial, not a question. I can’t turn it from here yet; the radio stays where it is.",
   rateLimited: "That’s enough questions for one hour. The desk shuts for a bit; the radio’s still on.",
   unknownTopic: (topic: string) => `I haven’t got ${topic} in my notebook. Not from this desk, anyway.`,
   share: "Send a friend a ticket",
