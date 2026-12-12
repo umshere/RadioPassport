@@ -7,7 +7,7 @@ import {
   looksLikeInjection,
 } from "~/components/keeper/keeperTopic";
 import { handleKeeperAsk } from "~/services/keeper/keeper.server";
-import { fetchKnowledgeSnippet, firstSentence, KNOWLEDGE_SYSTEM_PROMPT } from "~/services/keeper/knowledge.server";
+import { fetchKnowledgeSnippet, firstSentence, pickArticle } from "~/services/keeper/knowledge.server";
 import { validateKeeperAnswer } from "~/services/keeper/validateKeeperAnswer";
 import { createTokenBucket } from "~/services/keeper/rateLimit.server";
 import { EMPTY_ROOM } from "~/state/roomStore";
@@ -40,8 +40,8 @@ function ask(question: string, facts: unknown, deps: Parameters<typeof handleKee
 
 const wiki = (async (url: string) => {
   const u = String(url);
-  if (u.includes("list=search")) {
-    return new Response(JSON.stringify({ query: { search: [{ title: "Ilaiyaraaja" }] } }));
+  if (u.includes("generator=search")) {
+    return new Response(JSON.stringify({ query: { pages: { "1": { index: 1, title: "Ilaiyaraaja" } } } }));
   }
   if (u.includes("page/summary")) {
     return new Response(JSON.stringify({ type: "standard", extract: "Ilaiyaraaja is an Indian film composer. He has scored many films." }));
@@ -105,15 +105,54 @@ describe("knowledge snippet", () => {
     const hit = await fetchKnowledgeSnippet("Ilaiyaraaja", "artist", { fetchImpl: wiki });
     expect(hit?.text).toContain("film composer");
     expect(firstSentence(hit!.text)).toBe("Ilaiyaraaja is an Indian film composer.");
-    const wrong = (async (u: string) => String(u).includes("list=search")
-      ? new Response(JSON.stringify({ query: { search: [{ title: "Something Else" }] } }))
+    const wrong = (async (u: string) => String(u).includes("generator=search")
+      ? new Response(JSON.stringify({ query: { pages: { "1": { index: 1, title: "Something Else" } } } }))
       : new Response("{}")) as unknown as typeof fetch;
     expect(await fetchKnowledgeSnippet("Ilaiyaraaja", "artist", { fetchImpl: wrong })).toBeNull();
     const slow = (() => new Promise<Response>(() => {})) as unknown as typeof fetch;
     expect(await fetchKnowledgeSnippet("Ilaiyaraaja", "artist", { fetchImpl: slow, timeoutMs: 10 })).toBeNull();
   });
-  it("keeps station facts out of the knowledge prompt", () => {
-    expect(KNOWLEDGE_SYSTEM_PROMPT).not.toMatch(/FACTS/);
+});
+
+// Titles and descriptions as Wikipedia's search returned them on 2026-12-12.
+const page = (index: number, title: string, description = "", dis = false) => ({
+  index, title, description, ...(dis ? { pageprops: { disambiguation: "" } } : {}),
+});
+const meanings = "Topics referred to by the same term";
+
+describe("picking the article", () => {
+  it("takes the music article when the bare word means several things", () => {
+    expect(pickArticle("carnatic", "other", [
+      page(1, "Carnatic", meanings, true), page(2, "Carnatic music", "Music genre originating in southern India"),
+      page(3, "Carnatic wars", "18th-century wars"),
+    ])).toBe("Carnatic music");
+    expect(pickArticle("mappila", "other", [
+      page(1, "Mappila", meanings, true), page(2, "Mappila songs", "Folklore Muslim song genre"),
+    ])).toBe("Mappila songs");
+  });
+  it("does not guess between stations that share a name", () => {
+    expect(pickArticle("Club FM", "other", [
+      page(1, "Club FM", meanings, true), page(2, "List of Malayalam-language radio stations"),
+      page(3, "Club FM (Albania)", "Albanian radio station"), page(4, "94.3 Club FM", "Radio station in Kerala, India"),
+    ])).toBeNull();
+  });
+  it("keeps the main meaning when only a side page lists the others", () => {
+    expect(pickArticle("Kochi", "other", [
+      page(1, "Kochi", "Metropolis in Kerala, India"), page(3, "Kochi (disambiguation)", meanings, true),
+    ])).toBe("Kochi");
+    expect(pickArticle("ghazal", "genre", [page(1, "Ghazal", "Poem or ode that deals with love")])).toBe("Ghazal");
+  });
+  it("accepts a frequency in the title and part of a person's name", () => {
+    expect(pickArticle("Radio Mango", "other", [page(1, "Radio Mango 91.9", "Radio network in Kerala, India")])).toBe("Radio Mango 91.9");
+    expect(pickArticle("Tchaikovsky", "artist", [page(1, "Pyotr Ilyich Tchaikovsky", "Russian composer (1840–1893)")]))
+      .toBe("Pyotr Ilyich Tchaikovsky");
+    expect(pickArticle("Carnatic", "other", [page(1, "Trinity of Carnatic music", "Three composers")])).toBeNull();
+  });
+  it("skips lists and, for a genre, articles that are not about music", () => {
+    expect(pickArticle("house", "genre", [page(1, "House", "Building used as a home"), page(2, "House music", "Music genre")]))
+      .toBe("House music");
+    expect(pickArticle("Ilaiyaraaja", "artist", [page(1, "Ilaiyaraaja discography"), page(2, "List of songs recorded by Ilaiyaraaja")]))
+      .toBeNull();
   });
 });
 
@@ -126,15 +165,13 @@ describe("/api/keeper/ask — knowledge mode", () => {
     expect(reply.stationLine).toBeUndefined();
     expect(complete).not.toHaveBeenCalled();
   });
-  it("asks the model, with no station facts, only when there is no snippet", async () => {
+  it("never answers from a model's memory when there is no source", async () => {
     const none = (async () => new Response("{}", { status: 500 })) as unknown as typeof fetch;
     const complete = vi.fn(async () => "As far as I know, he is a celebrated Indian film composer.");
     const reply = await ask("Who is Ilayaraja?", noTitle, { fetchImpl: none, complete });
-    expect(reply).toMatchObject({ basis: "knowledge", source: "knowledge+model" });
-    const [system, user] = complete.mock.calls[0] as unknown as [string, string];
-    expect(system).toBe(KNOWLEDGE_SYSTEM_PROMPT);
-    expect(user).not.toContain("Radio Alfama");
-    expect(user).toContain('"TOPIC":"Ilaiyaraaja"');
+    expect(reply.answer).toBe("I haven’t got Ilaiyaraaja in my notebook. Not from this desk, anyway.");
+    expect(reply.source).toBe("knowledge+fallback:nosource");
+    expect(complete).not.toHaveBeenCalled();
   });
   it("adds a station line only when the topic is the artist on air", async () => {
     const complete = vi.fn(async () => "As far as I know, he is a film composer.");
@@ -142,19 +179,6 @@ describe("/api/keeper/ask — knowledge mode", () => {
     expect(on.stationLine).toBe("The station’s title names Ilaiyaraaja.");
     const off = await ask("Who is Ilayaraja?", buildKeeperFacts(station, { signal: { status: "ready", track: { raw: "Mariza - Barco Negro", artist: "Mariza", title: "Barco Negro", source: "icy", fetchedAt: "" }, message: null }, dossier: EMPTY_ROOM.dossier }, when), { fetchImpl: wiki, complete });
     expect(off.stationLine).toBeUndefined();
-  });
-  it("rejects an unsafe model answer when there is no snippet, and admits it doesn't know", async () => {
-    const none = (async () => new Response("{}", { status: 500 })) as unknown as typeof fetch;
-    const complete = vi.fn(async () => "He is playing right now, you should explore.");
-    const reply = await ask("Who is Ilayaraja?", noTitle, { fetchImpl: none, complete });
-    expect(reply.answer).toBe("I haven’t got Ilaiyaraaja in my notebook. Not from this desk, anyway.");
-    expect(reply.source).toMatch(/^knowledge\+fallback:rejected:/);
-  });
-  it("admits it when there is no snippet and the model fails", async () => {
-    const none = (async () => new Response("{}", { status: 500 })) as unknown as typeof fetch;
-    const complete = vi.fn(async () => { throw new Error("down"); });
-    const reply = await ask("Who is Ilayaraja?", noTitle, { fetchImpl: none, complete });
-    expect(reply.answer).toBe("I haven’t got Ilaiyaraaja in my notebook. Not from this desk, anyway.");
   });
   it("keeps now-playing and injection questions strictly on the station", async () => {
     const complete = vi.fn(async () => "should not be called");

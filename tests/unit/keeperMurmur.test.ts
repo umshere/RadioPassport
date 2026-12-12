@@ -49,7 +49,7 @@ describe("keeper murmurs", () => {
 const ON = { KEEPER_ASK_ENABLED: "true" } as unknown as NodeJS.ProcessEnv;
 const wiki = (async (url: string) => {
   const u = String(url);
-  if (u.includes("list=search")) return new Response(JSON.stringify({ query: { search: [{ title: "Lagos" }] } }));
+  if (u.includes("generator=search")) return new Response(JSON.stringify({ query: { pages: { "1": { index: 1, title: "Lagos" } } } }));
   if (u.includes("page/summary")) {
     return new Response(JSON.stringify({ type: "standard", extract: "Lagos is a port city in Nigeria. It was the capital until 1991." }));
   }
@@ -78,7 +78,7 @@ describe("keeper fact route", () => {
   });
 
   it("falls back to the snippet's first sentence when the model invents a number", async () => {
-    const out = await fact({ kind: "place", name: "Lagos2" }, {
+    const out = await fact({ kind: "country", name: "Lagos" }, {
       fetchImpl: wiki,
       complete: async () => "Lagos has 40 million people and 300 islands.",
     });

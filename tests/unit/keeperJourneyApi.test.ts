@@ -37,7 +37,7 @@ describe("K02 route a listening request before looking up a topic", () => {
     expect(out.body).toMatchObject({ status: "proposal", intent: "language_abroad", targetId: id("suno") });
   });
   it("typed: same city, less talk is an honest no-match without format evidence", async () => {
-    const out = await call({ ...base, question: "Same city, less talk" });
+    const out = await call({ ...base, question: "Same city, less talk" }, { formats: {} });
     expect(out.body).toMatchObject({ status: "no_match", intent: "city_music", reason: "insufficient_evidence" });
     expect(out.body.targetId).toBeUndefined();
   });

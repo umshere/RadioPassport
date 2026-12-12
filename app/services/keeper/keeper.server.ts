@@ -25,13 +25,11 @@ import { resolveAlias } from "~/components/keeper/keeperAliases";
 import { subjectCandidate } from "~/components/keeper/keeperSubject";
 import { foldName } from "~/components/keeper/keeperAliases";
 import {
-  KNOWLEDGE_SYSTEM_PROMPT,
   fetchKnowledgeFacts,
   fetchKnowledgeSnippet,
   fetchSubject,
   leadSentences,
 } from "./knowledge.server";
-import { validateKeeperAnswer } from "./validateKeeperAnswer";
 import { clientKey, keeperBucket, type TokenBucket } from "./rateLimit.server";
 
 /** Request bodies above this are refused before parsing. */
@@ -39,7 +37,6 @@ export const KEEPER_BODY_MAX = 8 * 1024;
 export const KEEPER_ANSWER_WORDS = 70;
 const MODEL_TIMEOUT_MS = 4500;
 /** Knowledge answers give up on the model here and use the snippet's sentence. */
-const KNOWLEDGE_DEADLINE_MS = 4000;
 
 export const KEEPER_SYSTEM_PROMPT = `You are the Keeper of the Passport on Elsewhere: the dry, kind border clerk of a site for live radio from somewhere it is another hour, delighted by everything, a little wry, a site for hearing live radio from somewhere it is another hour.
 Voice: headphones on, warm, a little wry; speak as "I", like a person listening, never like a record being read out.
@@ -337,8 +334,8 @@ export async function handleKeeperAsk(request: Request, deps: KeeperDeps = {}) {
   const blocked = limited(request, deps);
   if (blocked) return blocked;
 
-  // A named topic ("Who is Ilayaraja?", "what's fado?") is answered from
-  // general knowledge and labelled as such. Anything that smells of the air
+  // A named topic ("Who is Ilayaraja?", "what's fado?") is answered from its
+  // Wikipedia article and labelled as such. Anything that smells of the air
   // right now — or of an injection — stays strictly on the station's facts.
   const strict = looksLikeInjection(parsed.question) || isNowPlayingQuestion(parsed.question);
   // A request to change what is playing is neither a topic nor an hour hop.
@@ -381,44 +378,15 @@ export async function handleKeeperAsk(request: Request, deps: KeeperDeps = {}) {
       }
     }
     const fallback = `I haven’t got ${topic.canonical} in my notebook. Not from this desk, anyway.`;
-    // Wikipedia has it: its opening lines are a grounded answer, returned at
-    // once. The model (3–5s) is only for topics Wikipedia doesn't know.
+    // Wikipedia has it: its opening lines are a grounded answer.
     if (snippet) {
       return knowledge(leadSentences(snippet.text), "knowledge+snippet", {
         ...(snippet.image ? { image: snippet.image } : {}),
         ...(snippet.pageUrl ? { pageUrl: snippet.pageUrl } : {}),
       });
     }
-    try {
-      const complete = deps.complete ?? defaultKeeperComplete(env, fetchImpl);
-      const raw = await withTimeout(
-        complete(
-        KNOWLEDGE_SYSTEM_PROMPT,
-        JSON.stringify({
-          TOPIC: topic.canonical,
-          KIND: topic.kind,
-          SNIPPET: null,
-          QUESTION: parsed.question,
-        }),
-        ),
-        KNOWLEDGE_DEADLINE_MS,
-      );
-      const answer = clampWords(raw);
-      const verdict = validateKeeperAnswer(answer, {
-        basis: "knowledge",
-        question: parsed.question,
-        snippet: null,
-        facts: null,
-      });
-      return knowledge(
-        verdict.ok ? answer : fallback,
-        verdict.ok ? "knowledge+model" : `knowledge+fallback:rejected:${verdict.reason}`,
-      );
-    } catch (error) {
-      // Why it fell back, never the message (it may carry provider detail).
-      const why = error instanceof Error && error.message === "timeout" ? "timeout" : "error";
-      return knowledge(fallback, `knowledge+fallback:${why}`);
-    }
+    // No source, no answer: nothing is written from a model's memory.
+    return knowledge(fallback, "knowledge+fallback:nosource");
   }
 
   const routing = looksLikeInjection(parsed.question)
