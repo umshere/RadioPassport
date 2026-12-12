@@ -158,9 +158,13 @@ export async function handleKeeperJourney(request: Request, deps: JourneyDeps = 
     // Only a plainly ambiguous change can be decided by a model; everything else never pays.
     if (listening.intent === "pass_through" && isAmbiguousChange(question)) {
       // A rematch (excludedIds) was already interpreted once; it never pays again.
-      if (apiKey && !excluded.length && (await reservePaidCall(deps.budget))) {
+      if (apiKey && language === undefined && !excluded.length && (await reservePaidCall(deps.budget))) {
         const model = await askModel(question, apiKey, deps.fetchImpl ?? fetch, deps.timeoutMs ?? JEV_TIMEOUT_MS);
         listening = mergeListeningChoice(listening, model, question);
+      }
+      // A language sent back is the listener's answer to that question; it settles it.
+      if (listening.intent === "pass_through" && typeof language === "string" && from.languages.includes(language)) {
+        listening = { ...listening, intent: "language_abroad" };
       }
       // Unpaid or still unsure: ask the listener. Handing this on to Ask would let
       // Ask pay for it outside this route's budget.

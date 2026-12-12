@@ -126,6 +126,12 @@ describe("K05 · Respect listener attention", () => {
     ]);
     expect(journeyPlayable(target, { canPlayType: () => "" }, false)).toBe(false);
   });
+
+  it("no compatible match · an ambiguous request carries the resolved language into the rematch", async () => {
+    const mock = replies(wire, wire);
+    await requestJourney(origin, { question: "Take me somewhere different" }, { ...mock, compatible: () => false });
+    expect((mock.requests[1] as unknown[])[2]).toMatchObject({ language: "ml", excludedIds: [target.uuid] });
+  });
 });
 
 describe("K06 · Inspect a ticket while continuing to listen", () => {

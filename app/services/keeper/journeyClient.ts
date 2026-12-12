@@ -5,6 +5,7 @@ import { normalizeStreamKey } from "~/utils/stationRanking";
 import { castContentType, castPlan } from "~/utils/castMedia";
 import { canPlayNativeHls, HLS_JS_ENABLED, isHlsStreamUrl } from "~/utils/hlsPlayback";
 import { interpretListening, preservedListeningTopic } from "./journey";
+import { isAmbiguousChange } from "./journey/interpret";
 
 /** The same reading the server makes, so a shortcut can never disagree with it. */
 export function interpretDeskListening(question: string, originLanguages: readonly string[] = []) {
@@ -88,7 +89,9 @@ export async function requestJourney(
     if (status === "pass_through" && intent === "existing_answer" && "question" in action) return { status };
     if (intent !== "language_abroad" && intent !== "city_music") return null;
     if ("choice" in action && intent !== action.choice) return null;
-    if (status === "clarify" && intent === "language_abroad" && !chosen && !excluded) {
+    // A rematch never reopens a question; if it cannot be settled, nothing else fits.
+    if (status === "clarify" && excluded) return { status: "no_match", intent: "language_abroad", language: languages[0] };
+    if (status === "clarify" && intent === "language_abroad" && !chosen) {
       // One option is still a question: the server asks when a paid reading stayed unsure.
       if (!Array.isArray(options) || !options.length || new Set(options).size !== options.length ||
           !options.every((code) => languages.includes(code))) return null;
@@ -113,7 +116,10 @@ export async function requestJourney(
       // One deterministic rematch. A typed request is repeated word for word so
       // its exclusions ("outside India") survive; a choice keeps its language.
       return read(
-        "question" in action ? action : intent === "city_music" ? { choice: intent } : { choice: intent, language },
+        // The language goes along so an ambiguous question is not asked about twice.
+        "question" in action ?
+          (intent === "language_abroad" && isAmbiguousChange(action.question) ? { ...action, language } : action) :
+          intent === "city_music" ? { choice: intent } : { choice: intent, language },
         targetId,
       );
     }

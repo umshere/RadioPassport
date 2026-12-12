@@ -157,6 +157,17 @@ describe("K04 a pending request is charged against the cap once", () => {
     expect(fetchImpl).toHaveBeenCalledTimes(1);
     expect([a.body.status, b.body.status].sort()).toEqual(["clarify", "proposal"]);
   });
+  it("the listener's language answer settles an ambiguous change without a paid call", async () => {
+    const fetchImpl = vi.fn();
+    const deps = { env: KEYED, fetchImpl: fetchImpl as unknown as typeof fetch };
+    const answered = await call({ ...ambiguous, language: "ml" }, deps);
+    expect(answered.body).toMatchObject({ status: "proposal", intent: "language_abroad", targetId: id("suno") });
+    const rematch = await call({ ...ambiguous, language: "ml", excludedIds: [id("suno")] }, deps);
+    expect(rematch.body).toMatchObject({ intent: "language_abroad" });
+    expect(rematch.body.status).not.toBe("clarify");
+    expect(fetchImpl).not.toHaveBeenCalled();
+  });
+
   it("an ambiguous change with no budget is asked, never handed to Ask", async () => {
     const out = await call(ambiguous, { env: KEYED });
     expect(out.body).toMatchObject({ status: "clarify", options: ["ml"] });
