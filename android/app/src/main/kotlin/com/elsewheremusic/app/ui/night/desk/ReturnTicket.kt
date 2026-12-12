@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.MaterialTheme
@@ -52,6 +53,7 @@ import com.elsewheremusic.app.ui.night.paperMuted
 import com.elsewheremusic.app.ui.theme.AzeretMonoFamily
 import com.elsewheremusic.app.ui.theme.LocalElsewhereColors
 import java.time.Instant
+import java.util.Locale
 
 private val TargetMin = KEEPER_JOURNEY_MIN_TARGET_DP.dp
 
@@ -193,7 +195,7 @@ private fun KeeperInvitation(
           .heightIn(min = TargetMin)
           .focusRequester(offerFocus)
           .clickable(role = Role.Button, onClickLabel = openLabel, onClick = onOpen)
-          .padding(vertical = 8.dp),
+          .wrapContentHeight(Alignment.CenterVertically),
         style = MaterialTheme.typography.bodyMedium,
         color = colors.foil,
         textAlign = TextAlign.Start,
@@ -203,7 +205,7 @@ private fun KeeperInvitation(
         modifier = Modifier
           .heightIn(min = TargetMin)
           .clickable(role = Role.Button, onClickLabel = dismissLabel, onClick = onDismiss)
-          .padding(vertical = 8.dp),
+          .wrapContentHeight(Alignment.CenterVertically),
         style = MaterialTheme.typography.bodyMedium,
         color = colors.dust,
         textAlign = TextAlign.Center,
@@ -237,7 +239,7 @@ private fun KeeperNoticeBlock(
     verticalArrangement = Arrangement.spacedBy(8.dp),
   ) {
     Text(
-      stringResource(R.string.keeper_ticket_eyebrow),
+      stringResource(R.string.keeper_ticket_eyebrow).uppercase(Locale.ROOT),
       style = MaterialTheme.typography.labelLarge,
       color = colors.foil,
     )
@@ -278,9 +280,6 @@ private fun KeeperTicketPanel(
       .border(1.dp, colors.passportPaperEdge)
       .semantics { paneTitle = eyebrow },
   ) {
-    Box(Modifier.fillMaxWidth().padding(top = 8.dp), contentAlignment = Alignment.Center) {
-      Box(Modifier.fillMaxWidth(0.12f).heightIn(min = 3.dp).background(colors.paperMuted))
-    }
     Column(
       Modifier
         .heightIn(max = 280.dp)
@@ -288,7 +287,7 @@ private fun KeeperTicketPanel(
         .padding(horizontal = 16.dp, vertical = 12.dp),
       verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-      Text(eyebrow, style = MaterialTheme.typography.labelLarge, color = colors.passportInk0)
+      Text(eyebrow.uppercase(Locale.ROOT), style = MaterialTheme.typography.labelLarge, color = colors.passportInk0)
       TicketRoute(ticket)
       Text(
         ticketReason(ticket.offer),
