@@ -30,6 +30,12 @@
     --ew-passport-ink-0: #294959;
     --ew-passport-ink-1: #375345;
     --ew-passport-ink-2: #783F38;
+    /* the same book at night: warm dim stock, light ink */
+    --ew-passport-night-paper: #2A241C;
+    --ew-passport-night-edge: #4D4230;
+    --ew-passport-night-ink-0: #B4D3E2;
+    --ew-passport-night-ink-1: #BFD8C4;
+    --ew-passport-night-ink-2: #EDB6AC;
     --ew-header: rgba(26, 20, 16, .88);
     --ew-dock: rgb(26, 20, 16);
     --ew-veil: rgba(12, 11, 9, .97);
