@@ -12,7 +12,7 @@ export function useOpenDesk(viewTransition = false): MouseEventHandler<HTMLAncho
       event.preventDefault();
       return;
     }
-    if (pathname !== "/") return;
+    if (pathname !== "/" && pathname !== "/atlas") return;
     event.preventDefault();
     const { to, state } = hallReturnToDesk();
     navigate(to, { state, preventScrollReset: true, viewTransition });

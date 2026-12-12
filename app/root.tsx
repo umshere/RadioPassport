@@ -239,7 +239,7 @@ function Shell({ children, title }: { children: ReactNode; title?: string }) {
   }, []);
 
   const onTheater = location.pathname === "/listen";
-  const onHome = location.pathname === "/";
+  const onHome = location.pathname === "/" || location.pathname === "/atlas";
   const onSpread =
     location.pathname.startsWith("/artist/") ||
     location.pathname.startsWith("/genre/");

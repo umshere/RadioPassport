@@ -291,10 +291,14 @@ describe("home: the departures hall", () => {
     expect(band).not.toContain('label: "About"');
     expect(band).toContain('id: "theater"');
     expect(band).toContain("aria-disabled");
-    expect(band).toContain("homeWithAtlasHref");
-    expect(band).not.toContain("/atlas");
-    expect(band).toContain("ATLAS_SYNC_EVENT");
-    expect(band).toContain("requestCloseAtlas");
+    // Atlas is its own page (/atlas): a plain Link, no overlay sync events.
+    expect(band).toContain('to="/atlas"');
+    expect(band).not.toContain("ATLAS_SYNC_EVENT");
+    expect(band).not.toContain("requestCloseAtlas");
+    const indexRoute = readFileSync(new URL("../../app/routes/_index.tsx", import.meta.url), "utf8");
+    expect(indexRoute).toContain('redirect("/atlas"');
+    const atlasRoute = readFileSync(new URL("../../app/routes/atlas.tsx", import.meta.url), "utf8");
+    expect(atlasRoute).toContain("AtlasPage");
     expect(band).toContain("preventScrollReset");
     const homeOverlaysHook = readFileSync(
       new URL("../../app/hooks/home/useHomeOverlays.ts", import.meta.url),
@@ -304,10 +308,11 @@ describe("home: the departures hall", () => {
       new URL("../../app/components/radio-passport/HomeOverlays.tsx", import.meta.url),
       "utf8",
     );
-    expect(homeOverlaysHook).toContain("announceAtlas");
-    expect(homeOverlaysHook).toContain("CLOSE_ATLAS_EVENT");
+    // On the home every door to the Atlas is a navigation to /atlas.
+    expect(homeOverlaysHook).toContain('navigate("/atlas"');
+    expect(homeOverlaysHook).not.toContain("announceAtlas");
     expect(home).toContain("playAtlas={playAtlas}");
-    expect(homeOverlays).toContain("atlas && !country");
+    expect(homeOverlays).not.toContain("AtlasOverlay");
     expect(homeOverlays).not.toContain("playFromCountryNextState(country)");
     expect(homeOverlays).toContain("onPlay={(station, pool, label) => playAtlas(station, pool, label)}");
     const homePlay = readFileSync(

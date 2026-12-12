@@ -548,8 +548,9 @@ describe("Icons that look live must land somewhere", () => {
     expect(atlasRequested("?atlas=1")).toBe(true);
     expect(atlasRequested("atlas=1")).toBe(true);
     expect(atlasRequested("")).toBe(false);
-    expect(homeWithAtlasHref()).toBe("/?atlas=1");
-    expect(openAtlasNow("/", () => undefined)).toBe("event");
+    // The Atlas is a page of its own: every door is a navigation, from anywhere.
+    expect(homeWithAtlasHref()).toBe("/atlas");
+    expect(openAtlasNow("/", () => undefined)).toBe("route");
     let atlasRouted = false;
     expect(
       openAtlasNow("/about", () => {

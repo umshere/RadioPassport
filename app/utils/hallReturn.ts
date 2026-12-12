@@ -1,4 +1,6 @@
 export type HallReturnContext = {
+  /** The page the listener left for the Desk ("/" or "/atlas"). */
+  pathname?: string;
   search: string;
   country: string | null;
   language: string | null;
@@ -23,6 +25,7 @@ export function captureHallReturnContext(): HallReturnContext {
   const left = document.querySelector<HTMLElement>(".ew-home-landing");
   const right = document.querySelector<HTMLElement>(".ew-home-main");
   const context: HallReturnContext = {
+    pathname: window.location.pathname,
     search: window.location.search,
     country: overlay?.dataset.hallCountry ?? null,
     language: overlay?.dataset.hallLanguage ?? null,
@@ -53,13 +56,14 @@ export function hallReturnFromState(state: unknown): HallReturnContext | null {
 
 export function hallReturnLink(state: unknown) {
   const context = hallReturnFromState(state);
-  return context ? { pathname: "/", search: context.search } : "/";
+  return context ? { pathname: context.pathname === "/atlas" ? "/atlas" : "/", search: context.search } : "/";
 }
 
 export function hallReturnLabel(state: unknown) {
   const context = hallReturnFromState(state);
   const place = context?.language || context?.country;
-  return place ? `Back to ${place} stations` : "Back to the Hall";
+  if (place) return `Back to ${place} stations`;
+  return context?.pathname === "/atlas" ? "Back to the Atlas" : "Back to the Hall";
 }
 
 /**

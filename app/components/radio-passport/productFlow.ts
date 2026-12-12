@@ -118,15 +118,12 @@ export function atlasRequested(search: string) {
 }
 
 export function homeWithAtlasHref() {
-  return "/?atlas=1";
+  return "/atlas";
 }
 
-export function openAtlasNow(pathname: string, goHome: () => void) {
-  if (pathname === "/") {
-    requestOpenAtlas();
-    return "event";
-  }
-  goHome();
+/** The Atlas is a page of its own now: every door is a plain navigation. */
+export function openAtlasNow(_pathname: string, goAtlas: () => void) {
+  goAtlas();
   return "route";
 }
 

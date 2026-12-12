@@ -25,7 +25,7 @@ Elsewhere is live radio from someone else's now. The listener picks a place or a
 | `/secret-room` | The room between hours (easter egg) | `app/routes/secret-room.tsx` |
 | any other | 404 inside the standard Shell | `ErrorBoundary` in `app/root.tsx` |
 
-Navigation is three places: **Elsewhere** (`/`), **Atlas** (an overlay on the home, opened with `?atlas=1` or the Atlas door), **Desk** (`/listen`). `app/components/BandNav.tsx` draws it: a rail in the site bar on desktop, a fixed band at the root on phones. "How it works" (About) is a quiet text link in the site bar, not a tab. On phones the link is replaced by a square "?" button (`ew-site-help`). The site bar also holds the wordmark, a share square (`HeaderShare`) and the Passport button with the stamp count (`app/components/SiteBar.tsx`).
+Navigation is three places: **Elsewhere** (`/`), **Atlas** (`/atlas`, its own page; old `/?atlas=1` links redirect there), **Desk** (`/listen`). `app/components/BandNav.tsx` draws it: a rail in the site bar on desktop, a fixed band at the root on phones. "How it works" (About) is a quiet text link in the site bar, not a tab. On phones the link is replaced by a square "?" button (`ew-site-help`). The site bar also holds the wordmark, a share square (`HeaderShare`) and the Passport button with the stamp count (`app/components/SiteBar.tsx`).
 
 ### 1.1 Home: the Departures Hall
 
@@ -81,9 +81,9 @@ The Keeper hosts it (`useDeskKeeper`, pure rules in `deskKeeper.ts`), from 960px
 
 `/about`: the Keeper's welcome in his voice, a generated desk scene (`public/about/desk.webp`, `desk-wide.webp`), a "Where things are" list, five numbered steps (Land, Listen and get stamped, Send a ticket, Ask me things, Always free), the Day/Night switch, a Land button. Copy is in the route file; CSS `13-about.css`.
 
-### 1.4 Atlas (overlay)
+### 1.4 Atlas (page, `/atlas`)
 
-Atlas opens over the home (`?atlas=1`, the Atlas door, the band tab, or `requestOpenAtlas()`) while playback continues. It opens on Popular (the 24 busiest countries). Region chips show that region busiest first, 24 at a time, and search spans every country by name, code or language. A country opens its station list with language filters. Playing a station keeps that list open, preserves the Hall's intent, and queues the displayed stations in order. The active row reports playback and signal failures. Grouping lives in `atlasModel.ts`. The overlays use `Sheet` and are wired through `HomeOverlays.tsx` and `useHomeOverlays.ts`.
+Atlas is its own page (`app/routes/atlas.tsx`, `app/pages/AtlasPage.tsx`), reached by the Atlas door, the band tab or `requestOpenAtlas()` while playback continues. Countries sit on the left and the chosen country (`?country=`) on the right; on a phone one shows at a time and Back returns to the list. It opens on Popular (the 24 busiest countries). Region chips show that region busiest first, 24 at a time, and search spans every country by name, code or language. A country opens its station list with language filters. Playing a station keeps that list open, preserves the Hall's intent, and queues the displayed stations in order. The active row reports playback and signal failures. Grouping lives in `atlasModel.ts`. It reuses `AtlasOverlay` and `CountryOverlay` in their `page` form. The Passport is still a sheet (`HomeOverlays.tsx`, `useHomeOverlays.ts`).
 - `app/services/atlas/atlasGraph.server.ts` and `/api/atlas/expand` still exist (a catalog graph of country, language and station nodes) but no page calls them.
 
 ### 1.5 Passport overlay

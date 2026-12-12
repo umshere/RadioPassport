@@ -1,4 +1,4 @@
-import { json, type LoaderFunctionArgs } from "@remix-run/node";
+import { json, redirect, type LoaderFunctionArgs } from "@remix-run/node";
 import { BRAND } from "~/constants/brand";
 import { HOME_NO_STORE, loadHomeBoard } from "~/services/home/homeBoard.server";
 import { loadCuratedStations } from "~/services/genre/curatedSounds.server";
@@ -66,7 +66,10 @@ export function shouldRevalidate({
   return currentUrl.search !== nextUrl.search;
 }
 
-export async function loader(_args: LoaderFunctionArgs) {
+export async function loader({ request }: LoaderFunctionArgs) {
+  // Old links to the Atlas sheet (/?atlas=1) land on its page.
+  const atlas = new URL(request.url).searchParams.get("atlas");
+  if (atlas !== null && atlas !== "0") throw redirect("/atlas", 301);
   // boardSeed is per request, so the board deals a fresh window on every load
   // while the catalog itself comes from the short server-side cache.
   const boardSeed = Date.now();

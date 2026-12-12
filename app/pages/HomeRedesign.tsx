@@ -742,7 +742,6 @@ export function HomeRedesign() {
       {tripFor ? <TripPicker station={tripFor.station} from={tripFor.from} onClose={closeTrip} /> : null}
       <HomeOverlays
         overlays={overlays}
-        countries={countries}
         stations={initialStations}
         catalog={catalog}
         favorites={favorites}
@@ -755,7 +754,6 @@ export function HomeRedesign() {
         play={play}
         playAtlas={playAtlas}
         toggleFavorite={toggleFavorite}
-        spread={spread}
       />
     </main>
   );

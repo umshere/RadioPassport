@@ -1,12 +1,4 @@
-import { Link, useLocation, useNavigate } from "@remix-run/react";
-import { useEffect, useState } from "react";
-import {
-  ATLAS_SYNC_EVENT,
-  atlasRequested,
-  homeWithAtlasHref,
-  openAtlasNow,
-  requestCloseAtlas,
-} from "~/components/radio-passport/productFlow";
+import { Link, useLocation } from "@remix-run/react";
 import { useHydrated } from "~/hooks/useHydrated";
 import { usePlayerStore } from "~/state/playerStore";
 import { useOpenDesk } from "~/hooks/useOpenDesk";
@@ -27,31 +19,15 @@ const SLOTS = [
 // ("rail") rides inside the header where it is plain flow layout.
 export default function BandNav({ variant }: { variant: "band" | "rail" }) {
   const location = useLocation();
-  const navigate = useNavigate();
   const openDesk = useOpenDesk();
   const mounted = useHydrated();
   const nowPlaying = usePlayerStore((state) => state.nowPlaying);
-  // Same-URL atlas flips never reach useLocation (home syncs through
-  // history.replaceState), so the page announces them and the tabs pin the
-  // last announcement until Remix actually navigates again.
-  const [atlasPin, setAtlasPin] = useState<boolean | null>(null);
-  useEffect(() => {
-    setAtlasPin(null);
-  }, [location.key]);
-  useEffect(() => {
-    const sync = (event: Event) => {
-      setAtlasPin((event as CustomEvent<boolean>).detail === true);
-    };
-    window.addEventListener(ATLAS_SYNC_EVENT, sync);
-    return () => window.removeEventListener(ATLAS_SYNC_EVENT, sync);
-  }, []);
-  const atlasOpen = atlasPin ?? atlasRequested(location.search);
   const theaterEmpty = mounted && !nowPlaying;
 
   const current =
     location.pathname === "/listen"
         ? "theater"
-        : atlasOpen
+        : location.pathname === "/atlas"
           ? "atlas"
           : location.pathname === "/"
             ? "elsewhere"
@@ -63,41 +39,18 @@ export default function BandNav({ variant }: { variant: "band" | "rail" }) {
         const isCurrent = current === slot.id;
         const className = `ew-band-nav-slot${isCurrent ? " is-current" : ""}`;
 
-        // Standing on home with Atlas open, a Link to "/" is a no-op —
-        // home syncs ?atlas=1 through history.replaceState, which Remix never
-        // hears. Ask to close instead, and take the page back to the top.
-        if (slot.id === "elsewhere" && location.pathname === "/" && atlasOpen) {
-          return (
-            <button
-              key={slot.id}
-              type="button"
-              className={className}
-              onClick={() => {
-                requestCloseAtlas();
-                window.scrollTo({ top: 0 });
-                document.querySelector(".ew-home")?.scrollTo({ top: 0 });
-              }}
-            >
-              {slot.label}
-            </button>
-          );
-        }
-
         if (slot.id === "atlas") {
           return (
-            <button
+            <Link
               key={slot.id}
-              type="button"
+              to="/atlas"
               className={className}
               aria-current={isCurrent ? "page" : undefined}
-              onClick={() =>
-                openAtlasNow(location.pathname, () =>
-                  navigate(homeWithAtlasHref(), { preventScrollReset: true }),
-                )
-              }
+              prefetch="intent"
+              preventScrollReset
             >
               {slot.label}
-            </button>
+            </Link>
           );
         }
 
@@ -125,12 +78,8 @@ export default function BandNav({ variant }: { variant: "band" | "rail" }) {
             aria-current={isCurrent ? "page" : undefined}
             prefetch="intent"
             preventScrollReset
-            // Home overlays (Atlas, country drilldown) sync through
-            // history.replaceState, which Remix never hears — a bare Link to
-            // "/" would navigate nowhere and strand them open. Ask to close.
             onClick={(event) => {
               if (slot.id === "theater") openDesk(event);
-              if (slot.id === "elsewhere" && location.pathname === "/") requestCloseAtlas();
             }}
           >
             {slot.label}

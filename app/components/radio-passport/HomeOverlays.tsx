@@ -5,16 +5,12 @@ import {
   findCityFromPassport,
   resolveStampReplay,
 } from "./productFlow";
-import { AtlasOverlay, CountryOverlay, PassportOverlay } from "./Overlays";
+import { CountryOverlay, PassportOverlay } from "./Overlays";
 import { TrailWhisper } from "./TrailWhisper";
-import { Sheet } from "~/components/ui/Sheet";
-import { Eyebrow } from "~/components/ui/Eyebrow";
-import { VOICE } from "~/components/keeper/keeperVoice";
 
 
 type Props = {
   overlays: ReturnType<typeof useHomeOverlays>;
-  countries: React.ComponentProps<typeof AtlasOverlay>["countries"];
   stations: Station[];
   catalog: Station[];
   favorites: string[];
@@ -31,14 +27,11 @@ type Props = {
   ) => void;
   playAtlas: (station: Station, pool: Station[], label: string) => void;
   toggleFavorite: (id: string, station?: Station) => void;
-  /** The Hall is open as a Book Spread: Atlas and a country share one sheet. */
-  spread?: boolean;
 };
 
 /** Atlas, country drilldown and Passport: the layers above the home. */
 export function HomeOverlays({
   overlays,
-  countries,
   stations,
   catalog,
   favorites,
@@ -51,13 +44,9 @@ export function HomeOverlays({
   play,
   playAtlas,
   toggleFavorite,
-  spread = false,
 }: Props) {
   const {
-    atlas,
     setAtlas,
-    atlasQuery,
-    setAtlasQuery,
     country,
     countryView,
     closeCountry,
@@ -94,55 +83,9 @@ export function HomeOverlays({
         onFavorite={toggleFavorite}
       />
     ) : null;
-  // On a Book Spread the Atlas and the chosen country are two pages of one
-  // sheet: countries on the left, that country's stations on the right, each
-  // scrolling on its own. Unfold or fold and the same choice carries over.
-  const atlasSpread = spread && (atlas || Boolean(country)) && !passport;
   return (
     <>
-      {atlasSpread && (
-        <Sheet
-          close={() => {
-            closeCountry();
-            setAtlas(false);
-          }}
-          label="Atlas"
-          hideClose
-          focusContainerOnOpen
-          className="ew-atlas-spread"
-        >
-          <AtlasOverlay
-            page
-            countries={countries}
-            stations={stations}
-            query={atlasQuery}
-            setQuery={setAtlasQuery}
-            close={() => setAtlas(false)}
-            openCountry={chooseCountry}
-            selectedCountry={country}
-            trailFootnote={<TrailWhisper onOpenBook={openBook} />}
-          />
-          {country ? countryPage(true) : (
-            <div className="ew-atlas-page ew-atlas-page-right ew-atlas-pick" role="region" aria-label="Stations" tabIndex={0}>
-              <Eyebrow>STATIONS</Eyebrow>
-              <p className="ew-atlas-pick-line">{VOICE.atlasSpreadPick}</p>
-              <p className="ew-atlas-pick-sub">{VOICE.atlasSpreadPickSub}</p>
-            </div>
-          )}
-        </Sheet>
-      )}
-      {!atlasSpread && atlas && !country && (
-        <AtlasOverlay
-          countries={countries}
-          stations={stations}
-          query={atlasQuery}
-          setQuery={setAtlasQuery}
-          close={() => setAtlas(false)}
-          openCountry={chooseCountry}
-          trailFootnote={<TrailWhisper onOpenBook={openBook} />}
-        />
-      )}
-      {!atlasSpread && country ? countryPage(false) : null}
+      {country ? countryPage(false) : null}
       {passport && (
         <PassportOverlay
           stamps={stamps}
@@ -182,7 +125,7 @@ export function HomeOverlays({
           trailFootnote={<TrailWhisper onOpenBook={openBook} />}
         />
       )}
-      {!atlas && !country && !passport ? <TrailWhisper onOpenBook={openBook} /> : null}
+      {!country && !passport ? <TrailWhisper onOpenBook={openBook} /> : null}
     </>
   );
 }
