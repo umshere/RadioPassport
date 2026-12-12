@@ -64,6 +64,13 @@ export async function bumpCountry(code: string) {
   await run.catch(() => {});
 }
 
+/** One pilot step. The field comes from pilotField(), never from the request. */
+export async function bumpPilot(field: string) {
+  const run = queue.then(() => write(field));
+  queue = run.catch(() => {});
+  await run.catch(() => {});
+}
+
 async function write(field: string) {
   try {
     if (store()) {
