@@ -8,7 +8,7 @@ plugins {
   alias(libs.plugins.play.publisher)
 }
 
-// Off unless the build asks. -PkeeperJourney=true is the only switch.
+// Off unless the build asks: -PkeeperJourney, set to true in gradle.properties since 1.5.0.
 val keeperJourneyEnabled = (findProperty("keeperJourney") as? String)?.toBoolean() ?: false
 
 val keystorePropsFile = rootProject.file("keystore.properties")
@@ -25,8 +25,8 @@ android {
     applicationId = "com.elsewheremusic.app"
     minSdk = 26
     targetSdk = 36
-    versionCode = 14
-    versionName = "1.4.1"
+    versionCode = 15
+    versionName = "1.5.0"
     testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     buildConfigField("boolean", "KEEPER_JOURNEY", keeperJourneyEnabled.toString())
   }

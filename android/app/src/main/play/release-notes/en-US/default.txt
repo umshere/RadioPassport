@@ -1,3 +1,1 @@
-Next and Previous now stay in the list you started playing from, even while you browse elsewhere. Also fixed: the full-screen player after a notification or headset skip and after rotating.
-
-New layout: search in the bottom bar, icon-only tabs, more room for lists, a Land here card and easier one-handed reach.
+New: the Keeper's return ticket. Listening to Radio Mango in Kochi? Follow Malayalam to another country with one tap, and come back with one tap. Your place in the list is kept.

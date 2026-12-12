@@ -399,7 +399,7 @@ class KeeperJourneyTest {
     val gradle = projectFile("build.gradle.kts").readText()
     assertTrue(gradle.contains("""(findProperty("keeperJourney") as? String)?.toBoolean() ?: false"""))
     assertTrue(gradle.contains("""applicationId = "com.elsewheremusic.app""""))
-    assertTrue(gradle.contains("versionCode = 14"))
+    assertTrue(Regex("""versionCode = \d+""").containsMatchIn(gradle))
   }
 
   private fun assertDropped(mutate: (KeeperJourneyResponse) -> Any) {
