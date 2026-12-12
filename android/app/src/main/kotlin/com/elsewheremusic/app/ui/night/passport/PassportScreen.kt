@@ -324,7 +324,7 @@ private fun KeptPane(
   }
   LazyColumn(
     modifier = Modifier.fillMaxSize(),
-    contentPadding = PaddingValues(bottom = 88.dp),
+    contentPadding = PaddingValues(bottom = 72.dp),
   ) {
     items(kept, key = { it.uuid.ifBlank { it.name } }, contentType = { "kept" }) { station ->
       KeptRow(station, listeningLabel(roomState, station), onOpen = { onPeek(station) }, onUnkeep = { actions.onToggleKeep(station) })
