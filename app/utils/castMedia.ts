@@ -145,7 +145,9 @@ export function castNoticeCopy(kind: CastNoticeKind, device?: string | null) {
   return `${speaker} couldn't play this station. Try another, or play it here.`;
 }
 
-/** The dock's place line, with the speaker's name while casting. */
-export function dockSubLine(city: string, device: string | null): string {
+/** The dock's place line, with the speaker's name while casting. Says PAUSED
+ *  when the listener has paused, so a loaded station never reads as on air. */
+export function dockSubLine(city: string, device: string | null, isPlaying = true): string {
+  if (!isPlaying) return device ? `PAUSED ON ${device} · ${city}` : `PAUSED · ${city}`;
   return device ? `ON ${device} · ${city}` : `LIVE · ${city}`;
 }

@@ -29,13 +29,15 @@
   }
   .rp-dock-more { display: grid; flex: none; width: 44px; height: 44px; place-items: center; border: 0; background: transparent; padding: 0; color: var(--ew-dust); cursor: pointer; }
   .rp-dock-more:hover { color: var(--ew-bone); }
+  .rp-dock .rp-theater-link { display: inline-grid; flex: none; align-items: center; min-height: 40px; padding: 0 14px; border: 1px solid var(--ew-foil-line-strong); border-radius: 999px; color: var(--ew-bone); font: 500 12px/1 "Azeret Mono", monospace; letter-spacing: .12em; text-transform: uppercase; text-decoration: none; white-space: nowrap; }
+  .rp-dock .rp-theater-link:hover { background: var(--ew-foil-wash-strong); }
   .rp-dock-more svg { transition: transform .3s var(--ew-settle); }
   .rp-dock.is-open .rp-dock-more { color: var(--ew-foil); }
   .rp-dock.is-open .rp-dock-more svg { transform: rotate(180deg); }
   @media (prefers-reduced-motion: reduce) {
   .rp-dock-deck, .rp-dock-more svg { transition: none; }
   }
-  .rp-dock-art { width: 48px; height: 48px; flex: none; object-fit: contain; border: 0; background: none; }
+  .rp-dock-art { width: 48px; height: 48px; flex: none; object-fit: contain; border: 0; border-radius: 6px; background: none; }
   .rp-dock strong { font-size: 15px; font-weight: 500; }
   .rp-dock-control, .rp-dock-play {
     display: grid;

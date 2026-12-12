@@ -135,6 +135,8 @@ describe("cast: words", () => {
   it("puts the speaker's name in the dock's place line", () => {
     expect(dockSubLine("Lisbon", null)).toBe("LIVE · Lisbon");
     expect(dockSubLine("Lisbon", "Kitchen speaker")).toBe("ON Kitchen speaker · Lisbon");
+    expect(dockSubLine("Lisbon", null, false)).toBe("PAUSED · Lisbon");
+    expect(dockSubLine("Lisbon", "Kitchen speaker", false)).toBe("PAUSED ON Kitchen speaker · Lisbon");
   });
 });
 

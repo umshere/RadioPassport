@@ -26,6 +26,8 @@ import { useSleepTimer } from "~/hooks/useSleepTimer";
 import { useMuted, usePlayerKeys } from "~/hooks/usePlayerKeys";
 import { SLEEP_CHOICES, useSleepTimerStore } from "~/state/sleepTimerStore";
 
+const DOCK_ART_FALLBACK = "/elsewhere-mark.webp";
+
 export function shouldAnimateDock(isPlaying: boolean, reducedMotion: boolean) {
   return isPlaying && !reducedMotion;
 }
@@ -111,6 +113,7 @@ export default function PlayerDock() {
   }, [deckOpen ]);
 
   const city = nowPlaying ? stationLocation(nowPlaying) : "";
+  const dockArt = nowPlaying?.favicon?.trim().replace(/^http:\/\//i, "https://") || DOCK_ART_FALLBACK;
   const stamped = nowPlaying
     ? stamps.some((stamp) =>
         stampMatchesCity(stamp, city, nowPlaying.country || "")
@@ -318,7 +321,16 @@ export default function PlayerDock() {
       </div>
       <div className="rp-dock-row">
       <Link to="/listen" onClick={openDesk} prefetch="intent" viewTransition aria-label="Open the desk">
-        <img className="rp-dock-art" src="/elsewhere-mark.webp" alt="" width={44} height={44} />
+        <img
+          className="rp-dock-art"
+          src={dockArt}
+          alt=""
+          width={44}
+          height={44}
+          onError={(event) => {
+            if (!event.currentTarget.src.endsWith(DOCK_ART_FALLBACK)) event.currentTarget.src = DOCK_ART_FALLBACK;
+          }}
+        />
       </Link>
       <Link
         to="/listen"
@@ -330,7 +342,7 @@ export default function PlayerDock() {
       >
         <strong className="block truncate">{nowPlaying.name}</strong>
         <span className="ew-dock-sub rp-telemetry mt-0.5 block truncate">
-          {dockSubLine(city, castDevice)}
+          {dockSubLine(city, castDevice, isPlaying)}
           {sleep.minutes && sleep.minutesLeft !== null ? ` · SLEEP ${sleep.minutesLeft}M` : ""}
           {muted ? " · MUTED" : ""}
         </span>
@@ -410,6 +422,15 @@ export default function PlayerDock() {
       >
         ›
       </button>
+      <Link
+        to="/listen"
+        onClick={openDesk}
+        className="rp-theater-link"
+        prefetch="intent"
+        viewTransition
+      >
+        Desk
+      </Link>
       <button
         type="button"
         className="rp-dock-more"
@@ -430,15 +451,6 @@ export default function PlayerDock() {
           <path d="M6 14.5 12 8.5 18 14.5" />
         </svg>
       </button>
-      <Link
-        to="/listen"
-        onClick={openDesk}
-        className="rp-theater-link rp-eyebrow text-foil"
-        prefetch="intent"
-        viewTransition
-      >
-        Desk
-      </Link>
       </div>
     </aside>
   );
