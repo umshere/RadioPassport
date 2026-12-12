@@ -30,7 +30,18 @@ import {
   fetchSubject,
   leadSentences,
 } from "./knowledge.server";
-import { clientKey, keeperBucket, type TokenBucket } from "./rateLimit.server";
+import {
+  FOLLOW_UP_PROMPT,
+  fetchArticleText,
+  isFollowUp,
+  moreAbout,
+  parseAbout,
+  saidInSource,
+  sentenceAbout,
+  wantsMore,
+  type KeeperAbout,
+} from "./followUp.server";
+import { clientKey, keeperBucket, subjectBucket, type TokenBucket } from "./rateLimit.server";
 
 /** Request bodies above this are refused before parsing. */
 export const KEEPER_BODY_MAX = 8 * 1024;
@@ -179,7 +190,7 @@ export async function handleKeeperSubject(request: Request, deps: KeeperDeps = {
     typeof body.city === "string" ? body.city : null,
   ]);
   if (!candidate) return reply({ subject: null });
-  const blocked = limited(request, deps);
+  const blocked = limited(request, { ...deps, bucket: deps.bucket ?? subjectBucket });
   if (blocked) return blocked;
   const found = await fetchSubject(candidate, { fetchImpl: deps.fetchImpl });
   return reply({
@@ -323,6 +334,50 @@ export function defaultKeeperComplete(env: NodeJS.ProcessEnv, fetchImpl: typeof 
   };
 }
 
+const FOLLOW_UP_MS = 3500;
+
+/** A question about what was just talked about, answered from its article. */
+async function answerFollowUp(
+  question: string,
+  about: KeeperAbout,
+  { env, fetchImpl, complete }: { env: NodeJS.ProcessEnv; fetchImpl: typeof fetch; complete?: KeeperDeps["complete"] },
+) {
+  const say = (answer: string, source: string, pageUrl?: string) =>
+    reply({
+      answer,
+      state: "speaking",
+      intent: `knowledge_${about.kind}`,
+      basis: "knowledge",
+      topic: about.topic,
+      source,
+      ...(pageUrl ? { pageUrl } : {}),
+    });
+  const snippet = await fetchKnowledgeSnippet(about.topic, about.kind, { fetchImpl });
+  const passage = snippet ? await fetchArticleText(snippet.title, fetchImpl) : null;
+  if (!snippet || !passage) {
+    return say(`I haven’t got more on ${about.topic} in my notebook.`, "followup+fallback:nosource");
+  }
+  if (wantsMore(question)) {
+    const more = moreAbout(passage, snippet.text);
+    return say(more ?? `That’s all my notebook has on ${about.topic}.`, "followup+facts", snippet.pageUrl);
+  }
+  try {
+    const ask = complete ?? defaultKeeperComplete(env, fetchImpl);
+    const raw = await withTimeout(
+      ask(FOLLOW_UP_PROMPT, JSON.stringify({ TOPIC: snippet.title, PASSAGE: passage, QUESTION: question })),
+      FOLLOW_UP_MS,
+    );
+    const answer = clampWords(raw);
+    if (answer && !/NOT_FOUND/.test(answer) && saidInSource(answer, `${snippet.title} ${passage}`)) {
+      return say(answer, "followup+model", snippet.pageUrl);
+    }
+  } catch {
+    // The article's own sentence is the fallback.
+  }
+  const own = sentenceAbout(question, passage);
+  return say(own ?? `My notebook on ${about.topic} doesn’t say.`, own ? "followup+sentence" : "followup+fallback:unsaid", snippet.pageUrl);
+}
+
 /** POST /api/keeper/ask — classify, then answer from the facts. */
 export async function handleKeeperAsk(request: Request, deps: KeeperDeps = {}) {
   const env = deps.env ?? process.env;
@@ -343,6 +398,10 @@ export async function handleKeeperAsk(request: Request, deps: KeeperDeps = {}) {
   const listening = strict ? null : interpretListening(parsed.question);
   if (listening?.intent === "language_abroad" || listening?.intent === "city_music") {
     return reply({ answer: VOICE.askListeningChange, state: "speaking", intent: "unknown", source: "rules+listening" });
+  }
+  const about = strict ? null : parseAbout(parsed.raw.about);
+  if (about && isFollowUp(parsed.question, about, facts.station.tags)) {
+    return answerFollowUp(parsed.question, about, { env, fetchImpl, complete: deps.complete });
   }
   const topic = strict ? null : preservedListeningTopic(parsed.question) ?? extractTopic(parsed.question, facts.station.tags);
   if (topic) {

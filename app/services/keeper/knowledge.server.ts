@@ -18,7 +18,7 @@ export type KnowledgeSnippet = {
 type Fetch = typeof fetch;
 
 /** Wikipedia asks API clients to identify themselves; anonymous ones get throttled. */
-const WIKI_HEADERS = {
+export const WIKI_HEADERS = {
   "User-Agent": "Elsewhere/1.0 (https://elsewheremusic.com; keeper)",
   "Api-User-Agent": "Elsewhere/1.0 (https://elsewheremusic.com; keeper)",
   Accept: "application/json",

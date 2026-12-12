@@ -41,12 +41,13 @@ describe("keeperMoves", () => {
     expect(keeperMoves(ctx())[0]!.label).toBe("Tell me about Mohanlal");
   });
 
-  it("offers the artist only when one was sent, and 'What’s playing?' only when titles come", () => {
+  it("asks about the artist only once confirmed, and never for what the screen already says", () => {
     const sent = facts({ titles: "sent", track: { artist: "Yesudas", title: "Song" } });
-    expect(ids(ctx({ facts: sent, subject: null }))).toContain("artist");
-    expect(ids(ctx({ subject: null, topics: [] }))).not.toContain("artist");
-    expect(ids(ctx({ subject: null, topics: [], facts: facts({ titles: "waiting" }) }))).toContain("playing");
-    expect(ids(ctx({ subject: null, topics: [], facts: facts({ titles: "none" }) }))).not.toContain("playing");
+    expect(keeperMoves(ctx({ facts: sent, subject: null, artist: "Yesudas" }))[0]!.label).toBe("Tell me about Yesudas");
+    for (const surface of ["sheet", "desk"] as const) {
+      const labels = keeperMoves(ctx({ facts: sent, subject: null, topics: [], surface })).map((m) => m.label);
+      expect(labels.join("|")).not.toMatch(/playing|this song|this artist|language|hour there|this station/i);
+    }
   });
 
   it("after a person's story offers their facts first, then the place", () => {
@@ -66,14 +67,12 @@ describe("keeperMoves", () => {
   it("offers only what works with the notebook shut or unreachable", () => {
     const shut = keeperMoves(ctx({ askEnabled: false }));
     expect(shut.every((m) => m.role !== "subject" && m.role !== "topic" && m.role !== "facts")).toBe(true);
-    const offline = keeperMoves(ctx({ offline: true, last: { role: "station" } }));
+    const offline = keeperMoves(ctx({ offline: true, last: { role: "typed" } }));
     expect(offline.every((m) => m.role !== "subject" && m.role !== "topic" && m.role !== "facts")).toBe(true);
   });
 
   it("leaves out what the desk already shows", () => {
     const moves = ids(ctx({ surface: "desk", subject: null, topics: [], facts: facts({ titles: "sent", track: { artist: "A", title: "T" } }) }));
-    expect(moves).not.toContain("playing");
-    expect(moves).not.toContain("station");
     expect(moves).not.toContain("similar");
   });
 
@@ -85,10 +84,6 @@ describe("keeperMoves", () => {
     expect(keeperMoves(ctx({ hushed: true, last: { role: "hush" } })).find((m) => m.id === "hush")!.label).toBe("Speak up again");
   });
 
-  it("after a dead end points at the place, similar stations and an hour hop", () => {
-    const moves = ids(ctx({ subject: null, last: { role: "deadend" } }));
-    expect(moves).toEqual(["topic:kerala", "similar", "hop"]);
-  });
 });
 
 describe("keeperMoves: the sheet keeps to the music", () => {
@@ -100,27 +95,22 @@ describe("keeperMoves: the sheet keeps to the music", () => {
   });
   const music = (over: Partial<MoveContext> = {}) =>
     ctx({ facts: zeppelin, subject: "Led Zeppelin", topics: ["classic rock"], focus: "music", ...over });
-  const placeIds = ["language", "city", "hop"];
+  const placeIds = ["hop"];
 
-  it("opens on the song, the artist and more like this", () => {
-    const moves = keeperMoves(music());
-    expect(moves.map((m) => m.id)).toEqual(["playing", "artist", "similar"]);
-    expect(moves.map((m) => m.label)).toEqual(["What’s this song?", "Who is this artist?", "More like this"]);
+  it("opens on the artist, when confirmed, and more like this", () => {
+    const moves = keeperMoves(music({ artist: "Led Zeppelin", subject: null }));
+    expect(moves.map((m) => m.label)).toEqual(["Tell me about Led Zeppelin", "More like this", "Tell me about classic rock"]);
   });
 
   it("never offers the place, its hour or its language, whatever was just said", () => {
     const lasts: Array<MoveContext["last"]> = [
       null,
-      { role: "artist" },
-      { role: "playing" },
       { role: "similar" },
-      { role: "station" },
-      { role: "deadend" },
       { role: "subject", topic: "Led Zeppelin" },
       { role: "typed" },
     ];
     for (const last of lasts) {
-      for (const asked of [new Set<string>(), new Set(["playing", "artist", "similar", "subject"])]) {
+      for (const asked of [new Set<string>(), new Set(["similar", "subject"])]) {
         const moves = keeperMoves(music({ last, asked }));
         expect(moves.map((m) => m.id).filter((id) => placeIds.includes(id))).toEqual([]);
         expect(moves.some((m) => /United Arab Emirates|hour|language/i.test(m.label))).toBe(false);

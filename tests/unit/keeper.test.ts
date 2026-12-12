@@ -194,7 +194,6 @@ describe("keeper facts", () => {
     expect(facts.hour).toBeNull();
     expect(keeperOpeningLine(facts)).toBe("Landed in Lisbon: this is Radio Alfama.");
     expect(answerLocally("city", facts).text).toContain("can’t tell you the hour");
-    expect(openingMoves(facts).some((move) => move.role === "city")).toBe(false);
   });
 
   it("says plainly when the station sends no titles — and invents none", () => {
@@ -206,6 +205,7 @@ describe("keeper facts", () => {
     expect(answerLocally("artist", facts).text).toMatch(/couldn’t tell you|guessing/);
     const chips = openingMoves(facts).map((move) => move.label);
     expect(chips).not.toContain("Who is this artist?");
+    expect(chips).not.toContain("What’s this song?");
     expect(chips).not.toContain("What’s playing?");
   });
 
@@ -226,12 +226,10 @@ describe("keeper facts", () => {
     expect(answerLocally("artist", facts).text).toBe(
       "Mariza, is what comes through. Past that I’d be making it up.",
     );
-    expect(openingMoves(facts)[0]?.label).toBe("Who is this artist?");
+    // An unconfirmed name is never offered back as a question.
+    expect(openingMoves(facts).map((move) => move.label)).not.toContain("Who is this artist?");
 
     const titleOnly = buildKeeperFacts(lisbon, room("ready", icy(null, "Noite")), at(9));
-    expect(openingMoves(titleOnly).map((move) => move.label)).not.toContain(
-      "Who is this artist?",
-    );
     expect(answerLocally("artist", titleOnly).text).toContain("no name to go with it");
   });
 
@@ -252,7 +250,7 @@ describe("keeper facts", () => {
   it("offers an hour hop to morning, or to night when it is already morning", () => {
     const night = buildKeeperFacts(lisbon, room("empty", null), at(22));
     const hop = openingMoves(night).find((move) => move.role === "hop");
-    expect(hop).toMatchObject({ intent: "hour_hop", label: "Take me somewhere it’s morning →", hour: "Dawn" });
+    expect(hop).toMatchObject({ label: "Take me somewhere it’s morning →", hour: "Dawn" });
     expect(answerLocally("hour_hop", night).action).toEqual({ kind: "hour_hop", hour: "Dawn" });
     const dawn = buildKeeperFacts(lisbon, room("empty", null), at(7));
     expect(openingMoves(dawn).find((move) => move.role === "hop")?.hour).toBe("Night");

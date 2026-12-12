@@ -25,3 +25,20 @@ export function useStationSubject(facts: KeeperFacts | null, enabled: boolean): 
   }, [key, enabled]);
   return found && found.key === key ? found.subject : null;
 }
+
+/** The artist in the song title, once Wikipedia has confirmed who that is. */
+export function useConfirmedArtist(artist: string | null, enabled: boolean): string | null {
+  const [found, setFound] = useState<{ key: string; name: string | null } | null>(null);
+  const key = artist ?? "";
+  useEffect(() => {
+    if (!key || !enabled) return;
+    let current = true;
+    void findSubject({ name: key, country: "", city: "" }).then((subject) => {
+      if (current) setFound({ key, name: subject?.title ?? null });
+    });
+    return () => {
+      current = false;
+    };
+  }, [key, enabled]);
+  return found && found.key === key ? found.name : null;
+}

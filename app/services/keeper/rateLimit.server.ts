@@ -54,3 +54,6 @@ export function clientKey(request: Request): string {
   const first = forwarded?.split(",")[0]?.trim();
   return first || request.headers.get("x-real-ip")?.trim() || "anon";
 }
+
+/** Name checks happen on their own as songs change, so they do not spend the listener's questions. */
+export const subjectBucket = createTokenBucket({ capacity: 60, refillPerHour: 60 });

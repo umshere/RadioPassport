@@ -21,6 +21,8 @@ export type KeeperReply = {
   facts?: string[];
 };
 
+export type KeeperAbout = { topic: string; kind: string };
+
 const WIKIMEDIA = /^https:\/\/(?:upload|thumb)\.wikimedia\.org\//;
 const WIKIPEDIA = /^https:\/\/[a-z-]+\.wikipedia\.org\//;
 
@@ -37,8 +39,9 @@ export async function askKeeper(
   facts: KeeperFacts,
   fetchImpl: typeof fetch = fetch,
   timeoutMs = CLIENT_TIMEOUT_MS,
+  about?: KeeperAbout,
 ): Promise<KeeperReply | null> {
-  return (await askKeeperDetailed(question, facts, fetchImpl, timeoutMs)).reply;
+  return (await askKeeperDetailed(question, facts, fetchImpl, timeoutMs, about)).reply;
 }
 
 /** Why an ask came back empty: the line is down, the desk is rationing, or it simply failed. */
@@ -49,6 +52,8 @@ export async function askKeeperDetailed(
   facts: KeeperFacts,
   fetchImpl: typeof fetch = fetch,
   timeoutMs = CLIENT_TIMEOUT_MS,
+  /** What was last talked about, so "he" and "tell me more" have a subject. */
+  about?: KeeperAbout,
 ): Promise<{ reply: KeeperReply | null; status: AskStatus }> {
   logUsage("keeper_ask");
   if (typeof navigator !== "undefined" && navigator.onLine === false) {
@@ -58,7 +63,7 @@ export async function askKeeperDetailed(
   const request = fetchImpl("/api/keeper/ask", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ question, facts }),
+    body: JSON.stringify(about ? { question, facts, about } : { question, facts }),
   })
     .then(async (response) => {
       const payload = (await response.json().catch(() => null)) as (Partial<KeeperReply> & { error?: string }) | null;
