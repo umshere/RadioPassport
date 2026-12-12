@@ -1,0 +1,15 @@
+{
+  "formats": {
+    "mostly_music": "The station mostly plays music, with little talk between songs",
+    "mostly_talk_or_news": "Mostly spoken word: news, talk shows, sport commentary, podcasts",
+    "mixed": "A real mix of music and talk, such as a morning show with songs",
+    "religious": "Religious broadcasting: sermons, prayer, devotional or worship music",
+    "unclear": "The name and tags do not say enough to tell"
+  },
+  "families": {
+    "pop": "Pop and current hits",
+    "film_soundtrack": "Film songs, soundtracks, musicals, video game music",
+    "none": "No music family applies, for example a talk or news station, or nothing is stated"
+  },
+  "labels": ["Malayalam film songs", "News", "Sports", "none"]
+}

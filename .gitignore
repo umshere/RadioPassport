@@ -62,3 +62,6 @@ graphify-out/cache/
 /output/
 .playwright-mcp/
 .codex-worktrees/
+
+# label run resume journal
+app/data/*.journal

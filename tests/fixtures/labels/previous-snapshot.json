@@ -1,0 +1,22 @@
+{
+  "generatedAt": "2026-10-17T00:00:00.000Z",
+  "model": "jev-1.13.0",
+  "vocabulary": ["Malayalam film songs", "News", "Sports", "none"],
+  "vocabularyVersion": "fixture-previous-good",
+  "stations": {
+    "ew-kept": {
+      "name": "Kept FM",
+      "tags": "news",
+      "country": "India",
+      "format": { "choice": "mostly_talk_or_news", "confidence": 0.95, "probabilities": null },
+      "family": { "choice": "none", "confidence": 0.9, "probabilities": null },
+      "label1": { "choice": "News", "confidence": 0.91, "probabilities": null },
+      "label2": null,
+      "label3": null,
+      "stationId": "ew-kept",
+      "sourceFingerprint": "kept-for-the-reader",
+      "model": "jev-1.13.0",
+      "vocabularyVersion": "fixture-previous-good"
+    }
+  }
+}
