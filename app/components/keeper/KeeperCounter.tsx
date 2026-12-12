@@ -5,6 +5,7 @@ import { usePlayerNoticeStore } from "~/state/playerNoticeStore";
 import { useKeeperStore, type KeeperFactEntry } from "~/state/keeperStore";
 import { usePlayerStore } from "~/state/playerStore";
 import type { Station } from "~/types/radio";
+import type { DeskJourneyAsk } from "~/components/desk/useDeskTicket";
 import { FlapText } from "./FlapText";
 import { foldName } from "./keeperAliases";
 import { KeeperAttachment, Provenance } from "./KeeperAttachment";
@@ -133,6 +134,7 @@ export function KeeperCounter({
   entries,
   onLeave,
   idPrefix,
+  journey,
 }: {
   facts: KeeperFacts;
   askEnabled: boolean;
@@ -142,6 +144,7 @@ export function KeeperCounter({
   entries: KeeperFactEntry[];
   onLeave?: () => void;
   idPrefix: string;
+  journey?: DeskJourneyAsk;
 }) {
   const hushed = useKeeperStore((state) => state.hushed);
   const setHushed = useKeeperStore((state) => state.setHushed);
@@ -262,6 +265,7 @@ export function KeeperCounter({
   };
 
   const onMove = (id: string) => {
+    journey?.cancel();
     const move = moves.find((m) => m.id === id);
     if (!move) return;
     if (move.role !== "hop" && move.role !== "hush") mark(move.id);
@@ -328,8 +332,18 @@ export function KeeperCounter({
     setDraft("");
     setTyping(false);
     setLast({ role: "typed" });
-    void ask(question);
-    focusTalk();
+    const existingAsk = () => {
+      void ask(question);
+      focusTalk();
+    };
+    const input = journey && document.getElementById(`${idPrefix}-input`);
+    if (input && journey?.question(question, input, existingAsk)) {
+      interrupt(true);
+      setExchange("none");
+      input.blur();
+      return;
+    }
+    existingAsk();
   };
 
   const thinking = Boolean(talk && !talk.answer);
@@ -412,6 +426,7 @@ export function KeeperCounter({
         <KeeperAskField
           draft={draft}
           onDraft={(value) => {
+            journey?.cancel();
             const nowTyping = value.trim().length > 0;
             setDraft(value);
             setTyping(nowTyping);

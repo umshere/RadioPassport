@@ -1,0 +1,84 @@
+{
+  "ew-mango": {
+    "model": "jev-test-1",
+    "usage": { "input_tokens": 1 },
+    "answers": {
+      "format": { "choice": "mostly_music", "confidence": 0.6, "probabilities": null },
+      "family": { "choice": "film_soundtrack", "confidence": 0.88, "probabilities": null },
+      "label1": { "choice": "Malayalam film songs", "confidence": 0.84, "probabilities": null },
+      "label2": { "choice": "News", "confidence": 0.59, "probabilities": null },
+      "label3": { "choice": "none", "confidence": 0.7, "probabilities": null }
+    }
+  },
+  "ew-mango-before": {
+    "model": "jev-test-1",
+    "usage": { "input_tokens": 1 },
+    "answers": {
+      "format": { "choice": "mostly_music", "confidence": 0.91, "probabilities": null },
+      "family": { "choice": "film_soundtrack", "confidence": 0.9, "probabilities": null },
+      "label1": { "choice": "Sports", "confidence": 0.93, "probabilities": null },
+      "label2": null,
+      "label3": null
+    }
+  },
+  "ew-olive": {
+    "model": "jev-test-1",
+    "usage": { "input_tokens": 1 },
+    "answers": {
+      "format": { "choice": "mostly_music", "confidence": 0.86, "probabilities": null },
+      "family": { "choice": "pop", "confidence": 0.81, "probabilities": null },
+      "label1": { "choice": "News", "confidence": 0.86, "probabilities": null },
+      "label2": null,
+      "label3": null
+    }
+  },
+  "ew-suno": {
+    "model": "jev-test-1",
+    "usage": { "input_tokens": 1 },
+    "answers": {
+      "format": { "choice": "mostly_music", "confidence": 0.9, "probabilities": null },
+      "family": { "choice": "film_soundtrack", "confidence": 0.84, "probabilities": null },
+      "label1": { "choice": "Malayalam film songs", "confidence": 0.8, "probabilities": null },
+      "label2": null,
+      "label3": null
+    }
+  },
+  "ew-aaa-ok": {
+    "model": "jev-test-1",
+    "usage": { "input_tokens": 1 },
+    "answers": {
+      "format": { "choice": "mostly_talk_or_news", "confidence": 0.92, "probabilities": null },
+      "family": { "choice": "none", "confidence": 0.9, "probabilities": null },
+      "label1": { "choice": "News", "confidence": 0.9, "probabilities": null },
+      "label2": null,
+      "label3": null
+    }
+  },
+  "ew-later": {
+    "model": "jev-test-1",
+    "usage": { "input_tokens": 1 },
+    "answers": {
+      "format": { "choice": "mostly_music", "confidence": 0.77, "probabilities": null },
+      "family": { "choice": "pop", "confidence": 0.74, "probabilities": null },
+      "label1": { "choice": "News", "confidence": 0.7, "probabilities": null },
+      "label2": null,
+      "label3": null
+    }
+  },
+  "ew-bad-recovered": {
+    "model": "jev-test-1",
+    "usage": { "input_tokens": 1 },
+    "answers": {
+      "format": { "choice": "mostly_talk_or_news", "confidence": 0.83, "probabilities": null },
+      "family": { "choice": "none", "confidence": 0.8, "probabilities": null },
+      "label1": { "choice": "News", "confidence": 0.75, "probabilities": null },
+      "label2": null,
+      "label3": null
+    }
+  },
+  "malformed": {
+    "model": "jev-test-1",
+    "usage": { "input_tokens": 1 },
+    "answers": { "format": { "choice": 5 } }
+  }
+}

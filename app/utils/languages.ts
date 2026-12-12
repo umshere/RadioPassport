@@ -494,12 +494,13 @@ function mapLanguageToken(token: string): string | null {
   // Unrecognized label:value junk
   if (key.includes(":")) return null;
 
-  if (LANGUAGE_ALIASES[key]) return LANGUAGE_ALIASES[key];
+  // Own keys only: "constructor" is a word a listener can type, not an alias.
+  if (Object.prototype.hasOwnProperty.call(LANGUAGE_ALIASES, key)) return LANGUAGE_ALIASES[key]!;
 
   // Try parenthetical form stripped: "english (us)" already in map; also "foo (bar)"
   const withoutParens = key.replace(/\s*\([^)]*\)\s*/g, " ").replace(/\s+/g, " ").trim();
-  if (withoutParens !== key && LANGUAGE_ALIASES[withoutParens]) {
-    return LANGUAGE_ALIASES[withoutParens];
+  if (withoutParens !== key && Object.prototype.hasOwnProperty.call(LANGUAGE_ALIASES, withoutParens)) {
+    return LANGUAGE_ALIASES[withoutParens]!;
   }
 
   // Allowlist only — do not title-case unknown tokens.

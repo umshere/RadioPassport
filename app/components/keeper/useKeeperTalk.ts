@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useLocation, useNavigate } from "@remix-run/react";
+import { interpretListening } from "~/services/keeper/journey";
 import { useKeeperStore, type KeeperFactEntry } from "~/state/keeperStore";
 import type { SolarHour } from "~/utils/localTime";
 import { foldName } from "./keeperAliases";
@@ -78,8 +79,9 @@ export function useKeeperTalk({
   );
 
   /** Drop whatever is in flight: its answer, if it comes, is not shown. */
-  const interrupt = useCallback(() => {
+  const interrupt = useCallback((clear = false) => {
     turn.current += 1;
+    if (clear) setTalk(null);
   }, []);
 
   /** Say a line now, with whatever it carries. */
@@ -192,6 +194,12 @@ export function useKeeperTalk({
       // The article could not be reached: the answer stays as it was.
       setTalk(held);
       setExchange("none");
+      return;
+    }
+    // A change of dial must not fall through to the "take me" hour hop.
+    const change = interpretListening(question).intent;
+    if (change === "language_abroad" || change === "city_music") {
+      speak(question, VOICE.askListeningChange);
       return;
     }
     const intent = ruleClassify(question);

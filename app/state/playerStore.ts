@@ -55,7 +55,16 @@ type StartStationOptions = {
   preserveQueue?: boolean;
   queueSession?: QueueSession | null;
   queueIndex?: number;
+  /**
+   * A return-ticket tune. The player does not count a land until matching
+   * audio actually starts; the detour store owns that.
+   */
+  detour?: boolean;
+  /** Legacy auto-skip. The detour keeps its snapshot instead of retiring. */
+  automatic?: boolean;
 };
+
+type TuneCause = "direct" | "detour" | "automatic";
 
 type PlayerState = {
   audioElement: HTMLAudioElement | null;
@@ -65,6 +74,9 @@ type PlayerState = {
   queueSourceType: QueueSourceType;
   queueSourceLabel: string;
   queueSourceContext: QueueSourceContext | null;
+  /** Bumps on every queue or station command so a late tune cannot overwrite a newer one. */
+  playbackGeneration: number;
+  tuneCause: TuneCause;
   crossfadeMs: number;
   isPlaying: boolean;
   audioLevel: number;
@@ -177,6 +189,8 @@ export const usePlayerStore = create<PlayerState>(
       queueSourceType: "direct",
       queueSourceLabel: "Direct Tune",
       queueSourceContext: null,
+      playbackGeneration: 0,
+      tuneCause: "direct",
       crossfadeMs: 0,
       isPlaying: false,
       audioLevel: 0,
@@ -201,7 +215,17 @@ export const usePlayerStore = create<PlayerState>(
         set({ currentStationIndex: index }),
       setIsPlaying: (value: boolean) => set({ isPlaying: value }),
       setNowPlaying: (station: Station | null) => {
-        set({ nowPlaying: station });
+        const previous = get().nowPlaying?.uuid ?? null;
+        const next = station?.uuid ?? null;
+        set({
+          nowPlaying: station,
+          ...(previous === next
+            ? {}
+            : {
+                playbackGeneration: get().playbackGeneration + 1,
+                tuneCause: "direct" as const,
+              }),
+        });
         if (!station) {
           const audio = get().audioElement;
           if (audio) {
@@ -223,6 +247,8 @@ export const usePlayerStore = create<PlayerState>(
             metadata?.queueSourceLabel ?? get().queueSourceLabel,
           queueSourceContext:
             metadata?.queueSourceContext ?? get().queueSourceContext,
+          playbackGeneration: get().playbackGeneration + 1,
+          tuneCause: "direct",
         });
       },
       setQueueSession: (session: QueueSession, currentIndex = 0) => {
@@ -237,10 +263,16 @@ export const usePlayerStore = create<PlayerState>(
           queueSourceType: session.queueSourceType,
           queueSourceLabel: session.queueSourceLabel,
           queueSourceContext: session.queueSourceContext ?? null,
+          playbackGeneration: get().playbackGeneration + 1,
+          tuneCause: "direct",
         });
       },
       enqueueStations: (stations: Station[]) => {
-        set((state) => ({ queue: [...state.queue, ...stations] }));
+        set((state) => ({
+          queue: [...state.queue, ...stations],
+          playbackGeneration: state.playbackGeneration + 1,
+          tuneCause: "direct" as const,
+        }));
       },
       clearQueue: () => {
         set({
@@ -250,6 +282,8 @@ export const usePlayerStore = create<PlayerState>(
           queueSourceType: "direct",
           queueSourceLabel: "Direct Tune",
           queueSourceContext: null,
+          playbackGeneration: get().playbackGeneration + 1,
+          tuneCause: "direct",
         });
       },
       setCrossfadeMs: (value: number) => {
@@ -321,6 +355,8 @@ export const usePlayerStore = create<PlayerState>(
             description: descriptor.mood ?? null,
             view: descriptor.visual,
           },
+          playbackGeneration: get().playbackGeneration + 1,
+          tuneCause: "direct",
           crossfadeMs: Math.max(0, Math.round(crossfade)),
         });
 
@@ -335,9 +371,15 @@ export const usePlayerStore = create<PlayerState>(
         const hasStream = hasValidStreamUrl(rawStreamUrl);
         const preserveQueue = options?.preserveQueue ?? false;
         const shouldAutoplay = options?.autoPlay ?? true;
+        const tuneCause: TuneCause = options?.automatic
+          ? "automatic"
+          : options?.detour
+            ? "detour"
+            : "direct";
         const currentQueue = get().queue;
         const nextSession = options?.queueSession ?? null;
-        if (hasStream && shouldAutoplay) logUsage("land");
+        // A detour tune is counted only after matching audio starts.
+        if (hasStream && shouldAutoplay && !options?.detour) logUsage("land");
 
         // Determine the new queue and index
         let nextQueue: Station[];
@@ -389,6 +431,8 @@ export const usePlayerStore = create<PlayerState>(
           queueSourceLabel,
           queueSourceContext,
           isPlaying: shouldAutoplay && hasStream,
+          playbackGeneration: get().playbackGeneration + 1,
+          tuneCause,
         });
 
         if (!hasStream) {

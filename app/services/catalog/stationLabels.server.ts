@@ -1,5 +1,6 @@
 import labelsFile from "~/data/stationLabels.json";
 import vocab from "~/data/stationLabelVocab.json";
+import { validLabelAnswer } from "./stationLabelAnswer.mjs";
 
 /**
  * Station labels, generated once offline by scripts/label-stations.mjs (Jev).
@@ -24,7 +25,12 @@ type RawEntry = {
   label2?: RawAnswer;
   label3?: RawAnswer;
 };
-export type StationLabelsFile = { generatedAt: string | null; model: string | null; stations: Record<string, RawEntry> };
+export type StationLabelsFile = {
+  generatedAt: string | null;
+  model: string | null;
+  invalidated?: string[];
+  stations: Record<string, RawEntry>;
+};
 
 export type StationLabels = {
   /** null when unknown, "unclear", or below the confidence threshold. */
@@ -34,14 +40,15 @@ export type StationLabels = {
   labels: string[];
 };
 
-const FORMATS = new Set(Object.keys(vocab.formats));
-const FAMILIES = new Set(Object.keys(vocab.families));
-const LABELS = new Set(vocab.labels);
+function entryFor(file: StationLabelsFile, uuid: string): RawEntry | undefined {
+  if (file.invalidated?.includes(uuid) || !Object.prototype.hasOwnProperty.call(file.stations, uuid)) return undefined;
+  return file.stations[uuid];
+}
 
-function confident(a: RawAnswer | undefined, minConfidence: number): string | null {
-  if (!a || typeof a.choice !== "string") return null;
-  if (typeof a.confidence !== "number" || a.confidence < minConfidence) return null;
-  return a.choice;
+function confident(entry: RawEntry, key: keyof RawEntry, min: number) {
+  const answer = entry[key];
+  return answer && validLabelAnswer(key, answer, vocab) && answer.confidence !== null && answer.confidence >= min
+    ? answer : null;
 }
 
 /**
@@ -54,21 +61,22 @@ export function stationLabelsFor(
 ): StationLabels | null {
   const file = options.file ?? (labelsFile as unknown as StationLabelsFile);
   const min = options.minConfidence ?? STATION_LABEL_MIN_CONFIDENCE;
-  const entry = Object.prototype.hasOwnProperty.call(file.stations, uuid) ? file.stations[uuid] : undefined;
+  const entry = entryFor(file, uuid);
   if (!entry) return null;
 
-  const format = confident(entry.format, min);
-  const family = confident(entry.family, min);
-  const slots = [entry.label1, entry.label2, entry.label3]
-    .filter((a): a is NonNullable<RawAnswer> => !!a && typeof a.confidence === "number" && a.confidence >= min)
+  const format = confident(entry, "format", min)?.choice;
+  const family = confident(entry, "family", min)?.choice;
+  const slots = (["label1", "label2", "label3"] as const)
+    .map((key) => confident(entry, key, min))
+    .filter((a): a is NonNullable<RawAnswer> => !!a)
     .sort((a, b) => (b.confidence ?? 0) - (a.confidence ?? 0));
   const labels: string[] = [];
   for (const a of slots) {
-    if (a.choice !== "none" && LABELS.has(a.choice) && !labels.includes(a.choice)) labels.push(a.choice);
+    if (a.choice !== "none" && !labels.includes(a.choice)) labels.push(a.choice);
   }
   const out: StationLabels = {
-    format: format && format !== "unclear" && FORMATS.has(format) ? (format as StationFormat) : null,
-    family: family && family !== "none" && FAMILIES.has(family) ? (family as StationFamily) : null,
+    format: format && format !== "unclear" ? (format as StationFormat) : null,
+    family: family && family !== "none" ? (family as StationFamily) : null,
     labels,
   };
   return out.format || out.family || out.labels.length ? out : null;
@@ -85,9 +93,9 @@ export function stationPrimaryLabel(
 ): string | null {
   const file = options.file ?? (labelsFile as unknown as StationLabelsFile);
   const min = options.minConfidence ?? STATION_LABEL_MIN_CONFIDENCE;
-  const entry = Object.prototype.hasOwnProperty.call(file.stations, uuid) ? file.stations[uuid] : undefined;
-  const choice = confident(entry?.label1, min);
-  return choice && choice !== "none" && LABELS.has(choice) ? choice : null;
+  const entry = entryFor(file, uuid);
+  const choice = entry && confident(entry, "label1", min)?.choice;
+  return choice && choice !== "none" ? choice : null;
 }
 
 /** Short, readable words for a format, for the desk's "What this station plays". */
@@ -129,15 +137,15 @@ export function stationShelfLabels(
 ): string[] {
   const file = options.file ?? (labelsFile as unknown as StationLabelsFile);
   const min = options.minConfidence ?? STATION_LABEL_MIN_CONFIDENCE;
-  const entry = Object.prototype.hasOwnProperty.call(file.stations, uuid) ? file.stations[uuid] : undefined;
+  const entry = entryFor(file, uuid);
   if (!entry) return [];
-  const label = confident(entry.label1, min);
-  const family = confident(entry.family, min);
-  const format = confident(entry.format, min);
+  const label = confident(entry, "label1", min)?.choice;
+  const family = confident(entry, "family", min)?.choice;
+  const format = confident(entry, "format", min)?.choice;
   const words = [
-    label && label !== "none" && LABELS.has(label) ? label : null,
-    family && FAMILIES.has(family) ? FAMILY_WORDS[family as StationFamily] : null,
-    format && FORMATS.has(format) ? FORMAT_WORDS[format as StationFormat] : null,
+    label && label !== "none" ? label : null,
+    family ? FAMILY_WORDS[family as StationFamily] : null,
+    format ? FORMAT_WORDS[format as StationFormat] : null,
   ];
   const out: string[] = [];
   for (const word of words) {

@@ -1,0 +1,83 @@
+[
+  {
+    "stationuuid": "ew-mango",
+    "name": "Radio Mango",
+    "tags": "malayalam,kochi,music",
+    "language": "malayalam",
+    "country": "India",
+    "homepage": "https://www.radiomango.example/home",
+    "url": "https://WWW.Stream.example/mango/?utm_source=rb"
+  },
+  {
+    "stationuuid": "ew-mango",
+    "name": "Radio Mango duplicate id",
+    "tags": "should-not-win",
+    "language": "malayalam",
+    "country": "India",
+    "homepage": "https://duplicate.example",
+    "url": "https://stream.example/mango-other"
+  },
+  {
+    "stationuuid": "ew-mango-mirror",
+    "name": "Radio Mango mirror",
+    "tags": "malayalam,mirror",
+    "language": "malayalam",
+    "country": "India",
+    "homepage": "https://mirror.example",
+    "url": "http://stream.example/mango"
+  },
+  {
+    "stationuuid": "ew-suno",
+    "name": "Radio Suno 91.7 FM",
+    "tags": "malayalam,doha,music",
+    "language": "malayalam",
+    "country": "Qatar",
+    "homepage": "https://radiosuno.example",
+    "url": "https://stream.example/suno"
+  },
+  {
+    "stationuuid": "ew-olive",
+    "name": "Radio Olive 106.3 FM",
+    "tags": "hindi,doha",
+    "language": "hindi",
+    "country": "Qatar",
+    "homepage": "https://radioolive.example",
+    "url": "https://stream.example/olive/"
+  },
+  {
+    "stationuuid": "ew-legacy",
+    "name": "Legacy FM",
+    "tags": "news,kochi",
+    "language": "malayalam",
+    "country": "India",
+    "homepage": "https://legacy.example",
+    "url": "https://stream.example/legacy"
+  },
+  {
+    "stationuuid": "ew-aaa-ok",
+    "name": "Already OK FM",
+    "tags": "news",
+    "language": "english",
+    "country": "Qatar",
+    "homepage": "https://ok.example",
+    "url": "https://stream.example/ok"
+  },
+  {
+    "stationuuid": "ew-bad",
+    "name": "Bad Row FM",
+    "tags": "talk",
+    "language": "english",
+    "country": "Qatar",
+    "homepage": "https://bad.example",
+    "url": "https://stream.example/bad"
+  },
+  {
+    "stationuuid": "ew-later",
+    "name": "Later FM",
+    "tags": "music",
+    "language": "english",
+    "country": "Qatar",
+    "homepage": "https://later.example",
+    "url": "https://stream.example:8443/later"
+  }
+]

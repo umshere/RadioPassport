@@ -4,6 +4,7 @@ import { keeperAnchor } from "~/components/keeper/keeperRoamModel";
 import { VOICE } from "~/components/keeper/keeperVoice";
 import type { KeeperFactEntry } from "~/state/keeperStore";
 import { DESK_ANCHORS } from "./deskKeeper";
+import type { DeskJourneyAsk } from "./useDeskTicket";
 
 /**
  * Ask the Keeper, on the desk page: the same counter the sheet wears, in the
@@ -15,17 +16,22 @@ export function DeskAsk({
   facts,
   askEnabled,
   entries,
+  journey,
+  children,
 }: {
   facts: KeeperFacts;
   askEnabled: boolean;
   entries: KeeperFactEntry[];
+  journey?: DeskJourneyAsk;
+  children?: React.ReactNode;
 }) {
   return (
     <section className="ew-desk-card ew-ask" aria-labelledby="ew-ask-title" {...keeperAnchor(DESK_ANCHORS.ask)}>
       <header className="ew-desk-card-head">
         <h2 id="ew-ask-title" className="ew-desk-card-title">{VOICE.askTitle}</h2>
       </header>
-      <KeeperCounter facts={facts} askEnabled={askEnabled} surface="desk" entries={entries} idPrefix="ew-desk-ask" />
+      <KeeperCounter facts={facts} askEnabled={askEnabled} surface="desk" entries={entries} idPrefix="ew-desk-ask" journey={journey} />
+      {children}
     </section>
   );
 }
