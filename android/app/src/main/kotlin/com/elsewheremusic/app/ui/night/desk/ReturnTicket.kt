@@ -2,6 +2,7 @@ package com.elsewheremusic.app.ui.night.desk
 
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.tween
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -11,12 +12,18 @@ import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.PlayArrow
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -26,12 +33,17 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.paneTitle
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -50,9 +62,9 @@ import com.elsewheremusic.app.ui.night.KeeperJourneyActions
 import com.elsewheremusic.app.ui.night.LocalNightClock
 import com.elsewheremusic.app.ui.night.LocalReducedMotion
 import com.elsewheremusic.app.ui.night.SettleEasing
-import com.elsewheremusic.app.ui.night.paperHourColor
 import com.elsewheremusic.app.ui.night.paperMuted
 import com.elsewheremusic.app.ui.theme.AzeretMonoFamily
+import com.elsewheremusic.app.ui.theme.ElsewherePalette
 import com.elsewheremusic.app.ui.theme.LocalElsewhereColors
 import java.time.Instant
 import java.util.Locale
@@ -288,6 +300,7 @@ private fun KeeperTicketPanel(
   val eyebrow = stringResource(R.string.keeper_ticket_eyebrow)
   BoxWithConstraints(
     modifier.fillMaxWidth()
+      .padding(horizontal = 12.dp, vertical = 8.dp)
       .graphicsLayer { this.alpha = alpha }
       .background(colors.passportPaper)
       .border(1.dp, colors.passportPaperEdge)
@@ -304,8 +317,9 @@ private fun KeeperTicketPanel(
           .fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
       ) {
-        Text(eyebrow.uppercase(Locale.ROOT), style = MaterialTheme.typography.labelLarge, color = colors.passportInk0)
+        Text(eyebrow.uppercase(Locale.ROOT), style = MaterialTheme.typography.labelLarge, color = paperStamp(colors))
         TicketRoute(ticket)
+        DashedRule(Modifier.fillMaxWidth())
         Text(
           ticketReason(ticket.offer),
           style = MaterialTheme.typography.headlineSmall,
@@ -326,52 +340,69 @@ private fun KeeperTicketPanel(
   }
 }
 
+/** Darkened lacquer: plain lacquer is too light for small lettering on paper. */
+private fun paperStamp(colors: ElsewherePalette): Color = lerp(colors.lacquer, Color.Black, 0.3f)
+
 @Composable
-private fun TicketRoute(ticket: KeeperTicket) {
-  val colors = LocalElsewhereColors.current
-  Row(
-    Modifier.fillMaxWidth(),
-    horizontalArrangement = Arrangement.spacedBy(10.dp),
-    verticalAlignment = Alignment.CenterVertically,
-  ) {
-    PlaceClock(ticket.offer.fromPlace ?: ticket.origin.country, ticket.origin, Modifier.weight(1f))
-    Text("\u2192", style = MaterialTheme.typography.bodyMedium, color = colors.paperMuted)
-    PlaceClock(ticket.offer.toPlace, ticket.target, Modifier.weight(1f))
+private fun DashedRule(modifier: Modifier) {
+  val color = LocalElsewhereColors.current.paperMuted.copy(alpha = 0.6f)
+  Canvas(modifier.height(1.dp)) {
+    val dash = 4.dp.toPx()
+    drawLine(
+      color,
+      Offset(0f, size.height / 2),
+      Offset(size.width, size.height / 2),
+      strokeWidth = 1.dp.toPx(),
+      pathEffect = PathEffect.dashPathEffect(floatArrayOf(dash, dash)),
+    )
   }
-  Text(
-    ticket.target.name,
-    style = MaterialTheme.typography.titleSmall,
-    color = colors.passportInk0,
-  )
 }
 
 @Composable
-private fun PlaceClock(place: String, station: Station, modifier: Modifier) {
+private fun TicketRoute(ticket: KeeperTicket) {
+  Row(
+    Modifier.fillMaxWidth(),
+    horizontalArrangement = Arrangement.spacedBy(10.dp),
+  ) {
+    PlaceClock(ticket.offer.fromPlace ?: ticket.origin.country, ticket.origin, Alignment.Start, Modifier.weight(1f))
+    DashedRule(Modifier.padding(top = 15.dp).width(48.dp))
+    PlaceClock(ticket.offer.toPlace, ticket.target, Alignment.End, Modifier.weight(1f))
+  }
+}
+
+@Composable
+private fun PlaceClock(place: String, station: Station, side: Alignment.Horizontal, modifier: Modifier) {
   val colors = LocalElsewhereColors.current
   val now = LocalNightClock.current ?: Instant.now()
   val clock = if (station.hasCoordinates) station.localHourAndClock(now) else null
-  Column(modifier, verticalArrangement = Arrangement.spacedBy(2.dp)) {
+  val align = if (side == Alignment.End) TextAlign.End else TextAlign.Start
+  Column(modifier, verticalArrangement = Arrangement.spacedBy(2.dp), horizontalAlignment = side) {
     if (place.isNotBlank()) {
       Text(
         place,
         style = MaterialTheme.typography.headlineSmall,
-        fontSize = 18.sp,
-        lineHeight = 22.sp,
+        fontStyle = FontStyle.Normal,
+        fontSize = 24.sp,
+        lineHeight = 28.sp,
         color = colors.passportInk0,
+        textAlign = align,
       )
     }
-    if (clock != null) {
-      val spoken = "${clock.second}, ${clock.first.label}, in $place"
+    val country = station.country.takeUnless { it.isBlank() || it.equals(place, ignoreCase = true) }
+    val line = listOfNotNull(country, clock?.second).joinToString(" \u00b7 ")
+    if (line.isNotEmpty()) {
+      val spoken = clock?.let { "${it.second}, ${it.first.label}, in $place" }
       Text(
-        "${clock.second}  ${clock.first.label}",
+        line.uppercase(Locale.ROOT),
         style = MaterialTheme.typography.labelLarge.copy(
           fontFamily = AzeretMonoFamily,
-          fontSize = 16.sp,
-          lineHeight = 20.sp,
-          letterSpacing = 0.sp,
+          fontSize = 12.sp,
+          lineHeight = 16.sp,
+          letterSpacing = 0.5.sp,
         ),
-        color = colors.paperHourColor(clock.first),
-        modifier = Modifier.semantics { contentDescription = spoken },
+        color = paperStamp(colors),
+        textAlign = align,
+        modifier = if (spoken == null) Modifier else Modifier.semantics { contentDescription = spoken },
       )
     }
   }
@@ -461,16 +492,18 @@ private fun ticketReason(offer: KeeperOffer): String = when (offer.intent) {
 @Composable
 private fun JourneyFillButton(label: String, enabled: Boolean = true, onClick: () -> Unit) {
   val colors = LocalElsewhereColors.current
-  Box(
+  Row(
     Modifier
       .fillMaxWidth()
       .heightIn(min = TargetMin)
-      .background(if (enabled) colors.passportInk0 else colors.passportInk0.copy(alpha = 0.4f))
+      .background(if (enabled) colors.lacquer else colors.lacquer.copy(alpha = 0.4f))
       .clickable(enabled = enabled, role = Role.Button, onClick = onClick)
       .padding(horizontal = 12.dp, vertical = 8.dp),
-    contentAlignment = Alignment.Center,
+    horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
+    verticalAlignment = Alignment.CenterVertically,
   ) {
-    Text(label, style = MaterialTheme.typography.bodyMedium, color = colors.passportPaper, textAlign = TextAlign.Center)
+    Icon(Icons.Filled.PlayArrow, contentDescription = null, tint = colors.onLacquer, modifier = Modifier.size(18.dp))
+    Text(label, style = MaterialTheme.typography.bodyMedium, color = colors.onLacquer, textAlign = TextAlign.Center)
   }
 }
 
