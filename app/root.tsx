@@ -76,6 +76,7 @@ import { CastBridge } from "~/components/CastBridge";
 import { isCasting, useCastStore } from "~/state/castStore";
 import { useAtmosphereStore } from "~/state/atmosphereStore";
 import { ATMOSPHERE_BOOT_SCRIPT, ATMOSPHERE_THEME_COLOR } from "~/utils/atmosphere";
+import { STALE_BUILD_SCRIPT } from "~/utils/staleBuild";
 import { Button, ButtonLink, Chip } from "~/components/ui/Button";
 import { KeeperHost } from "~/components/keeper/KeeperHost";
 import { TuneBridge } from "~/components/share/TuneBridge";
@@ -146,6 +147,7 @@ function Document({
           content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content"
         />
         <meta name="theme-color" content={ATMOSPHERE_THEME_COLOR.night} />
+        <script dangerouslySetInnerHTML={{ __html: STALE_BUILD_SCRIPT }} />
         <script
           dangerouslySetInnerHTML={{ __html: ATMOSPHERE_BOOT_SCRIPT }}
         />
