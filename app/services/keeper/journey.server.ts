@@ -1,5 +1,6 @@
 import { json } from "@remix-run/node";
 import { isNowPlayingQuestion, looksLikeInjection } from "~/components/keeper/keeperTopic";
+import { CURATED_FORMATS } from "~/data/curatedFormats";
 import { stationLabelsFor, STATION_LABEL_MIN_CONFIDENCE } from "~/services/catalog/stationLabels.server";
 import { trimEnv } from "~/services/ai/completeFallback";
 import { CURATED_STATIONS } from "~/utils/curatedStations";
@@ -51,7 +52,7 @@ function labelFormats(catalog: readonly Station[]): Record<string, JourneyFormat
   const formats: Record<string, JourneyFormat> = {};
   for (const station of catalog) {
     // The reader already drops anything under its confidence floor.
-    const format = stationLabelsFor(station.uuid)?.format;
+    const format = CURATED_FORMATS[station.uuid] ?? stationLabelsFor(station.uuid)?.format;
     if (format) formats[station.uuid] = { format, confidence: STATION_LABEL_MIN_CONFIDENCE };
   }
   return formats;
