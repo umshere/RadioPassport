@@ -23,6 +23,10 @@ import androidx.media3.session.MediaLibraryService.MediaLibrarySession
 import com.google.common.util.concurrent.Futures
 import com.google.common.util.concurrent.ListenableFuture
 import com.elsewheremusic.app.BuildConfig
+import com.elsewheremusic.app.data.voiceQuery
+import com.elsewheremusic.app.data.voiceMatches
+import com.elsewheremusic.app.data.CuratedStations
+import com.google.common.util.concurrent.SettableFuture
 import com.elsewheremusic.app.MainActivity
 import com.elsewheremusic.app.data.LibraryStore
 import com.elsewheremusic.app.data.Station
@@ -180,6 +184,11 @@ class ElsewherePlaybackService : MediaLibraryService() {
         mediaItems: MutableList<MediaItem>,
       ): ListenableFuture<MutableList<MediaItem>> {
         ensureBrowseCatalog()
+        // A spoken request (car or assistant) arrives as words only, with no station id.
+        mediaItems.singleOrNull()
+          ?.takeIf { it.mediaId.isEmpty() && it.localConfiguration == null }
+          ?.requestMetadata?.searchQuery
+          ?.let { return spokenPick(it) }
         val tree = browseTree()
         // The app's own items arrive complete; only an outside pick needs resolving and a new queue.
         val fromOutside = controller.packageName != packageName
@@ -223,6 +232,34 @@ class ElsewherePlaybackService : MediaLibraryService() {
     mediaSession = MediaLibrarySession.Builder(this, hoppingPlayer, browserCallback)
       .setSessionActivity(sessionActivity)
       .build()
+  }
+
+  /** Finds the station asked for and queues the other matches behind Next. Fails if there is none. */
+  private fun spokenPick(spoken: String): ListenableFuture<MutableList<MediaItem>> {
+    val result = SettableFuture.create<MutableList<MediaItem>>()
+    browseExecutor.execute {
+      runCatching {
+        val library = LibraryStore(this)
+        val query = voiceQuery(spoken)
+        val local = library.loadKept() + library.loadRecent() + CuratedStations.all + browseStations
+        val matches = if (query.isEmpty()) {
+          listOfNotNull(library.loadLast() ?: CuratedStations.all.randomOrNull())
+        } else {
+          voiceMatches(query, local).ifEmpty {
+            runBlocking { ElsewhereApi().searchStations(query) }.getOrNull().orEmpty()
+              .filter { it.playableUrl != null }
+          }
+        }
+        matches to checkNotNull(matches.firstOrNull()) { "No station for that request" }
+      }.onSuccess { (matches, first) ->
+        mainHandler.post {
+          if (matches.size > 1) LibraryStore(this).saveQueue(matches)
+          if (BuildConfig.KEEPER_JOURNEY) PlaybackHopBridge.onQueueReplaced?.invoke()
+          result.set(mutableListOf(playerItem(first)))
+        }
+      }.onFailure(result::setException)
+    }
+    return result
   }
 
   private fun findEntry(entry: AutoBrowseEntry, id: String): AutoBrowseEntry? =

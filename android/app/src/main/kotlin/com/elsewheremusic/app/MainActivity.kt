@@ -1,10 +1,12 @@
 package com.elsewheremusic.app
 
 import android.Manifest
+import android.app.SearchManager
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.os.Build
 import android.os.Bundle
+import android.provider.MediaStore
 import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
@@ -172,6 +174,11 @@ class MainActivity : AppCompatActivity() {
     }
     val launchedFromHistory = (intent?.flags ?: 0) and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY != 0
     if (!shouldHandleWebDeepLink(restoredInstance, launchedFromHistory)) return
+    // The platform's "play this on that app" request, which assistants send to a media app.
+    if (intent?.action == MediaStore.INTENT_ACTION_MEDIA_PLAY_FROM_SEARCH) {
+      viewModel.playFromVoice(intent.getStringExtra(SearchManager.QUERY).orEmpty())
+      return
+    }
     viewModel.handleDeepLinkUri(intent?.dataString)
   }
 

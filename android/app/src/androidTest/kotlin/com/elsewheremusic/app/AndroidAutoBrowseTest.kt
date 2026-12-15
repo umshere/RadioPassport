@@ -82,6 +82,37 @@ class AndroidAutoBrowseTest {
     }
   }
 
+  /** What a car or assistant sends for "play Malayalam": words, no station id. */
+  @Test
+  fun spokenRequestPlaysAMatchingStation() {
+    val ctx = InstrumentationRegistry.getInstrumentation().targetContext
+    val token = SessionToken(ctx, ComponentName(ctx, ElsewherePlaybackService::class.java))
+    val browser = onMain { MediaBrowser.Builder(ctx, token).buildAsync() }.get(20, TimeUnit.SECONDS)
+    try {
+      val asked = MediaItem.Builder()
+        .setRequestMetadata(
+          MediaItem.RequestMetadata.Builder().setSearchQuery("play Malayalam music on Elsewhere").build(),
+        )
+        .build()
+      onMain {
+        browser.setMediaItem(asked)
+        browser.prepare()
+        browser.play()
+      }
+      val deadline = System.currentTimeMillis() + 30_000
+      while (!onMain { browser.isPlaying } && System.currentTimeMillis() < deadline) Thread.sleep(1000)
+      val title = onMain { browser.mediaMetadata.title }
+      Log.i(TAG, "spoken request played '$title' id=${onMain { browser.currentMediaItem?.mediaId }}")
+      assertTrue("nothing played for a spoken request", onMain { browser.isPlaying })
+      assertTrue("no station id resolved", onMain { !browser.currentMediaItem?.mediaId.isNullOrEmpty() })
+    } finally {
+      onMain {
+        browser.stop()
+        browser.release()
+      }
+    }
+  }
+
   private fun children(browser: MediaBrowser, id: String): List<MediaItem> =
     onMain { browser.getChildren(id, 0, 100, null) }.get(20, TimeUnit.SECONDS).value ?: emptyList()
 

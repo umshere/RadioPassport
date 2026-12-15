@@ -1,13 +1,15 @@
 package com.elsewheremusic.app.ui
 
 import android.app.Application
-import android.os.SystemClock
 import android.widget.Toast
+import android.os.SystemClock
 import androidx.fragment.app.FragmentActivity
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.elsewheremusic.app.BuildConfig
 import com.elsewheremusic.app.LauncherShortcut
+import com.elsewheremusic.app.data.voiceQuery
+import com.elsewheremusic.app.data.voiceMatches
 import com.elsewheremusic.app.audio.CastController
 import com.elsewheremusic.app.audio.CastStatus
 import com.elsewheremusic.app.audio.canPlayJourneyStation
@@ -829,6 +831,36 @@ class ElsewhereViewModel(application: Application) : AndroidViewModel(applicatio
           surpriseMe()
         }
       }
+    }
+  }
+
+  /** "Play ... on Elsewhere", spoken to the phone's assistant. */
+  fun playFromVoice(spoken: String) {
+    cancelPendingBoarding()
+    shortcutJob = viewModelScope.launch {
+      val query = voiceQuery(spoken)
+      if (query.isEmpty()) {
+        val last = libraryStore.loadLast()
+        if (last != null) {
+          tune(last)
+        } else {
+          _uiState.first { !it.isLoading || it.catalogStations.isNotEmpty() }
+          surpriseMe()
+        }
+        return@launch
+      }
+      val state = _uiState.value
+      val local = state.keptStations + state.recentStations + CuratedStations.all + state.catalogStations
+      val matches = voiceMatches(query, local, state.failedStationIds).ifEmpty {
+        api.searchStations(query).getOrNull().orEmpty().filter { it.playableUrl != null }
+      }
+      val first = matches.firstOrNull()
+      if (first == null) {
+        // A pop-up, because the Hall does not show Keeper notices.
+        Toast.makeText(getApplication(), "No station found for “$query”.", Toast.LENGTH_LONG).show()
+        return@launch
+      }
+      tune(first, from = matches)
     }
   }
 
