@@ -5,6 +5,7 @@
     "type": "module",
     "scripts": {
         "build": "remix vite:build",
+        "build:cf": "CLOUDFLARE_BUILD=1 remix vite:build",
         "dev": "remix vite:dev",
         "lint": "eslint --ignore-path .gitignore --ignore-path .eslintignore --cache --cache-location ./node_modules/.cache/eslint \"app/**/*.{ts,tsx}\" \"tests/**/*.ts\"",
         "start": "remix-serve ./build/server/nodejs-eyJydW50aW1lIjoibm9kZWpzIn0/index.js",
@@ -15,6 +16,7 @@
         "ship": "node scripts/ship.mjs"
     },
     "dependencies": {
+        "@remix-run/cloudflare": "^2.16.7",
         "@remix-run/node": "2.16.7",
         "@remix-run/react": "2.16.7",
         "@remix-run/serve": "2.16.7",
@@ -29,6 +31,7 @@
         "satori": "^0.18.4"
     },
     "devDependencies": {
+        "@cloudflare/workers-types": "^4.20260702.1",
         "@playwright/test": "^1.56.1",
         "@remix-run/dev": "2.16.7",
         "@types/node": "^24.9.1",
@@ -43,7 +46,8 @@
         "tailwindcss": "^3.4.3",
         "typescript": "^5.1.6",
         "vite": "^5.1.0",
-        "vitest": "^1.6.0"
+        "vitest": "^1.6.0",
+        "wrangler": "^3.114.17"
     },
     "engines": {
         "node": ">=18.0.0"

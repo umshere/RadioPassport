@@ -1,0 +1,10 @@
+name = "elsewhere-radio-test"
+account_id = "85a769bf4c63f8b044252ba1c4278682"
+main = "worker.ts"
+compatibility_date = "2025-04-01"
+compatibility_flags = ["nodejs_compat"]
+workers_dev = true
+
+[assets]
+directory = "./build/client"
+binding = "ASSETS"

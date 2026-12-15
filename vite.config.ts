@@ -1,15 +1,38 @@
 import { vitePlugin as remix } from "@remix-run/dev";
 import { installGlobals } from "@remix-run/node";
-import { defineConfig } from "vite";
+import { builtinModules } from "node:module";
+import { defineConfig, type Plugin } from "vite";
 import { vercelPreset } from "@vercel/remix/vite";
 import path from "path";
 
 installGlobals();
 
+const isCloudflareBuild = process.env.CLOUDFLARE_BUILD === "1";
+
+function cloudflareEntrySwap(): Plugin {
+  const nodeEntry = path.resolve(__dirname, "app/entry.server.tsx");
+  const cfEntry = path.resolve(__dirname, "app/entry.server.cloudflare.tsx");
+  return {
+    name: "cloudflare-entry-swap",
+    enforce: "pre",
+    resolveId(source, importer) {
+      if (!isCloudflareBuild) return null;
+      if (source === nodeEntry || (importer && path.resolve(path.dirname(importer), source) === nodeEntry)) {
+        return cfEntry;
+      }
+      if (source.endsWith("/entry.server.tsx") || source.endsWith("/entry.server")) {
+        return cfEntry;
+      }
+      return null;
+    },
+  };
+}
+
 export default defineConfig({
   plugins: [
+    ...(isCloudflareBuild ? [cloudflareEntrySwap()] : []),
     remix({
-      presets: [vercelPreset()],
+      presets: isCloudflareBuild ? [] : [vercelPreset()],
       // Future flags for React Router v7 compatibility
       future: {
         v3_fetcherPersist: true,
@@ -24,10 +47,35 @@ export default defineConfig({
     alias: [
       { find: "~/server", replacement: path.resolve(__dirname, "server") },
       { find: "~", replacement: path.resolve(__dirname, "app") },
+      ...(isCloudflareBuild
+        ? [
+            { find: "@remix-run/node", replacement: "@remix-run/cloudflare" },
+            { find: "@resvg/resvg-js", replacement: path.resolve(__dirname, "server/cloudflare/resvg-shim.ts") },
+            { find: /^harfbuzzjs(\/.*)?$/, replacement: path.resolve(__dirname, "server/cloudflare/harfbuzz-shim.ts") },
+          ]
+        : []),
     ],
     dedupe: ["react", "react-dom"],
   },
+  ...(isCloudflareBuild
+    ? {
+        ssr: {
+          target: "webworker",
+          resolve: {
+            conditions: ["workerd", "worker", "browser", "import", "module", "default"],
+          },
+          noExternal: true,
+        },
+      }
+    : {}),
   build: {
     target: "esnext",
+    ...(isCloudflareBuild
+      ? {
+          rollupOptions: {
+            external: [...builtinModules, ...builtinModules.map((m) => `node:${m}`)],
+          },
+        }
+      : {}),
   },
 });
