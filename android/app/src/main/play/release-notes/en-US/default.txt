@@ -1,1 +1,1 @@
-Ask your phone’s assistant to play a station, language or city on Elsewhere. New stations in Bahrain, Doha and Thrissur. The Keeper follows the conversation, so you can ask “tell me more”.
+Better casting to Google Home speakers: faster recovery when a stream can’t reach the speaker, automatic skip to the next live station, and Elsewhere artwork with station details on the lock screen.
