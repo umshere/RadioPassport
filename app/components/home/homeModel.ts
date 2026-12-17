@@ -296,7 +296,7 @@ export function homeAskFromChoice(
   choice: string,
   hour: string | null,
   question: string,
-  extra?: { topic?: string; answer?: string; image?: string; pageUrl?: string },
+  extra?: { topic?: string; searchQuery?: string; answer?: string; image?: string; pageUrl?: string },
 ): HomeAsk | null {
   switch (choice) {
     case "how_it_works":
@@ -310,7 +310,7 @@ export function homeAskFromChoice(
       return {
         kind: "knowledge",
         topic,
-        query: topic,
+        query: extra?.searchQuery ?? topic,
         ...(extra?.answer ? { answer: extra.answer } : {}),
         ...(extra?.image ? { image: extra.image } : {}),
         ...(extra?.pageUrl ? { pageUrl: extra.pageUrl } : {}),

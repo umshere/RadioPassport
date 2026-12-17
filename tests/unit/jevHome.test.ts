@@ -40,6 +40,16 @@ describe("the home ask through Jev", () => {
       topic: "K. J. Yesudas",
       query: "K. J. Yesudas",
     });
+    expect(
+      homeAskFromChoice("knowledge", null, "who is yesudas", {
+        topic: "K. J. Yesudas",
+        searchQuery: "malayalam",
+      }),
+    ).toMatchObject({
+      kind: "knowledge",
+      topic: "K. J. Yesudas",
+      query: "malayalam",
+    });
     expect(homeAskFromChoice("search", null, " jazz ")).toEqual({ kind: "search", query: "jazz" });
   });
 
@@ -88,6 +98,7 @@ describe("the home ask through Jev", () => {
     const body = (await res.json()) as Record<string, unknown>;
     expect(body.choice).toBe("knowledge");
     expect(body.topic).toBe("K. J. Yesudas");
+    expect(body.searchQuery).toBe("malayalam");
     expect(body.answer).toBe("K. J. Yesudas is an Indian playback singer and musician.");
   });
 });

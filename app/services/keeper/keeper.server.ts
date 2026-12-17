@@ -18,6 +18,7 @@ import { getOpenRouterModelRotation } from "~/services/ai/providers/openRouterMo
 import { parseJsonObjectFromText } from "~/services/ai/providers/providerUtils";
 import type { SolarHour } from "~/utils/localTime";
 import { isKeeperAskEnabled } from "./flag.server";
+import { resolvePlayableSearchQuery } from "./homeSearchQuery.server";
 import { interpretListening, preservedListeningTopic } from "./journey";
 import { classifyKeeperQuestion, decideHomeAsk } from "./jev.server";
 import { extractTopic, isNowPlayingQuestion, looksLikeInjection } from "~/components/keeper/keeperTopic";
@@ -75,6 +76,7 @@ type KeeperJson = {
   source?: string;
   basis?: "station" | "knowledge";
   topic?: string;
+  searchQuery?: string;
   stationLine?: string;
   action?: { kind: "hour_hop"; hour: SolarHour };
   image?: string;
@@ -190,11 +192,20 @@ export async function handleKeeperHome(request: Request, deps: KeeperDeps = {}) 
       resolvedTopic.kind,
       { fetchImpl },
     );
+    const searchQuery = await resolvePlayableSearchQuery(
+      {
+        topic: resolvedTopic.canonical,
+        kind: resolvedTopic.kind,
+        snippetText: snippet?.text ?? null,
+      },
+      { env, fetchImpl },
+    );
     if (snippet) {
       return reply({
         source: decision ? "jev" : "knowledge",
         choice: "knowledge",
         topic: resolvedTopic.canonical,
+        searchQuery,
         answer: leadSentences(snippet.text),
         ...(snippet.image ? { image: snippet.image } : {}),
         ...(snippet.pageUrl ? { pageUrl: snippet.pageUrl } : {}),
@@ -205,6 +216,7 @@ export async function handleKeeperHome(request: Request, deps: KeeperDeps = {}) 
       source: "knowledge",
       choice: "knowledge",
       topic: resolvedTopic.canonical,
+      searchQuery,
       confidence: decision?.confidence ?? null,
     });
   }

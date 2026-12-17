@@ -116,6 +116,7 @@ export type HomeAskReply = {
   choice: string;
   hour: string | null;
   topic?: string;
+  searchQuery?: string;
   answer?: string;
   image?: string;
   pageUrl?: string;
@@ -144,6 +145,7 @@ export async function askHomeKeeper(
             choice?: unknown;
             hour?: unknown;
             topic?: unknown;
+            searchQuery?: unknown;
             answer?: unknown;
             image?: unknown;
             pageUrl?: unknown;
@@ -160,6 +162,7 @@ export async function askHomeKeeper(
         choice: payload.choice,
         hour: typeof payload.hour === "string" ? payload.hour : null,
         topic: typeof payload.topic === "string" ? payload.topic : undefined,
+        searchQuery: typeof payload.searchQuery === "string" ? payload.searchQuery : undefined,
         answer: typeof payload.answer === "string" ? payload.answer : undefined,
         image: typeof payload.image === "string" && WIKIMEDIA.test(payload.image) ? payload.image : undefined,
         pageUrl: typeof payload.pageUrl === "string" && WIKIPEDIA.test(payload.pageUrl) ? payload.pageUrl : undefined,
