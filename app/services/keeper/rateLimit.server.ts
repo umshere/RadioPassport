@@ -50,6 +50,8 @@ export const keeperBucket = createTokenBucket({
 });
 
 export function clientKey(request: Request): string {
+  const cfIp = request.headers.get("cf-connecting-ip")?.trim();
+  if (cfIp) return cfIp;
   const forwarded = request.headers.get("x-forwarded-for");
   const first = forwarded?.split(",")[0]?.trim();
   return first || request.headers.get("x-real-ip")?.trim() || "anon";

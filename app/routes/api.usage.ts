@@ -22,7 +22,11 @@ export async function action({ request }: ActionFunctionArgs) {
       console.log(JSON.stringify(from ? { usage: event, source: from } : { usage: event }));
       await bump(event, { source: from, page });
       // Where in the world, as a country code the host already puts on the request. No address kept.
-      const country = (request.headers.get("x-vercel-ip-country") ?? "").toUpperCase();
+      const country = (
+        request.headers.get("cf-ipcountry") ??
+        request.headers.get("x-vercel-ip-country") ??
+        ""
+      ).toUpperCase();
       if (event === "visit" && /^[A-Z]{2}$/.test(country)) await bumpCountry(country);
     }
   } catch {

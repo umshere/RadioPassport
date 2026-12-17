@@ -1,5 +1,6 @@
 import { vitePlugin as remix } from "@remix-run/dev";
 import { installGlobals } from "@remix-run/node";
+import { execSync } from "node:child_process";
 import { builtinModules } from "node:module";
 import { defineConfig, type Plugin } from "vite";
 import { vercelPreset } from "@vercel/remix/vite";
@@ -8,6 +9,17 @@ import path from "path";
 installGlobals();
 
 const isCloudflareBuild = process.env.CLOUDFLARE_BUILD === "1";
+
+function readGit(cmd: string): string {
+  try {
+    return execSync(cmd, { cwd: __dirname, stdio: ["ignore", "pipe", "ignore"] }).toString().trim();
+  } catch {
+    return "";
+  }
+}
+
+const buildCommit = isCloudflareBuild ? readGit("git rev-parse --short HEAD") : "";
+const buildSubject = isCloudflareBuild ? readGit("git log -1 --pretty=%s") : "";
 
 function cloudflareEntrySwap(): Plugin {
   const nodeEntry = path.resolve(__dirname, "app/entry.server.tsx");
@@ -61,6 +73,8 @@ export default defineConfig({
     ? {
         define: {
           "process.env.NODE_ENV": JSON.stringify("production"),
+          "process.env.BUILD_COMMIT": JSON.stringify(buildCommit),
+          "process.env.BUILD_SUBJECT": JSON.stringify(buildSubject),
           "process.env": "globalThis.__CF_ENV__",
         },
         ssr: {

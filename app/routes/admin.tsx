@@ -58,7 +58,10 @@ function unlockCookie(key: string) {
 }
 
 function callerId(request: Request) {
-  const ip = (request.headers.get("x-forwarded-for") ?? "").split(",")[0]?.trim() || "unknown";
+  const ip =
+    request.headers.get("cf-connecting-ip")?.trim() ||
+    (request.headers.get("x-forwarded-for") ?? "").split(",")[0]?.trim() ||
+    "unknown";
   return digest(`caller:${ip}`).toString("hex").slice(0, 24);
 }
 
@@ -100,8 +103,8 @@ export async function loader({ request }: LoaderFunctionArgs) {
     rangeDays,
     counters,
     system: {
-      commit: git("git rev-parse --short HEAD"),
-      subject: git("git log -1 --pretty=%s"),
+      commit: trimEnv(process.env.BUILD_COMMIT) || git("git rev-parse --short HEAD"),
+      subject: trimEnv(process.env.BUILD_SUBJECT) || git("git log -1 --pretty=%s"),
       node: process.version,
       keeperAsk: isKeeperAskEnabled(),
       jevKey: flag("TYPESAFE_API_KEY"),

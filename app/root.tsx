@@ -82,7 +82,6 @@ import { Button, ButtonLink, Chip } from "~/components/ui/Button";
 import { KeeperHost } from "~/components/keeper/KeeperHost";
 import { TuneBridge } from "~/components/share/TuneBridge";
 import { EnvLayer } from "~/components/env/EnvLayer";
-import { VercelInsights } from "~/components/usage/VercelInsights";
 import { PageViewBridge } from "~/components/usage/PageViewBridge";
 import { isKeeperAskEnabled } from "~/services/keeper/flag.server";
 import { MOTION_BOOT_SCRIPT } from "~/state/motionStore";
@@ -339,9 +338,6 @@ function Shell({ children, title }: { children: ReactNode; title?: string }) {
         <BandNav variant="band" />
         <JourneyBridge />
         <PageViewBridge />
-        {/* Vercel Web Analytics: cookieless visitors, page views, countries, devices.
-            Loaded directly (components/usage/VercelInsights.tsx); needs Analytics on in the project. */}
-        <VercelInsights />
         <ToastChannel />
         <AtmosphereBridge />
         <GlobalAudioBridge />
