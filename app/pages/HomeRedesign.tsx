@@ -338,6 +338,7 @@ export function HomeRedesign() {
     phase,
     isPlaying,
     city: arrivalCity,
+    artist: room.signal.track?.artist ?? null,
     firstVisit: firstVisit && !friendPending,
     listenerHour: hydrated ? solarHourFromDate(now) : null,
   });
@@ -611,7 +612,10 @@ export function HomeRedesign() {
             onGuide={(chip) => {
               if (chip.id === "how") setAskLine(VOICE.askSteps);
               else if (chip.id === "surprise") void requestAiWorld();
-              else if (chip.id === "ask") openKeeperSheet(arrivalCity ? { ask: VOICE.askAbout(arrivalCity) } : undefined);
+              else if (chip.id === "ask") {
+                const subject = room.signal.track?.artist?.trim() || arrivalCity;
+                openKeeperSheet(subject ? { ask: VOICE.askAbout(subject) } : undefined);
+              }
               else if (chip.id === "hour") {
                 cancelRequest();
                 setHour(chip.hour);

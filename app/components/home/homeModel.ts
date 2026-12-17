@@ -215,14 +215,16 @@ export function homeGuide(input: {
   phase: HomePhase;
   isPlaying: boolean;
   city: string;
+  artist?: string | null;
   firstVisit?: boolean;
   listenerHour: SolarHour | null;
 }): { line: string | null; chips: GuideChip[] } {
   if (input.phase === "aboard" && input.isPlaying) {
+    const subject = input.artist?.trim() || input.city;
     return {
       line: null,
       chips: [
-        { id: "ask", label: VOICE.guideAsk(input.city) },
+        { id: "ask", label: VOICE.guideAsk(subject) },
       ],
     };
   }

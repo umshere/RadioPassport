@@ -459,11 +459,20 @@ export async function handleKeeperAsk(request: Request, deps: KeeperDeps = {}) {
   }
   const topic = strict ? null : preservedListeningTopic(parsed.question) ?? extractTopic(parsed.question, facts.station.tags);
   if (topic) {
-    const snippet = await fetchKnowledgeSnippet(topic.canonical, topic.kind, { fetchImpl });
+    const isStationPlace =
+      foldName(topic.canonical) === foldName(facts.station.country) ||
+      (Boolean(facts.city) && foldName(topic.canonical) === foldName(facts.city));
+    const snippet =
+      (isStationPlace
+        ? await fetchKnowledgeSnippet(`Music of ${topic.canonical}`, "other", { fetchImpl })
+        : null) ??
+      (await fetchKnowledgeSnippet(topic.canonical, topic.kind, { fetchImpl }));
     const onAirArtist = facts.track?.artist ?? null;
     const named = subjectCandidate(facts.station.name, [facts.station.country, facts.city]);
+    const onAirKey = onAirArtist ? (resolveAlias(onAirArtist) ?? foldName(onAirArtist)) : null;
+    const topicKey = resolveAlias(topic.canonical) ?? foldName(topic.canonical);
     const stationLine =
-      onAirArtist && resolveAlias(onAirArtist) === resolveAlias(topic.canonical)
+      onAirKey && topicKey && onAirKey === topicKey
         ? `The station’s title names ${topic.canonical}.`
         : named && foldName(named) === foldName(topic.canonical)
           ? `The station’s name points to ${topic.canonical}. I can’t say what’s on air.`

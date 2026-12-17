@@ -2,7 +2,7 @@ import type { KeeperTopicKind } from "~/components/keeper/keeperTopic";
 import { splitSentences } from "~/utils/sentences";
 import { foldName } from "~/components/keeper/keeperAliases";
 
-export const KNOWLEDGE_SNIPPET_MS = 3000;
+export const KNOWLEDGE_SNIPPET_MS = 4500;
 const SNIPPET_MAX = 600;
 
 export type KnowledgeSnippet = {

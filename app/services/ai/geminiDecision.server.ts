@@ -3,7 +3,7 @@ import { hasGeminiKey, trimEnv } from "~/services/ai/completeFallback";
 export const GEMINI_DECISION_URL =
   "https://generativelanguage.googleapis.com/v1beta/decisions";
 export const DEFAULT_GEMINI_DECISION_MODEL = "gemini-decision-2";
-export const GEMINI_DECISION_TIMEOUT_MS = 1500;
+export const GEMINI_DECISION_TIMEOUT_MS = 3000;
 
 export type DecisionQuestion =
   | {
