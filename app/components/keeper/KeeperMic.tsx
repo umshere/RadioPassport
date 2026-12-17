@@ -1,18 +1,7 @@
 import { useEffect, useRef, useState } from "react";
+import { closeMicSession, openMicSession } from "~/utils/audioSession";
 import { VOICE } from "./keeperVoice";
-
-type Result = { isFinal?: boolean; 0?: { transcript?: string } };
-type Recognition = {
-  lang: string;
-  continuous: boolean;
-  interimResults: boolean;
-  start: () => void;
-  stop: () => void;
-  abort: () => void;
-  onresult: ((event: { results: ArrayLike<Result> }) => void) | null;
-  onerror: ((event: { error?: string }) => void) | null;
-  onend: (() => void) | null;
-};
+import { listen, type Recognition } from "./keeperListen";
 
 function recognitionCtor(): (new () => Recognition) | null {
   if (typeof window === "undefined") return null;
@@ -46,53 +35,40 @@ export type MicProps = {
  */
 export function KeeperMic({ onStart, onWords, onEnd }: MicProps) {
   const [live, setLive] = useState(false);
-  const active = useRef<Recognition | null>(null);
+  const active = useRef<ReturnType<typeof listen> | null>(null);
   const pressedAt = useRef(0);
   const handlers = useRef({ onStart, onWords, onEnd });
   handlers.current = { onStart, onWords, onEnd };
 
-  useEffect(
-    () => () => {
-      const recognition = active.current;
-      if (!recognition) return;
-      recognition.onresult = recognition.onerror = recognition.onend = null;
-      recognition.abort();
-      handlers.current.onEnd("", false);
-    },
-    [],
-  );
+  // Closing the sheet or leaving the page lets go of the microphone.
+  useEffect(() => {
+    const away = () => {
+      if (document.visibilityState === "hidden") active.current?.cancel();
+    };
+    document.addEventListener("visibilitychange", away);
+    return () => {
+      document.removeEventListener("visibilitychange", away);
+      active.current?.cancel();
+    };
+  }, []);
 
   const start = () => {
     const Ctor = recognitionCtor();
     if (!Ctor || active.current) return;
-    const recognition = new Ctor();
-    recognition.lang = navigator.language || "en-US";
-    recognition.continuous = false;
-    recognition.interimResults = true;
-    let heard = "";
-    let denied = false;
-    recognition.onresult = (event) => {
-      heard = Array.from(event.results, (result) => result[0]?.transcript ?? "")
-        .join("")
-        .trim();
-      handlers.current.onWords(heard);
-    };
-    recognition.onerror = (event) => {
-      denied = event.error === "not-allowed" || event.error === "service-not-allowed";
-    };
-    recognition.onend = () => {
-      active.current = null;
-      setLive(false);
-      handlers.current.onEnd(heard, denied);
-    };
-    try {
-      handlers.current.onStart();
-      recognition.start();
-      active.current = recognition;
-      setLive(true);
-    } catch {
-      handlers.current.onEnd("", false);
-    }
+    handlers.current.onStart();
+    openMicSession();
+    const session = listen(new Ctor(), navigator.language || "en-US", {
+      onWords: (words) => handlers.current.onWords(words),
+      onDone: (heard, denied) => {
+        active.current = null;
+        setLive(false);
+        closeMicSession();
+        handlers.current.onEnd(heard, denied);
+      },
+    });
+    if (!session) return;
+    active.current = session;
+    setLive(true);
   };
 
   const stop = () => active.current?.stop();

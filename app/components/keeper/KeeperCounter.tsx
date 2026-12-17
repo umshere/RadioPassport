@@ -9,6 +9,7 @@ import type { DeskJourneyAsk } from "~/components/desk/useDeskTicket";
 import { FlapText } from "./FlapText";
 import { foldName } from "./keeperAliases";
 import { KeeperAttachment, Provenance } from "./KeeperAttachment";
+import { planKeeper } from "./keeperFind";
 import { KeeperMic, useCanHear, type MicProps } from "./KeeperMic";
 import { keeperMusicLine, keeperOpeningLine, spokenHour, type KeeperFacts } from "./keeperFacts";
 import { KEEPER_QUESTION_MAX } from "./keeperIntent";
@@ -353,22 +354,33 @@ export function KeeperCounter({
 
   // The radio would talk into the mic: hush it while they speak, then bring it back.
   const hushedForMic = useRef(false);
+  const heardPause = useRef(false);
   const mic = {
     onStart: () => {
       interrupt();
       setExchange("none");
       const player = usePlayerStore.getState();
       hushedForMic.current = player.isPlaying;
+      heardPause.current = false;
       if (player.isPlaying) player.playPause();
     },
     onEnd: (heard: string, denied: boolean) => {
       const player = usePlayerStore.getState();
-      if (hushedForMic.current && !player.isPlaying) player.playPause();
+      // A beat for the iPhone to hand the speaker back before the radio returns.
+      if (hushedForMic.current) {
+        window.setTimeout(() => {
+          const now = usePlayerStore.getState();
+          if (!now.isPlaying && !heardPause.current) now.playPause();
+        }, 250);
+      }
       hushedForMic.current = false;
       setDraft("");
       setTyping(false);
+      // "Stop" must not be undone by the radio coming back.
+      heardPause.current = planKeeper(heard)?.kind === "pause";
       if (denied) tell(null, VOICE.micDenied);
       else if (heard) onSubmit(heard.slice(0, KEEPER_QUESTION_MAX));
+      else tell(null, VOICE.micNothing);
     },
   };
 

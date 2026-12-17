@@ -32,6 +32,7 @@ export const VOICE = {
   micStart: "Hold to talk",
   micStop: "Stop listening",
   micListening: "Listening…",
+  micNothing: "I didn’t catch that. Hold the button and try again.",
   micDenied: "The microphone is shut to me. Allow it in your browser, or type it instead.",
   wishUnclear: "Name a sound, a language or a place and I’ll find you a station.",
   askListeningChange: "That’s a change of dial, not a question. I can’t turn it from here yet; the radio stays where it is.",
