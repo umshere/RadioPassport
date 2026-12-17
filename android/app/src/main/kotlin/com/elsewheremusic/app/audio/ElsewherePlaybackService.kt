@@ -1,6 +1,7 @@
 package com.elsewheremusic.app.audio
 
 import android.app.PendingIntent
+import android.content.Context
 import android.content.Intent
 import android.net.Uri
 import android.os.Handler
@@ -28,6 +29,7 @@ import com.elsewheremusic.app.data.voiceMatches
 import com.elsewheremusic.app.data.CuratedStations
 import com.google.common.util.concurrent.SettableFuture
 import com.elsewheremusic.app.MainActivity
+import com.elsewheremusic.app.R
 import com.elsewheremusic.app.data.LibraryStore
 import com.elsewheremusic.app.data.Station
 import com.elsewheremusic.app.data.ElsewhereApi
@@ -281,10 +283,9 @@ class ElsewherePlaybackService : MediaLibraryService() {
     val metadata = MediaMetadata.Builder()
       .setTitle(station.name)
       .setArtist(station.placeLabel)
+      .setAlbumTitle("Elsewhere")
       .setStation(station.name)
-      .apply {
-        station.favicon.takeIf { it.isNotBlank() }?.let { setArtworkUri(Uri.parse(it)) }
-      }
+      .setArtworkUri(stationArtworkUri(this, station.favicon))
       .build()
     return MediaItem.Builder()
       .setUri(station.playableUrl)
@@ -347,7 +348,10 @@ class ElsewherePlaybackService : MediaLibraryService() {
       .setIsBrowsable(!entry.isPlayable)
       .setIsPlayable(entry.isPlayable)
       .apply {
-        station?.favicon?.takeIf(String::isNotBlank)?.let { setArtworkUri(Uri.parse(it)) }
+        if (station != null) {
+          setAlbumTitle("Elsewhere")
+          setArtworkUri(stationArtworkUri(this@ElsewherePlaybackService, station.favicon))
+        }
       }
       .build()
     return MediaItem.Builder()
@@ -416,4 +420,12 @@ class ElsewherePlaybackService : MediaLibraryService() {
     }
     super.onDestroy()
   }
+}
+
+internal fun stationArtworkUri(context: Context, favicon: String): Uri {
+  val trimmed = favicon.trim()
+  if (trimmed.startsWith("https://", ignoreCase = true)) {
+    return Uri.parse(trimmed)
+  }
+  return Uri.parse("android.resource://${context.packageName}/${R.drawable.elsewhere_seal}")
 }

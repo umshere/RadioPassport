@@ -13,6 +13,7 @@ import com.elsewheremusic.app.data.voiceMatches
 import com.elsewheremusic.app.audio.CastController
 import com.elsewheremusic.app.audio.CastStatus
 import com.elsewheremusic.app.audio.canPlayJourneyStation
+import com.elsewheremusic.app.audio.pickCastFallbackStation
 import com.elsewheremusic.app.audio.PlaybackHopBridge
 import com.elsewheremusic.app.audio.RadioPlayerController
 import com.elsewheremusic.app.audio.RoomState
@@ -260,6 +261,8 @@ data class HallUiState(
     get() = keptStations.mapTo(HashSet()) { it.uuid }
 }
 
+private const val MAX_CAST_AUTO_SKIPS = 3
+
 class ElsewhereViewModel(application: Application) : AndroidViewModel(application), KeeperJourneyTransport {
   private val api = ElsewhereApi()
   private val askedArtists = mutableSetOf<String>()
@@ -329,6 +332,7 @@ class ElsewhereViewModel(application: Application) : AndroidViewModel(applicatio
   // reads its own real item, including for a notification hop during connection.
   private val journeyRoom = if (BuildConfig.KEEPER_JOURNEY) MutableStateFlow(playerController.roomState.value) else null
   val roomState: StateFlow<RoomState> = journeyRoom ?: playerController.roomState
+  private var castAutoSkipCount = 0
 
   // Attaching an already-connected receiver can synchronously publish UI state.
   private val castController: CastController = CastController(
@@ -347,20 +351,25 @@ class ElsewhereViewModel(application: Application) : AndroidViewModel(applicatio
         playerController.tuneForCast(activeStation, room.playbackGeneration)
         receiver.loadStation(activeStation, room.playbackGeneration)
           .onFailure { err ->
-            playerController.failCastAttempt(room.playbackGeneration)
-            _uiState.update { it.copy(keeperNotice = err.message ?: "$deviceName couldn’t play this station.") }
+            handleCastFailure(activeStation, room.playbackGeneration, err.message)
           }
       } else {
         _uiState.update { it.copy(keeperNotice = "Speaker ready on $deviceName. Pick a station to cast.") }
       }
     },
     onSessionDisconnected = { generation ->
+      castAutoSkipCount = 0
       playerController.castDisconnected(generation)
       _uiState.update { it.copy(keeperNotice = "Speaker disconnected. Paused on this device.") }
       playerController.syncRemoteSignal(isPlaying = false, isConfirmed = false)
     },
-    onRemotePlayStateChanged = playerController::syncRemoteSignal,
-    onLoadFailed = playerController::failCastAttempt,
+    onRemotePlayStateChanged = { isPlaying, isConfirmed, generation ->
+      if (isConfirmed) castAutoSkipCount = 0
+      playerController.syncRemoteSignal(isPlaying, isConfirmed, generation)
+    },
+    onLoadFailed = { generation, message ->
+      handleCastFailure(playerController.roomState.value.station, generation, message)
+    },
   )
 
   private val keeperJourney: KeeperJourneyController? = if (BuildConfig.KEEPER_JOURNEY) {
@@ -1526,6 +1535,7 @@ class ElsewhereViewModel(application: Application) : AndroidViewModel(applicatio
   }
 
   fun tune(station: Station, from: List<Station>? = null) {
+    castAutoSkipCount = 0
     retireJourney()
     cancelPendingBoarding()
     queueFor(station, from)
@@ -1545,14 +1555,40 @@ class ElsewhereViewModel(application: Application) : AndroidViewModel(applicatio
       playerController.tuneForCast(station, generation)
       castController.loadStation(station, generation)
         .onFailure { err ->
-          playerController.failCastAttempt(generation)
-          _uiState.update {
-            it.copy(keeperNotice = err.message ?: "Speaker couldn’t play ${station.name}.")
-          }
+          handleCastFailure(station, generation, err.message)
         }
     } else {
       playerController.tune(station, generation)
     }
+  }
+
+  private fun handleCastFailure(failedStation: Station?, generation: Long, fallbackMessage: String?) {
+    playerController.failCastAttempt(generation, fallbackMessage)
+    if (generation != 0L) return
+    if (!castController.isConnected || failedStation == null) {
+      _uiState.update { it.copy(keeperNotice = fallbackMessage ?: "Couldn’t reach the speaker right now.") }
+      return
+    }
+    if (castAutoSkipCount < MAX_CAST_AUTO_SKIPS) {
+      val state = _uiState.value
+      val pool = libraryStore.loadQueue() + state.nearbyStations + CuratedStations.all + state.catalogStations
+      val next = pickCastFallbackStation(
+        failed = failedStation,
+        candidates = pool,
+        failedIds = playerController.failedStationIds.value + failedStation.uuid,
+      )
+      if (next != null) {
+        castAutoSkipCount += 1
+        showArrival(next)
+        _uiState.update {
+          it.copy(keeperNotice = "${failedStation.name} isn’t reaching the speaker — trying ${next.name}.")
+        }
+        playStation(next, generation = 0)
+        return
+      }
+    }
+    castAutoSkipCount = 0
+    _uiState.update { it.copy(keeperNotice = "Couldn’t reach a live signal on the speaker right now.") }
   }
 
   /** An automatic Media3 transition isn't an explicit choice by the listener. */

@@ -1,8 +1,12 @@
 package com.elsewheremusic.app
 
 import com.elsewheremusic.app.audio.RadioPlayerController
+import com.elsewheremusic.app.audio.SignalState
 import com.elsewheremusic.app.audio.StreamHealthTracker
 import com.elsewheremusic.app.audio.buildCastStreamPlan
+import com.elsewheremusic.app.audio.castLoadSignal
+import com.elsewheremusic.app.audio.pickCastFallbackStation
+import com.google.android.gms.cast.MediaStatus
 import com.elsewheremusic.app.data.ARTIST_CHIPS
 import com.elsewheremusic.app.data.CatalogResponse
 import com.elsewheremusic.app.data.CuratedStations
@@ -287,6 +291,7 @@ class ElsewhereModelsTest {
     )
     val plan = buildCastStreamPlan(httpStation)
     assertTrue(plan.ok)
+    assertTrue(plan.upgradedFromHttp)
     assertEquals("https://stream.radiocairo.example/live.aac", plan.url)
     assertEquals("audio/aac", plan.contentType)
     assertEquals("https://elsewheremusic.com/icons/artwork-512.png", plan.artworkUrl)
@@ -314,8 +319,140 @@ class ElsewhereModelsTest {
     )
     val hlsPlan = buildCastStreamPlan(hlsStation)
     assertTrue(hlsPlan.ok)
+    assertFalse(hlsPlan.upgradedFromHttp)
     assertEquals("application/x-mpegURL", hlsPlan.contentType)
     assertEquals("https://example.com/icon.png", hlsPlan.artworkUrl)
+
+    val flacStation = Station(
+      uuid = "c5",
+      name = "Lossless FM",
+      url = "https://example.com/stream.flac",
+      codec = "FLAC",
+    )
+    val flacPlan = buildCastStreamPlan(flacStation)
+    assertTrue(flacPlan.ok)
+    assertEquals("audio/flac", flacPlan.contentType)
+  }
+
+  @Test
+  fun castLoadSignalReportsReceiverErrorsForOrdinaryAndJourneyTunes() {
+    assertEquals(
+      SignalState.ERROR,
+      castLoadSignal(
+        expected = 0L,
+        expectedUrl = "https://example.com/live.mp3",
+        received = 0L,
+        url = "https://example.com/live.mp3",
+        state = MediaStatus.PLAYER_STATE_IDLE,
+        idleReason = MediaStatus.IDLE_REASON_ERROR,
+      ),
+    )
+    assertEquals(
+      SignalState.ERROR,
+      castLoadSignal(
+        expected = 4L,
+        expectedUrl = "https://example.com/live.mp3",
+        received = 4L,
+        url = "https://example.com/live.mp3",
+        state = MediaStatus.PLAYER_STATE_IDLE,
+        idleReason = MediaStatus.IDLE_REASON_ERROR,
+      ),
+    )
+    assertEquals(
+      SignalState.PAUSED,
+      castLoadSignal(
+        expected = 0L,
+        expectedUrl = "https://example.com/live.mp3",
+        received = 0L,
+        url = "https://example.com/live.mp3",
+        state = MediaStatus.PLAYER_STATE_IDLE,
+        idleReason = MediaStatus.IDLE_REASON_FINISHED,
+      ),
+    )
+  }
+
+  @Test
+  fun pickCastFallbackStationPrefersSameLanguageDirectHttpsAndSkipsUncastable() {
+    val failed = Station(
+      uuid = "ml-failed",
+      name = "Failed Malayalam",
+      url = "https://example.com/failed.m3u8",
+      country = "India",
+      language = "Malayalam",
+      hls = true,
+    )
+    val bareIp = Station(
+      uuid = "ml-ip",
+      name = "Bare IP",
+      url = "http://203.0.113.10:8000/stream",
+      country = "India",
+      language = "Malayalam",
+    )
+    val pls = Station(
+      uuid = "ml-pls",
+      name = "PLS",
+      url = "https://example.com/listen.pls",
+      country = "India",
+      language = "Malayalam",
+    )
+    val httpOnly = Station(
+      uuid = "ml-http",
+      name = "HTTP Only",
+      url = "http://example.com/radio.mp3",
+      country = "India",
+      language = "Malayalam",
+    )
+    val alreadyFailed = Station(
+      uuid = "ml-down",
+      name = "Already Down",
+      url = "https://example.com/down.mp3",
+      country = "India",
+      language = "Malayalam",
+    )
+    val englishDirect = Station(
+      uuid = "en-direct",
+      name = "English Direct",
+      url = "https://example.com/en.mp3",
+      country = "United States",
+      language = "English",
+    )
+    val malayalamHls = Station(
+      uuid = "ml-hls",
+      name = "Malayalam HLS",
+      url = "https://example.com/ml.m3u8",
+      country = "India",
+      language = "Malayalam",
+      hls = true,
+    )
+    val malayalamDirect = Station(
+      uuid = "ml-direct",
+      name = "Malayalam Direct",
+      url = "https://example.com/ml.mp3",
+      country = "India",
+      language = "Malayalam",
+      codec = "MP3",
+    )
+
+    val picked = pickCastFallbackStation(
+      failed = failed,
+      candidates = listOf(bareIp, pls, httpOnly, alreadyFailed, englishDirect, malayalamHls, malayalamDirect),
+      failedIds = setOf(alreadyFailed.uuid),
+    )
+    assertEquals(malayalamDirect, picked)
+
+    val pickedHls = pickCastFallbackStation(
+      failed = failed,
+      candidates = listOf(bareIp, pls, httpOnly, alreadyFailed, englishDirect, malayalamHls),
+      failedIds = setOf(alreadyFailed.uuid),
+    )
+    assertEquals(malayalamHls, pickedHls)
+
+    val pickedNone = pickCastFallbackStation(
+      failed = failed,
+      candidates = listOf(failed, bareIp, pls, httpOnly, alreadyFailed),
+      failedIds = setOf(alreadyFailed.uuid),
+    )
+    assertNull(pickedNone)
   }
 
   @Test

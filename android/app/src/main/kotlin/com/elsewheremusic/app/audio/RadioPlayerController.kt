@@ -428,12 +428,19 @@ class RadioPlayerController(
     _roomState.value = room.copy(signal = signal, listenSeconds = 0)
   }
 
-  fun failCastAttempt(generation: Long) {
+  fun failCastAttempt(generation: Long, message: String? = null) {
     val room = _roomState.value
-    if (generation == 0L || room.playbackGeneration != generation || room.castStatus != CastStatus.CONNECTED) return
+    if (room.playbackGeneration != generation || room.castStatus != CastStatus.CONNECTED) return
     room.station?.let { healthTracker.recordFailure(it.uuid) }
     journeyClock.reset()
-    _roomState.value = room.copy(signal = SignalState.ERROR, listenSeconds = 0, isReconnecting = false)
+    _roomState.update {
+      it.copy(
+        signal = SignalState.ERROR,
+        listenSeconds = if (generation != 0L) 0 else it.listenSeconds,
+        isReconnecting = false,
+        errorMessage = message ?: it.errorMessage ?: "Speaker couldn’t play this station.",
+      )
+    }
   }
 
   /** [isPlaying] includes buffering; only [isConfirmed] counts as having listened. */
@@ -473,10 +480,9 @@ class RadioPlayerController(
     val metadata = MediaMetadata.Builder()
       .setTitle(station.name)
       .setArtist(station.placeLabel)
+      .setAlbumTitle("Elsewhere")
       .setStation(station.name)
-      .apply {
-        station.favicon.takeIf { it.isNotBlank() }?.let { setArtworkUri(Uri.parse(it)) }
-      }
+      .setArtworkUri(stationArtworkUri(appContext, station.favicon))
       .build()
 
     val item = MediaItem.Builder()
