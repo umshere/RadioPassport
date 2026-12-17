@@ -1,15 +1,19 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useLocation, useNavigate } from "@remix-run/react";
 import { interpretListening } from "~/services/keeper/journey";
-import { useKeeperStore, type KeeperFactEntry } from "~/state/keeperStore";
+import { useKeeperStore, type KeeperFactEntry, type KeeperFound } from "~/state/keeperStore";
 import { usePlayerStore } from "~/state/playerStore";
 import type { Station } from "~/types/radio";
 import type { SolarHour } from "~/utils/localTime";
 import { foldName } from "./keeperAliases";
 import { askKeeperDetailed, type KeeperAbout } from "./keeperClient";
 import { answerLocally, type KeeperFacts } from "./keeperFacts";
-import { planKeeper, type StationQuery } from "./keeperFind";
+import { planKeeper, type KeeperPage, type StationQuery } from "./keeperFind";
 import { findStations, FOUND_PAGE } from "./keeperFindClient";
+import { tidyStationName } from "./keeperFacts";
+
+const PLAY_WORDS = /\b(?:play|put on|hear|listen)\b/i;
+const PAGE_PATHS: Record<KeeperPage, string> = { passport: "/passport", atlas: "/atlas", desk: "/listen", home: "/" };
 import { ruleClassify, type KeeperIntent } from "./keeperIntent";
 import { speakingDurationMs } from "./keeperState";
 import { VOICE } from "./keeperVoice";
@@ -18,7 +22,7 @@ import { VOICE } from "./keeperVoice";
 const THINK_MS = 420;
 
 /** Extra furniture an answer can carry, read live by the counter. */
-export type TalkAttachment = "onair" | "station" | "similar" | "found";
+export type TalkAttachment = "onair" | "station" | "similar" | "found" | "share";
 
 export type KeeperTalk = {
   /** What was asked; null when the line is one he said unasked (a murmur). */
@@ -53,7 +57,7 @@ export function useKeeperTalk({
   askEnabled,
   entries,
   onLeave,
-  onBoard,
+  onTune,
 }: {
   facts: KeeperFacts | null;
   askEnabled: boolean;
@@ -61,8 +65,8 @@ export function useKeeperTalk({
   entries: KeeperFactEntry[];
   /** Called before an hour hop leaves the page (the sheet closes itself). */
   onLeave?: () => void;
-  /** Tune to a station the listener picked by asking. */
-  onBoard?: (station: Station) => void;
+  /** Tune to a station the listener asked for, leaving the counter open. */
+  onTune?: (station: Station) => void;
 }) {
   const navigate = useNavigate();
   const location = useLocation();
@@ -162,27 +166,69 @@ export function useKeeperTalk({
     return true;
   };
 
-  // What was last offered, so "another" and "the second one" mean something.
-  const foundRef = useRef<{ label: string; all: Station[]; from: number } | null>(null);
+  const found = () => useKeeperStore.getState().found;
 
-  const offer = (question: string, held: { label: string; all: Station[]; from: number }) => {
-    foundRef.current = held;
+  const offer = (question: string, held: KeeperFound, play = false) => {
+    useKeeperStore.getState().setFound(held);
     const stations = held.all.slice(held.from, held.from + FOUND_PAGE);
-    speak(question, VOICE.found(held.label, stations.length), undefined, {
-      attachment: "found",
-      stations,
-      more: held.all.length > held.from + FOUND_PAGE,
-    });
+    const playing = play && onTune ? stations[0] : undefined;
+    if (playing) onTune!(playing);
+    const line = playing
+      ? VOICE.playingFound(tidyStationName(playing.name), stations.length > 1)
+      : VOICE.found(held.label, stations.length);
+    speak(question, line, undefined, { attachment: "found", stations, more: held.all.length > held.from + FOUND_PAGE });
   };
 
-  const find = async (question: string, query: StationQuery, mine: number) => {
+  const find = async (question: string, query: StationQuery, mine: number, play: boolean, retry: boolean) => {
     setTalk({ question, answer: null });
     setExchange("thinking");
     const stations = await findStations(query, facts?.station.name ?? "");
     if (turn.current !== mine) return;
     if (!stations) speak(question, VOICE.offlineLine);
-    else if (!stations.length) speak(question, VOICE.foundNone(query.label));
-    else offer(question, { label: query.label, all: stations, from: 0 });
+    else if (stations.length) offer(question, { label: query.label, all: stations, from: 0 }, play);
+    // The words matched nothing on the dial: let the server make sense of them once.
+    else if (retry) await consult(question, mine, { play, miss: query });
+    else speak(question, VOICE.foundNone(query.label));
+  };
+
+  const pause = (question: string) => {
+    const player = usePlayerStore.getState();
+    if (player.isPlaying) player.playPause();
+    speak(question, VOICE.pausedLine);
+  };
+
+  const resume = (question: string) => {
+    const player = usePlayerStore.getState();
+    if (!player.isPlaying) player.playPause();
+    speak(question, VOICE.resumedLine);
+  };
+
+  /** The next offered station, else the next on the dial. */
+  const next = (question: string) => {
+    const player = usePlayerStore.getState();
+    const offered = found()?.all ?? [];
+    const at = offered.findIndex((station) => station.uuid === player.nowPlaying?.uuid);
+    // The only match for what they asked: say so rather than jump to something unrelated.
+    if (at >= 0 && offered.length === 1) {
+      speak(question, VOICE.foundAll(found()!.label));
+      return;
+    }
+    const station =
+      at >= 0 ? offered[(at + 1) % offered.length] : player.queue[(player.currentStationIndex + 1) % (player.queue.length || 1)];
+    if (!station || !onTune || station.uuid === player.nowPlaying?.uuid) {
+      speak(question, VOICE.noNext);
+      return;
+    }
+    onTune(station);
+    speak(question, VOICE.playingFound(tidyStationName(station.name), false));
+  };
+
+  const share = (question: string) => speak(question, VOICE.shareLine, undefined, { attachment: "share" });
+
+  const go = (page: KeeperPage) => {
+    turn.current += 1;
+    onLeave?.();
+    navigate(PAGE_PATHS[page]);
   };
 
   /** Requests the keeper can act on itself. False: it is a question, answer it. */
@@ -190,29 +236,46 @@ export function useKeeperTalk({
     if (!facts) return false;
     const plan = planKeeper(question, { ...facts.station, city: facts.city });
     if (!plan) return false;
-    const held = foundRef.current;
-    if (plan.kind === "find") {
-      void find(question, plan.find, mine);
-      return true;
+    const held = found();
+    switch (plan.kind) {
+      case "find":
+        void find(question, plan.find, mine, plan.play, true);
+        return true;
+      case "pause":
+        pause(question);
+        return true;
+      case "resume":
+        resume(question);
+        return true;
+      case "next":
+        next(question);
+        return true;
+      case "share":
+        share(question);
+        return true;
+      case "go":
+        go(plan.to);
+        return true;
+      case "more": {
+        if (!held) return false;
+        const from = held.from + FOUND_PAGE;
+        if (from >= held.all.length) speak(question, VOICE.foundAll(held.label));
+        else offer(question, { ...held, from });
+        return true;
+      }
+      case "pick": {
+        const shown = held?.all.slice(held.from, held.from + FOUND_PAGE) ?? [];
+        const station = plan.index < 0 ? shown[shown.length - 1] : shown[plan.index];
+        if (!station || !onTune) return false;
+        onTune(station);
+        speak(question, VOICE.playingFound(tidyStationName(station.name), false), undefined, {
+          attachment: "found",
+          stations: shown,
+          more: held!.all.length > held!.from + FOUND_PAGE,
+        });
+        return true;
+      }
     }
-    if (plan.kind === "pause") {
-      const player = usePlayerStore.getState();
-      if (player.isPlaying) player.playPause();
-      speak(question, VOICE.pausedLine);
-      return true;
-    }
-    if (!held) return false;
-    if (plan.kind === "more") {
-      const next = held.from + FOUND_PAGE;
-      if (next >= held.all.length) speak(question, VOICE.foundAll(held.label));
-      else offer(question, { ...held, from: next });
-      return true;
-    }
-    const shown = held.all.slice(held.from, held.from + FOUND_PAGE);
-    const station = plan.index < 0 ? shown[shown.length - 1] : shown[plan.index];
-    if (!station || !onBoard) return false;
-    onBoard(station);
-    return true;
   };
 
   const ask = async (question: string) => {
@@ -224,6 +287,11 @@ export function useKeeperTalk({
       return;
     }
     if (act(question, mine)) return;
+    await consult(question, mine);
+  };
+
+  const consult = async (question: string, mine: number, missed?: { play: boolean; miss: StationQuery }) => {
+    if (!facts) return;
     // "A few facts" about the topic already on the sheet grows that answer in
     // place: the portrait and the caveat stay, no second echo, no filler line.
     const held = talkRef.current;
@@ -243,7 +311,19 @@ export function useKeeperTalk({
       return;
     }
     if (reply?.find) {
-      await find(question, reply.find, mine);
+      await find(question, reply.find, mine, missed?.play ?? PLAY_WORDS.test(question), false);
+      return;
+    }
+    if (reply?.act) {
+      if (reply.act === "pause") pause(question);
+      else if (reply.act === "resume") resume(question);
+      else if (reply.act === "next") next(question);
+      else if (reply.act === "share") share(question);
+      else go(reply.act);
+      return;
+    }
+    if (missed) {
+      speak(question, VOICE.foundNone(missed.miss.label));
       return;
     }
     if (reply) {

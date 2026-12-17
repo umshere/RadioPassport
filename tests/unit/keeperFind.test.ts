@@ -39,6 +39,14 @@ describe("the keeper's routing", () => {
     expect(planKeeper("play the second one")).toEqual({ kind: "pick", index: 1 });
     expect(planKeeper("yes")).toEqual({ kind: "pick", index: 0 });
     expect(planKeeper("stop the radio")).toEqual({ kind: "pause" });
+    expect(planKeeper("next")).toEqual({ kind: "next" });
+    expect(planKeeper("not this one")).toEqual({ kind: "next" });
+    expect(planKeeper("play")).toEqual({ kind: "resume" });
+    expect(planKeeper("show my passport")).toEqual({ kind: "go", to: "passport" });
+    expect(planKeeper("open the atlas")).toEqual({ kind: "go", to: "atlas" });
+    expect(planKeeper("send this to a friend")).toEqual({ kind: "share" });
+    expect(planKeeper("Play something jazzy from Japan")).toMatchObject({ find: { query: "jazz", country: "japan" }, play: true });
+    expect(planKeeper("any station in psychedelic")).toMatchObject({ play: false });
   });
 
   it("offers only playable stations from the asked country, never the one on air", () => {

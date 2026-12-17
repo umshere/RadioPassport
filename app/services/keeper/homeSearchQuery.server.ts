@@ -143,19 +143,39 @@ export async function resolvePlayableSearchQuery(
   return input.topic;
 }
 
-/** "Something for a rainy drive": the model only picks a shelf, never a station. */
-export async function shelfForWish(
-  wish: string,
+const ACTION_CRITERIA: Record<string, string> = {
+  find: "Wants to hear a kind of music, a language, a mood or a place",
+  pause: "Wants the radio to stop or be quiet",
+  resume: "Wants the radio to start again",
+  next: "Wants a different station from the one playing",
+  share: "Wants to send this station to someone",
+  passport: "Wants to see their passport or collected stamps",
+  atlas: "Wants to see the map or atlas",
+  desk: "Wants to open the desk",
+  home: "Wants to go to the first page",
+  question: "Is asking about something, or saying anything else",
+};
+
+export type KeeperDecision = { action: string; shelf: string | null };
+
+/** One call: what to do, and which kind of music. The model never names a station. */
+export async function decideKeeperAction(
+  said: string,
   deps: { env?: NodeJS.ProcessEnv; fetchImpl?: typeof fetch } = {},
-): Promise<string | null> {
+): Promise<KeeperDecision | null> {
   const env = deps.env ?? process.env;
   if (!hasGeminiKey(env)) return null;
   const answers = await createGeminiDecision({
-    input: wish,
+    input: said,
     questions: {
+      action: {
+        type: "choice",
+        instructions: "A listener speaks to a live radio app. What do they want it to do?",
+        criteria: ACTION_CRITERIA,
+      },
       shelf: {
         type: "choice",
-        instructions: "A radio listener describes what they want to hear. Which shelf fits best?",
+        instructions: "If they want to hear something, which shelf fits best? Otherwise none.",
         criteria: SHELF_CRITERIA,
       },
     },
@@ -163,8 +183,13 @@ export async function shelfForWish(
     fetchImpl: deps.fetchImpl,
     timeoutMs: 1500,
   });
+  const action = answers?.action;
   const shelf = answers?.shelf;
-  return shelf?.type === "choice" && shelf.choice !== "none" && shelf.confidence >= 0.45 && shelf.choice in SHELF_CRITERIA
-    ? shelf.choice
-    : null;
+  const sure = (answer: typeof action, floor: number) =>
+    answer?.type === "choice" && answer.confidence >= floor ? answer.choice : null;
+  const pickedShelf = sure(shelf, 0.45);
+  return {
+    action: sure(action, 0.6) ?? "question",
+    shelf: pickedShelf && pickedShelf !== "none" && pickedShelf in SHELF_CRITERIA ? pickedShelf : null,
+  };
 }

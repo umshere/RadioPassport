@@ -22,7 +22,12 @@ export type KeeperReply = {
   facts?: string[];
   /** A wish the server turned into a catalog search. */
   find?: StationQuery;
+  /** A spoken or typed command the server recognised. */
+  act?: KeeperCommand;
 };
+
+export const KEEPER_COMMANDS = ["pause", "resume", "next", "share", "passport", "atlas", "desk", "home"] as const;
+export type KeeperCommand = (typeof KEEPER_COMMANDS)[number];
 
 export type KeeperAbout = { topic: string; kind: string };
 
@@ -66,7 +71,7 @@ export async function askKeeperDetailed(
   const request = fetchImpl("/api/keeper/ask", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ question, facts, ...(about ? { about } : {}), can: ["find"] }),
+    body: JSON.stringify({ question, facts, ...(about ? { about } : {}), can: ["find", "act"] }),
   })
     .then(async (response) => {
       const payload = (await response.json().catch(() => null)) as (Partial<KeeperReply> & { error?: string }) | null;
@@ -90,8 +95,13 @@ export async function askKeeperDetailed(
         action,
         find:
           typeof payload.find?.query === "string" && typeof payload.find.label === "string"
-            ? { query: payload.find.query, label: payload.find.label }
+            ? {
+                query: payload.find.query,
+                label: payload.find.label,
+                ...(typeof payload.find.country === "string" ? { country: payload.find.country } : {}),
+              }
             : undefined,
+        act: KEEPER_COMMANDS.find((command) => command === payload.act),
         image: typeof payload.image === "string" && WIKIMEDIA.test(payload.image) ? payload.image : undefined,
         pageUrl: typeof payload.pageUrl === "string" && WIKIPEDIA.test(payload.pageUrl) ? payload.pageUrl : undefined,
         facts: Array.isArray(payload.facts)

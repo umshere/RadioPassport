@@ -135,7 +135,7 @@ export default function Legal() {
               from Wikimedia’s servers, which then see your address as they would for any web image.
             </li>
             <li>
-              <b>Voice search.</b> Only if you press the microphone: your browser’s own speech recognition listens, and
+              <b>Voice.</b> Only while you use a microphone button, in search or with the Keeper: your browser’s own speech recognition listens, and
               depending on the browser it may send the audio to its maker.
             </li>
             <li>

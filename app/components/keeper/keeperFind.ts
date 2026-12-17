@@ -24,11 +24,18 @@ export type StationQuery = {
   local?: boolean;
 };
 
+export type KeeperPage = "passport" | "atlas" | "desk" | "home";
+
 export type KeeperPlan =
-  | { kind: "find"; find: StationQuery }
+  /** play: they asked to hear it, so the first match starts. */
+  | { kind: "find"; find: StationQuery; play: boolean }
   | { kind: "more" }
   | { kind: "pick"; index: number }
-  | { kind: "pause" };
+  | { kind: "pause" }
+  | { kind: "resume" }
+  | { kind: "next" }
+  | { kind: "share" }
+  | { kind: "go"; to: KeeperPage };
 
 export type FindContext = {
   language?: string | null;
@@ -38,7 +45,13 @@ export type FindContext = {
 };
 
 const PAUSE = /^(?:stop|pause|mute|quiet|hush|shut up)(?: (?:the |this )?(?:radio|music|station|playing|it))?$/;
-const MORE = /^(?:more|more (?:stations|options|of (?:these|those|that))|another(?: one| three| station)?|something else|next(?: one| three)?|others?|show (?:me )?more|any (?:more|others))$/;
+const MORE = /^(?:more|more (?:stations|options|of (?:these|those|that))|another(?: one| three| station)?|something else|next three|others?|show (?:me )?more|any (?:more|others))$/;
+const NEXT = /^(?:next(?: (?:one|station|please))?|skip(?: (?:this|it|that)(?: one)?)?|not (?:this|that)(?: one)?|change it)$/;
+const RESUME = /^(?:play|resume|continue|unpause|carry on|keep (?:playing|going)|start(?: playing)?)(?: (?:the )?(?:radio|music|it|again))?$/;
+const GO = /^(?:(?:show|open|see|view|go to|take me(?: to)?)(?: me)? )(?:my |the )?(passport|stamps|atlas|map|desk|home)(?: page)?$|^(?:my )?(passport|atlas)$/;
+const PAGES: Record<string, KeeperPage> = { passport: "passport", stamps: "passport", atlas: "atlas", map: "atlas", desk: "desk", home: "home" };
+const SHARE = /^(?:share|send)(?: (?:this|it|that|this station|a ticket|the ticket|this to))?(?: (?:to |with )?(?:a |my )?friend)?(?: a ticket)?$/;
+const PLAYS = /^(?:play|put on|tune(?: in)? to|switch to|change to|take me to|(?:i )?(?:want|wanna|would like|'d like) to (?:hear|listen))\b/;
 const LIKE_THIS = /^(?:(?:play |find |show )?(?:me )?(?:more|something|stations?) like (?:this|that|it)|similar(?: stations?)?|more of this)$/;
 const YES = /^(?:yes|yeah|yep|ok|okay|sure|play it|play that(?: one)?|do it|go on then)$/;
 const PICK = /^(?:(?:play|take|board|try|open)(?: me)? )?(?:the )?(first|second|third|1st|2nd|3rd|last|one|two|three|1|2|3)(?: one| station)?$/;
@@ -80,7 +93,10 @@ const KNOWN = new Set((
 const clean = (value: string) =>
   value.toLowerCase().replace(/[’`]/g, "'").replace(/[?.!,;:]+/g, " ").replace(/\s+/g, " ").trim();
 
-const squeeze = (value: string) => value.replace(NOUNS, " ").replace(FILLER, " ").replace(/\s+/g, " ").trim();
+const SPOKEN: Record<string, string> = { jazzy: "jazz", bluesy: "blues", rocky: "rock", poppy: "pop", funky: "funk", soulful: "soul", folky: "folk" };
+
+const squeeze = (value: string) =>
+  value.replace(NOUNS, " ").replace(FILLER, " ").replace(/\s+/g, " ").trim().split(" ").map((word) => SPOKEN[word] ?? word).join(" ");
 
 const titled = (value: string) => value.replace(/(^|[\s-])\p{L}/gu, (letter) => letter.toUpperCase());
 
@@ -114,6 +130,11 @@ export function planKeeper(question: string, context: FindContext = {}): KeeperP
   const text = clean(question);
   if (!text) return null;
   if (PAUSE.test(text)) return { kind: "pause" };
+  if (RESUME.test(text)) return { kind: "resume" };
+  if (NEXT.test(text)) return { kind: "next" };
+  if (SHARE.test(text)) return { kind: "share" };
+  const go = text.match(GO);
+  if (go) return { kind: "go", to: PAGES[(go[1] ?? go[2])!]! };
   if (MORE.test(text)) return { kind: "more" };
   if (YES.test(text)) return { kind: "pick", index: 0 };
   const pick = text.match(PICK);
@@ -122,20 +143,21 @@ export function planKeeper(question: string, context: FindContext = {}): KeeperP
   if (LIKE_THIS.test(text)) {
     const sound = context.tags?.map((tag) => tag.toLowerCase()).find((tag) => KNOWN.has(tag));
     const query = sound ?? context.language?.split(",")[0]?.trim().toLowerCase();
-    return query ? { kind: "find", find: { query, label: query } } : null;
+    return query ? { kind: "find", find: { query, label: query }, play: false } : null;
   }
 
   const listening = interpretListening(question, { originLanguages: context.language ? context.language.split(",") : [] });
   if (listening.intent === "city_music") {
     const here = context.city || context.country;
-    return here ? { kind: "find", find: { query: here.toLowerCase(), label: here } } : null;
+    return here ? { kind: "find", find: { query: here.toLowerCase(), label: here }, play: false } : null;
   }
 
   const homesick = text.match(/\b(?:i'?m|i am|we are|we're) from ([a-z ]{3,30}?)(?: and\b|$)/);
-  if (homesick) return { kind: "find", find: search(homesick[1]!.trim()) };
+  if (homesick) return { kind: "find", find: search(homesick[1]!.trim()), play: false };
   if (ASKING_ABOUT.test(text)) return null;
 
   const rest = text.replace(WISH_LEAD, "");
+  const play = PLAYS.test(rest) || PLAYS.test(text);
   let subject = rest;
   while (VERB.test(subject)) subject = subject.replace(VERB, "");
   const asked =
@@ -150,9 +172,9 @@ export function planKeeper(question: string, context: FindContext = {}): KeeperP
 
   for (const [mood, query, label] of MOODS) {
     if (mood.test(subject) && !/\b(?:in|from)\b/.test(subject) && !KNOWN.has(squeeze(subject))) {
-      return { kind: "find", find: { query, label } };
+      return { kind: "find", find: { query, label }, play };
     }
   }
   const find = fromSubject(subject);
-  return find ? { kind: "find", find } : null;
+  return find ? { kind: "find", find, play } : null;
 }

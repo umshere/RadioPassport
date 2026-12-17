@@ -1,3 +1,4 @@
+import type { Station } from "~/types/radio";
 import {
   INITIAL_ROAM,
   ROAM_HOP_MS,
@@ -18,6 +19,8 @@ import { isReducedMotion } from "~/state/motionStore";
  * Theater). They share one sheet and one mood, so the few bits that change
  * live here. Nothing on the audio path reads this store.
  */
+export type KeeperFound = { label: string; all: Station[]; from: number };
+
 export type KeeperFactEntry = { topic: string; kind: string; text: string };
 export type KeeperMurmur = { id: number; topic: string; text: string };
 export type KeeperRecentTrack = {
@@ -65,6 +68,9 @@ type KeeperStoreState = {
   setReading: (reading: boolean) => void;
   /** Facts the keeper has told about this station, newest last. */
   factLog: { stationId: string | null; entries: KeeperFactEntry[] };
+  /** The last stations offered, kept past the sheet closing so "another one" still means something. */
+  found: KeeperFound | null;
+  setFound: (found: KeeperFound | null) => void;
   addFact: (stationId: string, entry: KeeperFactEntry) => void;
   /** Lightweight session listening trail of verified tracks (newest last, capped at 8 unique raws). */
   recentTracks: KeeperRecentTrack[];
@@ -136,6 +142,8 @@ export const useKeeperStore = create<KeeperStoreState>((set, get) => ({
   reading: false,
   setReading: (reading) => set({ reading }),
   factLog: { stationId: null, entries: [] },
+  found: null,
+  setFound: (found) => set({ found }),
   addFact: (stationId, entry) =>
     set((state) => {
       const held = state.factLog.stationId === stationId ? state.factLog.entries : [];

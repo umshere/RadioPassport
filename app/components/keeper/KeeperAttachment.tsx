@@ -44,6 +44,7 @@ export function KeeperAttachment({
   similar,
   onBoard,
   onMore,
+  onShare,
 }: {
   talk: KeeperTalk;
   facts: KeeperFacts;
@@ -51,6 +52,7 @@ export function KeeperAttachment({
   similar?: Similar | null;
   onBoard?: (station: Station) => void;
   onMore?: () => void;
+  onShare?: () => void;
 }) {
   const [plateFailed, setPlateFailed] = useState(false);
   if (!talk.answer) return null;
@@ -84,6 +86,19 @@ export function KeeperAttachment({
           </div>
         ))}
       </dl>
+    );
+  }
+  if (talk.attachment === "share" && onShare) {
+    // Sharing needs the listener's own tap, so a spoken request ends on a button.
+    return (
+      <ol className="ew-counter-board">
+        <li>
+          <button type="button" className="ew-counter-board-row ew-counter-board-more" onClick={onShare}>
+            <b>{VOICE.share}</b>
+            <span aria-hidden="true">→</span>
+          </button>
+        </li>
+      </ol>
     );
   }
   const offered = talk.attachment === "found" ? talk.stations : talk.attachment === "similar" ? similar?.stations : null;

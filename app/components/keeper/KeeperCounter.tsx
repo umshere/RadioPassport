@@ -9,6 +9,7 @@ import type { DeskJourneyAsk } from "~/components/desk/useDeskTicket";
 import { FlapText } from "./FlapText";
 import { foldName } from "./keeperAliases";
 import { KeeperAttachment, Provenance } from "./KeeperAttachment";
+import { KeeperMic, useCanHear, type MicProps } from "./KeeperMic";
 import { keeperMusicLine, keeperOpeningLine, spokenHour, type KeeperFacts } from "./keeperFacts";
 import { KEEPER_QUESTION_MAX } from "./keeperIntent";
 import { keeperMoves, type Last, type Move } from "./keeperMoves";
@@ -62,6 +63,7 @@ export function KeeperAskField({
   autoFocus,
   onFocusChange,
   arrow = false,
+  mic,
 }: {
   draft: string;
   onDraft: (value: string) => void;
@@ -74,7 +76,12 @@ export function KeeperAskField({
   onFocusChange?: (focused: boolean) => void;
   /** A round send arrow in place of the word Ask (the sheet). */
   arrow?: boolean;
+  /** Hold to talk, where the browser can hear. */
+  mic?: Omit<MicProps, "onWords">;
 }) {
+  const canHear = useCanHear();
+  const [listening, setListening] = useState(false);
+  const talking = Boolean(mic) && canHear && !disabled && (listening || !draft.trim());
   return (
     <form
       className={className}
@@ -96,12 +103,24 @@ export function KeeperAskField({
         enterKeyHint="send"
         autoFocus={autoFocus}
         disabled={disabled}
-        placeholder={placeholder}
+        placeholder={listening ? VOICE.micListening : placeholder}
         onChange={(event) => onDraft(event.target.value)}
         onFocus={() => onFocusChange?.(true)}
         onBlur={() => onFocusChange?.(false)}
       />
-      {arrow ? (
+      {talking ? (
+        <KeeperMic
+          onStart={() => {
+            setListening(true);
+            mic!.onStart();
+          }}
+          onWords={onDraft}
+          onEnd={(heard, denied) => {
+            setListening(false);
+            mic!.onEnd(heard, denied);
+          }}
+        />
+      ) : arrow ? (
         <button
           type="submit"
           className="ew-counter-send"
@@ -162,7 +181,7 @@ export function KeeperCounter({
     askEnabled,
     entries,
     onLeave,
-    onBoard: (station) => board(station),
+    onTune: (station) => startStation(station, { preserveQueue: true, autoPlay: true }),
   });
   const subject = useStationSubject(facts, askEnabled);
   const artist = useConfirmedArtist(facts.track?.artist ?? null, askEnabled);
@@ -332,6 +351,27 @@ export function KeeperCounter({
     existingAsk();
   };
 
+  // The radio would talk into the mic: hush it while they speak, then bring it back.
+  const hushedForMic = useRef(false);
+  const mic = {
+    onStart: () => {
+      interrupt();
+      setExchange("none");
+      const player = usePlayerStore.getState();
+      hushedForMic.current = player.isPlaying;
+      if (player.isPlaying) player.playPause();
+    },
+    onEnd: (heard: string, denied: boolean) => {
+      const player = usePlayerStore.getState();
+      if (hushedForMic.current && !player.isPlaying) player.playPause();
+      hushedForMic.current = false;
+      setDraft("");
+      setTyping(false);
+      if (denied) tell(null, VOICE.micDenied);
+      else if (heard) onSubmit(heard.slice(0, KEEPER_QUESTION_MAX));
+    },
+  };
+
   const thinking = Boolean(talk && !talk.answer);
   const opening = paused ? VOICE.deskPaused : music ? keeperMusicLine(facts) : keeperOpeningLine(facts);
   const tagKind: "notebook" | "station" | null =
@@ -394,7 +434,7 @@ export function KeeperCounter({
                   Off we go →
                 </Chip>
               ) : null}
-              <KeeperAttachment talk={talk} facts={facts} plate={plate} similar={similar} onBoard={board} onMore={() => void ask("more")} />
+              <KeeperAttachment talk={talk} facts={facts} plate={plate} similar={similar} onBoard={board} onMore={() => void ask("more")} onShare={() => void onShare()} />
             </>
           ) : (
             <>
@@ -426,6 +466,7 @@ export function KeeperCounter({
           disabled={limited}
           placeholder={limited ? VOICE.limitedPlaceholder : music ? VOICE.askMusicPlaceholder : VOICE.askPlaceholder}
           arrow={music}
+          mic={mic}
           inputId={`${idPrefix}-input`}
           onFocusChange={(focused) => {
             if (!focused) setTyping(false);
