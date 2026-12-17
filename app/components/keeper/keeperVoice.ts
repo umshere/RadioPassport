@@ -29,11 +29,6 @@ export const VOICE = {
   resumedLine: "On again.",
   noNext: "There’s nothing next on my board. Ask me for a sound or a place.",
   shareLine: "A ticket, then. Tap below; you do the sending.",
-  micStart: "Hold to talk",
-  micStop: "Stop listening",
-  micListening: "Listening…",
-  micNothing: "I didn’t catch that. Hold the button and try again.",
-  micDenied: "The microphone is shut to me. Allow it in your browser, or type it instead.",
   wishUnclear: "Name a sound, a language or a place and I’ll find you a station.",
   askListeningChange: "That’s a change of dial, not a question. I can’t turn it from here yet; the radio stays where it is.",
   rateLimited: "That’s enough questions for one hour. The desk shuts for a bit; the radio’s still on.",
@@ -47,6 +42,7 @@ export const VOICE = {
   similarLanguage: (language: string) => `More in ${language}`,
   similarTag: (tag: string) => `More ${tag}`,
   similarHour: (word: string) => `Also ${word}, elsewhere`,
+  similarTrail: "Where listeners went next",
   similarNone: "Nothing close to this one on my board yet.",
   recommendationListen: "Listen",
   recommendationSeeAll: "See all similar stations",
@@ -85,6 +81,16 @@ export const VOICE = {
     spoken ? `It’s ${spoken} in ${place} right now. Come and land here with me.` : `Come and land in ${place} with me.`,
   shared: "Ticket copied. Pass it along.",
   arrive: (place: string) => `Landed in ${place}. Papers in order.`,
+  arriveAgain: (place: string, count: number) =>
+    count <= 2
+      ? `Back in ${place}. I kept your seat warm.`
+      : `Back in ${place} — stop number ${count}. Some habits are worth keeping.`,
+  arriveAgainLate: (place: string) =>
+    `Late-night ${place} again. The desk lamp was already on for you.`,
+  arriveReturnDays: (place: string, days: number) =>
+    `Back in ${place} after ${days} ${days === 1 ? "day" : "days"}. It kept the dial warm without you.`,
+  arriveDetour: (from: string, to: string) =>
+    `From ${from} straight to ${to}. I respect the detour.`,
   stamped: (place: string) => `Stamped. ${place} is in your passport now.`,
   hop: (word: string) => `Off we go: somewhere it’s ${word}.`,
   askAbout: (name: string) => `Tell me about ${name}`,

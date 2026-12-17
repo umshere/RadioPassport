@@ -3,6 +3,7 @@ import { useKeeperStore } from "~/state/keeperStore";
 import { usePlayerStore } from "~/state/playerStore";
 import { useRoomStore } from "~/state/roomStore";
 import { readKeeperFact } from "./keeperFactClient";
+import { describeMemory, type MemoryContext } from "./keeperMemory";
 import {
   labelFor,
   localMurmur,
@@ -16,6 +17,7 @@ import {
 import type { KeeperView } from "./useKeeper";
 
 const TRACK_CHANGE_MURMUR_MS = 2500;
+const TRAIL_LINGER_MS = 90_000;
 
 /**
  * The keeper does something now and then. While a station plays and nobody is
@@ -43,7 +45,49 @@ export function useKeeperMurmurs(view: KeeperView, askEnabled: boolean) {
     artist: string | null;
   }>({ stationId: null, steps: [], at: 0, count: 0, since: 0, artist: null });
   const seq = useRef(0);
+  const memoryRef = useRef<MemoryContext | null>(null);
+  const visitRef = useRef<{ stationId: string; since: number } | null>(null);
   const active = view.present && !view.sheetOpen && !hushed && Boolean(stationId);
+
+  // Record persistent station visits and anonymous A→B trails after lingering ≥ 90s.
+  useEffect(() => {
+    if (!stationId) {
+      visitRef.current = null;
+      memoryRef.current = null;
+      return;
+    }
+    const prev = visitRef.current;
+    if (prev && prev.stationId === stationId) return;
+    const now = Date.now();
+    if (prev && now - prev.since >= TRAIL_LINGER_MS) {
+      fetch("/api/trail", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ from: prev.stationId, to: stationId }),
+        keepalive: true,
+      }).catch(() => {});
+    }
+    const station = usePlayerStore.getState().nowPlaying;
+    const facts = factsRef.current;
+    const place = facts?.city || station?.city || station?.country || "";
+    const country = facts?.station.country || station?.country || "";
+    const language = facts?.station.language || station?.language || "";
+    const store = useKeeperStore.getState();
+    memoryRef.current = describeMemory(
+      { recentTracks: store.recentTracks, visits: store.visits },
+      { stationId, place, country, language, artist: facts?.track?.artist ?? null },
+      now,
+    );
+    store.recordVisit({
+      stationId,
+      stationName: stationName || station?.name || "",
+      place,
+      country,
+      language,
+      at: now,
+    });
+    visitRef.current = { stationId, since: now };
+  }, [stationId, stationName]);
 
   useEffect(() => {
     if (!stationId) return;
@@ -123,6 +167,7 @@ export function useKeeperMurmurs(view: KeeperView, askEnabled: boolean) {
           text = localMurmur(step, facts, {
             listenerHour: new Date().getHours(),
             minutesHere: Math.round((Date.now() - plan.current.since) / 60000),
+            memory: memoryRef.current,
           });
         } else {
           text = await readKeeperFact(stationId, step.kind, step.name);

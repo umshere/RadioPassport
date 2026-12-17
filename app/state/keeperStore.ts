@@ -13,6 +13,14 @@ import type { SolarHour } from "~/utils/localTime";
 import { logUsage } from "~/utils/usage";
 import { create } from "~/utils/zustand-lite";
 import { isReducedMotion } from "~/state/motionStore";
+import {
+  MEMORY_KEY,
+  MEMORY_MAX_TRACKS,
+  MEMORY_MAX_VISITS,
+  type KeeperMemory,
+  type KeeperRecentTrack,
+  type KeeperVisit,
+} from "~/components/keeper/keeperMemory";
 
 /**
  * The keeper is one character seen in several places (dock, home cover,
@@ -23,14 +31,7 @@ export type KeeperFound = { label: string; all: Station[]; from: number };
 
 export type KeeperFactEntry = { topic: string; kind: string; text: string };
 export type KeeperMurmur = { id: number; topic: string; text: string };
-export type KeeperRecentTrack = {
-  stationId: string;
-  stationName: string;
-  artist: string | null;
-  title: string | null;
-  raw: string;
-  at: number;
-};
+export type { KeeperRecentTrack, KeeperVisit, KeeperMemory };
 
 const HUSH_KEY = "elsewhere.keeper.hush";
 function readHush(): boolean {
@@ -40,6 +41,39 @@ function readHush(): boolean {
     return false;
   }
 }
+
+function readMemory(): KeeperMemory {
+  try {
+    if (typeof window === "undefined") return { recentTracks: [], visits: [] };
+    const raw = window.localStorage.getItem(MEMORY_KEY);
+    if (!raw) return { recentTracks: [], visits: [] };
+    const parsed = JSON.parse(raw) as Partial<KeeperMemory>;
+    const recentTracks = Array.isArray(parsed.recentTracks)
+      ? parsed.recentTracks
+          .filter((t): t is KeeperRecentTrack => Boolean(t && typeof t.raw === "string" && typeof t.stationId === "string"))
+          .slice(-MEMORY_MAX_TRACKS)
+      : [];
+    const visits = Array.isArray(parsed.visits)
+      ? parsed.visits
+          .filter((v): v is KeeperVisit => Boolean(v && typeof v.stationId === "string"))
+          .slice(-MEMORY_MAX_VISITS)
+      : [];
+    return { recentTracks, visits };
+  } catch {
+    return { recentTracks: [], visits: [] };
+  }
+}
+
+function writeMemory(recentTracks: KeeperRecentTrack[], visits: KeeperVisit[]) {
+  try {
+    if (typeof window === "undefined") return;
+    window.localStorage.setItem(MEMORY_KEY, JSON.stringify({ recentTracks, visits }));
+  } catch {
+    // Storage full or blocked: memory lasts the visit.
+  }
+}
+
+const initialMemory = readMemory();
 
 export type KeeperScene = "passport" | "nextstop";
 
@@ -72,9 +106,12 @@ type KeeperStoreState = {
   found: KeeperFound | null;
   setFound: (found: KeeperFound | null) => void;
   addFact: (stationId: string, entry: KeeperFactEntry) => void;
-  /** Lightweight session listening trail of verified tracks (newest last, capped at 8 unique raws). */
+  /** Persistent listening trail of verified tracks (newest last, capped at 12 unique raws). */
   recentTracks: KeeperRecentTrack[];
   recordTrack: (track: Omit<KeeperRecentTrack, "at"> & { at?: number }) => void;
+  /** Persistent log of recent station/place visits (newest last, capped at 24). */
+  visits: KeeperVisit[];
+  recordVisit: (visit: Omit<KeeperVisit, "at" | "count"> & { at?: number }) => void;
   /** When this station was first heard in this visit (for "aboard N min"). */
   landed: { stationId: string | null; at: number };
   land: (stationId: string | null) => void;
@@ -150,7 +187,7 @@ export const useKeeperStore = create<KeeperStoreState>((set, get) => ({
       if (held.some((e) => e.topic === entry.topic && e.kind === entry.kind)) return state;
       return { factLog: { stationId, entries: [...held, entry].slice(-12) } };
     }),
-  recentTracks: [],
+  recentTracks: initialMemory.recentTracks,
   recordTrack: (entry) =>
     set((state) => {
       const rawKey = entry.raw.trim().toLowerCase();
@@ -158,19 +195,40 @@ export const useKeeperStore = create<KeeperStoreState>((set, get) => ({
       const filtered = state.recentTracks.filter(
         (t) => t.raw.trim().toLowerCase() !== rawKey,
       );
-      return {
-        recentTracks: [
-          ...filtered,
-          {
-            stationId: entry.stationId,
-            stationName: entry.stationName,
-            artist: entry.artist,
-            title: entry.title,
-            raw: entry.raw,
-            at: entry.at ?? Date.now(),
-          },
-        ].slice(-8),
-      };
+      const recentTracks = [
+        ...filtered,
+        {
+          stationId: entry.stationId,
+          stationName: entry.stationName,
+          artist: entry.artist,
+          title: entry.title,
+          raw: entry.raw,
+          at: entry.at ?? Date.now(),
+        },
+      ].slice(-MEMORY_MAX_TRACKS);
+      writeMemory(recentTracks, state.visits);
+      return { recentTracks };
+    }),
+  visits: initialMemory.visits,
+  recordVisit: (entry) =>
+    set((state) => {
+      if (!entry.stationId) return state;
+      const existing = state.visits.find((v) => v.stationId === entry.stationId);
+      const filtered = state.visits.filter((v) => v.stationId !== entry.stationId);
+      const visits = [
+        ...filtered,
+        {
+          stationId: entry.stationId,
+          stationName: entry.stationName,
+          place: entry.place,
+          country: entry.country,
+          language: entry.language,
+          at: entry.at ?? Date.now(),
+          count: (existing?.count ?? 0) + 1,
+        },
+      ].slice(-MEMORY_MAX_VISITS);
+      writeMemory(state.recentTracks, visits);
+      return { visits };
     }),
   landed: { stationId: null, at: 0 },
   land: (stationId) =>

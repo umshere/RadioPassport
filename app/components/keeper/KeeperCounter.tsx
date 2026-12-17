@@ -9,8 +9,6 @@ import type { DeskJourneyAsk } from "~/components/desk/useDeskTicket";
 import { FlapText } from "./FlapText";
 import { foldName } from "./keeperAliases";
 import { KeeperAttachment, Provenance } from "./KeeperAttachment";
-import { planKeeper } from "./keeperFind";
-import { KeeperMic, useCanHear, type MicProps } from "./KeeperMic";
 import { keeperMusicLine, keeperOpeningLine, spokenHour, type KeeperFacts } from "./keeperFacts";
 import { KEEPER_QUESTION_MAX } from "./keeperIntent";
 import { keeperMoves, type Last, type Move } from "./keeperMoves";
@@ -64,7 +62,6 @@ export function KeeperAskField({
   autoFocus,
   onFocusChange,
   arrow = false,
-  mic,
 }: {
   draft: string;
   onDraft: (value: string) => void;
@@ -77,12 +74,7 @@ export function KeeperAskField({
   onFocusChange?: (focused: boolean) => void;
   /** A round send arrow in place of the word Ask (the sheet). */
   arrow?: boolean;
-  /** Hold to talk, where the browser can hear. */
-  mic?: Omit<MicProps, "onWords">;
 }) {
-  const canHear = useCanHear();
-  const [listening, setListening] = useState(false);
-  const talking = Boolean(mic) && canHear && !disabled && (listening || !draft.trim());
   return (
     <form
       className={className}
@@ -104,24 +96,12 @@ export function KeeperAskField({
         enterKeyHint="send"
         autoFocus={autoFocus}
         disabled={disabled}
-        placeholder={listening ? VOICE.micListening : placeholder}
+        placeholder={placeholder}
         onChange={(event) => onDraft(event.target.value)}
         onFocus={() => onFocusChange?.(true)}
         onBlur={() => onFocusChange?.(false)}
       />
-      {talking ? (
-        <KeeperMic
-          onStart={() => {
-            setListening(true);
-            mic!.onStart();
-          }}
-          onWords={onDraft}
-          onEnd={(heard, denied) => {
-            setListening(false);
-            mic!.onEnd(heard, denied);
-          }}
-        />
-      ) : arrow ? (
+      {arrow ? (
         <button
           type="submit"
           className="ew-counter-send"
@@ -352,43 +332,6 @@ export function KeeperCounter({
     existingAsk();
   };
 
-  // The radio would talk into the mic: hush it while they speak, then bring it back.
-  const hushedForMic = useRef(false);
-  const heardPause = useRef(false);
-  const mic = {
-    onStart: () => {
-      interrupt();
-      setExchange("none");
-      const player = usePlayerStore.getState();
-      hushedForMic.current = player.isPlaying;
-      heardPause.current = false;
-      if (player.isPlaying) {
-        // Pause the DOM audio element synchronously inside the tap gesture
-        // before openMicSession() + recognition.start() run on iOS WebKit.
-        document.querySelector<HTMLAudioElement>("audio")?.pause();
-        player.playPause();
-      }
-    },
-    onEnd: (heard: string, denied: boolean) => {
-      const player = usePlayerStore.getState();
-      // A beat for the iPhone to hand the speaker back before the radio returns.
-      if (hushedForMic.current) {
-        window.setTimeout(() => {
-          const now = usePlayerStore.getState();
-          if (!now.isPlaying && !heardPause.current) now.playPause();
-        }, 250);
-      }
-      hushedForMic.current = false;
-      setDraft("");
-      setTyping(false);
-      // "Stop" must not be undone by the radio coming back.
-      heardPause.current = planKeeper(heard)?.kind === "pause";
-      if (denied) tell(null, VOICE.micDenied);
-      else if (heard) onSubmit(heard.slice(0, KEEPER_QUESTION_MAX));
-      else tell(null, VOICE.micNothing);
-    },
-  };
-
   const thinking = Boolean(talk && !talk.answer);
   const opening = paused ? VOICE.deskPaused : music ? keeperMusicLine(facts) : keeperOpeningLine(facts);
   const tagKind: "notebook" | "station" | null =
@@ -483,7 +426,6 @@ export function KeeperCounter({
           disabled={limited}
           placeholder={limited ? VOICE.limitedPlaceholder : music ? VOICE.askMusicPlaceholder : VOICE.askPlaceholder}
           arrow={music}
-          mic={mic}
           inputId={`${idPrefix}-input`}
           onFocusChange={(focused) => {
             if (!focused) setTyping(false);

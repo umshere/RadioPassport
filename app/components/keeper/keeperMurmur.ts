@@ -1,5 +1,6 @@
 import { foldName } from "./keeperAliases";
 import { spokenHour, titleCase, type KeeperFacts } from "./keeperFacts";
+import { primaryLang, type MemoryContext } from "./keeperMemory";
 import { VOICE } from "./keeperVoice";
 
 /**
@@ -78,12 +79,42 @@ export function labelFor(step: MurmurStep, facts: KeeperFacts): string {
 export function localMurmur(
   step: Extract<MurmurStep, { type: "local" }>,
   facts: KeeperFacts,
-  input: { listenerHour: number; minutesHere: number },
+  input: { listenerHour: number; minutesHere: number; memory?: MemoryContext | null },
 ): string | null {
   const place = facts.city || facts.station.country || "there";
   switch (step.id) {
-    case "arrive":
-      return VOICE.arrive(place === "there" ? facts.station.name : place);
+    case "arrive": {
+      const label = place === "there" ? facts.station.name : place;
+      const mem = input.memory;
+      if (mem) {
+        const visits = Math.max(mem.stationVisits, mem.placeVisits);
+        if (visits >= 2) {
+          if (input.listenerHour < 5 || input.listenerHour >= 23) {
+            return VOICE.arriveAgainLate(label);
+          }
+          if (mem.daysSinceLast !== null && mem.daysSinceLast >= 2) {
+            return VOICE.arriveReturnDays(label, mem.daysSinceLast);
+          }
+          return VOICE.arriveAgain(label, visits);
+        }
+        if (mem.previousStop) {
+          const prev = mem.previousStop;
+          const from = prev.place || prev.country || prev.stationName;
+          const diffCountry = Boolean(
+            prev.country && facts.station.country && foldName(prev.country) !== foldName(facts.station.country),
+          );
+          const diffLang = Boolean(
+            primaryLang(prev.language) &&
+              primaryLang(facts.station.language) &&
+              primaryLang(prev.language) !== primaryLang(facts.station.language),
+          );
+          if (from && foldName(from) !== foldName(label) && (diffCountry || diffLang)) {
+            return VOICE.arriveDetour(from, label);
+          }
+        }
+      }
+      return VOICE.arrive(label);
+    }
     case "hour": {
       if (!facts.hour) return null;
       const spoken = spokenHour(facts.hour.clock, facts.hour.localHour);
