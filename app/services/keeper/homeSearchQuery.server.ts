@@ -77,7 +77,7 @@ function matchCuratedRouteQuery(topic: string): string | null {
       if (route.group === "indian-film") return "hindi";
       const tag = firstStop?.tagList?.[0]?.trim().toLowerCase();
       if (tag) return tag;
-      return route.group.replace("-", " ");
+      return route.group.split("-")[0]!;
     }
   }
   return null;
