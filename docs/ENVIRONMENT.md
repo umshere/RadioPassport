@@ -1,6 +1,6 @@
 # Environment variables
 
-Everything the code reads from `process.env` (checked by grep on 2026-09-30). All are server-side except the keeper flag, which reaches the client through the root loader. Put them in `.env` locally (never commit it) and in Vercel for production. Template: `.env.example`.
+Everything the code reads from `process.env` (updated 2026-12-16). All are server-side except the keeper flag, which reaches the client through the root loader. Put them in `.env` locally (never commit it) and in Cloudflare Workers (`wrangler secret put`) for production. Template: `.env.example`.
 
 Not to be confused with [ENVIRONMENT_LIGHT.md](./ENVIRONMENT_LIGHT.md), the foliage light.
 
@@ -15,7 +15,8 @@ Not to be confused with [ENVIRONMENT_LIGHT.md](./ENVIRONMENT_LIGHT.md), the foli
 | `HEURISTICS_MODEL`, `HEURISTICS_FALLBACK_MODEL` | In `.env.example` but **not read**. The gateway model is hard-coded to `deepseek-v4-flash` in `app/services/ai/gateway.ts` (cost lock) |
 | `GEMINI_API_KEY` | Turns Gemini on. Used by the provider chain, trivia and the Keeper |
 | `GEMINI_MODEL` | Default `gemini-3.5-flash-lite` |
-| `KEEPER_SECOND_OPINION` | Trial, default off. When Jev is under 0.5 confident about a Keeper question, also ask Gemini Decision 1 (800 ms limit). Free-tier inputs may be used by Google to improve its products |
+| `GEMINI_DECISION_MODEL` | Model for the Gemini Decisions API (`POST /v1beta/decisions`). Default `gemini-decision-2`. Used for ICY song-change classification, home knowledge search queries, and Jev fallback |
+| `KEEPER_SECOND_OPINION` | Trial, default off (`true` in production). When Jev is under 0.5 confident about a Keeper question, also ask Gemini Decisions API |
 | `GEMINI_API_VERSION` | Default `v1beta`, falls back to `v1`. `v1` does not support JSON output |
 | `OPENROUTER_API_KEY` | Turns OpenRouter on. Also the Keeper's last fallback |
 | `OPENROUTER_MODEL` | Default `openrouter/free` |
@@ -28,7 +29,8 @@ Not to be confused with [ENVIRONMENT_LIGHT.md](./ENVIRONMENT_LIGHT.md), the foli
 
 | Variable | Description |
 |---|---|
-| `KEEPER_ASK_ENABLED` | `1`, `true`, `on` or `yes` turns on `/api/keeper/route`, `/api/keeper/ask`, `/api/keeper/fact`, and the desk's question box and murmur facts. Default off (routes return 404 `keeper_off`; the sheet answers from local facts only). Public, not a secret. Read once per visit in the root loader |
+| `KEEPER_ASK_ENABLED` | `1`, `true`, `on` or `yes` turns on `/api/keeper/route`, `/api/keeper/ask`, `/api/keeper/fact`, `/api/keeper/home`, and the desk's question box and murmur facts. Default off (routes return 404 `keeper_off`; the sheet answers from local facts only). Public, not a secret. Read once per visit in the root loader |
+| `KEEPER_JOURNEY_ENABLED` / `KEEPER_JOURNEY_UI_ENABLED` | Enables the Keeper Journey server routes and UI (`true` in production) |
 | `TYPESAFE_API_KEY` | TypeSafe System One (Jev) key for routing questions to an intent. Server only, never sent to the client or logged. Empty means the keyword rules route instead |
 | `ADMIN_KEY` | Secret that opens `/admin` on the live site (`/admin?key=...` once per browser). Unset means `/admin` is 404 on the live site. Server only |
 | `KV_REST_API_URL` / `KV_REST_API_TOKEN` | Optional. Upstash Redis or Vercel KV REST endpoint for the anonymous visitor counters (`UPSTASH_REDIS_REST_URL` / `_TOKEN` also work). Without it, production only logs; a dev machine falls back to `.data/counters.json`. Set the same values in the local `.env` to read live numbers in `/admin` |
@@ -46,14 +48,14 @@ Not to be confused with [ENVIRONMENT_LIGHT.md](./ENVIRONMENT_LIGHT.md), the foli
 | Variable | Description |
 |---|---|
 | `NODE_ENV` | Standard |
-| `NPM_CACHE` | Not app config. Used by `scripts/ship.mjs` and by the deploy runbook to point npm and the Vercel CLI at a writable cache |
+| `NPM_CACHE` | Not app config. Used by `scripts/ship.mjs` and by the deploy runbook to point npm and Wrangler at a writable cache |
 | `ENABLE_RAPTOR_MINI` | In `.env.example` but **not read** by any code. `uiStore.raptorMiniEnabled` is a hard-coded flag |
 
 ## Production
 
-Vercel project `radio-passport`: `AI_PROVIDER=gemini`, `GEMINI_MODEL=gemini-2.5-flash`, `GEMINI_API_KEY`, `KEEPER_ASK_ENABLED=true`, `TYPESAFE_API_KEY` (set by the owner in Vercel; never paste keys into chat or commit them). There is no Heuristics gateway in production. `gemini-2.5-flash` shut down on 2026-12-01; set the variable to `gemini-3.5-flash-lite` or remove it. **An env change needs a redeploy**: `npm run ship -- --skip-push`. See [DEPLOY.md](./DEPLOY.md).
+Cloudflare Workers (`elsewhere-radio-test` in Mirai Seasons Group LLC `85a769bf4c63f8b044252ba1c4278682`, serving `elsewheremusic.com` and `www.elsewheremusic.com`): `AI_PROVIDER`, `GEMINI_MODEL`, `GEMINI_API_KEY`, `OPENROUTER_API_KEY`, `OPENROUTER_MODEL`, `KEEPER_ASK_ENABLED=true`, `KEEPER_JOURNEY_ENABLED=true`, `KEEPER_JOURNEY_UI_ENABLED=true`, `KEEPER_SECOND_OPINION=true`, `TYPESAFE_API_KEY`, `ADMIN_KEY`, `KV_REST_API_URL`, `KV_REST_API_TOKEN`, `KV_REST_API_READ_ONLY_TOKEN`, `KV_URL`, `REDIS_URL`, `FIRECRAWL_TRIVIA`, `USE_MOCK`, `VITE_GEMINI_MODEL` (all set via `wrangler secret put`; never paste keys into chat or commit them). There is no Heuristics gateway in production. Secret updates take effect immediately on Cloudflare Workers (or redeploy with `npm run ship -- --skip-push`). See [DEPLOY.md](./DEPLOY.md) and [CLOUDFLARE_PORT.md](./CLOUDFLARE_PORT.md).
 
-Audio recognition (to name a song when a station sends no title) is not built. It would need a recognition service key added in Vercel by the owner. See [ROADMAP.md](./ROADMAP.md).
+Audio recognition (to name a song when a station sends no title) is not built. It would need a recognition service key added via `wrangler secret put` by the owner. See [ROADMAP.md](./ROADMAP.md).
 
 ## Visitor analytics
 

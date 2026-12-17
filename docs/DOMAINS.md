@@ -8,12 +8,11 @@ Heritage host: **https://radiopassport.art** — 308 to the apex. Do not remove 
 
 | Host | Role |
 |---|---|
-| `elsewheremusic.com` | Serves the app |
-| `www.elsewheremusic.com` | Serves the app |
+| `elsewheremusic.com` | Serves the app (Cloudflare Worker Custom Domain) |
+| `www.elsewheremusic.com` | Serves the app (Cloudflare Worker Custom Domain) |
+| `elsewhere-radio-test.mirai-seasons-group-llc.workers.dev` | Cloudflare Workers preview/staging URL |
 | `radiopassport.art` | 308 → `elsewheremusic.com` |
 | `www.radiopassport.art` | 308 → `elsewheremusic.com` |
-| `radio-passport.vercel.app` | Serves the app (Vercel slug) |
-| `radio-garden-delta.vercel.app` | 308 → `elsewheremusic.com` |
 
 Apex is the share URL. Prefer it over `www` in copy, redirects, and OG.
 
@@ -21,59 +20,34 @@ Apex is the share URL. Prefer it over `www` in copy, redirects, and OG.
 
 | Thing | Value |
 |---|---|
-| Registrar + DNS | Cloudflare zone `elsewheremusic.com` |
-| Zone id | `95916891ae0521e3af8c7fdf10ef3b4c` |
-| Cloudflare account | `4855060fd699a0f538597520547502d0` |
-| Nameservers | `kami.ns.cloudflare.com`, `stan.ns.cloudflare.com` |
-| Vercel project | `radio-passport` |
-| Vercel project id | `prj_NcmVEDtctofZCZP7CsU7JieRB0t3` |
-| Vercel team | `umsheres-projects` / `team_7rXooLo5aDMMLuSsGaZVc251` |
+| Registrar + DNS | Cloudflare Registrar & DNS zone `elsewheremusic.com` |
+| Zone id | `04116ef99a439b532380e3ba79bdc68f` |
+| Cloudflare account | **Mirai Seasons Group LLC** (`85a769bf4c63f8b044252ba1c4278682`) |
+| Nameservers | `holly.ns.cloudflare.com`, `yichun.ns.cloudflare.com` |
+| Worker | `elsewhere-radio-test` (`wrangler.toml`) |
+| WAF Rate Limiting | `Protect Keeper & Trivia APIs` (`495ae9d69fbb4ec99e5bbe4b14e47a32`) — 30 req / 10s per IP on `/api/keeper/*` and `/api/now-playing-trivia` |
 | Repo | `umshere/RadioPassport` · branch `main` |
 
-`radiopassport.art` NS stay at Namecheap (`dns1.registrar-servers.com`). Do not move them unless asked.
+*(Legacy Vercel project `umsheres-projects/radio-passport` / `prj_NcmVEDtctofZCZP7CsU7JieRB0t3` is no longer serving `elsewheremusic.com` after the 2026-12-16 Cloudflare Workers migration. `radiopassport.art` NS stay at its registrar; do not move them unless asked.)*
 
-## Cloudflare DNS (must stay DNS-only)
+## Cloudflare DNS (Worker Custom Domains)
 
-Orange-cloud proxy breaks Vercel certificates. Grey cloud only.
+Both `elsewheremusic.com` and `www.elsewheremusic.com` are managed automatically by Cloudflare Workers Custom Domains configured in `wrangler.toml`:
 
-| Type | Name | Content | Proxy |
-|---|---|---|---|
-| A | `@` | `216.198.79.1` | DNS only |
-| A | `@` | `64.29.17.1` | DNS only |
-| CNAME | `www` | `ffb5a8fffc3c0f11.vercel-dns-017.com` | DNS only |
-
-Do not put an A and a CNAME on the same name.
-
-## Vercel domain rules
-
-- Never redirect host A to host B if anything still redirects **to** A. Move dependents first.
-- Clearing a redirect: `PATCH` with `{"redirect":null,"redirectStatusCode":null}`.
-- Setting a redirect: `PATCH` with `{"redirect":"elsewheremusic.com","redirectStatusCode":308}`.
-- Token: `~/Library/Application Support/com.vercel.cli/auth.json`. Team query: `teamId=team_7rXooLo5aDMMLuSsGaZVc251`.
-
-```bash
-TOKEN=$(python3 -c 'import json; print(json.load(open("/Users/umeshmc/Library/Application Support/com.vercel.cli/auth.json"))["token"])')
-TEAM=team_7rXooLo5aDMMLuSsGaZVc251
-curl -sS -H "Authorization: Bearer $TOKEN" \
-  "https://api.vercel.com/v9/projects/radio-passport/domains?teamId=$TEAM"
+```toml
+routes = [
+  { pattern = "elsewheremusic.com", custom_domain = true },
+  { pattern = "www.elsewheremusic.com", custom_domain = true },
+]
 ```
 
-## Cloudflare API (agent)
+Do **not** manually add external `A` or `CNAME` records on `@` or `www` — Cloudflare returns `[code: 100117]` if externally managed DNS records conflict with Worker Custom Domains.
 
-Use plugin `cloudflare-api` (`search` + `execute`). Zone writes need `#dns_records:edit`.
+## Cloudflare CLI (Wrangler)
 
-Read-only grant returns **10000 Authentication error** on POST. Re-auth that server with DNS Edit (`i` in Grok MCP Servers). `cloudflare-bindings` cannot write DNS.
-
-```js
-async () => {
-  const zone = "95916891ae0521e3af8c7fdf10ef3b4c";
-  return cloudflare.request({
-    method: "GET",
-    path: `/zones/${zone}/dns_records`,
-    query: { per_page: 100 },
-  });
-}
-```
+- Logged-in account: `Mirai Seasons Group LLC` (`85a769bf4c63f8b044252ba1c4278682`).
+- Always pass `CLOUDFLARE_ACCOUNT_ID=85a769bf4c63f8b044252ba1c4278682` (or use `npm run ship`).
+- Secrets are write-only via `npx wrangler secret put <KEY>` and listed by name via `npx wrangler secret list`.
 
 ## Do not
 

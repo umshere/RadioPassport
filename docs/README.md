@@ -39,8 +39,9 @@ Elsewhere (repo heritage name: Radio Passport). Live radio from someone else's n
 
 | Doc | Covers |
 |---|---|
-| [DEPLOY.md](./DEPLOY.md) | `npm run ship`, verify, env changes |
-| [DOMAINS.md](./DOMAINS.md) | Hosts, DNS, Vercel, Cloudflare |
+| [DEPLOY.md](./DEPLOY.md) | `npm run ship` (Cloudflare Workers), verify, secrets |
+| [CLOUDFLARE_PORT.md](./CLOUDFLARE_PORT.md) | Cloudflare Workers architecture, shims, and custom domains |
+| [DOMAINS.md](./DOMAINS.md) | Hosts, DNS, Cloudflare Registrar & WAF |
 | [TROUBLESHOOTING.md](./TROUBLESHOOTING.md) | Site down, DNS, iOS quirks, CSS, keeper, tickets |
 
 Skills that wrap the runbooks: `.claude/skills/elsewhere-deploy`, `.claude/skills/elsewhere-troubleshoot` (mirrored in `.agents/skills` and `.grok/skills`).
