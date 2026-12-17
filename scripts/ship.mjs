@@ -1,17 +1,9 @@
 #!/usr/bin/env node
-// ship.mjs — push main as umshere, then ride the Git auto-deploy.
-//
-// One push, one build: pushing main already triggers Vercel's Git
-// auto-deploy, so ship waits for that deployment to go Ready instead of
-// firing `vercel --prod` too (that double-built the same commit and the two
-// production promotions raced). The only path that still uses the CLI
-// deploy is --skip-push: with no push there is no Git trigger, so the CLI
-// build is the single deploy (env-change redeploys use this).
+// ship.mjs — push main as umshere, then build and deploy Elsewhere to Cloudflare Workers.
 //
 // Usage: npm run ship
-//        node scripts/ship.mjs --skip-push     (redeploy current main via CLI)
-//        node scripts/ship.mjs --skip-vercel   (push only, do not wait)
-//        node scripts/ship.mjs --watch         (no push; wait on HEAD's Git deploy)
+//        node scripts/ship.mjs --skip-push     (build & deploy Cloudflare Worker without pushing)
+//        node scripts/ship.mjs --skip-deploy   (push main only, do not deploy)
 //
 // This machine has more than one `gh` login. The active account is often
 // heuristicsai, which 403s on umshere/RadioPassport. `gh auth switch` can
@@ -27,8 +19,9 @@ import { fileURLToPath } from "node:url";
 const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const args = new Set(process.argv.slice(2));
 const skipPush = args.has("--skip-push");
-const skipVercel = args.has("--skip-vercel");
-const watchOnly = args.has("--watch");
+const skipDeploy = args.has("--skip-deploy") || args.has("--skip-cf") || args.has("--skip-vercel");
+const cloudflareAccountId =
+  process.env.CLOUDFLARE_ACCOUNT_ID || "85a769bf4c63f8b044252ba1c4278682";
 const npmCache =
   process.env.NPM_CACHE || path.join(os.tmpdir(), "elsewhere-npm-cache");
 
@@ -63,13 +56,6 @@ function git(commandArgs) {
 const branch = git(["rev-parse", "--abbrev-ref", "HEAD"]);
 if (branch !== "main") {
   fail(`Ship only from main (now on ${branch}).`);
-}
-
-if (watchOnly) {
-  const sha = git(["rev-parse", "HEAD"]);
-  console.log(`Production: ${waitForGitDeploy(sha)}`);
-  console.log("Verify elsewheremusic.com before calling it live.");
-  process.exit(0);
 }
 
 if (!skipPush) {
@@ -119,78 +105,19 @@ if (!skipPush) {
   }
 }
 
-if (!skipVercel) {
-  if (!skipPush) {
-    // The push above fired Vercel's Git auto-deploy for this exact commit.
-    // Wait for it to go Ready instead of starting a second build.
-    const sha = git(["rev-parse", "HEAD"]);
-    const url = waitForGitDeploy(sha);
-    console.log(`Production: ${url}`);
-  } else {
-    // No push, so no Git trigger: the CLI build is the single deploy.
-    console.log(`Vercel prod, no push (npm cache ${npmCache})…`);
-    const vercel = spawnSync(
-      "npx",
-      ["--yes", "--cache", npmCache, "vercel", "--prod", "--yes"],
-      {
-        cwd: repoRoot,
-        encoding: "utf8",
-        stdio: "inherit",
-        env: {
-          ...process.env,
-          npm_config_cache: npmCache,
-        },
-      },
-    );
-    if (vercel.status !== 0) {
-      fail("npx vercel --prod --yes failed.");
-    }
-  }
-}
-
-/**
- * Wait for Vercel's Git-triggered deployment of `sha` to finish, reading the
- * commit status Vercel posts to GitHub (context "Vercel"). This uses the
- * umshere GitHub token, not the Vercel CLI: the CLI login on this machine is
- * the Heuristics AI account, which cannot see umsheres-projects, so
- * `vercel ls` fails with "Could not retrieve Project Settings".
- * Fails on failure/error or after ~10 minutes — the deploy may still finish
- * on its own; check the dashboard.
- */
-function waitForGitDeploy(sha) {
-  const token = umshereToken();
-  const tries = 40;
-  let last = "not reported yet";
-  for (let attempt = 1; attempt <= tries; attempt++) {
-    const probed = spawnSync(
-      "gh",
-      [
-        "api",
-        `repos/umshere/RadioPassport/commits/${sha}/statuses`,
-        "--jq",
-        '[.[] | select(.context == "Vercel")][0] | [.state, .target_url] | @tsv',
-      ],
-      { cwd: repoRoot, encoding: "utf8", env: { ...process.env, GH_TOKEN: token } },
-    );
-    if (probed.error) fail(`gh api: ${probed.error.message}`);
-    if (probed.status !== 0) {
-      fail(`gh api commit statuses failed:\n${((probed.stderr || probed.stdout) || "").trim()}`);
-    }
-    const [state, url] = (probed.stdout || "").trim().split("\t");
-    if (state === "success") return url;
-    if (state === "failure" || state === "error") {
-      fail(`Git deploy for ${sha} ended ${state}: ${url}`);
-    }
-    if (state) last = state;
-    if (attempt < tries) {
-      console.log(`…waiting on the Git deploy for ${sha} (${last})`);
-      Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 15000);
-    }
-  }
-  fail(
-    `No finished Git deploy for ${sha} after ~10 minutes. ` +
-      `Check the Vercel dashboard for umsheres-projects/radio-passport.`,
-  );
+if (!skipDeploy) {
+  const cfEnv = {
+    ...process.env,
+    CLOUDFLARE_ACCOUNT_ID: cloudflareAccountId,
+    npm_config_cache: npmCache,
+  };
+  console.log("Building Cloudflare Workers bundle (npm run build:cf)…");
+  run("npm", ["run", "build:cf"], { stdio: "inherit", env: cfEnv });
+  console.log(`Deploying to Cloudflare Workers (account ${cloudflareAccountId})…`);
+  run("npx", ["--cache", npmCache, "wrangler", "deploy"], {
+    stdio: "inherit",
+    env: cfEnv,
+  });
 }
 
 function umshereToken() {

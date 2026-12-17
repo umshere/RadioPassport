@@ -19,10 +19,10 @@ Heritage repo name: Radio Passport. Product name: **Elsewhere**. Tagline: You ar
 - Never put AI on the audio path.
 - Anything the station did not say is the Keeper's notebook, and is labelled.
 - Never `AbortController.abort()` a Remix fetch on the server (use `Promise.race`).
-- Do not commit `.env`. Keys are set by the owner in Vercel; never ask for or paste them in chat.
+- Do not commit `.env`. Keys are set by the owner in Cloudflare Workers (`wrangler secret put`); never ask for or paste them in chat.
 - Keep `public/FTS.jpeg` (404 wallpaper).
 - No streaks, XP, scores.
-- **Deploy = `npm run ship` only.** The owner has authorised shipping without asking each time (2026-10-11): ship when tests pass and the change is ready. Ships go one at a time (wait for each to finish before the next), never twice for the same commit, never `vercel --prod` after a push, never raw `git push` to deploy. Push identity is `umshere` (see `docs/DEPLOY.md`).
+- **Deploy = `npm run ship` only.** The owner has authorised shipping without asking each time (2026-10-11): ship when tests pass and the change is ready. `npm run ship` pushes `main` as `umshere`, builds with `npm run build:cf`, and deploys to Cloudflare Workers (`elsewheremusic.com`). Ships go one at a time (wait for each to finish before the next), never twice for the same commit (see `docs/DEPLOY.md`).
 
 Voice: land · dusk · hour · stamp · live · cover · elsewhere · now  
 Ban: discover · seamless · AI-powered · widget · playlist · unlock · explore
@@ -42,7 +42,7 @@ Node 22 is what the project was verified on. Details: `docs/TESTING_GUIDE.md`.
 
 ## Stack
 
-Remix 2 + Vite, React 18, Tailwind 3 plus hand-written CSS, Zustand-lite stores (`app/utils/zustand-lite.ts`), Radio Browser catalog, Gemini or a LiteLLM gateway for AI, satori + resvg for tickets, Vitest. Vercel via `@vercel/remix`.
+Remix 2 + Vite, React 18, Tailwind 3 plus hand-written CSS, Zustand-lite stores (`app/utils/zustand-lite.ts`), Radio Browser catalog, Gemini (including Decisions API `gemini-decision-2`) or a LiteLLM gateway for AI, Vitest. Hosted on Cloudflare Workers (`@remix-run/cloudflare`).
 
 ## Map
 

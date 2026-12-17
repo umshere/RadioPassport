@@ -1,11 +1,13 @@
-# Cloudflare Workers Port (Test Copy)
+# Cloudflare Workers Production Deployment
 
-Test deployment of Elsewhere (Radio Passport) on Cloudflare Workers under the **Mirai Seasons Group LLC** account (`85a769bf4c63f8b044252ba1c4278682`, Free plan).
+Production deployment of Elsewhere (Radio Passport) on Cloudflare Workers under the **Mirai Seasons Group LLC** account (`85a769bf4c63f8b044252ba1c4278682`, Free plan).
 
-Production remains on Vercel at `https://elsewheremusic.com`. No DNS records, nameservers, or `elsewheremusic.com` zone settings were modified.
+`elsewheremusic.com` (Registrar + DNS zone `04116ef99a439b532380e3ba79bdc68f`) was moved into Mirai Seasons Group LLC and bound to the Worker via Custom Domains on 2026-12-16.
 
-## Test URL
+## Live URLs
 
+- `https://elsewheremusic.com` (custom domain)
+- `https://www.elsewheremusic.com` (custom domain)
 - `https://elsewhere-radio-test.mirai-seasons-group-llc.workers.dev`
 
 ## What Changed

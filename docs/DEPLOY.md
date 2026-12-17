@@ -1,10 +1,10 @@
 # Deploy
 
-Ship Elsewhere to production. Domain facts live in [DOMAINS.md](./DOMAINS.md).
+Ship Elsewhere to production on **Cloudflare Workers**. Domain facts live in [DOMAINS.md](./DOMAINS.md) and Worker architecture details live in [CLOUDFLARE_PORT.md](./CLOUDFLARE_PORT.md).
 
 Trigger: user says **make it live**, **deploy**, **ship**, **push prod**.
 
-The only deploy command is `npm run ship`. The owner has authorised shipping without asking each time (2026-10-11): ship when tests pass and the change is ready. Run ships one at a time and wait for each to finish; never twice for the same commit (a second build of the same commit races the first) and never as a blind `until`-loop chain.
+The only deploy command is `npm run ship`. The owner has authorised shipping without asking each time (2026-10-11): ship when tests pass and the change is ready. Run ships one at a time and wait for each to finish; never twice for the same commit.
 
 ## Identity
 
@@ -13,9 +13,9 @@ The only deploy command is `npm run ship`. The owner has authorised shipping wit
 | App | Elsewhere |
 | Repo | `umshere/RadioPassport` |
 | Branch | `main` |
-| Live | https://elsewheremusic.com |
+| Live | https://elsewheremusic.com (and https://www.elsewheremusic.com) |
 | Old | https://radiopassport.art → 308 to the live host |
-| Vercel | `umsheres-projects/radio-passport` |
+| Hosting | Cloudflare Workers (`elsewhere-radio-test` in Mirai Seasons Group LLC `85a769bf4c63f8b044252ba1c4278682`) |
 | GitHub writes | **`umshere` only** |
 | npm cache | `${TMPDIR:-/tmp}/elsewhere-npm-cache` |
 
@@ -32,62 +32,42 @@ The only deploy command is `npm run ship`. The owner has authorised shipping wit
 
 2. Commit only what this change needs. Never `.env`. Keep `public/FTS.jpeg` tracked.
 
-3. Push + prod from the repo root (linked Vercel project):
+3. Push + deploy to Cloudflare Workers from the repo root (on `main`):
 
    ```bash
    npm run ship
    ```
 
-    That is `node scripts/ship.mjs`: push `main` as **umshere**, then wait for Vercel's Git auto-deploy of that commit by reading the `Vercel` commit status on GitHub (with the umshere token) until `success`. One push, one build — never `vercel --prod` after a push; that double-builds the same commit and the two production promotions race.
+   That runs `node scripts/ship.mjs`:
+   - Pushes `main` to `origin` as **umshere** (using `gh auth token -u umshere`),
+   - Builds the Workers bundle (`npm run build:cf`), and
+   - Deploys to Cloudflare Workers (`CLOUDFLARE_ACCOUNT_ID=85a769bf4c63f8b044252ba1c4278682 npx wrangler deploy`), serving `elsewheremusic.com` and `www.elsewheremusic.com`.
 
-    The watch does not use the Vercel CLI: the CLI login on this Mac is the **Heuristics AI** account, which cannot see `umsheres-projects` (`vercel ls` → *Could not retrieve Project Settings*). Do not `vercel login` over it — Heuristics deploys need it.
+   Use `npm run ship -- --skip-push` to redeploy the current `main` Worker without pushing to GitHub, or `npm run ship -- --skip-deploy` to push `main` only.
 
-    If the push went out but the watch broke, do not ship again. Run `npm run ship -- --watch` (no push; waits on HEAD's deploy).
-
-4. Verify (use `--tlsv1.2` if LibreSSL fails the handshake):
+4. Verify:
 
 ```bash
-curl -sSI --max-time 20 --tlsv1.2 https://elsewheremusic.com/ | rg -i 'HTTP/|location:|server:'
-curl -sS --max-time 20 --tlsv1.2 https://elsewheremusic.com/ | rg -o '_index-[A-Za-z0-9_-]+\.js|Elsewhere' | sort -u
-curl -sSI --max-time 20 --tlsv1.2 https://elsewheremusic.com/ticket/does-not-exist.png | rg -i 'HTTP/|location:'
-curl -sSI --max-time 20 --tlsv1.2 https://www.radiopassport.art/ | rg -i 'HTTP/|location:'
+curl -sSI --max-time 20 https://elsewheremusic.com/ | rg -i 'HTTP/|location:|server:|cf-ray:'
+curl -sS --max-time 20 https://elsewheremusic.com/.well-known/assetlinks.json
+curl -sSI --max-time 20 https://elsewheremusic.com/ticket/does-not-exist.png | rg -i 'HTTP/|location:'
 ```
 
-Expect: apex **200** and the current `_index-*.js`. Radio Passport **308** to `https://elsewheremusic.com/`. A bad ticket id answers **302** to `/elsewhere-og.jpg`: that is the designed fallback, not a failure.
-
-If getaddrinfo cannot resolve `elsewheremusic.com` but `dig` can, Tailscale DNS is in the way. See [TROUBLESHOOTING.md](./TROUBLESHOOTING.md). Verify with `--resolve elsewheremusic.com:443:216.198.79.1`.
+Expect: apex **200** with `server: cloudflare`, valid `assetlinks.json`, and **302** to `/elsewhere-og.jpg` for ticket PNGs.
 
 ## Do not do this
 
 - Do not `git push` with the active `gh` account if that account is `heuristicsai` — it 403s on this repo.
-- Do not `gh auth switch --user umshere` (macOS keyring often fails: `failed to move active token`).
+- Do not `gh auth switch --user umshere` (macOS keyring often fails).
 - Do not fall back to SSH (`Permission denied (publickey)` on this machine).
-- Do not run bare `npx vercel` against the default `~/.npm` cache (root-owned `_cacache` → `EPERM`).
+- Do not run bare `npx` against the default `~/.npm` cache if root-owned (`EPERM`).
 
-`npm run ship` already avoids those. Manual equivalent, only if the script cannot run:
+## Secrets & env changes
+
+Worker secrets (`GEMINI_API_KEY`, `TYPESAFE_API_KEY`, `KEEPER_ASK_ENABLED`, `KEEPER_JOURNEY_*`, `ADMIN_KEY`, etc.; see [ENVIRONMENT.md](./ENVIRONMENT.md)) are managed via Wrangler:
 
 ```bash
-export NPM_CACHE="${TMPDIR:-/tmp}/elsewhere-npm-cache"
-GIT_TERMINAL_PROMPT=0 GH_TOKEN="$(gh auth token -u umshere)" \
-  git -c credential.helper= -c credential.https://github.com.helper= push origin main
-# Then watch the single Git-triggered build — do NOT vercel --prod after a push:
-npm run ship -- --watch
+CLOUDFLARE_ACCOUNT_ID=85a769bf4c63f8b044252ba1c4278682 npx wrangler secret put <KEY>
 ```
-(`vercel --prod --yes` is only for redeploys with no push, e.g. after dashboard env changes — with no push there is no Git trigger, so the CLI build is the single deploy.)
 
-## After env changes
-
-Vercel env (`AI_PROVIDER`, `GEMINI_MODEL`, `KEEPER_ASK_ENABLED`, `TYPESAFE_API_KEY`; see [ENVIRONMENT.md](./ENVIRONMENT.md)) needs a **redeploy** to take effect. Changing the dashboard and not shipping a build leaves prod on the old process. Keys are set by the owner in Vercel; never paste them into chat or commit them. `npm run ship -- --skip-push` redeploys the current `main` through the Vercel CLI, so it needs the CLI on the **umshere** Vercel account; with the Heuristics AI login it stops at *Could not retrieve Project Settings* (nothing deploys). Use **Redeploy** in the Vercel dashboard instead.
-
-## Product locks that survive a ship
-
-- Never charge to hear radio
-- Never invent ICY titles
-- Never put AI on the audio path
-- Never `AbortController.abort()` a Remix fetch — use `Promise.race`
-- Voice: land · dusk · hour · stamp · live · cover · elsewhere · now
-- Ban: discover · seamless · AI-powered · widget · playlist · unlock · explore
-
-## If the user only asked to push code
-
-`npm run ship -- --skip-vercel`. Still run the verify curls before calling it live.
+Never commit `.env` or paste secret values in chat.
