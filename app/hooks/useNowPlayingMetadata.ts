@@ -56,7 +56,7 @@ export function nextNowPlayingLoadingState(
 }
 
 const FIRST_POLL_DELAY_MS = 8000;
-const POLL_INTERVAL_MS = 45000;
+const POLL_INTERVAL_MS = 18000;
 
 function getStationStreamUrl(station: Station | null): string {
   if (!station) return "";
@@ -112,7 +112,11 @@ export function useNowPlayingMetadata(station: Station | null, isPlaying: boolea
   const [state, setState] = useState<NowPlayingState>(INITIAL_STATE);
   const pendingRef = useRef<AbortController | null>(null);
   const lastSourceKeyRef = useRef<string | null>(null);
+  const lastRawRef = useRef<string | null>(null);
   const stationKey = station?.uuid ?? null;
+  const stationName = station?.name ?? "";
+  const stationCountry = station?.country ?? "";
+  const stationLanguage = station?.language ?? "";
   const streamUrl = getStationStreamUrl(station);
   const sourceKey = sourceKeyForNowPlaying(station);
 
@@ -123,6 +127,7 @@ export function useNowPlayingMetadata(station: Station | null, isPlaying: boolea
   useEffect(() => {
     if (!stationKey) {
       lastSourceKeyRef.current = null;
+      lastRawRef.current = null;
       setState(INITIAL_STATE);
       return;
     }
@@ -167,6 +172,9 @@ export function useNowPlayingMetadata(station: Station | null, isPlaying: boolea
     }
 
     let cancelled = false;
+    if (lastSourceKeyRef.current !== sourceKey) {
+      lastRawRef.current = null;
+    }
     lastSourceKeyRef.current = sourceKey;
     let activeController: AbortController | null = null;
 
@@ -180,6 +188,10 @@ export function useNowPlayingMetadata(station: Station | null, isPlaying: boolea
 
       try {
         const params = new URLSearchParams({ url: streamUrl });
+        if (stationName) params.set("station", stationName);
+        if (stationCountry) params.set("country", stationCountry);
+        if (stationLanguage) params.set("language", stationLanguage);
+        if (lastRawRef.current) params.set("prev", lastRawRef.current);
         const res = await fetch(`/api/now-playing?${params.toString()}`, { signal: controller.signal });
         if (cancelled) return;
         if (!res.ok) {
@@ -196,6 +208,7 @@ export function useNowPlayingMetadata(station: Station | null, isPlaying: boolea
         const data = (await res.json()) as NowPlayingResponse;
         if (cancelled) return;
         if (data.status === "ok") {
+          lastRawRef.current = data.track.raw;
           setState({ status: "ready", track: data.track, message: null, lastUpdated: Date.now(), refreshing: false, sourceKey });
           return;
         }
@@ -220,7 +233,7 @@ export function useNowPlayingMetadata(station: Station | null, isPlaying: boolea
       poller.stop();
       activeController?.abort();
     };
-  }, [stationKey, streamUrl, sourceKey, isPlaying]);
+  }, [stationKey, streamUrl, sourceKey, isPlaying, stationName, stationCountry, stationLanguage]);
 
   return metadataForCurrentSource(state, sourceKey, isPlaying);
 }

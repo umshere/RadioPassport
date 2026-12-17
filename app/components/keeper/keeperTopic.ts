@@ -29,11 +29,12 @@ const GENRES = new Set(
   ).split(/\s+/),
 );
 
-const DEICTIC = /^(this|that|it|the station|the song|the track|here|there|the hour|this station|this song)$/i;
+const DEICTIC =
+  /^(this|that|it|the station|the song|the track|here|there|the hour|this station|this song|elsewhere|this site|the passport|passport|free|playing|the radio|radio|language|hour|city|country|station|artist|singer|music)$/i;
 
-/** Text after "who is / tell me about / what's a …", cleaned. */
+/** Text after "who is / tell me about / what's a …" (including common typos like "whc is"), cleaned. */
 const AFTER =
-  /(?:who(?:'s| is| was| were)|what(?:'s| is| was)(?: an?)?|tell me (?:more )?about|know (?:anything )?about|heard of|about)\s+(.+?)\s*[?.!]*$/i;
+  /(?:wh[oc](?:'s| is| was| were)|what(?:'s| is| was)(?: an?)?|tell me (?:more )?about|know (?:anything )?about|heard of|about)\s+(.+?)\s*[?.!]*$/i;
 
 function tidy(raw: string): string {
   return raw
@@ -54,18 +55,21 @@ export function extractTopic(
 ): KeeperTopic | null {
   const q = question.replace(/\s+/g, " ").trim();
   if (!q) return null;
-  const candidates: string[] = [];
+  const candidates: Array<{ raw: string; fromAfter: boolean; whoAsk: boolean }> = [];
   const quoted = q.match(/["“‘«「]([^"”’»」]{2,60})["”’»」]/);
-  if (quoted) candidates.push(quoted[1]!);
+  if (quoted) candidates.push({ raw: quoted[1]!, fromAfter: false, whoAsk: false });
   const after = q.match(AFTER);
-  if (after) candidates.push(after[1]!);
+  if (after) {
+    const whoAsk = /^\s*wh[oc](?:'s|\s+is|\s+was|\s+were)\b/i.test(after[0]);
+    candidates.push({ raw: after[1]!, fromAfter: true, whoAsk });
+  }
   // Non-Latin runs (Tamil, Malayalam, Devanagari, Arabic…) name people directly.
   // eslint-disable-next-line no-misleading-character-class
   const script = q.match(/[؀-ۿऀ-ॿ஀-௿ഀ-ൿ]+(?:\s+[؀-ۿऀ-ॿ஀-௿ഀ-ൿ]+)*/);
-  if (script) candidates.push(script[0]!);
+  if (script) candidates.push({ raw: script[0]!, fromAfter: false, whoAsk: false });
   for (const word of q.toLowerCase().split(/[^a-z-]+/)) {
     if (GENRES.has(word) || stationTags.map((t) => t.toLowerCase()).includes(word)) {
-      if (GENRES.has(word)) candidates.push(word);
+      if (GENRES.has(word)) candidates.push({ raw: word, fromAfter: false, whoAsk: false });
     }
   }
   // A non-Latin run may carry a question word ("இளையராஜா யார்"): try each word
@@ -78,17 +82,24 @@ export function extractTopic(
     }
   }
   for (const candidate of candidates) {
-    const text = tidy(candidate);
+    const text = tidy(candidate.raw);
     if (text.length < 2 || DEICTIC.test(text)) continue;
     if (/^(a|an|the)\s/i.test(text) && text.split(" ").length <= 2 && !GENRES.has(text.toLowerCase().replace(/^(a|an|the)\s/, ""))) continue;
     const canonical = resolveAlias(text);
     if (canonical) return { text, canonical, kind: "artist" };
     const bare = text.toLowerCase().replace(/^(a|an|the)\s+/, "");
     if (GENRES.has(bare)) return { text: bare, canonical: bare, kind: "genre" };
-    // A capitalised run is a name (person or place); lowercase leftovers are not topics.
+    // A capitalised run or an explicit "who is / tell me about" lowercase name is a topic.
     // eslint-disable-next-line no-misleading-character-class
     if (/^[A-ZÀ-Ý؀-ۿऀ-ॿ஀-௿ഀ-ൿ]/.test(text)) {
-      return { text, canonical: text, kind: "other" };
+      return { text, canonical: text, kind: candidate.whoAsk ? "artist" : "other" };
+    }
+    if (
+      candidate.fromAfter &&
+      /^[a-zà-ÿ]{3,}(?:\s+[a-zà-ÿ.]{1,}){0,4}$/i.test(text) &&
+      !/\b(this|that|there|here|station|hour|language|his|her|their|its|my|your|our|him|them|she|he|they|someone|anyone)\b/i.test(text)
+    ) {
+      return { text, canonical: text, kind: candidate.whoAsk ? "artist" : "other" };
     }
   }
   return null;

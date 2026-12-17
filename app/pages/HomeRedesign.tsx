@@ -581,6 +581,12 @@ export function HomeRedesign() {
                   submitIntent(route.query);
                   return;
                 }
+                if (route.kind === "knowledge") {
+                  setAskLine(route.answer ?? `Looking up ${route.topic} and tuning the board…`);
+                  setQuery(route.query);
+                  submitIntent(route.query);
+                  return;
+                }
                 setAskLine(route.line);
                 if (route.kind === "surprise") void requestAiWorld();
                 else if (route.kind === "hour") {
@@ -598,7 +604,7 @@ export function HomeRedesign() {
               if (!askEnabled) return act(rules);
               setAskLine(VOICE.askThinking);
               void askHomeKeeper(question).then((jev) => {
-                act((jev && homeAskFromChoice(jev.choice, jev.hour, question)) || rules);
+                act((jev && homeAskFromChoice(jev.choice, jev.hour, question, jev)) || rules);
               });
             }}
             guide={guide.chips}

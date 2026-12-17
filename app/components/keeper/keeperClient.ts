@@ -112,7 +112,14 @@ export async function askKeeperDetailed(
   }
 }
 
-export type HomeAskReply = { choice: string; hour: string | null };
+export type HomeAskReply = {
+  choice: string;
+  hour: string | null;
+  topic?: string;
+  answer?: string;
+  image?: string;
+  pageUrl?: string;
+};
 
 /**
  * The arrival field's question to Jev, via the server. Null on any failure,
@@ -122,7 +129,7 @@ export type HomeAskReply = { choice: string; hour: string | null };
 export async function askHomeKeeper(
   question: string,
   fetchImpl: typeof fetch = fetch,
-  timeoutMs = 2500,
+  timeoutMs = 3500,
 ): Promise<HomeAskReply | null> {
   logUsage("keeper_ask");
   const request = fetchImpl("/api/keeper/home", {
@@ -132,10 +139,31 @@ export async function askHomeKeeper(
   })
     .then(async (response) => {
       const payload = (await response.json().catch(() => null)) as
-        | { source?: string; choice?: unknown; hour?: unknown }
+        | {
+            source?: string;
+            choice?: unknown;
+            hour?: unknown;
+            topic?: unknown;
+            answer?: unknown;
+            image?: unknown;
+            pageUrl?: unknown;
+          }
         | null;
-      if (!payload || payload.source !== "jev" || typeof payload.choice !== "string") return null;
-      return { choice: payload.choice, hour: typeof payload.hour === "string" ? payload.hour : null };
+      if (
+        !payload ||
+        (payload.source !== "jev" && payload.source !== "knowledge" && payload.source !== "gemini") ||
+        typeof payload.choice !== "string"
+      ) {
+        return null;
+      }
+      return {
+        choice: payload.choice,
+        hour: typeof payload.hour === "string" ? payload.hour : null,
+        topic: typeof payload.topic === "string" ? payload.topic : undefined,
+        answer: typeof payload.answer === "string" ? payload.answer : undefined,
+        image: typeof payload.image === "string" && WIKIMEDIA.test(payload.image) ? payload.image : undefined,
+        pageUrl: typeof payload.pageUrl === "string" && WIKIPEDIA.test(payload.pageUrl) ? payload.pageUrl : undefined,
+      };
     })
     .catch(() => null);
   let timer: ReturnType<typeof setTimeout> | undefined;

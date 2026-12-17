@@ -23,10 +23,13 @@ describe("keeper murmurs", () => {
     const steps = planMurmurs(facts);
     expect(steps[0]).toEqual({ type: "local", id: "arrive" });
     expect(steps[1]).toEqual({ type: "local", id: "hour" });
-    expect(steps.some((s) => s.type === "fact" && s.kind === "place" && s.name === "Lagos")).toBe(true);
-    expect(steps.some((s) => s.type === "fact" && s.kind === "country")).toBe(true);
+    const genreIdx = steps.findIndex((s) => s.type === "fact" && s.kind === "genre");
+    const placeIdx = steps.findIndex((s) => s.type === "fact" && s.kind === "place" && s.name === "Lagos");
+    const countryIdx = steps.findIndex((s) => s.type === "fact" && s.kind === "country");
+    expect(genreIdx).toBeGreaterThan(-1);
+    expect(placeIdx).toBeGreaterThan(genreIdx);
+    expect(countryIdx).toBeGreaterThan(placeIdx);
     expect(steps.some((s) => s.type === "fact" && s.kind === "language" && s.name === "English")).toBe(true);
-    expect(steps.some((s) => s.type === "fact" && s.kind === "genre")).toBe(true);
     expect(steps.some((s) => s.type === "fact" && s.kind === "artist")).toBe(false);
   });
 

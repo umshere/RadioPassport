@@ -42,12 +42,12 @@ export function planMurmurs(facts: KeeperFacts): MurmurStep[] {
     ) ?? null;
   steps.push({ type: "local", id: "arrive" });
   if (facts.hour) steps.push({ type: "local", id: "hour" });
+  if (genre) steps.push({ type: "fact", kind: "genre", name: genre });
   if (place) steps.push({ type: "fact", kind: "place", name: place });
   if (facts.hour) steps.push({ type: "local", id: "offset" });
   if (country && country !== place) steps.push({ type: "fact", kind: "country", name: country });
   if (language) steps.push({ type: "fact", kind: "language", name: language });
   steps.push({ type: "local", id: "stay" });
-  if (genre) steps.push({ type: "fact", kind: "genre", name: genre });
   if (language) steps.push({ type: "local", id: "language" });
   // One step per name: "India" as a place and as a country is one fact.
   const seen = new Set<string>();

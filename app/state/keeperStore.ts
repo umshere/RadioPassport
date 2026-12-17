@@ -20,6 +20,14 @@ import { isReducedMotion } from "~/state/motionStore";
  */
 export type KeeperFactEntry = { topic: string; kind: string; text: string };
 export type KeeperMurmur = { id: number; topic: string; text: string };
+export type KeeperRecentTrack = {
+  stationId: string;
+  stationName: string;
+  artist: string | null;
+  title: string | null;
+  raw: string;
+  at: number;
+};
 
 const HUSH_KEY = "elsewhere.keeper.hush";
 function readHush(): boolean {
@@ -58,6 +66,9 @@ type KeeperStoreState = {
   /** Facts the keeper has told about this station, newest last. */
   factLog: { stationId: string | null; entries: KeeperFactEntry[] };
   addFact: (stationId: string, entry: KeeperFactEntry) => void;
+  /** Lightweight session listening trail of verified tracks (newest last, capped at 8 unique raws). */
+  recentTracks: KeeperRecentTrack[];
+  recordTrack: (track: Omit<KeeperRecentTrack, "at"> & { at?: number }) => void;
   /** When this station was first heard in this visit (for "aboard N min"). */
   landed: { stationId: string | null; at: number };
   land: (stationId: string | null) => void;
@@ -130,6 +141,28 @@ export const useKeeperStore = create<KeeperStoreState>((set, get) => ({
       const held = state.factLog.stationId === stationId ? state.factLog.entries : [];
       if (held.some((e) => e.topic === entry.topic && e.kind === entry.kind)) return state;
       return { factLog: { stationId, entries: [...held, entry].slice(-12) } };
+    }),
+  recentTracks: [],
+  recordTrack: (entry) =>
+    set((state) => {
+      const rawKey = entry.raw.trim().toLowerCase();
+      if (!rawKey) return state;
+      const filtered = state.recentTracks.filter(
+        (t) => t.raw.trim().toLowerCase() !== rawKey,
+      );
+      return {
+        recentTracks: [
+          ...filtered,
+          {
+            stationId: entry.stationId,
+            stationName: entry.stationName,
+            artist: entry.artist,
+            title: entry.title,
+            raw: entry.raw,
+            at: entry.at ?? Date.now(),
+          },
+        ].slice(-8),
+      };
     }),
   landed: { stationId: null, at: 0 },
   land: (stationId) =>

@@ -41,8 +41,42 @@ for (const [canonical, variants] of Object.entries(KEEPER_ALIASES)) {
   }
 }
 
-/** The canonical name for a spelling, or null when the table does not know it. */
+function withinEditOne(a: string, b: string): boolean {
+  if (a === b) return true;
+  if (Math.abs(a.length - b.length) > 1) return false;
+  let i = 0;
+  let j = 0;
+  let edits = 0;
+  while (i < a.length && j < b.length) {
+    if (a[i] === b[j]) {
+      i += 1;
+      j += 1;
+      continue;
+    }
+    edits += 1;
+    if (edits > 1) return false;
+    if (a.length > b.length) i += 1;
+    else if (b.length > a.length) j += 1;
+    else {
+      i += 1;
+      j += 1;
+    }
+  }
+  if (i < a.length || j < b.length) edits += 1;
+  return edits <= 1;
+}
+
+/** The canonical name for a spelling (exact fold or edit-distance 1 for >=5 chars), or null when unknown. */
 export function resolveAlias(text: string): string | null {
   const key = foldName(text);
-  return key ? FOLDED.get(key) ?? null : null;
+  if (!key) return null;
+  const exact = FOLDED.get(key);
+  if (exact) return exact;
+  if (key.length < 5) return null;
+  for (const [aliasKey, canonical] of FOLDED) {
+    if (aliasKey.length >= 5 && withinEditOne(key, aliasKey)) {
+      return canonical;
+    }
+  }
+  return null;
 }

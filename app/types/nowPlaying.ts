@@ -4,6 +4,8 @@ export type NowPlayingTrack = {
   artist: string | null;
   source: "icy";
   fetchedAt: string;
+  isNew?: boolean;
+  worthNote?: boolean;
 };
 
 export type NowPlayingResponse =

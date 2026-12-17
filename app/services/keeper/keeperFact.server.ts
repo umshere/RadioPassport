@@ -19,7 +19,8 @@ const cache = new Map<string, { at: number; value: FactBody }>();
 
 export type FactBody = { fact: string; topic: string; kind: FactKind; source: string };
 
-const FACT_SYSTEM_PROMPT = `You are the Keeper of the Passport on Elsewhere, the dry, kind border clerk of a live radio site. From SNIPPET only, pick the single most surprising or vivid concrete fact about TOPIC, the kind a listener would repeat to a friend.
+const FACT_SYSTEM_PROMPT = `You are the Keeper of the Passport on Elsewhere, the dry, kind border clerk of a live radio site. From SNIPPET only, pick the single most vivid concrete fact about TOPIC, the kind a listener would repeat to a friend.
+When KIND is "place", "country", or "language", prefer what SNIPPET says about its musical culture, song traditions, instruments, cinema music, or radio heritage; if SNIPPET has no music detail, pick the most vivid cultural fact it does state.
 Voice: headphones on, warm, a little wry, like telling a friend across the desk, never a caption.
 Rules, all of them hard:
 - One sentence, at most ${FACT_WORDS} words. Plain, warm, a little literary.
@@ -65,7 +66,14 @@ export async function handleKeeperFact(request: Request, deps: KeeperDeps = {}) 
   const taken = (deps.bucket ?? factBucket).take(clientKey(request), deps.now?.());
   if (!taken.ok) return reply({ fact: null, error: "rate_limited" }, 429);
 
-  const snippet = await fetchKnowledgeSnippet(query(kind, name), kind === "artist" ? "artist" : kind === "genre" ? "genre" : "other", { fetchImpl });
+  const snippetKind = kind === "artist" ? "artist" : kind === "genre" ? "genre" : "other";
+  let snippet =
+    kind === "place" || kind === "country"
+      ? await fetchKnowledgeSnippet(`Music of ${name}`, "other", { fetchImpl })
+      : null;
+  if (!snippet) {
+    snippet = await fetchKnowledgeSnippet(query(kind, name), snippetKind, { fetchImpl });
+  }
   if (!snippet) return reply({ fact: null });
 
   let fact = "";
@@ -73,7 +81,7 @@ export async function handleKeeperFact(request: Request, deps: KeeperDeps = {}) 
   try {
     const complete = deps.complete ?? defaultKeeperComplete(env, fetchImpl);
     const raw = await Promise.race([
-      complete(FACT_SYSTEM_PROMPT, JSON.stringify({ TOPIC: name, SNIPPET: snippet.text })),
+      complete(FACT_SYSTEM_PROMPT, JSON.stringify({ TOPIC: name, KIND: kind, SNIPPET: snippet.text })),
       new Promise<never>((_, reject) => setTimeout(() => reject(new Error("timeout")), FACT_DEADLINE_MS)),
     ]);
     const candidate = clampWords(raw, FACT_WORDS);

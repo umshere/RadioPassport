@@ -161,6 +161,8 @@ describe("routeHomeAsk", () => {
     expect(routeHomeAsk("somewhere it's morning")).toMatchObject({ kind: "hour", hour: "Dawn" });
     expect(routeHomeAsk("jazz in Lisbon at night")).toEqual({ kind: "search", query: "jazz in Lisbon at night" });
     expect(routeHomeAsk("calm music in Spanish")).toMatchObject({ kind: "search" });
+    expect(routeHomeAsk("who is yesudas")).toEqual({ kind: "knowledge", topic: "K. J. Yesudas", query: "K. J. Yesudas" });
+    expect(routeHomeAsk("whc is yesuds")).toEqual({ kind: "knowledge", topic: "K. J. Yesudas", query: "K. J. Yesudas" });
     expect(routeHomeAsk(" ")).toBeNull();
   });
 });

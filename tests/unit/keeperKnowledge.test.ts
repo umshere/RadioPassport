@@ -64,8 +64,11 @@ describe("aliases", () => {
 });
 
 describe("topic extraction", () => {
-  it("finds named artists, genres and places; ignores deictics", () => {
+  it("finds named artists, genres and places; handles lowercase and slight typos; ignores deictics", () => {
     expect(extractTopic("Who is Ilayaraja?")).toMatchObject({ canonical: "Ilaiyaraaja", kind: "artist" });
+    expect(extractTopic("who is yesudas")).toMatchObject({ canonical: "K. J. Yesudas", kind: "artist" });
+    expect(extractTopic("whc is yesuds")).toMatchObject({ canonical: "K. J. Yesudas", kind: "artist" });
+    expect(extractTopic("who is mariza")).toMatchObject({ canonical: "mariza", kind: "artist" });
     expect(extractTopic("what's fado?")).toMatchObject({ canonical: "fado", kind: "genre" });
     expect(extractTopic("Tell me about Kochi")).toMatchObject({ canonical: "Kochi", kind: "other" });
     expect(extractTopic("இளையராஜா யார்?")).toMatchObject({ canonical: "Ilaiyaraaja" });

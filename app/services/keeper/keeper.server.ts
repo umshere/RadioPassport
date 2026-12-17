@@ -159,14 +159,56 @@ export async function handleKeeperRoute(request: Request, deps: KeeperDeps = {})
   return reply({ intent: routing.intent, source: routing.source, state: "thinking" });
 }
 
-/** POST /api/keeper/home — the arrival field: what does a new listener want? Jev, or null so the client's rules answer. */
+/** POST /api/keeper/home — the arrival field: what does a new listener want? Jev/Decision 2, plus knowledge snippets when asked about an artist or genre. */
 export async function handleKeeperHome(request: Request, deps: KeeperDeps = {}) {
   const env = deps.env ?? process.env;
+  const fetchImpl = deps.fetchImpl ?? fetch;
   const parsed = await parseQuestion(request, env);
   if (!parsed.ok) return parsed.response;
   const blocked = limited(request, deps);
   if (blocked) return blocked;
-  const decision = await decideHomeAsk(parsed.question, { env, fetchImpl: deps.fetchImpl });
+  const decision = await decideHomeAsk(parsed.question, { env, fetchImpl });
+  const isKnowledgeQuestion =
+    /\b(?:wh[oc](?:'s|\s+is|\s+was|\s+were)|what(?:'s|\s+is|\s+was)|tell me (?:more )?about|know (?:anything )?about|heard of)\b/i.test(
+      parsed.question,
+    );
+  const topic =
+    !looksLikeInjection(parsed.question) &&
+    (decision?.choice === "knowledge" ||
+      ((!decision || decision.choice === "search") && isKnowledgeQuestion))
+      ? extractTopic(parsed.question)
+      : null;
+
+  if (decision?.choice === "knowledge" || topic) {
+    const resolvedTopic = topic ?? {
+      canonical: parsed.question.trim(),
+      kind: "other" as const,
+      text: parsed.question.trim(),
+    };
+    const snippet = await fetchKnowledgeSnippet(
+      resolvedTopic.canonical,
+      resolvedTopic.kind,
+      { fetchImpl },
+    );
+    if (snippet) {
+      return reply({
+        source: decision ? "jev" : "knowledge",
+        choice: "knowledge",
+        topic: resolvedTopic.canonical,
+        answer: leadSentences(snippet.text),
+        ...(snippet.image ? { image: snippet.image } : {}),
+        ...(snippet.pageUrl ? { pageUrl: snippet.pageUrl } : {}),
+        confidence: decision?.confidence ?? null,
+      });
+    }
+    return reply({
+      source: "knowledge",
+      choice: "knowledge",
+      topic: resolvedTopic.canonical,
+      confidence: decision?.confidence ?? null,
+    });
+  }
+
   if (!decision) return reply({ source: "rules" });
   return reply({ source: "jev", choice: decision.choice, hour: decision.hour, confidence: decision.confidence });
 }

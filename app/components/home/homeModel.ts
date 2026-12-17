@@ -1,5 +1,6 @@
 import { estimatedLongitude } from "~/utils/countryCentroids";
 import type { Station } from "~/types/radio";
+import { extractTopic } from "~/components/keeper/keeperTopic";
 import { hourWord, VOICE } from "~/components/keeper/keeperVoice";
 import { isDeepNight, type KeeperState } from "~/components/keeper/keeperState";
 import {
@@ -244,6 +245,14 @@ export type HomeAsk =
   | { kind: "hour"; hour: SolarHour; line: string }
   | { kind: "surprise"; line: string }
   | { kind: "help"; line: string }
+  | {
+      kind: "knowledge";
+      topic: string;
+      query: string;
+      answer?: string;
+      image?: string;
+      pageUrl?: string;
+    }
   | { kind: "search"; query: string };
 
 const ASK_HOURS: Array<{ hour: SolarHour; test: RegExp }> = [
@@ -273,6 +282,12 @@ export function routeHomeAsk(question: string): HomeAsk | null {
     const hit = ASK_HOURS.find((item) => item.test.test(text));
     if (hit) return { kind: "hour", hour: hit.hour, line: VOICE.hop(hourWord(hit.hour)) };
   }
+  const isKnowledgeAsk =
+    /\b(?:wh[oc](?:'s|\s+is|\s+was|\s+were)|what(?:'s|\s+is|\s+was)|tell me (?:more )?about|know (?:anything )?about|heard of)\b/i.test(text);
+  const topic = extractTopic(question);
+  if (topic && isKnowledgeAsk) {
+    return { kind: "knowledge", topic: topic.canonical, query: topic.canonical };
+  }
   return { kind: "search", query: question.trim() };
 }
 
@@ -281,6 +296,7 @@ export function homeAskFromChoice(
   choice: string,
   hour: string | null,
   question: string,
+  extra?: { topic?: string; answer?: string; image?: string; pageUrl?: string },
 ): HomeAsk | null {
   switch (choice) {
     case "how_it_works":
@@ -289,6 +305,17 @@ export function homeAskFromChoice(
       return { kind: "help", line: VOICE.askPassport };
     case "free":
       return { kind: "help", line: VOICE.askFree };
+    case "knowledge": {
+      const topic = extra?.topic ?? extractTopic(question)?.canonical ?? question.trim();
+      return {
+        kind: "knowledge",
+        topic,
+        query: topic,
+        ...(extra?.answer ? { answer: extra.answer } : {}),
+        ...(extra?.image ? { image: extra.image } : {}),
+        ...(extra?.pageUrl ? { pageUrl: extra.pageUrl } : {}),
+      };
+    }
     case "surprise":
       return { kind: "surprise", line: VOICE.askSurprise };
     case "hour_hop": {

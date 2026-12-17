@@ -1,4 +1,5 @@
 import { json, type LoaderFunctionArgs } from "@remix-run/node";
+import { classifyIcyStreamTitle } from "~/services/keeper/icyClassifier.server";
 import { repairMojibake } from "~/utils/repairMojibake";
 import type { NowPlayingResponse } from "~/types/nowPlaying";
 import { fetchPublicUrl, isPublicHttpUrl } from "~/server/http/publicUrl";
@@ -88,6 +89,10 @@ async function readIcyMetadata(stream: ReadableStream<Uint8Array>, metaint: numb
 export async function loader({ request }: LoaderFunctionArgs) {
   const url = new URL(request.url);
   const streamUrl = url.searchParams.get("url");
+  const stationName = url.searchParams.get("station");
+  const country = url.searchParams.get("country");
+  const language = url.searchParams.get("language");
+  const previousRaw = url.searchParams.get("prev");
 
   if (!streamUrl) {
     return json<NowPlayingResponse>(
@@ -159,15 +164,33 @@ export async function loader({ request }: LoaderFunctionArgs) {
     }
 
     const parsedTitle = parseStreamTitle(streamTitle);
+    const classified = await classifyIcyStreamTitle({
+      raw: streamTitle,
+      previousRaw,
+      stationName,
+      country,
+      language,
+      parsedArtist: parsedTitle.artist,
+      parsedTitle: parsedTitle.title,
+    });
+
+    if (!classified.isRealSong) {
+      return json<NowPlayingResponse>({
+        status: "empty",
+        reason: "Station ident or programme line.",
+      });
+    }
 
     return json<NowPlayingResponse>({
       status: "ok",
       track: {
         raw: streamTitle,
-        title: parsedTitle.title,
-        artist: parsedTitle.artist,
+        title: classified.title ?? parsedTitle.title,
+        artist: classified.artist ?? parsedTitle.artist,
         source: "icy",
         fetchedAt: new Date().toISOString(),
+        isNew: classified.isNewSong,
+        worthNote: classified.worthNote,
       },
     });
   } catch (error) {

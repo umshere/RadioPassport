@@ -4,7 +4,8 @@ import {
   ruleClassify,
   type KeeperIntent,
 } from "~/components/keeper/keeperIntent";
-import { trimEnv } from "~/services/ai/completeFallback";
+import { hasGeminiKey, trimEnv } from "~/services/ai/completeFallback";
+import { createGeminiDecision } from "~/services/ai/geminiDecision.server";
 
 /**
  * TypeSafe System One — Jev — as the keeper's router. Wire format per
@@ -150,14 +151,40 @@ export async function classifyKeeperQuestion(
     timeoutMs?: number;
   } = {},
 ): Promise<KeeperRouting> {
+  const env = options.env ?? process.env;
   const rules: KeeperRouting = {
     intent: ruleClassify(question),
     source: "rules",
     confidence: null,
   };
-  const env = options.env ?? process.env;
   const apiKey = trimEnv(env.TYPESAFE_API_KEY);
-  if (!apiKey) return rules;
+  if (!apiKey) {
+    if (!hasGeminiKey(env)) return rules;
+    const answers = await createGeminiDecision({
+      input: JSON.stringify({
+        setting:
+          "A listener is hearing a live radio station in another city and asks the station's keeper a question.",
+        question,
+      }),
+      questions: {
+        intent: {
+          type: "choice",
+          instructions:
+            "What is the listener asking the keeper about? Pick the closest option.",
+          criteria: KEEPER_INTENT_CRITERIA,
+        },
+      },
+      env,
+      fetchImpl: options.fetchImpl,
+      timeoutMs: options.timeoutMs ?? JEV_TIMEOUT_MS,
+    });
+    const choiceAns = answers?.intent;
+    if (choiceAns?.type !== "choice" || !isKeeperIntent(choiceAns.choice)) return rules;
+    if (choiceAns.confidence < JEV_MIN_CONFIDENCE && rules.intent !== "unknown") {
+      return rules;
+    }
+    return { intent: choiceAns.choice, source: "gemini", confidence: choiceAns.confidence };
+  }
   let timer: ReturnType<typeof setTimeout> | undefined;
   const timeout = new Promise<null>((resolve) => {
     timer = setTimeout(() => resolve(null), options.timeoutMs ?? JEV_TIMEOUT_MS);
@@ -197,6 +224,7 @@ export const HOME_ASK_CRITERIA = {
   how_it_works: "Asks what Elsewhere is or how it works or where to start",
   passport: "Asks about the passport, stamps or what they are for",
   free: "Asks about price, cost, subscription or whether it is free",
+  knowledge: "Asks who an artist, singer or composer is, or what a music genre, instrument or song is",
   hour_hop: "Wants to hear somewhere at a time of day (morning, evening, night) with no named place, language or genre",
   surprise: "Wants the keeper to choose for them, a random or surprise pick",
   search: "Names a place, language, genre, mood or station to look for",
@@ -245,8 +273,49 @@ export async function decideHomeAsk(
   question: string,
   options: { env?: NodeJS.ProcessEnv; fetchImpl?: typeof fetch; timeoutMs?: number } = {},
 ): Promise<HomeAskDecision | null> {
-  const apiKey = trimEnv((options.env ?? process.env).TYPESAFE_API_KEY);
-  if (!apiKey) return null;
+  const env = options.env ?? process.env;
+  const apiKey = trimEnv(env.TYPESAFE_API_KEY);
+  if (!apiKey) {
+    if (!hasGeminiKey(env)) return null;
+    const answers = await createGeminiDecision({
+      input: JSON.stringify({
+        setting:
+          "A new listener has just arrived at a live radio site and asks the keeper, a clerk at the desk, one thing before anything is playing.",
+        question,
+      }),
+      questions: {
+        choice: {
+          type: "choice",
+          instructions: "What does the listener want? Pick the closest option.",
+          criteria: HOME_ASK_CRITERIA,
+        },
+        hour: {
+          type: "choice",
+          instructions:
+            "If they want a time of day, which one (Dawn is morning, Midday is daytime, Dusk is evening)? Otherwise none.",
+          criteria: {
+            Dawn: "Morning, sunrise, early",
+            Midday: "Afternoon, noon, daytime",
+            Dusk: "Evening, sunset",
+            Night: "Night, late, midnight",
+            none: "No time of day asked",
+          },
+        },
+      },
+      env,
+      fetchImpl: options.fetchImpl,
+      timeoutMs: options.timeoutMs ?? JEV_TIMEOUT_MS,
+    });
+    const choiceAns = answers?.choice;
+    const hourAns = answers?.hour;
+    if (choiceAns?.type !== "choice" || !(choiceAns.choice in HOME_ASK_CRITERIA)) return null;
+    const hour = hourAns?.type === "choice" ? hourAns.choice : null;
+    return {
+      choice: choiceAns.choice as HomeAskChoice,
+      hour: hour === "Dawn" || hour === "Midday" || hour === "Dusk" || hour === "Night" ? hour : null,
+      confidence: typeof choiceAns.confidence === "number" && Number.isFinite(choiceAns.confidence) ? choiceAns.confidence : null,
+    };
+  }
   const fetchImpl = options.fetchImpl ?? fetch;
   let timer: ReturnType<typeof setTimeout> | undefined;
   const timeout = new Promise<null>((resolve) => {

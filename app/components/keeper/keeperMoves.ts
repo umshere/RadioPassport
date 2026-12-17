@@ -91,10 +91,10 @@ function catalog(ctx: MoveContext) {
   return { subject, topics, artist, hop, similar, ticket, hush, factsMove, music };
 }
 
-/** The first moves, in order: about the music on the sheet, about the place on the desk. */
+/** The first moves, in order: about the music first (artist/song on air), then subject and sound. */
 function openingList(c: ReturnType<typeof catalog>): Array<Move | null> {
   if (c.music) return [c.artist, c.similar, c.subject, c.topics[0] ?? null];
-  return [c.subject, c.artist, c.topics[0] ?? null, c.hop];
+  return [c.artist, c.subject, c.topics[0] ?? null, c.hop];
 }
 
 /** Every move the opening could offer, in priority order (the counter shows the first three). */
