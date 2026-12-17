@@ -362,7 +362,12 @@ export function KeeperCounter({
       const player = usePlayerStore.getState();
       hushedForMic.current = player.isPlaying;
       heardPause.current = false;
-      if (player.isPlaying) player.playPause();
+      if (player.isPlaying) {
+        // Pause the DOM audio element synchronously inside the tap gesture
+        // before openMicSession() + recognition.start() run on iOS WebKit.
+        document.querySelector<HTMLAudioElement>("audio")?.pause();
+        player.playPause();
+      }
     },
     onEnd: (heard: string, denied: boolean) => {
       const player = usePlayerStore.getState();

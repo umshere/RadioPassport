@@ -11,6 +11,10 @@ export type Recognition = {
   start: () => void;
   stop: () => void;
   abort: () => void;
+  onstart?: (() => void) | null;
+  onaudiostart?: (() => void) | null;
+  onsoundstart?: (() => void) | null;
+  onspeechstart?: (() => void) | null;
   onresult: ((event: { results: ArrayLike<Result> }) => void) | null;
   onerror: ((event: { error?: string }) => void) | null;
   onend: (() => void) | null;
@@ -24,7 +28,15 @@ export const LIMIT_MS = 15000;
 export function listen(
   recognition: Recognition,
   lang: string,
-  { onWords, onDone }: { onWords: (soFar: string) => void; onDone: (heard: string, denied: boolean) => void },
+  {
+    onWords,
+    onDone,
+    onTrace,
+  }: {
+    onWords: (soFar: string) => void;
+    onDone: (heard: string, denied: boolean) => void;
+    onTrace?: (event: string) => void;
+  },
 ) {
   let heard = "";
   let denied = false;
@@ -33,17 +45,27 @@ export function listen(
   let grace: ReturnType<typeof setTimeout> | undefined;
   let limit: ReturnType<typeof setTimeout> | undefined;
 
-  const finish = (words: string) => {
+  const finish = (words: string, shouldAbort = true) => {
     if (done) return;
     done = true;
     clearTimeout(quiet);
     clearTimeout(grace);
     clearTimeout(limit);
-    recognition.onresult = recognition.onerror = recognition.onend = null;
-    try {
-      recognition.abort();
-    } catch {
-      // Already gone.
+    recognition.onstart =
+      recognition.onaudiostart =
+      recognition.onsoundstart =
+      recognition.onspeechstart =
+      recognition.onresult =
+      recognition.onerror =
+      recognition.onend =
+        null;
+    if (shouldAbort) {
+      onTrace?.("abort_call");
+      try {
+        recognition.abort();
+      } catch {
+        // Already gone.
+      }
     }
     onDone(words, denied);
   };
@@ -51,42 +73,63 @@ export function listen(
   /** Ask it to wrap up; take what we have if it never answers. */
   const stop = () => {
     if (done || grace !== undefined) return;
+    onTrace?.("stop_call");
     try {
       recognition.stop();
     } catch {
       // Not started, or already stopping.
     }
-    grace = setTimeout(() => finish(heard), STOP_GRACE_MS);
+    grace = setTimeout(() => {
+      onTrace?.("timeout_grace");
+      finish(heard, true);
+    }, STOP_GRACE_MS);
   };
 
   recognition.lang = lang;
   recognition.continuous = false;
   recognition.interimResults = true;
+  recognition.onstart = () => onTrace?.("onstart");
+  recognition.onaudiostart = () => onTrace?.("onaudiostart");
+  recognition.onsoundstart = () => onTrace?.("onsoundstart");
+  recognition.onspeechstart = () => onTrace?.("onspeechstart");
   recognition.onresult = (event) => {
     heard = Array.from(event.results, (result) => result[0]?.transcript ?? "")
       .join("")
       .trim();
+    onTrace?.(`onresult:${heard.length}`);
     onWords(heard);
     clearTimeout(quiet);
     quiet = setTimeout(stop, PAUSE_MS);
   };
   recognition.onerror = (event) => {
+    onTrace?.(`onerror:${event.error ?? "unknown"}`);
     denied = event.error === "not-allowed" || event.error === "service-not-allowed";
-    finish(heard);
+    finish(heard, false);
   };
-  recognition.onend = () => finish(heard);
+  recognition.onend = () => {
+    onTrace?.("onend");
+    finish(heard, false);
+  };
+  onTrace?.("start_call");
   try {
     recognition.start();
-  } catch {
-    finish("");
+  } catch (err) {
+    onTrace?.(`start_throw:${err instanceof Error ? err.message : String(err)}`);
+    finish("", false);
     return null;
   }
   quiet = setTimeout(stop, NO_SPEECH_MS);
-  limit = setTimeout(() => finish(heard), LIMIT_MS);
+  limit = setTimeout(() => {
+    onTrace?.("timeout_limit");
+    finish(heard, true);
+  }, LIMIT_MS);
 
   return {
     stop,
     /** Let go without acting on anything said. */
-    cancel: () => finish(""),
+    cancel: () => {
+      onTrace?.("cancel");
+      finish("", true);
+    },
   };
 }

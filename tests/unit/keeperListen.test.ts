@@ -40,4 +40,19 @@ describe("a turn of listening", () => {
     expect(first).toHaveBeenCalledOnce();
     expect(second).toHaveBeenCalledOnce();
   });
+
+  it("does not call abort after a natural onend, and calls abort on cancel", () => {
+    const rec = deaf();
+    const onDone = vi.fn();
+    listen(rec, "en-US", { onWords: vi.fn(), onDone });
+    rec.onend!();
+    expect(onDone).toHaveBeenCalledTimes(1);
+    expect(rec.abort).not.toHaveBeenCalled();
+
+    const rec2 = deaf();
+    const onDone2 = vi.fn();
+    listen(rec2, "en-US", { onWords: vi.fn(), onDone: onDone2 })!.cancel();
+    expect(onDone2).toHaveBeenCalledTimes(1);
+    expect(rec2.abort).toHaveBeenCalledTimes(1);
+  });
 });
