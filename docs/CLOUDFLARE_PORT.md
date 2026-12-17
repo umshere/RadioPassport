@@ -44,15 +44,15 @@ All changes live on branch `cloudflare/port` (cut from `origin/main` at `fe45345
 - `/artist/bob-dylan?_data=routes%2Fartist.%24id` — `200`, identical JSON keys as production.
 - `/genre/jazz?_data=routes%2Fgenre.%24slug` — `200`, identical JSON keys and station count (`50`) as production.
 - `/icons/artwork-512.png` — `200 image/png`.
+- `/api/now-playing-trivia?title=Merry%20Christmas&artist=Bleachers&source=ai` — `200`, returns AI-generated trivia using migrated `GEMINI_API_KEY` / `AI_PROVIDER` / `GEMINI_MODEL`.
 - Mobile browser check (`390x844`): Departures Hall renders cleanly, pressing **Listen live** connects directly to the broadcaster stream (`https://xmas-node1.zip.wf/live.aac`), updates ICY now-playing text, and advances the player dock stamp.
 
 ## What Is Missing / Deferred
 
-1. **Secrets & feature flags**: No secrets were set on the test Worker (`GEMINI_API_KEY`, `AI_PROVIDER`, `GEMINI_MODEL`, `KEEPER_ASK_ENABLED`, `KEEPER_JOURNEY_UI_ENABLED`, `TYPESAFE_API_KEY`, `FIRECRAWL_API_KEY`, `ADMIN_KEY`, `KV_REST_API_URL`/`KV_REST_API_TOKEN`). As a result:
-   - `/api/keeper/fact` and `/api/keeper/ask` return `404` (feature off).
-   - `/api/keeper/home` returns `{"error":"keeper_off"}`.
-   - `/api/now-playing-trivia?source=ai` returns `500`.
-   - `/admin` returns `404`.
+1. **Remaining `sensitive` secrets & feature flags**: All 13 readable production env vars from Vercel (`GEMINI_API_KEY`, `AI_PROVIDER`, `GEMINI_MODEL`, `VITE_GEMINI_MODEL`, `OPENROUTER_API_KEY`, `OPENROUTER_MODEL`, `FIRECRAWL_TRIVIA`, `KV_REST_API_URL`, `KV_REST_API_TOKEN`, `KV_REST_API_READ_ONLY_TOKEN`, `KV_URL`, `REDIS_URL`, `USE_MOCK`) are migrated to `elsewhere-radio-test` via `wrangler secret put`. The 7 `sensitive` (write-only) Vercel vars could not be read back from Vercel API:
+   - Feature flags: `KEEPER_ASK_ENABLED`, `KEEPER_JOURNEY_ENABLED`, `KEEPER_JOURNEY_UI_ENABLED`, `KEEPER_SECOND_OPINION`
+   - Secrets: `TYPESAFE_API_KEY`, `FIRECRAWL_API_KEY`, `ADMIN_KEY`
+   Until those are added via `wrangler secret put`, `/api/keeper/*` returns `404` (`keeper_off`) and `/admin` returns `404`.
 2. **Dynamic ticket & cast-art PNG rendering**: `@resvg/resvg-js` and `harfbuzzjs` are shimmed out on Workers, so `/ticket/<uuid>.png` and `/cast-art/<uuid>.png` return 302 redirects to `/elsewhere-og.jpg` and `/icons/artwork-512.png` instead of rendered PNGs. If dynamic PNGs are needed on Workers later, either switch to `@resvg/resvg-wasm` (watch the 3 MiB Free plan / 10 MiB Paid plan compressed bundle limit) or offload rendering.
 3. **Counters & caching**: Upstash/KV REST credentials are not set, so `counters.server.ts` is a no-op. Static assets are cached by Cloudflare Assets; API routes rely on upstream `Cache-Control` headers.
 4. **Rate limits**: No Cloudflare WAF / rate-limiting rules are configured on `workers.dev`.

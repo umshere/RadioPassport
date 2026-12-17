@@ -48,12 +48,11 @@ const MUSICBRAINZ_MIN_INTERVAL_MS = (() => {
   );
   return Number.isFinite(raw) && raw >= 0 ? raw : 1000;
 })();
-const AI_PROVIDER = trimEnv(process.env.AI_PROVIDER).toLowerCase() || "openai";
+const getAiProvider = () => trimEnv(process.env.AI_PROVIDER).toLowerCase() || "openai";
 
-const OPENAI_MODEL = trimEnv(process.env.OPENAI_MODEL) || "gpt-4o-mini";
-const GEMINI_MODEL = getGeminiModel();
-const OLLAMA_MODEL = trimEnv(process.env.OLLAMA_MODEL) || "radio-passport";
-const OLLAMA_URL = trimEnv(process.env.OLLAMA_URL);
+const getOpenAiModel = () => trimEnv(process.env.OPENAI_MODEL) || "gpt-4o-mini";
+const getOllamaModel = () => trimEnv(process.env.OLLAMA_MODEL) || "radio-passport";
+const getOllamaUrl = () => trimEnv(process.env.OLLAMA_URL);
 
 const AI_SYSTEM_PROMPT = `You file a short journey for a live radio cover.
 Return JSON only with:
@@ -250,7 +249,7 @@ async function fetchOpenAiTrivia(
       Authorization: `Bearer ${apiKey}`,
     },
     body: JSON.stringify({
-      model: OPENAI_MODEL,
+      model: getOpenAiModel(),
       messages: [
         { role: "system", content: system },
         { role: "user", content: prompt },
@@ -377,7 +376,7 @@ async function fetchGeminiTrivia(
       error:
         error instanceof Error
           ? error.message
-          : `Gemini ${GEMINI_MODEL} request failed.`,
+          : `Gemini ${getGeminiModel()} request failed.`,
     };
   }
 }
@@ -386,14 +385,15 @@ async function fetchOllamaTrivia(
   prompt: string,
   system = AI_SYSTEM_PROMPT,
 ): Promise<AiTriviaResult> {
-  if (!OLLAMA_URL) return { trivia: null, error: "Missing OLLAMA_URL." };
+  const ollamaUrl = getOllamaUrl();
+  if (!ollamaUrl) return { trivia: null, error: "Missing OLLAMA_URL." };
   const response = await fetch(
-    `${OLLAMA_URL.replace(/\/$/, "")}/api/generate`,
+    `${ollamaUrl.replace(/\/$/, "")}/api/generate`,
     {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
-        model: OLLAMA_MODEL,
+        model: getOllamaModel(),
         prompt: `${system}\n\n${prompt}`,
         format: "json",
         stream: false,
@@ -435,7 +435,7 @@ async function fetchAiTrivia(
   const hasOpenRouter = Boolean(trimEnv(process.env.OPENROUTER_API_KEY));
   const hasOpenAI = Boolean(trimEnv(process.env.OPENAI_API_KEY));
   const hasGemini = hasGeminiKey();
-  const hasOllama = Boolean(OLLAMA_URL);
+  const hasOllama = Boolean(getOllamaUrl());
   const hasHeuristics = isGatewayConfigured();
 
   const pushIf = (name: string, cond: boolean, fn: ProviderFn) => {
@@ -460,7 +460,7 @@ async function fetchAiTrivia(
 
   // Flash locally when the gateway is up. Gemini next (free tier).
   enqueueByName("heuristics");
-  enqueueByName(AI_PROVIDER);
+  enqueueByName(getAiProvider());
   ["gemini", "openrouter", "openai", "ollama"].forEach(enqueueByName);
 
   // Ensure at least one option (even if keys are missing, we'll get an error which we surface)

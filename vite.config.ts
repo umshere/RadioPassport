@@ -59,6 +59,10 @@ export default defineConfig({
   },
   ...(isCloudflareBuild
     ? {
+        define: {
+          "process.env.NODE_ENV": JSON.stringify("production"),
+          "process.env": "globalThis.__CF_ENV__",
+        },
         ssr: {
           target: "webworker",
           resolve: {
