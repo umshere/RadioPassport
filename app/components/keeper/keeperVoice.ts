@@ -18,6 +18,13 @@ export const VOICE = {
   askPlaceholder: "Ask me: where, when, who…",
   askOff: "The desk is closed to questions for now. These I can still answer.",
   /** A change request that reached Ask instead of the ticket: say so, move nothing. */
+  found: (label: string, count: number) =>
+    `${count === 1 ? "One" : count === 2 ? "Two" : "Three"} on the dial for ${label}. Tap ${count === 1 ? "it" : "one"} to board.`,
+  foundNone: (label: string) => `Nothing on my dial for ${label} just now. The radio stays where it is.`,
+  foundAll: (label: string) => `That’s all I have for ${label}.`,
+  foundMore: "Show three more",
+  pausedLine: "Paused. Press play when you’re ready.",
+  wishUnclear: "Name a sound, a language or a place and I’ll find you a station.",
   askListeningChange: "That’s a change of dial, not a question. I can’t turn it from here yet; the radio stays where it is.",
   rateLimited: "That’s enough questions for one hour. The desk shuts for a bit; the radio’s still on.",
   unknownTopic: (topic: string) => `I haven’t got ${topic} in my notebook. Not from this desk, anyway.`,

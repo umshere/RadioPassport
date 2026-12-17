@@ -1,6 +1,7 @@
 import { logUsage } from "~/utils/usage";
 import type { SolarHour } from "~/utils/localTime";
 import type { KeeperFacts } from "./keeperFacts";
+import type { StationQuery } from "./keeperFind";
 import { foldName } from "./keeperAliases";
 import { subjectCandidate, type StationSubject } from "./keeperSubject";
 import { isKeeperIntent, type KeeperIntent } from "./keeperIntent";
@@ -19,6 +20,8 @@ export type KeeperReply = {
   image?: string;
   pageUrl?: string;
   facts?: string[];
+  /** A wish the server turned into a catalog search. */
+  find?: StationQuery;
 };
 
 export type KeeperAbout = { topic: string; kind: string };
@@ -63,7 +66,7 @@ export async function askKeeperDetailed(
   const request = fetchImpl("/api/keeper/ask", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
-    body: JSON.stringify(about ? { question, facts, about } : { question, facts }),
+    body: JSON.stringify({ question, facts, ...(about ? { about } : {}), can: ["find"] }),
   })
     .then(async (response) => {
       const payload = (await response.json().catch(() => null)) as (Partial<KeeperReply> & { error?: string }) | null;
@@ -85,6 +88,10 @@ export async function askKeeperDetailed(
         topic: typeof payload.topic === "string" ? payload.topic : undefined,
         stationLine: typeof payload.stationLine === "string" ? payload.stationLine : undefined,
         action,
+        find:
+          typeof payload.find?.query === "string" && typeof payload.find.label === "string"
+            ? { query: payload.find.query, label: payload.find.label }
+            : undefined,
         image: typeof payload.image === "string" && WIKIMEDIA.test(payload.image) ? payload.image : undefined,
         pageUrl: typeof payload.pageUrl === "string" && WIKIPEDIA.test(payload.pageUrl) ? payload.pageUrl : undefined,
         facts: Array.isArray(payload.facts)

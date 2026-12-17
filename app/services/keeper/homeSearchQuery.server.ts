@@ -4,7 +4,7 @@ import type { KeeperTopicKind } from "~/components/keeper/keeperTopic";
 import { hasGeminiKey } from "~/services/ai/completeFallback";
 import { createGeminiDecision } from "~/services/ai/geminiDecision.server";
 
-const SHELF_CRITERIA: Record<string, string> = {
+export const SHELF_CRITERIA: Record<string, string> = {
   malayalam: "Malayalam / Kerala music, playback singers, or radio",
   tamil: "Tamil / Chennai / Tamil Nadu music, film songs, or composers",
   hindi: "Hindi / Mumbai / Bollywood music or singers",
@@ -141,4 +141,30 @@ export async function resolvePlayableSearchQuery(
   }
 
   return input.topic;
+}
+
+/** "Something for a rainy drive": the model only picks a shelf, never a station. */
+export async function shelfForWish(
+  wish: string,
+  deps: { env?: NodeJS.ProcessEnv; fetchImpl?: typeof fetch } = {},
+): Promise<string | null> {
+  const env = deps.env ?? process.env;
+  if (!hasGeminiKey(env)) return null;
+  const answers = await createGeminiDecision({
+    input: wish,
+    questions: {
+      shelf: {
+        type: "choice",
+        instructions: "A radio listener describes what they want to hear. Which shelf fits best?",
+        criteria: SHELF_CRITERIA,
+      },
+    },
+    env,
+    fetchImpl: deps.fetchImpl,
+    timeoutMs: 1500,
+  });
+  const shelf = answers?.shelf;
+  return shelf?.type === "choice" && shelf.choice !== "none" && shelf.confidence >= 0.45 && shelf.choice in SHELF_CRITERIA
+    ? shelf.choice
+    : null;
 }

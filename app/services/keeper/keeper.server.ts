@@ -18,7 +18,7 @@ import { getOpenRouterModelRotation } from "~/services/ai/providers/openRouterMo
 import { parseJsonObjectFromText } from "~/services/ai/providers/providerUtils";
 import type { SolarHour } from "~/utils/localTime";
 import { isKeeperAskEnabled } from "./flag.server";
-import { resolvePlayableSearchQuery } from "./homeSearchQuery.server";
+import { resolvePlayableSearchQuery, shelfForWish } from "./homeSearchQuery.server";
 import { interpretListening, preservedListeningTopic } from "./journey";
 import { classifyKeeperQuestion, decideHomeAsk } from "./jev.server";
 import { extractTopic, isNowPlayingQuestion, looksLikeInjection } from "~/components/keeper/keeperTopic";
@@ -70,6 +70,7 @@ export type KeeperDeps = {
 };
 
 type KeeperJson = {
+  find?: { query: string; label: string };
   answer?: string;
   state?: KeeperState;
   intent?: KeeperIntent | `knowledge_${string}`;
@@ -432,6 +433,13 @@ async function answerFollowUp(
   return say(own ?? `My notebook on ${about.topic} doesn’t say.`, own ? "followup+sentence" : "followup+fallback:unsaid", snippet.pageUrl);
 }
 
+/** A feeling or an occasion rather than a question: "I need something for a rainy drive". */
+export function isWish(question: string) {
+  return /^\s*(?:something|music for|songs for|i(?:'m| am) (?:feeling|in the mood)|i (?:feel|miss|need|want)|feeling|in the mood)/i.test(
+    question.replace(/’/g, "'"),
+  );
+}
+
 /** POST /api/keeper/ask — classify, then answer from the facts. */
 export async function handleKeeperAsk(request: Request, deps: KeeperDeps = {}) {
   const env = deps.env ?? process.env;
@@ -450,6 +458,20 @@ export async function handleKeeperAsk(request: Request, deps: KeeperDeps = {}) {
   // A request to change what is playing is neither a topic nor an hour hop.
   // Older clients get an honest line; nothing is looked up and nothing tunes.
   const listening = strict ? null : interpretListening(parsed.question);
+  const canFind = Array.isArray(parsed.raw.can) && parsed.raw.can.includes("find");
+  if (canFind && !strict && isWish(parsed.question)) {
+    const shelf = await shelfForWish(parsed.question, { env, fetchImpl });
+    if (shelf) {
+      return reply({
+        answer: VOICE.askingNow,
+        state: "speaking",
+        intent: "unknown",
+        source: "model+find",
+        find: { query: shelf, label: shelf },
+      });
+    }
+    return reply({ answer: VOICE.wishUnclear, state: "speaking", intent: "unknown", source: "rules+wish" });
+  }
   if (listening?.intent === "language_abroad" || listening?.intent === "city_music") {
     return reply({ answer: VOICE.askListeningChange, state: "speaking", intent: "unknown", source: "rules+listening" });
   }

@@ -2,10 +2,14 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { useLocation, useNavigate } from "@remix-run/react";
 import { interpretListening } from "~/services/keeper/journey";
 import { useKeeperStore, type KeeperFactEntry } from "~/state/keeperStore";
+import { usePlayerStore } from "~/state/playerStore";
+import type { Station } from "~/types/radio";
 import type { SolarHour } from "~/utils/localTime";
 import { foldName } from "./keeperAliases";
 import { askKeeperDetailed, type KeeperAbout } from "./keeperClient";
 import { answerLocally, type KeeperFacts } from "./keeperFacts";
+import { planKeeper, type StationQuery } from "./keeperFind";
+import { findStations, FOUND_PAGE } from "./keeperFindClient";
 import { ruleClassify, type KeeperIntent } from "./keeperIntent";
 import { speakingDurationMs } from "./keeperState";
 import { VOICE } from "./keeperVoice";
@@ -14,7 +18,7 @@ import { VOICE } from "./keeperVoice";
 const THINK_MS = 420;
 
 /** Extra furniture an answer can carry, read live by the counter. */
-export type TalkAttachment = "onair" | "station" | "similar";
+export type TalkAttachment = "onair" | "station" | "similar" | "found";
 
 export type KeeperTalk = {
   /** What was asked; null when the line is one he said unasked (a murmur). */
@@ -31,6 +35,9 @@ export type KeeperTalk = {
   topic?: string;
   kind?: string;
   attachment?: TalkAttachment;
+  /** Stations offered to board, and whether more are waiting. */
+  stations?: Station[];
+  more?: boolean;
 };
 
 type Extra = Omit<KeeperTalk, "question" | "answer" | "hop">;
@@ -46,6 +53,7 @@ export function useKeeperTalk({
   askEnabled,
   entries,
   onLeave,
+  onBoard,
 }: {
   facts: KeeperFacts | null;
   askEnabled: boolean;
@@ -53,6 +61,8 @@ export function useKeeperTalk({
   entries: KeeperFactEntry[];
   /** Called before an hour hop leaves the page (the sheet closes itself). */
   onLeave?: () => void;
+  /** Tune to a station the listener picked by asking. */
+  onBoard?: (station: Station) => void;
 }) {
   const navigate = useNavigate();
   const location = useLocation();
@@ -152,6 +162,59 @@ export function useKeeperTalk({
     return true;
   };
 
+  // What was last offered, so "another" and "the second one" mean something.
+  const foundRef = useRef<{ label: string; all: Station[]; from: number } | null>(null);
+
+  const offer = (question: string, held: { label: string; all: Station[]; from: number }) => {
+    foundRef.current = held;
+    const stations = held.all.slice(held.from, held.from + FOUND_PAGE);
+    speak(question, VOICE.found(held.label, stations.length), undefined, {
+      attachment: "found",
+      stations,
+      more: held.all.length > held.from + FOUND_PAGE,
+    });
+  };
+
+  const find = async (question: string, query: StationQuery, mine: number) => {
+    setTalk({ question, answer: null });
+    setExchange("thinking");
+    const stations = await findStations(query, facts?.station.name ?? "");
+    if (turn.current !== mine) return;
+    if (!stations) speak(question, VOICE.offlineLine);
+    else if (!stations.length) speak(question, VOICE.foundNone(query.label));
+    else offer(question, { label: query.label, all: stations, from: 0 });
+  };
+
+  /** Requests the keeper can act on itself. False: it is a question, answer it. */
+  const act = (question: string, mine: number): boolean => {
+    if (!facts) return false;
+    const plan = planKeeper(question, { ...facts.station, city: facts.city });
+    if (!plan) return false;
+    const held = foundRef.current;
+    if (plan.kind === "find") {
+      void find(question, plan.find, mine);
+      return true;
+    }
+    if (plan.kind === "pause") {
+      const player = usePlayerStore.getState();
+      if (player.isPlaying) player.playPause();
+      speak(question, VOICE.pausedLine);
+      return true;
+    }
+    if (!held) return false;
+    if (plan.kind === "more") {
+      const next = held.from + FOUND_PAGE;
+      if (next >= held.all.length) speak(question, VOICE.foundAll(held.label));
+      else offer(question, { ...held, from: next });
+      return true;
+    }
+    const shown = held.all.slice(held.from, held.from + FOUND_PAGE);
+    const station = plan.index < 0 ? shown[shown.length - 1] : shown[plan.index];
+    if (!station || !onBoard) return false;
+    onBoard(station);
+    return true;
+  };
+
   const ask = async (question: string) => {
     if (!facts) return;
     turn.current += 1;
@@ -160,6 +223,7 @@ export function useKeeperTalk({
       speak(question, VOICE.askOff);
       return;
     }
+    if (act(question, mine)) return;
     // "A few facts" about the topic already on the sheet grows that answer in
     // place: the portrait and the caveat stay, no second echo, no filler line.
     const held = talkRef.current;
@@ -176,6 +240,10 @@ export function useKeeperTalk({
     setLimited(status === "limited");
     if (status === "offline") {
       speak(question, VOICE.offlineLine);
+      return;
+    }
+    if (reply?.find) {
+      await find(question, reply.find, mine);
       return;
     }
     if (reply) {

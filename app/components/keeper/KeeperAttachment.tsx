@@ -43,12 +43,14 @@ export function KeeperAttachment({
   plate,
   similar,
   onBoard,
+  onMore,
 }: {
   talk: KeeperTalk;
   facts: KeeperFacts;
   plate?: string | null;
   similar?: Similar | null;
   onBoard?: (station: Station) => void;
+  onMore?: () => void;
 }) {
   const [plateFailed, setPlateFailed] = useState(false);
   if (!talk.answer) return null;
@@ -84,10 +86,11 @@ export function KeeperAttachment({
       </dl>
     );
   }
-  if (talk.attachment === "similar" && similar) {
+  const offered = talk.attachment === "found" ? talk.stations : talk.attachment === "similar" ? similar?.stations : null;
+  if (offered) {
     return (
       <ol className="ew-counter-board">
-        {similar.stations.map((station) => (
+        {offered.map((station) => (
           <li key={station.uuid}>
             <button type="button" className="ew-counter-board-row" onClick={() => onBoard?.(station)}>
               <b>{similarWhere(station)}</b>
@@ -96,6 +99,14 @@ export function KeeperAttachment({
             </button>
           </li>
         ))}
+        {talk.more && onMore ? (
+          <li>
+            <button type="button" className="ew-counter-board-row ew-counter-board-more" onClick={onMore}>
+              <b>{VOICE.foundMore}</b>
+              <span aria-hidden="true">→</span>
+            </button>
+          </li>
+        ) : null}
       </ol>
     );
   }

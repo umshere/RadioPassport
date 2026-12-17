@@ -162,6 +162,7 @@ export function KeeperCounter({
     askEnabled,
     entries,
     onLeave,
+    onBoard: (station) => board(station),
   });
   const subject = useStationSubject(facts, askEnabled);
   const artist = useConfirmedArtist(facts.track?.artist ?? null, askEnabled);
@@ -393,7 +394,7 @@ export function KeeperCounter({
                   Off we go →
                 </Chip>
               ) : null}
-              <KeeperAttachment talk={talk} facts={facts} plate={plate} similar={similar} onBoard={board} />
+              <KeeperAttachment talk={talk} facts={facts} plate={plate} similar={similar} onBoard={board} onMore={() => void ask("more")} />
             </>
           ) : (
             <>
