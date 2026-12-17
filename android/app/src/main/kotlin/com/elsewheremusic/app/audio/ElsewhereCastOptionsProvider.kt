@@ -2,6 +2,7 @@ package com.elsewheremusic.app.audio
 
 import android.content.Context
 import com.elsewheremusic.app.MainActivity
+import com.elsewheremusic.app.R
 import com.google.android.gms.cast.framework.CastOptions
 import com.google.android.gms.cast.framework.OptionsProvider
 import com.google.android.gms.cast.framework.SessionProvider
@@ -19,6 +20,7 @@ class ElsewhereCastOptionsProvider : OptionsProvider {
         ),
         intArrayOf(0, 1),
       )
+      .setSmallIconDrawableResId(R.drawable.ic_notification_elsewhere)
       .setTargetActivityClassName(MainActivity::class.java.name)
       .build()
 

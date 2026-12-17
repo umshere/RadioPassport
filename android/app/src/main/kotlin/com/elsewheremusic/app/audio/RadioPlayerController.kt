@@ -402,7 +402,8 @@ class RadioPlayerController(
   fun pauseLocalForCast() {
     reconnectJob?.cancel()
     pendingStation = null
-    controller?.pause()
+    controller?.stop()
+    controller?.clearMediaItems()
   }
 
   fun setCastUiState(status: CastStatus, deviceName: String?, notice: String? = null) {

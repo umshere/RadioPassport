@@ -55,6 +55,23 @@ private const val FALLBACK_CAST_ARTWORK = "https://elsewheremusic.com/icons/artw
 private const val CAST_LOAD_TIMEOUT_MS = 15_000L
 private val BARE_IPV4 = Regex("^\\d+\\.\\d+\\.\\d+\\.\\d+$")
 
+internal fun formatCastTitle(station: Station): String {
+  val base = station.name.trim().ifBlank { station.primaryCity }
+  val formattedName = if (base.any { it.isLetter() } && base == base.lowercase()) {
+    base.split(" ").joinToString(" ") { word ->
+      word.replaceFirstChar { if (it.isLowerCase()) it.titlecase() else it.toString() }
+    }
+  } else {
+    base
+  }
+  val place = station.placeLabel.trim()
+  return if (place.isNotBlank() && !formattedName.contains(place, ignoreCase = true)) {
+    "$formattedName · $place"
+  } else {
+    formattedName
+  }
+}
+
 fun buildCastStreamPlan(station: Station): CastStreamPlan {
   val raw = station.playableUrl?.trim().orEmpty()
   if (raw.isBlank()) {
@@ -98,16 +115,13 @@ fun buildCastStreamPlan(station: Station): CastStreamPlan {
     else -> "audio/mpeg"
   }
 
-  val artwork = station.favicon.trim().takeIf { it.startsWith("https://", ignoreCase = true) }
-    ?: FALLBACK_CAST_ARTWORK
-
   return CastStreamPlan(
     ok = true,
     url = safeUrl,
     contentType = contentType,
-    title = station.name.ifBlank { station.primaryCity },
+    title = formatCastTitle(station),
     subtitle = station.placeLabel,
-    artworkUrl = artwork,
+    artworkUrl = FALLBACK_CAST_ARTWORK,
     upgradedFromHttp = upgradedFromHttp,
   )
 }

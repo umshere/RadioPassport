@@ -1,1 +1,1 @@
-Better casting to Google Home speakers: faster recovery when a stream can’t reach the speaker, automatic skip to the next live station, and Elsewhere artwork with station details on the lock screen.
+Sharper lock-screen and Cast cards with the Elsewhere wax seal emblem, station place details, and cleaner handoff when casting to Google Home.

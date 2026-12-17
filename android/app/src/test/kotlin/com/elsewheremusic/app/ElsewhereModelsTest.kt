@@ -5,6 +5,7 @@ import com.elsewheremusic.app.audio.SignalState
 import com.elsewheremusic.app.audio.StreamHealthTracker
 import com.elsewheremusic.app.audio.buildCastStreamPlan
 import com.elsewheremusic.app.audio.castLoadSignal
+import com.elsewheremusic.app.audio.formatCastTitle
 import com.elsewheremusic.app.audio.pickCastFallbackStation
 import com.google.android.gms.cast.MediaStatus
 import com.elsewheremusic.app.data.ARTIST_CHIPS
@@ -321,7 +322,18 @@ class ElsewhereModelsTest {
     assertTrue(hlsPlan.ok)
     assertFalse(hlsPlan.upgradedFromHttp)
     assertEquals("application/x-mpegURL", hlsPlan.contentType)
-    assertEquals("https://example.com/icon.png", hlsPlan.artworkUrl)
+    assertEquals("https://elsewheremusic.com/icons/artwork-512.png", hlsPlan.artworkUrl)
+
+    assertEquals(
+      "Retro Ma · Kochi, India",
+      formatCastTitle(
+        Station(uuid = "c6", name = "retro ma", url = "https://example.com/1", city = "Kochi", country = "India"),
+      ),
+    )
+    assertEquals(
+      "Radio Cairo · Cairo, Egypt",
+      formatCastTitle(httpStation),
+    )
 
     val flacStation = Station(
       uuid = "c5",
