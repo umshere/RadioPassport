@@ -1,4 +1,4 @@
-import { isStationUuid } from "~/services/station/lookup.server";
+import { isStationUuid, lookupStation } from "~/services/station/lookup.server";
 
 /**
  * Anonymous collective listener trails: station A → station B transitions
@@ -87,4 +87,80 @@ export async function readTrail(
   const raw = res?.[0]?.result;
   if (!Array.isArray(raw)) return [];
   return raw.filter((id): id is string => isStationUuid(id) && id !== fromId);
+}
+
+export type TrailEdge = {
+  fromId: string;
+  toId: string;
+  fromName: string;
+  toName: string;
+  count: number;
+};
+
+export type TrailSummary = {
+  activeSources: number;
+  topEdges: TrailEdge[];
+};
+
+/** Read top community listener trails (A → B) for /admin without blocking on slow lookups. */
+export async function readTrailSummary(
+  limit = 8,
+  deps: TrailDeps = {},
+): Promise<TrailSummary> {
+  const scan = await pipeline([["SCAN", "0", "MATCH", "ew:trail:*", "COUNT", 60]], READ_TIMEOUT_MS, deps);
+  const scanResult = scan?.[0]?.result;
+  const keys = Array.isArray(scanResult) && Array.isArray(scanResult[1])
+    ? (scanResult[1] as unknown[]).filter((k): k is string => typeof k === "string" && k.startsWith("ew:trail:")).slice(0, 20)
+    : [];
+  if (!keys.length) return { activeSources: 0, topEdges: [] };
+
+  const zres = await pipeline(
+    keys.map((key) => ["ZREVRANGE", key, 0, 2, "WITHSCORES"]),
+    READ_TIMEOUT_MS,
+    deps,
+  );
+  if (!zres) return { activeSources: keys.length, topEdges: [] };
+
+  const rawEdges: Array<{ fromId: string; toId: string; count: number }> = [];
+  for (let i = 0; i < keys.length; i += 1) {
+    const fromId = keys[i]!.slice("ew:trail:".length);
+    const flat = zres[i]?.result;
+    if (!isStationUuid(fromId) || !Array.isArray(flat)) continue;
+    for (let j = 0; j + 1 < flat.length; j += 2) {
+      const toId = flat[j];
+      const score = Number(flat[j + 1]);
+      if (isStationUuid(toId) && toId !== fromId && Number.isFinite(score) && score > 0) {
+        rawEdges.push({ fromId, toId, count: Math.round(score) });
+      }
+    }
+  }
+
+  rawEdges.sort((a, b) => b.count - a.count);
+  const top = rawEdges.slice(0, limit);
+  if (!top.length) return { activeSources: keys.length, topEdges: [] };
+
+  const ids = [...new Set(top.flatMap((e) => [e.fromId, e.toId]))];
+  const names = new Map<string, string>();
+  await Promise.race([
+    Promise.all(
+      ids.map(async (id) => {
+        try {
+          const station = await lookupStation(id);
+          if (station?.name) names.set(id, station.name);
+        } catch {
+          // Keep UUID fallback.
+        }
+      }),
+    ),
+    new Promise<void>((resolve) => setTimeout(resolve, 1500)),
+  ]);
+
+  return {
+    activeSources: keys.length,
+    topEdges: top.map((e) => ({
+      ...e,
+      fromName: names.get(e.fromId) ?? e.fromId.slice(0, 8),
+      toName: names.get(e.toId) ?? e.toId.slice(0, 8),
+    })),
+  };
 }

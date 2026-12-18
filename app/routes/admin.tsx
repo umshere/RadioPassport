@@ -2,12 +2,14 @@ import { execSync } from "node:child_process";
 import { createHash, timingSafeEqual } from "node:crypto";
 import type { ActionFunctionArgs, LoaderFunctionArgs } from "@remix-run/node";
 import { json, redirect } from "@remix-run/node";
+import { useState } from "react";
 import { Form, useActionData, useLoaderData } from "@remix-run/react";
 import { ruleClassify } from "~/components/keeper/keeperIntent";
 import { trimEnv } from "~/services/ai/completeFallback";
 import { adminAttempts, counterStoreKind, readCounters } from "~/services/admin/counters.server";
 import { classifyKeeperQuestion, jevDecide } from "~/services/keeper/jev.server";
 import { isKeeperAskEnabled } from "~/services/keeper/flag.server";
+import { readTrailSummary } from "~/services/keeper/trail.server";
 
 /**
  * /admin: a private console. It answers 404 to everyone except
@@ -96,12 +98,13 @@ export async function loader({ request }: LoaderFunctionArgs) {
   }
   const asked = Number(new URL(request.url).searchParams.get("days"));
   const rangeDays = RANGES.some((r) => r.days === asked) ? asked : 30;
-  const counters = await readCounters(rangeDays);
+  const [counters, trails] = await Promise.all([readCounters(rangeDays), readTrailSummary(8)]);
   const flag = (name: string) => Boolean(trimEnv(process.env[name]));
   return json({
     store: counterStoreKind(),
     rangeDays,
     counters,
+    trails,
     system: {
       commit: trimEnv(process.env.BUILD_COMMIT) || git("git rev-parse --short HEAD"),
       subject: trimEnv(process.env.BUILD_SUBJECT) || git("git log -1 --pretty=%s"),
@@ -262,14 +265,131 @@ function Bar({ value, max, tone = "foil" }: { value: number; max: number; tone?:
   );
 }
 
+type AdminTab = "traffic" | "journey" | "capture" | "tools";
+
+const TABS: Array<{ id: AdminTab; label: string }> = [
+  { id: "traffic", label: "Traffic & Sources" },
+  { id: "journey", label: "Journey & Trails" },
+  { id: "capture", label: "What We Capture" },
+  { id: "tools", label: "Tools & System" },
+];
+
+const CAPTURED_GROUPS: Array<{ title: string; items: Array<[string, string]> }> = [
+  {
+    title: "Traffic & Geography",
+    items: [
+      ["visit", "One per browser per UTC day (localStorage date flag, no user ID)."],
+      ["pageview:<bucket>", "Route bucket: home, desk, artist, genre, about, ticket, other."],
+      ["ref:<source>", "Coarse source (instagram, google, whatsapp, direct, etc.) from utm_source or referrer host."],
+      ["country:<ISO>", "Two-letter country code from Cloudflare cf-ipcountry (no IP kept)."],
+    ],
+  },
+  {
+    title: "Listening & Keeper",
+    items: [
+      ["land", "Each time a station stream starts playing."],
+      ["stamp", "Listener stayed ~1 minute and earned a passport stamp."],
+      ["keeper_open / keeper_ask", "Opened the Keeper sheet or asked a question."],
+      ["ew:trail:<fromId>", "Anonymous A → B station hop after lingering ≥ 90s on A (90-day TTL)."],
+    ],
+  },
+  {
+    title: "Sharing & Recommendations",
+    items: [
+      ["ticket_open / share / copy / save", "Ticket card opens, native shares, link copies, and image saves."],
+      ["tune_join:ticket | link", "Friend landed via a shared ticket or direct station link."],
+      ["desk_rec_*", "Desk recommendation eligibility, visibility, tap, playback start, and 30s listen."],
+      ["pilot:<platform>:<variant>:<step>", "Return-ticket experiment funnel across web and Android."],
+    ],
+  },
+];
+
+function buildInsights(input: {
+  visits: number;
+  lands: number;
+  stamps: number;
+  keeperOpens: number;
+  keeperAsks: number;
+  ticketsShared: number;
+  joined: number;
+  countries: Array<{ code: string; name: string; n: number }>;
+  countryTotal: number;
+  referrers: Array<{ key: string; name: string; n: number }>;
+  referrerTotal: number;
+  days: Array<{ day: string; counts: Record<string, number> }>;
+  trails: { activeSources: number; topEdges: Array<{ fromName: string; toName: string; count: number }> };
+}) {
+  const facts: Array<{ tag: string; text: string }> = [];
+  if (input.visits > 0) {
+    const stampPct = Math.round((input.stamps / input.visits) * 100);
+    const landsPerVisit = (input.lands / input.visits).toFixed(1);
+    facts.push({
+      tag: "Stickiness",
+      text: `${stampPct}% of visits earned a passport stamp (stayed ≥ 1 min), averaging ${landsPerVisit} station starts per visit.`,
+    });
+  }
+  if (input.referrers.length > 0 && input.referrerTotal > 0) {
+    const top = input.referrers[0]!;
+    const pct = Math.round((top.n / input.referrerTotal) * 100);
+    facts.push({
+      tag: "Top gateway",
+      text: `${top.name} brought ${pct}% of tracked visits (${top.n} of ${input.referrerTotal}).`,
+    });
+  }
+  if (input.countries.length > 0 && input.countryTotal > 0) {
+    const top = input.countries[0]!;
+    const pct = Math.round((top.n / input.countryTotal) * 100);
+    facts.push({
+      tag: "Top country",
+      text: `${flagOf(top.code)} ${top.name} leads with ${pct}% of visits across ${input.countries.length} ${input.countries.length === 1 ? "country" : "countries"}.`,
+    });
+  }
+  const peak = input.days.reduce<{ day: string; n: number } | null>((best, d) => {
+    const n = d.counts.visit ?? 0;
+    return !best || n > best.n ? { day: d.day, n } : best;
+  }, null);
+  if (peak && peak.n > 0) {
+    facts.push({
+      tag: "Peak day",
+      text: `Busiest day in this window was ${peak.day} with ${peak.n} ${peak.n === 1 ? "visit" : "visits"}.`,
+    });
+  }
+  if (input.keeperOpens > 0) {
+    const askPct = Math.round((input.keeperAsks / input.keeperOpens) * 100);
+    facts.push({
+      tag: "Keeper",
+      text: `${askPct}% of Keeper opens turned into a question (${input.keeperAsks} questions from ${input.keeperOpens} opens).`,
+    });
+  }
+  if (input.trails.topEdges.length > 0) {
+    const edge = input.trails.topEdges[0]!;
+    facts.push({
+      tag: "Community trail",
+      text: `Most-followed hop: ${edge.fromName} → ${edge.toName} (${edge.count}×), across ${input.trails.activeSources} active trail stations.`,
+    });
+  } else if (input.ticketsShared > 0 || input.joined > 0) {
+    facts.push({
+      tag: "Word of mouth",
+      text: `${input.ticketsShared} tickets sent and ${input.joined} friends arrived from shared links.`,
+    });
+  }
+  return facts.slice(0, 4);
+}
+
 export default function Admin() {
   const data = useLoaderData<typeof loader>();
   const result = useActionData<typeof action>();
+  const [tab, setTab] = useState<AdminTab>("traffic");
   if ("locked" in data) return <Gate error={result && "gateError" in result ? result.gateError : null} />;
   const days = data.counters;
   const s = data.system;
   const yes = (v: boolean) => (v ? "on" : "off");
   const visits = sum(days, "visit");
+  const lands = sum(days, "land");
+  const stamps = sum(days, "stamp");
+  const keeperOpens = sum(days, "keeper_open");
+  const keeperAsks = sum(days, "keeper_ask");
+  const ticketsShared = sum(days, "ticket_share");
   const stepCounts = STEPS.map((step) => ({ ...step, n: sum(days, step.field) }));
   const top = Math.max(1, ...stepCounts.map((step) => step.n));
   const countries = countryRows(days);
@@ -284,25 +404,62 @@ export default function Admin() {
   const joined = sum(days, "tune_join");
   const eligibleRecommendations = sum(days, "desk_rec_eligible");
   const sustainedRecommendationListens = sum(days, "desk_rec_listened_30s");
+  const insights = buildInsights({
+    visits,
+    lands,
+    stamps,
+    keeperOpens,
+    keeperAsks,
+    ticketsShared,
+    joined,
+    countries,
+    countryTotal,
+    referrers,
+    referrerTotal,
+    days,
+    trails: data.trails,
+  });
 
   return (
     <main className="adm">
       <style>{CSS}</style>
       <header className="adm-head">
-        <h1>How Elsewhere is doing</h1>
+        <div>
+          <h1>How Elsewhere is doing</h1>
+          <p className="adm-sub">
+            {rangeLabel} · {data.store === "redis" ? "Upstash Redis live" : data.store === "file" ? "Local file store" : "No store"} ·{" "}
+            {s.commit || "dev"} · Counting began {first ?? "when connected"}
+          </p>
+        </div>
         <nav>
           <a href="https://elsewheremusic.com" target="_blank" rel="noreferrer">Live site ↗</a>
           <a href="https://dash.cloudflare.com/85a769bf4c63f8b044252ba1c4278682/workers/services/view/elsewhere-radio-test" target="_blank" rel="noreferrer">Cloudflare ↗</a>
         </nav>
       </header>
 
-      <Form method="get" className="adm-range" aria-label="Time range">
-        {RANGES.map((r) => (
-          <button type="submit" key={r.days} name="days" value={r.days} data-on={r.days === data.rangeDays || undefined}>
-            {r.label}
-          </button>
-        ))}
-      </Form>
+      <div className="adm-toolbar">
+        <Form method="get" className="adm-range" aria-label="Time range">
+          {RANGES.map((r) => (
+            <button type="submit" key={r.days} name="days" value={r.days} data-on={r.days === data.rangeDays || undefined}>
+              {r.label}
+            </button>
+          ))}
+        </Form>
+        <div className="adm-tabs" role="tablist" aria-label="Dashboard sections">
+          {TABS.map((t) => (
+            <button
+              key={t.id}
+              type="button"
+              role="tab"
+              aria-selected={tab === t.id}
+              data-on={tab === t.id || undefined}
+              onClick={() => setTab(t.id)}
+            >
+              {t.label}
+            </button>
+          ))}
+        </div>
+      </div>
 
       {data.store !== "redis" ? (
         <p className="note">
@@ -312,197 +469,272 @@ export default function Admin() {
         </p>
       ) : null}
 
-      <section>
-        <p className="adm-lead">
-          {visits === 0 ? (
-            <>No visits counted in the last {rangeLabel.toLowerCase()} yet.{first ? "" : " Counting started when the store was connected, so it begins empty."}</>
-          ) : (
-            <>
-              In the last {rangeLabel.toLowerCase()}, <b>{visits}</b> {visits === 1 ? "visit" : "visits"}
-              {countries.length ? <> from <b>{countries.length}</b> {countries.length === 1 ? "country" : "countries"}</> : null}.{" "}
-              {sum(days, "stamp") ? <><b>{sum(days, "stamp")}</b> passport {sum(days, "stamp") === 1 ? "stamp" : "stamps"}. </> : null}
-              {sum(days, "ticket_share") ? <><b>{sum(days, "ticket_share")}</b> {sum(days, "ticket_share") === 1 ? "ticket" : "tickets"} sent. </> : null}
-              {joined ? <><b>{joined}</b> {joined === 1 ? "friend" : "friends"} arrived from a share.</> : null}
-            </>
-          )}
-        </p>
-        <p className="note">
-          Counting began {first ?? "when the store was connected"}. Everything is anonymous: a count per day, no
-          person, no address, no station.
-        </p>
-      </section>
-
-      <section>
-        <h2>The journey</h2>
-        <p className="note">What people do, in the order they do it. Each row is a count of that moment.</p>
-        <ol className="adm-steps">
-          {stepCounts.map((step, i) => (
-            <li key={step.field}>
-              <div className="adm-step-top">
-                <span className="adm-step-n">{i + 1}</span>
-                <span className="adm-step-label">{step.label}</span>
-                <b>{step.n}</b>
-              </div>
-              <Bar value={step.n} max={top} />
-              <small>
-                {step.plain}
-                {step.field !== "visit" && visits > 0 ? ` About ${Math.round((step.n / visits) * 100)} per 100 visits.` : ""}
-                {step.field === "tune_join" && step.n > 0
-                  ? ` ${sum(days, "tune_join:ticket")} from a ticket, ${sum(days, "tune_join:link")} from a plain link.`
-                  : ""}
-              </small>
-            </li>
-          ))}
-        </ol>
-        <details className="adm-more">
-          <summary>Other things people did</summary>
-          <table>
-            <tbody>
-              {OTHER_ACTIONS.map(([field, label]) => (
-                <tr key={field}><td>{label}</td><td>{sum(days, field)}</td></tr>
-              ))}
-            </tbody>
-          </table>
-        </details>
-      </section>
-
-      <section>
-        <h2>Desk recommendations</h2>
-        <p className="note">
-          {eligibleRecommendations
-            ? `${((sustainedRecommendationListens / eligibleRecommendations) * 100).toFixed(1)}% of eligible Desk visits led to 30 seconds on a suggested station.`
-            : "No eligible Desk visits counted in this range yet."}
-        </p>
-        <table aria-label="Desk recommendation counts">
-          <tbody>
-            {RECOMMENDATION_ACTIONS.map(([field, label]) => (
-              <tr key={field}><th scope="row">{label}</th><td>{sum(days, field)}</td></tr>
-            ))}
-          </tbody>
-        </table>
-      </section>
-
-      <section>
-        <h2>Where visitors came from</h2>
-        {referrers.length === 0 ? (
-          <p className="note">
-            No source buckets yet. New visits record a coarse bucket (such as Instagram, Google, or direct) from
-            referrer or <code>utm_source</code>. No URLs are kept.
-          </p>
-        ) : (
-          <ul className="adm-countries is-refs">
-            {referrers.map((r) => (
-              <li key={r.key}>
-                <span className="adm-country">{r.name}</span>
-                <Bar value={r.n} max={referrers[0]!.n} tone="foil" />
-                <b>{r.n}</b>
-                <small>{Math.round((r.n / referrerTotal) * 100)}%</small>
-              </li>
-            ))}
-          </ul>
-        )}
-      </section>
-
-      <section>
-        <h2>Where visitors are</h2>
-        {countries.length === 0 ? (
-          <p className="note">
-            No countries yet. A country is recorded for each visit from now on, taken from the country the host puts on
-            the request. The address itself is never kept.
-          </p>
-        ) : (
-          <ul className="adm-countries">
-            {countries.slice(0, 25).map((c) => (
-              <li key={c.code}>
-                <span className="adm-flag" aria-hidden="true">{flagOf(c.code)}</span>
-                <span className="adm-country">{c.name}</span>
-                <Bar value={c.n} max={countries[0]!.n} tone="dust" />
-                <b>{c.n}</b>
-                <small>{Math.round((c.n / countryTotal) * 100)}%</small>
-              </li>
-            ))}
-          </ul>
-        )}
-      </section>
-
-      <section>
-        <h2>Visits by day</h2>
-        <div className="adm-days" role="img" aria-label={`Visits per day, ${rangeLabel}`}>
-          {days.map((d) => (
-            <i key={d.day} title={`${d.day}: ${d.counts.visit ?? 0}`} style={{ height: `${Math.max(2, ((d.counts.visit ?? 0) / maxDay) * 100)}%` }} />
-          ))}
+      <section className="adm-tiles" aria-label="Summary">
+        <div>
+          <span>Visits</span>
+          <b>{visits}</b>
+          <small>{countries.length ? `${countries.length} ${countries.length === 1 ? "country" : "countries"}` : "No countries yet"}</small>
         </div>
-        <p className="note">
-          {days[0]?.day} to {days[days.length - 1]?.day}, UTC days. Busiest day: {maxDay} {maxDay === 1 ? "visit" : "visits"}.
-        </p>
-        <h3>Pages viewed</h3>
-        <ul className="adm-countries is-pages">
-          {pages.map((p) => (
-            <li key={p.k}>
-              <span className="adm-country">{PAGE_NAMES[p.k]}</span>
-              <Bar value={p.n} max={maxPage} tone="dust" />
-              <b>{p.n}</b>
-            </li>
-          ))}
-        </ul>
+        <div>
+          <span>Stations started</span>
+          <b>{lands}</b>
+          <small>{visits > 0 ? `${(lands / visits).toFixed(1)} per visit` : "Waiting for plays"}</small>
+        </div>
+        <div>
+          <span>Passport stamps</span>
+          <b>{stamps}</b>
+          <small>{visits > 0 ? `${Math.round((stamps / visits) * 100)}% of visits` : "Stayed ≥ 1 min"}</small>
+        </div>
+        <div>
+          <span>Keeper & tickets</span>
+          <b>{keeperAsks + ticketsShared}</b>
+          <small>{keeperAsks} asks · {ticketsShared} tickets · {joined} joined</small>
+        </div>
       </section>
 
-      <details className="adm-tools">
-        <summary>Tools and system</summary>
-        <section>
-          <h2>Test the Keeper</h2>
-          <p className="note">
-            Type a question to see how it is understood: what Jev picks, what the keyword rules pick, and which one
-            the Keeper would use. Ask switch: <b>{yes(s.keeperAsk)}</b> · Jev key: <b>{s.jevKey ? "set" : "missing"}</b>.
-          </p>
-          <Form method="post" className="adm-form">
-            <input name="question" placeholder="who is singing this?" maxLength={200} autoComplete="off" />
-            <button type="submit">Route it</button>
-          </Form>
-          {result && "error" in result ? <p className="note">{result.error}</p> : null}
-          <table>
-            <thead><tr><th>Question</th><th>Used</th><th>Jev</th><th>Rules</th><th>ms</th></tr></thead>
-            <tbody>
-              {data.recent.length === 0 ? (
-                <tr><td colSpan={5}>No tests yet this session.</td></tr>
-              ) : (
-                data.recent.map((t) => (
-                  <tr key={t.at + t.question}>
-                    <td>{t.question}</td>
-                    <td>{t.routed.intent} <em>({t.routed.source}{t.routed.confidence !== null ? ` ${Math.round(t.routed.confidence * 100)}%` : ""})</em></td>
-                    <td>{t.jev === null ? "no key" : "error" in t.jev ? t.jev.error : `${t.jev.intent}${t.jev.confidence !== null ? ` ${Math.round(t.jev.confidence * 100)}%` : ""}`}</td>
-                    <td>{t.rules}</td>
-                    <td>{t.ms}</td>
-                  </tr>
-                ))
-              )}
-            </tbody>
-          </table>
+      {insights.length > 0 ? (
+        <section className="adm-insights" aria-label="Interesting facts">
+          {insights.map((fact) => (
+            <article key={fact.tag} className="adm-insight">
+              <span>{fact.tag}</span>
+              <p>{fact.text}</p>
+            </article>
+          ))}
         </section>
-        <section>
-          <h2>System</h2>
-          <table>
-            <tbody>
-              <tr><td>Build</td><td>{s.commit} · {s.subject}</td></tr>
-              <tr><td>Node</td><td>{s.node}</td></tr>
-              <tr><td>Keeper questions</td><td>{yes(s.keeperAsk)}</td></tr>
-              <tr><td>Jev (TypeSafe) key</td><td>{s.jevKey ? "set" : "missing"}</td></tr>
-              <tr><td>AI provider</td><td>{s.aiProvider}</td></tr>
-              {Object.entries(s.providers).map(([name, on]) => (
-                <tr key={name}><td>{name} key</td><td>{on ? "set" : "missing"}</td></tr>
+      ) : null}
+
+      {tab === "traffic" ? (
+        <div className="adm-grid">
+          <section className="adm-card">
+            <h2>Visits by day</h2>
+            <div className="adm-days" role="img" aria-label={`Visits per day, ${rangeLabel}`}>
+              {days.map((d) => (
+                <i key={d.day} title={`${d.day}: ${d.counts.visit ?? 0}`} style={{ height: `${Math.max(2, ((d.counts.visit ?? 0) / maxDay) * 100)}%` }} />
               ))}
-              <tr><td>Counter store (redis)</td><td>{s.redis ? "connected" : "not set"}</td></tr>
-            </tbody>
-          </table>
-        </section>
-        <section>
-          <h2>Preview a ticket</h2>
-          <Form method="get" className="adm-form" onSubmit={(e) => { e.preventDefault(); const v = (e.currentTarget.elements.namedItem("uuid") as HTMLInputElement).value.trim(); if (v) window.open(`/ticket/${v}.png`, "_blank"); }}>
-            <input name="uuid" placeholder="station uuid" autoComplete="off" />
-            <button type="submit">Open ticket</button>
-          </Form>
-        </section>
-      </details>
+            </div>
+            <p className="note">
+              {days[0]?.day} to {days[days.length - 1]?.day}, UTC. Busiest day: {maxDay} {maxDay === 1 ? "visit" : "visits"}.
+            </p>
+            <h3>Pages viewed</h3>
+            <ul className="adm-countries is-pages">
+              {pages.map((p) => (
+                <li key={p.k}>
+                  <span className="adm-country">{PAGE_NAMES[p.k]}</span>
+                  <Bar value={p.n} max={maxPage} tone="dust" />
+                  <b>{p.n}</b>
+                </li>
+              ))}
+            </ul>
+          </section>
+
+          <div className="adm-stack">
+            <section className="adm-card">
+              <h2>Where visitors came from</h2>
+              {referrers.length === 0 ? (
+                <p className="note">
+                  No source buckets yet. New visits record a coarse bucket (Instagram, Google, WhatsApp, direct) from referrer or <code>utm_source</code>.
+                </p>
+              ) : (
+                <ul className="adm-countries is-refs">
+                  {referrers.map((r) => (
+                    <li key={r.key}>
+                      <span className="adm-country">{r.name}</span>
+                      <Bar value={r.n} max={referrers[0]!.n} tone="foil" />
+                      <b>{r.n}</b>
+                      <small>{Math.round((r.n / referrerTotal) * 100)}%</small>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </section>
+
+            <section className="adm-card">
+              <h2>Where visitors are</h2>
+              {countries.length === 0 ? (
+                <p className="note">No countries yet. Recorded from Cloudflare <code>cf-ipcountry</code>; no IP is kept.</p>
+              ) : (
+                <ul className="adm-countries">
+                  {countries.slice(0, 15).map((c) => (
+                    <li key={c.code}>
+                      <span className="adm-flag" aria-hidden="true">{flagOf(c.code)}</span>
+                      <span className="adm-country">{c.name}</span>
+                      <Bar value={c.n} max={countries[0]!.n} tone="dust" />
+                      <b>{c.n}</b>
+                      <small>{Math.round((c.n / countryTotal) * 100)}%</small>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </section>
+          </div>
+        </div>
+      ) : null}
+
+      {tab === "journey" ? (
+        <div className="adm-grid">
+          <section className="adm-card">
+            <h2>The journey</h2>
+            <p className="note">What people do, in the order they do it.</p>
+            <ol className="adm-steps">
+              {stepCounts.map((step, i) => (
+                <li key={step.field}>
+                  <div className="adm-step-top">
+                    <span className="adm-step-n">{i + 1}</span>
+                    <span className="adm-step-label">{step.label}</span>
+                    <b>{step.n}</b>
+                  </div>
+                  <Bar value={step.n} max={top} />
+                  <small>
+                    {step.plain}
+                    {step.field !== "visit" && visits > 0 ? ` About ${Math.round((step.n / visits) * 100)} per 100 visits.` : ""}
+                    {step.field === "tune_join" && step.n > 0
+                      ? ` ${sum(days, "tune_join:ticket")} from a ticket, ${sum(days, "tune_join:link")} from a plain link.`
+                      : ""}
+                  </small>
+                </li>
+              ))}
+            </ol>
+            <details className="adm-more">
+              <summary>Other actions</summary>
+              <table>
+                <tbody>
+                  {OTHER_ACTIONS.map(([field, label]) => (
+                    <tr key={field}><td>{label}</td><td>{sum(days, field)}</td></tr>
+                  ))}
+                </tbody>
+              </table>
+            </details>
+          </section>
+
+          <div className="adm-stack">
+            <section className="adm-card">
+              <h2>Community trails</h2>
+              <p className="note">
+                Anonymous A → B station hops recorded after a listener lingers ≥ 90s on A. Used to rank “More like this”.
+              </p>
+              {data.trails.topEdges.length === 0 ? (
+                <p className="note">No trails recorded yet ({data.trails.activeSources} active keys).</p>
+              ) : (
+                <table>
+                  <thead><tr><th>From</th><th>Next station</th><th>Hops</th></tr></thead>
+                  <tbody>
+                    {data.trails.topEdges.map((edge) => (
+                      <tr key={`${edge.fromId}:${edge.toId}`}>
+                        <td>{edge.fromName}</td>
+                        <td>{edge.toName}</td>
+                        <td>{edge.count}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              )}
+            </section>
+
+            <section className="adm-card">
+              <h2>Desk recommendations</h2>
+              <p className="note">
+                {eligibleRecommendations
+                  ? `${((sustainedRecommendationListens / eligibleRecommendations) * 100).toFixed(1)}% of eligible Desk visits led to 30s on a suggested station.`
+                  : "No eligible Desk visits counted in this range yet."}
+              </p>
+              <table aria-label="Desk recommendation counts">
+                <tbody>
+                  {RECOMMENDATION_ACTIONS.map(([field, label]) => (
+                    <tr key={field}><th scope="row">{label}</th><td>{sum(days, field)}</td></tr>
+                  ))}
+                </tbody>
+              </table>
+            </section>
+          </div>
+        </div>
+      ) : null}
+
+      {tab === "capture" ? (
+        <div className="adm-grid">
+          {CAPTURED_GROUPS.map((group) => (
+            <section key={group.title} className="adm-card">
+              <h2>{group.title}</h2>
+              <table>
+                <tbody>
+                  {group.items.map(([key, desc]) => (
+                    <tr key={key}><td><code>{key}</code></td><td>{desc}</td></tr>
+                  ))}
+                </tbody>
+              </table>
+            </section>
+          ))}
+          <section className="adm-card">
+            <h2>Never captured & how it helps</h2>
+            <p className="note">
+              Zero IP addresses, zero user IDs, zero raw URLs, zero search queries, and Do Not Track is respected.
+            </p>
+            <p className="note">
+              Community trails already power <b>More like this</b> so listeners land on stations real people stayed on next, while referrer and stamp ratios show which campaigns bring true listeners rather than bounces.
+            </p>
+          </section>
+        </div>
+      ) : null}
+
+      {tab === "tools" ? (
+        <div className="adm-grid">
+          <section className="adm-card">
+            <h2>Test the Keeper</h2>
+            <p className="note">
+              Ask switch: <b>{yes(s.keeperAsk)}</b> · Jev key: <b>{s.jevKey ? "set" : "missing"}</b>.
+            </p>
+            <Form method="post" className="adm-form">
+              <input name="question" placeholder="who is singing this?" maxLength={200} autoComplete="off" />
+              <button type="submit">Route it</button>
+            </Form>
+            {result && "error" in result ? <p className="note">{result.error}</p> : null}
+            <table>
+              <thead><tr><th>Question</th><th>Used</th><th>Jev</th><th>Rules</th><th>ms</th></tr></thead>
+              <tbody>
+                {data.recent.length === 0 ? (
+                  <tr><td colSpan={5}>No tests yet this session.</td></tr>
+                ) : (
+                  data.recent.map((t) => (
+                    <tr key={t.at + t.question}>
+                      <td>{t.question}</td>
+                      <td>{t.routed.intent} <em>({t.routed.source}{t.routed.confidence !== null ? ` ${Math.round(t.routed.confidence * 100)}%` : ""})</em></td>
+                      <td>{t.jev === null ? "no key" : "error" in t.jev ? t.jev.error : `${t.jev.intent}${t.jev.confidence !== null ? ` ${Math.round(t.jev.confidence * 100)}%` : ""}`}</td>
+                      <td>{t.rules}</td>
+                      <td>{t.ms}</td>
+                    </tr>
+                  ))
+                )}
+              </tbody>
+            </table>
+          </section>
+
+          <div className="adm-stack">
+            <section className="adm-card">
+              <h2>System</h2>
+              <table>
+                <tbody>
+                  <tr><td>Build</td><td>{s.commit} · {s.subject}</td></tr>
+                  <tr><td>Node</td><td>{s.node}</td></tr>
+                  <tr><td>Keeper questions</td><td>{yes(s.keeperAsk)}</td></tr>
+                  <tr><td>Jev (TypeSafe) key</td><td>{s.jevKey ? "set" : "missing"}</td></tr>
+                  <tr><td>AI provider</td><td>{s.aiProvider}</td></tr>
+                  {Object.entries(s.providers).map(([name, on]) => (
+                    <tr key={name}><td>{name} key</td><td>{on ? "set" : "missing"}</td></tr>
+                  ))}
+                  <tr><td>Counter store (redis)</td><td>{s.redis ? "connected" : "not set"}</td></tr>
+                </tbody>
+              </table>
+            </section>
+
+            <section className="adm-card">
+              <h2>Preview a ticket</h2>
+              <Form method="get" className="adm-form" onSubmit={(e) => { e.preventDefault(); const v = (e.currentTarget.elements.namedItem("uuid") as HTMLInputElement).value.trim(); if (v) window.open(`/ticket/${v}.png`, "_blank"); }}>
+                <input name="uuid" placeholder="station uuid" autoComplete="off" />
+                <button type="submit">Open ticket</button>
+              </Form>
+            </section>
+          </div>
+        </div>
+      ) : null}
     </main>
   );
 }
@@ -530,11 +762,19 @@ function Gate({ error }: { error: string | null }) {
 
 const CSS = `
 .adm-gate{max-width:360px;padding-top:30vh}
-.adm-lead{margin:24px 0 6px;font:italic 400 24px/1.35 "Newsreader",serif;max-width:34ch}
-.adm-lead b{font-style:normal;color:var(--ew-foil)}
-.adm-range{display:flex;flex-wrap:wrap;gap:8px;margin:18px 0 4px}
-.adm-range button{min-height:40px;padding:0 14px;border:1px solid var(--ew-foil-line);background:none;color:var(--ew-dust);font:500 11px/1 "Azeret Mono",monospace;letter-spacing:.12em;text-transform:uppercase;cursor:pointer;border-radius:0}
-.adm-range button[data-on]{border-color:var(--ew-foil);color:var(--ew-foil)}
+.adm-sub{margin:4px 0 0;color:var(--ew-dust);font:500 11px/1.4 "Azeret Mono",monospace;letter-spacing:.08em}
+.adm-toolbar{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:12px;margin:18px 0 14px}
+.adm-range,.adm-tabs{display:flex;flex-wrap:wrap;gap:6px;margin:0}
+.adm-range button,.adm-tabs button{min-height:36px;padding:0 12px;border:1px solid var(--ew-foil-line);background:none;color:var(--ew-dust);font:500 11px/1 "Azeret Mono",monospace;letter-spacing:.11em;text-transform:uppercase;cursor:pointer;border-radius:0}
+.adm-range button[data-on],.adm-tabs button[data-on]{border-color:var(--ew-foil);color:var(--ew-foil);background:rgba(255,255,255,.03)}
+.adm-insights{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:10px;margin:0 0 18px}
+.adm-insight{border:1px solid var(--ew-rule);padding:12px 14px;background:rgba(255,255,255,.015)}
+.adm-insight span{display:block;font:500 10px/1.2 "Azeret Mono",monospace;letter-spacing:.14em;text-transform:uppercase;color:var(--ew-foil);margin-bottom:4px}
+.adm-insight p{margin:0;color:var(--ew-bone);font-size:13px;line-height:1.45}
+.adm-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(320px,1fr));gap:14px;align-items:start}
+.adm-stack{display:grid;gap:14px}
+.adm-card{border:1px solid var(--ew-foil-line);padding:16px}
+.adm-card h2{margin:0 0 8px;font:italic 400 22px/1.15 "Newsreader",serif}
 .adm-steps{list-style:none;margin:12px 0 0;padding:0;display:grid;gap:14px}
 .adm-step-top{display:flex;align-items:baseline;gap:10px}
 .adm-step-n{font:500 10px/1 "Azeret Mono",monospace;color:var(--ew-dust);min-width:14px}
@@ -554,7 +794,7 @@ const CSS = `
 .adm-days{display:flex;align-items:flex-end;gap:2px;height:96px;margin-top:10px;border-bottom:1px solid var(--ew-rule)}
 .adm-days i{flex:1;min-width:1px;background:var(--ew-foil);opacity:.8}
 .adm details>summary{cursor:pointer;margin-top:24px;font:500 11px/1.3 "Azeret Mono",monospace;letter-spacing:.14em;text-transform:uppercase;color:var(--ew-foil)}
-.adm{max-width:960px;margin:0 auto;padding:24px 16px 96px;color:var(--ew-bone);font:400 14px/1.5 "Schibsted Grotesk",sans-serif}
+.adm{max-width:1080px;margin:0 auto;padding:24px 16px 72px;color:var(--ew-bone);font:400 14px/1.5 "Schibsted Grotesk",sans-serif}
 .adm h1{margin:0;font:italic 400 32px/1.1 "Newsreader",serif}
 .adm h1 small,.adm h2 small{font:500 10px/1.3 "Azeret Mono",monospace;letter-spacing:.14em;text-transform:uppercase;color:var(--ew-dust);margin-left:10px}
 .adm h2{margin:32px 0 10px;font:italic 400 24px/1.1 "Newsreader",serif}
@@ -566,10 +806,11 @@ const CSS = `
 .adm th{text-align:left;font:500 10px/1.3 "Azeret Mono",monospace;letter-spacing:.14em;text-transform:uppercase;color:var(--ew-dust)}
 .adm td,.adm th{padding:7px 8px 7px 0;border-bottom:1px solid var(--ew-rule)}
 .adm td:first-child{color:var(--ew-dust)}
-.adm-tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin:8px 0 16px}
-.adm-tiles div{border:1px solid var(--ew-foil-line);padding:12px}
-.adm-tiles b{display:block;font:italic 400 32px/1 "Newsreader",serif}
+.adm-tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:10px;margin:0 0 14px}
+.adm-tiles div{border:1px solid var(--ew-foil-line);padding:12px 14px}
+.adm-tiles b{display:block;font:italic 400 30px/1.1 "Newsreader",serif;margin:4px 0 2px}
 .adm-tiles span{font:500 10px/1.3 "Azeret Mono",monospace;letter-spacing:.12em;text-transform:uppercase;color:var(--ew-dust)}
+.adm-tiles small{display:block;color:var(--ew-dust);font-size:12px}
 .adm .note{color:var(--ew-dust);max-width:70ch}
 .adm-form{display:flex;gap:8px;margin:10px 0}
 .adm-form input{flex:1;min-height:44px;padding:0 12px;border:1px solid var(--ew-foil-line);background:none;color:var(--ew-bone);font:inherit;border-radius:0}

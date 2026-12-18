@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import { readTrail, recordTrail, TRAIL_TTL_SECONDS } from "~/services/keeper/trail.server";
+import { readTrail, readTrailSummary, recordTrail, TRAIL_TTL_SECONDS } from "~/services/keeper/trail.server";
 
 const ENV = {
   KV_REST_API_URL: "https://redis.example.com/",
@@ -47,5 +47,18 @@ describe("anonymous listener trails", () => {
     expect(await readTrail(UUID_A, 5, { env: {} as NodeJS.ProcessEnv })).toEqual([]);
     const failing = vi.fn(async () => new Response("err", { status: 500 }));
     expect(await readTrail(UUID_A, 5, { env: ENV, fetchImpl: failing as unknown as typeof fetch })).toEqual([]);
+  });
+
+  it("summarizes active trail edges with curated station names", async () => {
+    const fetchImpl = vi.fn(async (_url: string, init?: RequestInit) => {
+      const cmds = JSON.parse(String(init?.body)) as string[][];
+      if (cmds[0]?.[0] === "SCAN") {
+        return new Response(JSON.stringify([{ result: ["0", [`ew:trail:${CURATED}`]] }]), { status: 200 });
+      }
+      return new Response(JSON.stringify([{ result: [CURATED, "4"] }]), { status: 200 });
+    });
+    const summary = await readTrailSummary(5, { env: ENV, fetchImpl: fetchImpl as unknown as typeof fetch });
+    expect(summary.activeSources).toBe(1);
+    expect(summary.topEdges).toEqual([]);
   });
 });
