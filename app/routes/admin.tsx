@@ -192,10 +192,42 @@ const RECOMMENDATION_ACTIONS: Array<[string, string]> = [
 const PAGE_NAMES: Record<string, string> = {
   home: "Home (the departures hall)",
   desk: "The desk (/listen)",
+  artist: "Artist pages",
+  genre: "Genre skies",
   about: "About",
   ticket: "A shared ticket page",
   other: "Anything else",
 };
+
+const REFERRER_NAMES: Record<string, string> = {
+  instagram: "Instagram",
+  facebook: "Facebook",
+  threads: "Threads",
+  whatsapp: "WhatsApp",
+  x: "X / Twitter",
+  reddit: "Reddit",
+  youtube: "YouTube",
+  tiktok: "TikTok",
+  google: "Google",
+  search: "Other search",
+  other: "Other links",
+  direct: "Direct / unknown",
+};
+
+function referrerRows(days: Array<{ counts: Record<string, number> }>) {
+  const totals = new Map<string, number>();
+  for (const d of days) {
+    for (const [field, n] of Object.entries(d.counts)) {
+      if (field.startsWith("ref:")) {
+        const key = field.slice(4);
+        totals.set(key, (totals.get(key) ?? 0) + n);
+      }
+    }
+  }
+  return [...totals.entries()]
+    .sort((a, b) => b[1] - a[1])
+    .map(([key, n]) => ({ key, n, name: REFERRER_NAMES[key] ?? key }));
+}
 
 const sum = (days: Array<{ counts: Record<string, number> }>, field: string) =>
   days.reduce((total, d) => total + (d.counts[field] ?? 0), 0);
@@ -242,6 +274,8 @@ export default function Admin() {
   const top = Math.max(1, ...stepCounts.map((step) => step.n));
   const countries = countryRows(days);
   const countryTotal = countries.reduce((t, c) => t + c.n, 0);
+  const referrers = referrerRows(days);
+  const referrerTotal = referrers.reduce((t, r) => t + r.n, 0);
   const maxDay = Math.max(1, ...days.map((d) => d.counts.visit ?? 0));
   const pages = Object.keys(PAGE_NAMES).map((k) => ({ k, n: sum(days, `pageview:${k}`) }));
   const maxPage = Math.max(1, ...pages.map((p) => p.n));
@@ -258,7 +292,7 @@ export default function Admin() {
         <h1>How Elsewhere is doing</h1>
         <nav>
           <a href="https://elsewheremusic.com" target="_blank" rel="noreferrer">Live site ↗</a>
-          <a href="https://vercel.com/umsheres-projects/radio-passport" target="_blank" rel="noreferrer">Vercel ↗</a>
+          <a href="https://dash.cloudflare.com/85a769bf4c63f8b044252ba1c4278682/workers/services/view/elsewhere-radio-test" target="_blank" rel="noreferrer">Cloudflare ↗</a>
         </nav>
       </header>
 
@@ -346,6 +380,27 @@ export default function Admin() {
             ))}
           </tbody>
         </table>
+      </section>
+
+      <section>
+        <h2>Where visitors came from</h2>
+        {referrers.length === 0 ? (
+          <p className="note">
+            No source buckets yet. New visits record a coarse bucket (such as Instagram, Google, or direct) from
+            referrer or <code>utm_source</code>. No URLs are kept.
+          </p>
+        ) : (
+          <ul className="adm-countries is-refs">
+            {referrers.map((r) => (
+              <li key={r.key}>
+                <span className="adm-country">{r.name}</span>
+                <Bar value={r.n} max={referrers[0]!.n} tone="foil" />
+                <b>{r.n}</b>
+                <small>{Math.round((r.n / referrerTotal) * 100)}%</small>
+              </li>
+            ))}
+          </ul>
+        )}
       </section>
 
       <section>
@@ -461,7 +516,6 @@ function Gate({ error }: { error: string | null }) {
         <input
           name="code"
           type="password"
-          inputMode="numeric"
           autoComplete="off"
           autoFocus
           placeholder="Code"
@@ -494,6 +548,7 @@ const CSS = `
 .adm-countries li{display:grid;grid-template-columns:auto minmax(110px,1fr) minmax(60px,2fr) auto auto;align-items:center;gap:10px}
 .adm-countries li .adm-bar{margin:0}
 .adm-countries.is-pages li{grid-template-columns:minmax(110px,1fr) minmax(60px,2fr) auto}
+.adm-countries.is-refs li{grid-template-columns:minmax(130px,1fr) minmax(60px,2fr) auto auto}
 .adm-countries small{margin:0;min-width:34px;text-align:right}
 .adm-flag{font-size:18px}
 .adm-days{display:flex;align-items:flex-end;gap:2px;height:96px;margin-top:10px;border-bottom:1px solid var(--ew-rule)}

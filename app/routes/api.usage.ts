@@ -1,15 +1,15 @@
 import type { ActionFunctionArgs } from "@remix-run/node";
 import { json } from "@remix-run/node";
-import { USAGE_EVENTS, USAGE_SOURCES } from "~/utils/usage";
-import { bump, bumpCountry, bumpPilot } from "~/services/admin/counters.server";
+import { USAGE_EVENTS, USAGE_REFERRERS, USAGE_SOURCES } from "~/utils/usage";
+import { bump, bumpCountry, bumpPilot, bumpReferrer } from "~/services/admin/counters.server";
 import { isKeeperJourneyEnabled } from "~/services/keeper/flag.server";
 import { pilotField } from "~/utils/pilot";
 
 /** POST /api/usage — one anonymous counter line per beacon. */
 export async function action({ request }: ActionFunctionArgs) {
   try {
-    const body = (await request.json()) as { event?: string; source?: string; page?: string };
-    const { event, source, page } = body;
+    const body = (await request.json()) as { event?: string; source?: string; page?: string; ref?: string };
+    const { event, source, page, ref } = body;
     if (event === "pilot") {
       // Its own stream: dropped whole if opted out, switched off or not exactly right.
       const field = pilotField(body);
@@ -28,6 +28,7 @@ export async function action({ request }: ActionFunctionArgs) {
         ""
       ).toUpperCase();
       if (event === "visit" && /^[A-Z]{2}$/.test(country)) await bumpCountry(country);
+      if (event === "visit" && ref && (USAGE_REFERRERS as readonly string[]).includes(ref)) await bumpReferrer(ref);
     }
   } catch {
     // ignore malformed beacons

@@ -1,6 +1,6 @@
 import { promises as fs } from "node:fs";
 import path from "node:path";
-import { USAGE_EVENTS, USAGE_PAGES, USAGE_SOURCES } from "~/utils/usage";
+import { USAGE_EVENTS, USAGE_PAGES, USAGE_REFERRERS, USAGE_SOURCES } from "~/utils/usage";
 
 /**
  * Anonymous daily counters: event name (+ a source or page bucket) per UTC day.
@@ -60,6 +60,14 @@ export async function bump(event: string, extra?: { source?: string; page?: stri
 export async function bumpCountry(code: string) {
   if (!/^[A-Z]{2}$/.test(code)) return;
   const run = queue.then(() => write(`country:${code}`));
+  queue = run.catch(() => {});
+  await run.catch(() => {});
+}
+
+/** One visit from a coarse referrer bucket (no raw URL kept). */
+export async function bumpReferrer(ref: string) {
+  if (!(USAGE_REFERRERS as readonly string[]).includes(ref)) return;
+  const run = queue.then(() => write(`ref:${ref}`));
   queue = run.catch(() => {});
   await run.catch(() => {});
 }

@@ -1,6 +1,6 @@
 import { useLocation } from "@remix-run/react";
 import { useEffect } from "react";
-import { logUsage, usagePage } from "~/utils/usage";
+import { classifyReferrer, logUsage, usagePage } from "~/utils/usage";
 
 const SEEN_KEY = "elsewhere-visit-day";
 
@@ -18,7 +18,8 @@ export function PageViewBridge() {
       const today = new Date().toISOString().slice(0, 10);
       if (window.localStorage.getItem(SEEN_KEY) !== today) {
         window.localStorage.setItem(SEEN_KEY, today);
-        logUsage("visit");
+        const ref = classifyReferrer(window.location.search, document.referrer, window.location.host);
+        logUsage("visit", undefined, undefined, ref);
       }
     } catch {
       // Private mode: the pageview still counted.

@@ -4,7 +4,7 @@ import { WEB_INSTRUMENTED_STEPS } from "~/utils/pilotMeasure";
 
 /* features/04-evidence.feature @K10, server scenarios. */
 
-vi.mock("~/services/admin/counters.server", () => ({ bump: vi.fn(), bumpCountry: vi.fn(), bumpPilot: vi.fn() }));
+vi.mock("~/services/admin/counters.server", () => ({ bump: vi.fn(), bumpCountry: vi.fn(), bumpPilot: vi.fn(), bumpReferrer: vi.fn() }));
 const counters = await import("~/services/admin/counters.server");
 const { action } = await import("~/routes/api.usage");
 
