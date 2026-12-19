@@ -300,7 +300,7 @@ class RadioPlayerController(
       castStatus = previous.castStatus,
       castDeviceName = previous.castDeviceName,
     )
-    station.playableUrl?.let(::startNowPlayingPoll)
+    station.playableUrl?.let { url -> startNowPlayingPoll(station, url) }
     onExternalStation(station, automatic)
     updateSignalFromPlayer()
   }
@@ -356,7 +356,7 @@ class RadioPlayerController(
       pendingStation = station
     }
 
-    startNowPlayingPoll(streamUrl)
+    startNowPlayingPoll(station, streamUrl)
   }
 
   fun tuneForCast(station: Station, playbackGeneration: Long = 0) {
@@ -396,7 +396,7 @@ class RadioPlayerController(
       castStatus = current.castStatus,
       castDeviceName = current.castDeviceName,
     )
-    startNowPlayingPoll(streamUrl)
+    startNowPlayingPoll(station, streamUrl)
   }
 
   fun pauseLocalForCast() {
@@ -689,14 +689,22 @@ class RadioPlayerController(
     onStationLive(station)
   }
 
-  private fun startNowPlayingPoll(streamUrl: String) {
+  private fun startNowPlayingPoll(station: Station, streamUrl: String) {
     nowPlayingPollJob?.cancel()
     nowPlayingPollJob = scope.launch {
+      var prevRaw: String? = null
       while (isActive) {
-        val response = api.fetchNowPlaying(streamUrl).getOrNull()
+        val response = api.fetchNowPlaying(
+          streamUrl = streamUrl,
+          stationName = station.name,
+          country = station.country,
+          language = station.language,
+          prev = prevRaw,
+        ).getOrNull()
         val track = if (response?.status == "ok") response.track else null
         val display = track?.displayText
         if (!display.isNullOrBlank()) {
+          prevRaw = track?.raw?.takeIf { it.isNotBlank() } ?: display
           _roomState.update { current ->
             if (current.station?.playableUrl == streamUrl) {
               current.copy(
@@ -709,7 +717,7 @@ class RadioPlayerController(
             }
           }
         }
-        delay(25_000L)
+        delay(18_000L)
       }
     }
   }

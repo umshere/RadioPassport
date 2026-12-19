@@ -37,6 +37,12 @@ import com.elsewheremusic.app.data.KeeperJourneyStep
 import com.elsewheremusic.app.data.KeeperJourneyTransport
 import com.elsewheremusic.app.data.KeeperJourneyUi
 import com.elsewheremusic.app.data.KeeperMeasurement
+import com.elsewheremusic.app.data.KEEPER_TRAIL_LINGER_MS
+import com.elsewheremusic.app.data.KeeperMemoryContext
+import com.elsewheremusic.app.data.KeeperMemoryStore
+import com.elsewheremusic.app.data.boostStationsByTrail
+import com.elsewheremusic.app.data.describeKeeperMemory
+import com.elsewheremusic.app.data.memoryArrivalLine
 import com.elsewheremusic.app.data.KeeperResponseOutcome
 import com.elsewheremusic.app.data.KeeperSignal
 import com.elsewheremusic.app.data.KeeperTextRoute
@@ -268,6 +274,9 @@ class ElsewhereViewModel(application: Application) : AndroidViewModel(applicatio
   private val askedArtists = mutableSetOf<String>()
   private val stampStore = StampStore(application)
   private val libraryStore = LibraryStore(application)
+  private val keeperMemory = KeeperMemoryStore(application)
+  private var lastTrailAnchor: Pair<String, Long>? = null
+  private var lastMemoryContext: KeeperMemoryContext = KeeperMemoryContext()
   private val playerController = RadioPlayerController(
     context = application,
     api = api,
@@ -440,6 +449,11 @@ class ElsewhereViewModel(application: Application) : AndroidViewModel(applicatio
       }
     }
     migrateLegacyStamps(_uiState.value.catalogStations)
+    val todayUtc = Instant.now().toString().take(10)
+    if (keeperMemory.lastVisitDay() != todayUtc) {
+      keeperMemory.saveVisitDay(todayUtc)
+      viewModelScope.launch { api.logUsage("visit") }
+    }
     refreshCatalog()
     val journey = keeperJourney
     if (journey != null) {
@@ -1211,6 +1225,9 @@ class ElsewhereViewModel(application: Application) : AndroidViewModel(applicatio
 
   fun openOverlay(overlay: ActiveOverlay) {
     if (overlay == ActiveOverlay.DESK && roomState.value.station == null) return
+    if (overlay == ActiveOverlay.KEEPER_SHEET) {
+      viewModelScope.launch { api.logUsage("keeper_open") }
+    }
     _uiState.update { it.copy(activeOverlay = overlay) }
   }
 
@@ -1246,6 +1263,7 @@ class ElsewhereViewModel(application: Application) : AndroidViewModel(applicatio
       )
     }
     if (added) {
+      viewModelScope.launch { api.logUsage("stamp") }
       val now = System.currentTimeMillis()
       _uiState.update {
         it.copy(
@@ -1608,20 +1626,67 @@ class ElsewhereViewModel(application: Application) : AndroidViewModel(applicatio
   private fun showArrival(station: Station) {
     postcardCycleIndex = 0
     nearbyJob?.cancel()
+    val nowMs = System.currentTimeMillis()
+    val prevTrail = lastTrailAnchor
+    if (prevTrail != null && prevTrail.first != station.uuid && nowMs - prevTrail.second >= KEEPER_TRAIL_LINGER_MS) {
+      viewModelScope.launch { api.recordTrail(prevTrail.first, station.uuid) }
+    }
+    lastTrailAnchor = station.uuid to nowMs
+    viewModelScope.launch { api.logUsage("land") }
+
+    val place = station.primaryCity.takeIf { it.isNotBlank() && it != "Elsewhere" } ?: station.country
+    val memoryCtx = describeKeeperMemory(
+      visits = keeperMemory.loadVisits(),
+      tracks = keeperMemory.loadTracks(),
+      stationId = station.uuid,
+      place = place,
+      country = station.country,
+      language = station.language,
+      nowMs = nowMs,
+    )
+    lastMemoryContext = memoryCtx
+    keeperMemory.recordVisit(
+      stationId = station.uuid,
+      stationName = station.name,
+      place = place,
+      country = station.country,
+      language = station.language.orEmpty(),
+      nowMs = nowMs,
+    )
+    val arrivalLine = memoryArrivalLine(
+      placeLabel = place.ifBlank { station.name },
+      country = station.country,
+      language = station.language,
+      listenerHour = java.util.Calendar.getInstance().get(java.util.Calendar.HOUR_OF_DAY),
+      memory = memoryCtx,
+    )
+
     val initialNearby = computeNearbyFor(station)
     _uiState.update {
       it.copy(
         arrivalStation = station,
         resumeStation = null,
         nearbyStations = initialNearby,
-        keeperNotice = "Landed in ${station.primaryCity}. Papers in order.",
+        keeperNotice = arrivalLine,
         keeperPostcard = null,
         keeperHistory = emptyList(),
         keeperMurmur = null,
       )
     }
     loadKeeperPostcard(station, cycleOffset = 0)
-    startMurmurLoop(station)
+    startMurmurLoop(station, arrivalLine)
+
+    // Promote stations real listeners actually stayed on next (non-blocking).
+    viewModelScope.launch {
+      val trailIds = api.fetchTrail(station.uuid)
+      if (trailIds.isNotEmpty() && roomState.value.station?.uuid == station.uuid) {
+        _uiState.update { state ->
+          if (roomState.value.station?.uuid != station.uuid) return@update state
+          val pool = state.nearbyStations + state.catalogStations + state.countryStations + CuratedStations.all
+          state.copy(nearbyStations = boostStationsByTrail(station.uuid, state.nearbyStations, pool, trailIds))
+        }
+      }
+    }
 
     val stationCountry = station.country.trim()
     val countryKey = stationCountry.lowercase()
@@ -1676,17 +1741,17 @@ class ElsewhereViewModel(application: Application) : AndroidViewModel(applicatio
     castController.openDevicePicker(activity)
   }
 
-  private fun startMurmurLoop(station: Station) {
+  private fun startMurmurLoop(station: Station, arrivalLine: String? = null) {
     murmurJob?.cancel()
     murmurJob = viewModelScope.launch {
-      delay(9_000L)
+      delay(7_000L)
       if (roomState.value.station?.uuid != station.uuid) return@launch
       if (!_uiState.value.keeperHushed && _uiState.value.activeOverlay != ActiveOverlay.KEEPER_SHEET) {
         val solar = station.solarSky()
-        val firstLine = if (solar != null) {
-          "It’s ${solar.clock} in ${station.primaryCity} (${solar.bucket.word})."
-        } else {
-          "Landed in ${station.primaryCity}. Stay a minute and I’ll stamp it."
+        val firstLine = when {
+          arrivalLine != null && arrivalLine != "Landed in ${station.primaryCity}. Papers in order." -> arrivalLine
+          solar != null -> "It’s ${solar.clock} in ${station.primaryCity} (${solar.bucket.word})."
+          else -> arrivalLine ?: "Landed in ${station.primaryCity}. Stay a minute and I’ll stamp it."
         }
         _uiState.update {
           it.copy(keeperMurmur = KeeperMurmur(id = System.currentTimeMillis(), text = firstLine, fromNotebook = false))
@@ -1814,6 +1879,7 @@ class ElsewhereViewModel(application: Application) : AndroidViewModel(applicatio
     }
 
     val room = roomState.value
+    viewModelScope.launch { api.logUsage("keeper_ask") }
     val solar = station.solarSky()
     val trackTitle = room.nowPlayingTrackTitle
     val trackArtist = room.nowPlayingArtist

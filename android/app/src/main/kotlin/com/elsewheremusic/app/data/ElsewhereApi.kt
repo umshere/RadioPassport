@@ -14,6 +14,15 @@ import kotlinx.coroutines.withTimeout
 import kotlinx.serialization.builtins.ListSerializer
 import kotlinx.serialization.json.Json
 
+@kotlinx.serialization.Serializable
+private data class TrailResponse(val stations: List<String> = emptyList())
+
+@kotlinx.serialization.Serializable
+private data class TrailRecordRequest(val from: String, val to: String)
+
+@kotlinx.serialization.Serializable
+private data class UsageBeaconRequest(val event: String, val source: String? = null)
+
 class ElsewhereApi(
   private val baseUrl: String = "https://elsewheremusic.com",
 ) {
@@ -363,15 +372,59 @@ class ElsewhereApi(
       }
     }
 
-  suspend fun fetchNowPlaying(streamUrl: String): Result<NowPlayingResponse> =
+  suspend fun fetchNowPlaying(
+    streamUrl: String,
+    stationName: String? = null,
+    country: String? = null,
+    language: String? = null,
+    prev: String? = null,
+  ): Result<NowPlayingResponse> =
     withContext(Dispatchers.IO) {
       runCatching {
-        val encoded = URLEncoder.encode(streamUrl, "UTF-8")
-        val endpoint = "$baseUrl/api/now-playing?url=$encoded"
+        val params = buildList {
+          add("url=" + URLEncoder.encode(streamUrl, "UTF-8"))
+          stationName?.trim()?.takeIf { it.isNotEmpty() }?.let { add("station=" + URLEncoder.encode(it, "UTF-8")) }
+          country?.trim()?.takeIf { it.isNotEmpty() }?.let { add("country=" + URLEncoder.encode(it, "UTF-8")) }
+          language?.trim()?.takeIf { it.isNotEmpty() }?.let { add("language=" + URLEncoder.encode(it, "UTF-8")) }
+          prev?.trim()?.takeIf { it.isNotEmpty() }?.let { add("prev=" + URLEncoder.encode(it, "UTF-8")) }
+        }.joinToString("&")
+        val endpoint = "$baseUrl/api/now-playing?$params"
         val body = httpGet(endpoint, timeoutMs = 10_000)
         json.decodeFromString(NowPlayingResponse.serializer(), body)
       }
     }
+
+  /** Anonymous collective listener trail: top next station UUIDs after `fromId`. */
+  suspend fun fetchTrail(fromId: String): List<String> =
+    withContext(Dispatchers.IO) {
+      runCatching {
+        val encoded = URLEncoder.encode(fromId.trim(), "UTF-8")
+        val body = httpGet("$baseUrl/api/trail?from=$encoded", timeoutMs = 2_500)
+        json.decodeFromString(TrailResponse.serializer(), body).stations
+      }.getOrDefault(emptyList())
+    }
+
+  /** Record one anonymous station A -> station B transition after lingering >= 90s on A. */
+  suspend fun recordTrail(fromId: String, toId: String) {
+    if (fromId.isBlank() || toId.isBlank() || fromId == toId) return
+    withContext(Dispatchers.IO) {
+      runCatching {
+        val payload = json.encodeToString(TrailRecordRequest.serializer(), TrailRecordRequest(from = fromId, to = toId))
+        postForStatus("$baseUrl/api/trail", payload, timeoutMs = 2_500)
+      }
+    }
+  }
+
+  /** Send one anonymous usage counter beacon to /api/usage (no ID, no station, no text). */
+  suspend fun logUsage(event: String, source: String? = null) {
+    if (event.isBlank()) return
+    withContext(Dispatchers.IO) {
+      runCatching {
+        val payload = json.encodeToString(UsageBeaconRequest.serializer(), UsageBeaconRequest(event = event, source = source))
+        postForStatus("$baseUrl/api/usage", payload, timeoutMs = 2_500)
+      }
+    }
+  }
 
   suspend fun fetchKeeperFact(kind: String, name: String): Result<KeeperFactResponse> =
     withContext(Dispatchers.IO) {
