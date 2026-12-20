@@ -56,7 +56,7 @@ function assertAccess(request: Request) {
 }
 
 function unlockCookie(key: string) {
-  return `${COOKIE}=${digest(key).toString("hex")}; Path=/admin; Max-Age=${60 * 60 * 24 * 30}; HttpOnly; Secure; SameSite=Strict`;
+  return `${COOKIE}=${digest(key).toString("hex")}; Path=/admin; Max-Age=${60 * 60 * 24 * 30}; HttpOnly; Secure; SameSite=Lax`;
 }
 
 function callerId(request: Request) {
@@ -89,7 +89,9 @@ export async function loader({ request }: LoaderFunctionArgs) {
   const given = new URL(request.url).searchParams.get("key");
   const key = adminKey();
   if (given !== null && key && sameSecret(given, key)) {
-    return redirect("/admin", { headers: { "Set-Cookie": unlockCookie(key), "Cache-Control": "no-store" } });
+    const days = new URL(request.url).searchParams.get("days");
+    const dest = days && /^\d+$/.test(days) ? `/admin?days=${days}` : "/admin";
+    return redirect(dest, { headers: { "Set-Cookie": unlockCookie(key), "Cache-Control": "no-store" } });
   }
   // No access yet: ask for the code. The server has no code set → still a 404.
   if (!hasAccess(request)) {
@@ -121,7 +123,7 @@ export async function loader({ request }: LoaderFunctionArgs) {
       redis: flag("KV_REST_API_URL") || flag("UPSTASH_REDIS_REST_URL"),
     },
     recent,
-  });
+  }, { headers: { "Cache-Control": "no-store" } });
 }
 
 export async function action({ request }: ActionFunctionArgs) {
@@ -135,7 +137,9 @@ export async function action({ request }: ActionFunctionArgs) {
       await attempts.fail();
       return json({ gateError: "Not that one." }, { status: 401 });
     }
-    return redirect("/admin", { headers: { "Set-Cookie": unlockCookie(key), "Cache-Control": "no-store" } });
+    const days = new URL(request.url).searchParams.get("days");
+    const dest = days && /^\d+$/.test(days) ? `/admin?days=${days}` : "/admin";
+    return redirect(dest, { headers: { "Set-Cookie": unlockCookie(key), "Cache-Control": "no-store" } });
   }
   assertAccess(request);
   const question = String(form.get("question") ?? "").trim().slice(0, 200);
@@ -438,7 +442,7 @@ export default function Admin() {
       </header>
 
       <div className="adm-toolbar">
-        <Form method="get" className="adm-range" aria-label="Time range">
+        <Form method="get" reloadDocument className="adm-range" aria-label="Time range">
           {RANGES.map((r) => (
             <button type="submit" key={r.days} name="days" value={r.days} data-on={r.days === data.rangeDays || undefined}>
               {r.label}
@@ -743,7 +747,7 @@ function Gate({ error }: { error: string | null }) {
   return (
     <main className="adm adm-gate">
       <style>{CSS}</style>
-      <Form method="post" className="adm-form">
+      <Form method="post" reloadDocument className="adm-form">
         <input type="hidden" name="intent" value="unlock" />
         <input
           name="code"
