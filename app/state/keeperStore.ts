@@ -30,7 +30,7 @@ import {
 export type KeeperFound = { label: string; all: Station[]; from: number };
 
 export type KeeperFactEntry = { topic: string; kind: string; text: string };
-export type KeeperMurmur = { id: number; topic: string; text: string };
+export type KeeperMurmur = { id: number; topic: string; text: string; basis?: "station" | "notebook" };
 export type { KeeperRecentTrack, KeeperVisit, KeeperMemory };
 
 const HUSH_KEY = "elsewhere.keeper.hush";

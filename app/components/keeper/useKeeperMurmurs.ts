@@ -17,7 +17,10 @@ import {
 } from "./keeperMurmur";
 import type { KeeperView } from "./useKeeper";
 
-const TRACK_CHANGE_MURMUR_MS = 2500;
+const STAMP_BLACKOUT_START_MS = 45_000;
+const STAMP_BLACKOUT_END_MS = 68_000;
+const TRACK_CHANGE_DEBOUNCE_MS = 4500;
+const LATE_NIGHT_MIN_GAP_MS = 90_000;
 const TRAIL_LINGER_MS = 90_000;
 
 /**
@@ -140,18 +143,30 @@ export function useKeeperMurmurs(view: KeeperView, askEnabled: boolean) {
       return null;
     };
 
-    const say = (topic: string, text: string) => {
+    const say = (topic: string, text: string, basis: "station" | "notebook") => {
       seq.current += 1;
       const id = seq.current;
-      useKeeperStore.getState().setMurmur({ id, topic, text });
+      useKeeperStore.getState().setMurmur({ id, topic, text, basis });
       plan.current.count += 1;
       hide = window.setTimeout(() => {
         if (useKeeperStore.getState().murmur?.id === id) useKeeperStore.getState().setMurmur(null);
       }, MURMUR_SHOW_MS);
     };
 
+    const nextGap = () => {
+      const hour = new Date().getHours();
+      return hour < 5 || hour >= 23
+        ? Math.max(MURMUR_EVERY_MS, LATE_NIGHT_MIN_GAP_MS)
+        : MURMUR_EVERY_MS;
+    };
+
     const tick = async () => {
       if (cancelled) return;
+      const elapsed = Date.now() - plan.current.since;
+      if (elapsed >= STAMP_BLACKOUT_START_MS && elapsed < STAMP_BLACKOUT_END_MS) {
+        timer = window.setTimeout(tick, STAMP_BLACKOUT_END_MS - elapsed + 1000);
+        return;
+      }
       const facts = factsRef.current;
       const storeNow = useKeeperStore.getState();
       const noticeNow = usePlayerNoticeStore.getState().notice;
@@ -182,19 +197,19 @@ export function useKeeperMurmurs(view: KeeperView, askEnabled: boolean) {
           break;
         }
         if (text) {
-          say(labelFor(step, facts), text);
+          say(labelFor(step, facts), text, step.type === "fact" ? "notebook" : "station");
           break;
         }
       }
-      timer = window.setTimeout(tick, MURMUR_EVERY_MS + Math.round(Math.random() * 8000));
+      timer = window.setTimeout(tick, nextGap() + Math.round(Math.random() * 8000));
     };
 
     const hasNewArtist = Boolean(trackArtist && askEnabled && plan.current.artist !== trackArtist);
     const delay = hasNewArtist
-      ? TRACK_CHANGE_MURMUR_MS
+      ? TRACK_CHANGE_DEBOUNCE_MS
       : plan.current.count === 0
         ? MURMUR_FIRST_MS
-        : MURMUR_EVERY_MS;
+        : nextGap();
     timer = window.setTimeout(tick, delay);
     return () => {
       cancelled = true;

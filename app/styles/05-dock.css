@@ -155,3 +155,32 @@
 .rp-dock-pip { display: grid; flex: none; width: 44px; height: 44px; place-items: center; border: 0; background: transparent; padding: 0; color: var(--ew-dust); cursor: pointer; }
 .rp-dock-pip:hover, .rp-dock-pip:focus-visible { color: var(--ew-bone); }
 .rp-dock-pip.is-on { color: var(--ew-foil); }
+
+/* Subtle 1px top hairline accent and shimmer along the dock edge. */
+.rp-dock::before {
+  content: "";
+  position: absolute;
+  top: -1px;
+  right: 0;
+  left: 0;
+  height: 1px;
+  border-radius: 0;
+  background: linear-gradient(90deg, transparent 0%, var(--ew-foil-line) 50%, transparent 100%);
+  background-size: 200% 100%;
+  opacity: 0.45;
+  pointer-events: none;
+  transition: opacity 220ms ease;
+}
+.rp-dock.is-open::before { opacity: 0.85; }
+.rp-dock:has(.rp-dock-cast.is-connecting)::before {
+  opacity: 1;
+  animation: ew-dock-hairline 1.8s linear infinite;
+}
+@keyframes ew-dock-hairline {
+  from { background-position: 200% 0; }
+  to { background-position: -200% 0; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .rp-dock::before { transition: none; }
+  .rp-dock:has(.rp-dock-cast.is-connecting)::before { animation: none; }
+}

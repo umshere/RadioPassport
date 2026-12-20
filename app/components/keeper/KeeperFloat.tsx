@@ -266,6 +266,7 @@ export function KeeperFloat({ view }: { view: KeeperView }) {
         <div
           className="ew-keeper-murmur"
           data-side={resting.side}
+          data-basis={murmur.basis ?? "station"}
           role="status"
           onPointerDown={(event) => event.stopPropagation()}
         >
@@ -275,7 +276,10 @@ export function KeeperFloat({ view }: { view: KeeperView }) {
             aria-label={`The keeper, on ${murmur.topic}: ${murmur.text} Open the keeper for more.`}
             onClick={() => openSheet({ line: { topic: murmur.topic, text: murmur.text } })}
           >
-            <Eyebrow as="span" tone="foil">{murmur.topic}</Eyebrow>
+            <Eyebrow as="span" tone="foil">
+              {murmur.topic}
+              {(murmur.basis ?? "station") === "notebook" ? " · NOTEBOOK" : " · ON AIR"}
+            </Eyebrow>
             <FlapText key={murmur.id} className="ew-keeper-murmur-text" text={murmur.text} />
           </button>
           <button

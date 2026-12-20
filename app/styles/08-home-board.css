@@ -520,3 +520,23 @@ html, body {
 /* Kept signals: the heading and a quiet "Save .m3u" on one line. */
 .ew-kept-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
 .ew-kept-head .ew-kept-save { min-height: 44px; }
+
+/* Crisp tactile press response on departures and station rows. */
+.ew-board-row,
+.rp-station {
+  transition: transform 140ms ease, border-color 140ms ease;
+}
+.ew-board-row:not(.is-pending):not(.is-empty):active,
+.rp-station:not(.is-pending):active {
+  transform: scale(0.992);
+}
+@media (prefers-reduced-motion: reduce) {
+  .ew-board-row,
+  .rp-station {
+    transition: border-color 140ms ease;
+  }
+  .ew-board-row:not(.is-pending):not(.is-empty):active,
+  .rp-station:not(.is-pending):active {
+    transform: none;
+  }
+}
