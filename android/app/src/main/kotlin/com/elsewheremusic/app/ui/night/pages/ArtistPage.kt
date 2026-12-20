@@ -39,6 +39,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -106,7 +107,13 @@ fun ArtistPage(
     })
     if (station != null) {
       Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-        Text(station.name, style = MaterialTheme.typography.titleMedium, color = colors.bone)
+        Text(
+          station.name,
+          style = MaterialTheme.typography.titleMedium,
+          color = colors.bone,
+          maxLines = 2,
+          overflow = TextOverflow.Ellipsis,
+        )
         Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
           CountryFlag(station.countryCode)
           Text(station.placeLabel, style = MaterialTheme.typography.bodySmall, color = colors.dust)

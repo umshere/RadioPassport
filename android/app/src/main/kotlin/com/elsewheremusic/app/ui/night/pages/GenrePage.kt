@@ -33,6 +33,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.semantics
@@ -170,8 +171,20 @@ fun GenrePage(
         ) {
           StationPlate(station, 40.dp)
           Column(Modifier.weight(1f).padding(vertical = 6.dp)) {
-            Text(station.name, style = MaterialTheme.typography.titleSmall, color = if (current) colors.foilText else colors.bone)
-            Text(station.placeLabel, style = MaterialTheme.typography.bodySmall, color = colors.dust)
+            Text(
+              station.name,
+              style = MaterialTheme.typography.titleSmall,
+              color = if (current) colors.foilText else colors.bone,
+              maxLines = 2,
+              overflow = TextOverflow.Ellipsis,
+            )
+            Text(
+              station.placeLabel,
+              style = MaterialTheme.typography.bodySmall,
+              color = colors.dust,
+              maxLines = 1,
+              overflow = TextOverflow.Ellipsis,
+            )
           }
           clocks[station]?.let { (hour, clock) ->
             SectionLabel(clock, color = colors.hourColor(hour))
