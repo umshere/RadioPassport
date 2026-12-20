@@ -36,6 +36,7 @@ import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.semantics.paneTitle
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.elsewheremusic.app.audio.CastStatus
@@ -87,16 +88,20 @@ fun StationSlip(
       }
     },
   ) {
-    Column(
-      Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(start = 16.dp, end = 16.dp, bottom = 20.dp),
-      verticalArrangement = Arrangement.spacedBy(12.dp),
-    ) {
+    val edgeColor = if (time != null) colors.hourColor(time.first).copy(alpha = 0.55f) else colors.foilLine
+    Column(Modifier.fillMaxWidth()) {
+      Box(Modifier.fillMaxWidth().height(1.dp).background(edgeColor))
+      Column(
+        Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 20.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp),
+      ) {
       Row(horizontalArrangement = Arrangement.spacedBy(14.dp), verticalAlignment = Alignment.CenterVertically) {
         StationPlate(station, 76.dp)
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
           Text(
             station.name, style = MaterialTheme.typography.titleMedium, fontSize = 22.sp,
             lineHeight = 26.sp, color = colors.bone,
+            maxLines = 4, overflow = TextOverflow.Ellipsis,
           )
           Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
             if (!station.countryCode.isNullOrBlank()) CountryFlag(station.countryCode)
@@ -154,6 +159,7 @@ fun StationSlip(
           Modifier.weight(1f),
           icon = Icons.Outlined.ConfirmationNumber,
         )
+      }
       }
     }
   }

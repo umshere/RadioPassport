@@ -126,6 +126,7 @@ private fun DetailBody(
         onClose = onClose,
         onTuneStation = { actions.onTuneFrom(it, genre?.response?.stations.orEmpty()) },
         onOpenGenre = actions.onOpenGenre,
+        onPeek = onPeek,
       )
     }
     DetailKind.COUNTRY -> {

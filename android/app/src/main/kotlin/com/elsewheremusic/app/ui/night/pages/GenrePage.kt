@@ -1,9 +1,16 @@
 package com.elsewheremusic.app.ui.night.pages
 
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -35,6 +42,9 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.heading
@@ -59,6 +69,7 @@ import com.elsewheremusic.app.ui.theme.LocalElsewhereColors
 import java.time.Instant
 import java.time.ZoneId
 
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 fun GenrePage(
   slug: String,
@@ -69,8 +80,10 @@ fun GenrePage(
   onClose: () -> Unit,
   onTuneStation: (Station) -> Unit,
   onOpenGenre: (String) -> Unit,
+  onPeek: (Station) -> Unit = {},
 ) {
   val colors = LocalElsewhereColors.current
+  val haptic = LocalHapticFeedback.current
   var showHours by rememberSaveable(slug) { mutableStateOf(false) }
   var selectedHour by rememberSaveable(slug) { mutableStateOf<HourBucket?>(null) }
   var selectedSubgenre by rememberSaveable(slug) { mutableStateOf<String?>(null) }
@@ -162,9 +175,32 @@ fun GenrePage(
     if (listed.isNotEmpty()) {
       items(listed, key = { "station-${it.uuid}" }, contentType = { "station" }) { station ->
         val current = roomState.station?.uuid == station.uuid
+        val interactionSource = remember { MutableInteractionSource() }
+        val pressed by interactionSource.collectIsPressedAsState()
+        val scale by animateFloatAsState(
+          targetValue = if (pressed) 0.985f else 1f,
+          animationSpec = tween(durationMillis = 120),
+          label = "genreStationPress",
+        )
         Row(
           Modifier.fillMaxWidth().heightIn(min = 64.dp)
-            .clickable(role = Role.Button, onClickLabel = "Tune to ${station.name}") { onTuneStation(station) }
+            .graphicsLayer {
+              scaleX = scale
+              scaleY = scale
+            }
+            .then(if (pressed) Modifier.border(1.dp, colors.foilLine) else Modifier)
+            .combinedClickable(
+              interactionSource = interactionSource,
+              indication = null,
+              role = Role.Button,
+              onClickLabel = "Tune to ${station.name}",
+              onLongClickLabel = "Station details",
+              onLongClick = {
+                haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                onPeek(station)
+              },
+              onClick = { onTuneStation(station) },
+            )
             .semantics { if (current) stateDescription = "Current station" },
           verticalAlignment = Alignment.CenterVertically,
           horizontalArrangement = Arrangement.spacedBy(10.dp),
