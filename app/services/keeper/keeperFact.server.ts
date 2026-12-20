@@ -1,5 +1,6 @@
 import { json } from "@remix-run/node";
 import { foldName } from "~/components/keeper/keeperAliases";
+import { checkFactQuality } from "./factQualityGate.server";
 import { isKeeperAskEnabled } from "./flag.server";
 import { clampWords, defaultKeeperComplete, type KeeperDeps } from "./keeper.server";
 import { fetchKnowledgeSnippet, firstSentence } from "./knowledge.server";
@@ -92,8 +93,20 @@ export async function handleKeeperFact(request: Request, deps: KeeperDeps = {}) 
       facts: null,
     });
     if (verdict.ok && numbersAreInSnippet(candidate, snippet.text)) {
-      fact = candidate;
-      source = "snippet+model";
+      const gate = await checkFactQuality({
+        topic: name,
+        kind,
+        snippet: snippet.text,
+        fact: candidate,
+        env,
+        fetchImpl,
+      });
+      if (gate.ok) {
+        fact = candidate;
+        source = gate.skipped ? "snippet+model" : "snippet+model+gate";
+      } else {
+        source = `snippet:rejected:gate_${gate.reason}`;
+      }
     } else {
       source = `snippet:rejected:${verdict.ok ? "number" : verdict.reason}`;
     }

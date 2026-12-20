@@ -25,7 +25,7 @@ import { createGeminiDecision } from "~/services/ai/geminiDecision.server";
  * never logged or echoed.
  */
 export const JEV_URL = "https://api.typesafe.ai/v1/systemone";
-export const JEV_MODEL = "jev-latest";
+export const JEV_MODEL = "jev-1.16.0";
 export const JEV_TIMEOUT_MS = 1200;
 /** Below this, Jev's pick yields to the keyword rules when they have one. */
 export const JEV_MIN_CONFIDENCE = 0.35;

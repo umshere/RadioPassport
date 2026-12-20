@@ -101,13 +101,13 @@ describe("Jev adapter", () => {
     expect(url).toBe("https://api.typesafe.ai/v1/systemone");
     expect((init.headers as Record<string, string>).Authorization).toBe(`Bearer ${JEV_KEY}`);
     const body = JSON.parse(String(init.body));
-    expect(body.model).toBe("jev-latest");
+    expect(body.model).toBe("jev-1.16.0");
     expect(body.questions.intent.type).toBe("choice");
     expect(Object.keys(body.questions.intent.criteria).sort()).toEqual(
       ["artist", "city", "hour_hop", "language", "off_topic", "station", "track", "unknown"],
     );
     expect(body.state.question).toBe("What language is this?");
-    expect(jevRequestBody("x").model).toBe("jev-latest");
+    expect(jevRequestBody("x").model).toBe("jev-1.16.0");
   });
 
   it("rejects an unknown choice and a failed status", async () => {
