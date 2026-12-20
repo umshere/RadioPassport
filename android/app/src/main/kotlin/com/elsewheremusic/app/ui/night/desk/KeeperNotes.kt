@@ -151,7 +151,12 @@ internal fun KeeperQuestionPanel(
   ) {
     SectionLabel("Ask the Keeper")
     FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-      keeperPrompts(station.primaryCity, songArtist?.let(state.keeperArtists::get), state.keeperAbout(station.uuid)).forEach { prompt ->
+      keeperPrompts(
+        station.primaryCity,
+        songArtist?.let(state.keeperArtists::get),
+        state.keeperAbout(station.uuid),
+        cityKnown = state.keeperPostcard?.topic?.equals(station.primaryCity, ignoreCase = true) == true,
+      ).forEach { prompt ->
         DeskButton(prompt, { actions.onAskKeeper(prompt) }, enabled = !state.isAskingKeeper)
       }
       if (state.keeperJourney.enabled) {

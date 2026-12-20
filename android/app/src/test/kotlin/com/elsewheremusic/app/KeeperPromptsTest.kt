@@ -8,9 +8,10 @@ import org.junit.Test
 
 class KeeperPromptsTest {
   @Test
-  fun `never suggests what the screen already says`() {
-    assertEquals(listOf("Tell me about Kochi"), keeperPrompts("Kochi", null, null))
-    assertEquals(emptyList<String>(), keeperPrompts("", null, null))
+  fun `never suggests an unverified city or what the screen already says`() {
+    assertEquals(emptyList<String>(), keeperPrompts("Kochi", null, null))
+    assertEquals(listOf("Tell me about Kochi"), keeperPrompts("Kochi", null, null, cityKnown = true))
+    assertEquals(emptyList<String>(), keeperPrompts("", null, null, cityKnown = true))
   }
 
   @Test
