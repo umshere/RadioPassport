@@ -277,6 +277,7 @@ class ElsewhereViewModel(application: Application) : AndroidViewModel(applicatio
   private val keeperMemory = KeeperMemoryStore(application)
   private var lastTrailAnchor: Pair<String, Long>? = null
   private var lastMemoryContext: KeeperMemoryContext = KeeperMemoryContext()
+  private var lastStampNoticeAtMs: Long = 0L
   private val playerController = RadioPlayerController(
     context = application,
     api = api,
@@ -1263,6 +1264,7 @@ class ElsewhereViewModel(application: Application) : AndroidViewModel(applicatio
       )
     }
     if (added) {
+      if (fromAutoStamp) lastStampNoticeAtMs = System.currentTimeMillis()
       viewModelScope.launch { api.logUsage("stamp") }
       val now = System.currentTimeMillis()
       _uiState.update {
@@ -1769,6 +1771,9 @@ class ElsewhereViewModel(application: Application) : AndroidViewModel(applicatio
         if (roomState.value.station?.uuid != station.uuid) break
         if (_uiState.value.keeperHushed || _uiState.value.activeOverlay == ActiveOverlay.KEEPER_SHEET) {
           step += 1
+          continue
+        }
+        if (System.currentTimeMillis() - lastStampNoticeAtMs < 9_000L) {
           continue
         }
         val topic = factTopics.getOrNull(step % factTopics.size.coerceAtLeast(1))
