@@ -513,6 +513,42 @@
 .ew-atlas-route .ew-atlas-page-left { flex: 0 0 min(44%, 520px); }
 .ew-atlas-route .rp-overlay-head { flex-direction: column; align-items: stretch; gap: 12px; margin-bottom: 14px; padding-right: 0; }
 .ew-atlas-route .rp-overlay-head input { width: 100%; max-width: 100%; }
+/* Unified Atlas section tabs (Places / Sounds / Artists — mirrors Android Atlas). */
+.ew-atlas-sections {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  border-bottom: 1px solid var(--ew-rule);
+  margin: 0 0 14px;
+  flex: none;
+  background: var(--ew-ink);
+}
+.ew-atlas-section-tab {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 44px;
+  padding: 0 10px;
+  color: var(--ew-dust);
+  text-decoration: none;
+  font: 500 11px/1 "Azeret Mono", monospace;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  border-bottom: 2px solid transparent;
+  border-radius: 0;
+  transition: color 140ms ease, border-color 140ms ease;
+}
+.ew-atlas-section-tab:hover {
+  color: var(--ew-bone);
+}
+.ew-atlas-section-tab.is-active {
+  color: var(--ew-foil);
+  border-bottom-color: var(--ew-foil);
+}
+.ew-atlas-section-tab:focus-visible {
+  outline: 1px solid var(--ew-foil);
+  outline-offset: -2px;
+}
+
 .ew-atlas-route .ew-atlas-tabs { position: static; flex-wrap: nowrap; overflow-x: auto; margin: 0 -20px 12px; padding: 8px 20px; scrollbar-width: none; overscroll-behavior-x: contain; }
 .ew-atlas-route .ew-atlas-tabs::-webkit-scrollbar { display: none; }
 .ew-atlas-route .rp-country-grid { grid-template-columns: minmax(0, 1fr); gap: 6px; }

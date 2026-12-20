@@ -10,6 +10,7 @@ import {
   type GenreTile,
 } from "~/components/genre/genrePage";
 import { VOICE } from "~/components/keeper/keeperVoice";
+import { AtlasSectionTabs } from "~/components/atlas/AtlasSectionTabs";
 import { loadCuratedStations } from "~/services/genre/curatedSounds.server";
 import { genreGroups } from "~/services/genre/genrePage.server";
 import { loadHomeBoard } from "~/services/home/homeBoard.server";
@@ -52,6 +53,7 @@ export default function GenresDirectoryRoute() {
 
   return (
     <main className="rp-home ew-dir-page">
+      <AtlasSectionTabs active="sounds" />
       <header className="ew-dir-head">
         <p className="ew-dir-eyebrow">
           By sound · {genres.length} skies · {totalLive} live now

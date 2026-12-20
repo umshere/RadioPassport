@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState, type CSSProperties } from "re
 import { useLoaderData, useNavigate, useSearchParams } from "@remix-run/react";
 import type { loader } from "~/routes/atlas";
 import { Eyebrow } from "~/components/ui/Eyebrow";
+import { AtlasSectionTabs } from "~/components/atlas/AtlasSectionTabs";
 import { VOICE } from "~/components/keeper/keeperVoice";
 import { AtlasOverlay, CountryOverlay } from "~/components/radio-passport/Overlays";
 import { TrailWhisper } from "~/components/radio-passport/TrailWhisper";
@@ -111,6 +112,7 @@ export function AtlasPage() {
         } as CSSProperties
       }
     >
+      <AtlasSectionTabs active="places" />
       <div className="ew-atlas-route-inner">
         <AtlasOverlay
           page

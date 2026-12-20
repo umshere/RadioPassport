@@ -7,6 +7,7 @@ import { ARTIST_PHOTOS } from "~/components/home/artistPhotos";
 import { artistChips } from "~/components/home/HomeArtistChips";
 import { KEEPER_GROUPS, KEEPER_ROUTES, type KeeperGroup } from "~/components/home/keeperRoute";
 import { VOICE } from "~/components/keeper/keeperVoice";
+import { AtlasSectionTabs } from "~/components/atlas/AtlasSectionTabs";
 
 export const loader = () =>
   json(
@@ -70,6 +71,7 @@ export default function ArtistsDirectoryRoute() {
 
   return (
     <main className="rp-home ew-dir-page">
+      <AtlasSectionTabs active="artists" />
       <header className="ew-dir-head">
         <p className="ew-dir-eyebrow">
           Artists and bands · {shown.length} channel{shown.length === 1 ? "" : "s"}
