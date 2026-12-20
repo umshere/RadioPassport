@@ -1,1 +1,1 @@
-Sharper lock-screen and Cast cards with the Elsewhere wax seal emblem, station place details, and cleaner handoff when casting to Google Home.
+A smarter Keeper that remembers your stops and greets return visits, cleaner 18s live song titles, anonymous listener trails powering nearby picks, press-and-hold station previews on sound pages, tidier station names, and a fix for the empty postcard box when the Keeper is hushed.
