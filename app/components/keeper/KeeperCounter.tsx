@@ -9,6 +9,7 @@ import type { DeskJourneyAsk } from "~/components/desk/useDeskTicket";
 import { FlapText } from "./FlapText";
 import { foldName } from "./keeperAliases";
 import { KeeperAttachment, Provenance } from "./KeeperAttachment";
+import { readKeeperFact } from "./keeperFactClient";
 import { keeperMusicLine, keeperOpeningLine, spokenHour, type KeeperFacts } from "./keeperFacts";
 import { KEEPER_QUESTION_MAX } from "./keeperIntent";
 import { keeperMoves, type Last, type Move } from "./keeperMoves";
@@ -183,13 +184,51 @@ export function KeeperCounter({
 
   // The sheet is about the music: only the sound's own topics (genres), never the place.
   const music = surface === "sheet";
-  const topics = useMemo(
+  const candidateTopics = useMemo(
     () =>
       planMurmurs(facts)
-        .flatMap((step) => (step.type === "fact" && (!music || step.kind === "genre") ? [step.name] : []))
+        .flatMap((step) =>
+          step.type === "fact" && (!music || step.kind === "genre")
+            ? [{ kind: step.kind, name: step.name }]
+            : [],
+        )
         .slice(0, 4),
     [facts, music],
   );
+  // Only show topic chips that we have verified actually have an answer in the notebook.
+  const [verified, setVerified] = useState<{ station: string | null; names: ReadonlySet<string> }>({
+    station: stationId,
+    names: new Set(),
+  });
+  useEffect(() => {
+    if (!stationId || !askEnabled || offline || candidateTopics.length === 0) return;
+    let live = true;
+    const held = new Set<string>(entries.map((entry) => foldName(entry.topic)));
+    setVerified({ station: stationId, names: new Set(candidateTopics.filter((t) => held.has(foldName(t.name))).map((t) => foldName(t.name))) });
+    for (const candidate of candidateTopics) {
+      const key = foldName(candidate.name);
+      if (held.has(key)) continue;
+      void readKeeperFact(stationId, candidate.kind, candidate.name).then((fact) => {
+        if (!live || !fact) return;
+        setVerified((prev) => {
+          const base = prev.station === stationId ? prev.names : new Set<string>();
+          if (base.has(key)) return prev;
+          return { station: stationId, names: new Set([...base, key]) };
+        });
+      });
+    }
+    return () => {
+      live = false;
+    };
+    // Only re-check when station, mode, or notebook availability changes.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [stationId, askEnabled, offline, music]);
+
+  const verifiedNames = verified.station === stationId ? verified.names : new Set<string>();
+  const topics = useMemo(() => {
+    const known = new Set<string>([...verifiedNames, ...entries.map((entry) => foldName(entry.topic))]);
+    return candidateTopics.filter((t) => known.has(foldName(t.name))).map((t) => t.name);
+  }, [candidateTopics, verifiedNames, entries]);
 
   const [draft, setDraft] = useState("");
   const [asked, setAsked] = useState<{ station: string | null; ids: ReadonlySet<string> }>({ station: stationId, ids: new Set() });

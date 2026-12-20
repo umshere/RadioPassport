@@ -1,5 +1,6 @@
 import { useEffect, useRef } from "react";
 import { useKeeperStore } from "~/state/keeperStore";
+import { usePlayerNoticeStore } from "~/state/playerNoticeStore";
 import { usePlayerStore } from "~/state/playerStore";
 import { useRoomStore } from "~/state/roomStore";
 import { readKeeperFact } from "./keeperFactClient";
@@ -152,7 +153,9 @@ export function useKeeperMurmurs(view: KeeperView, askEnabled: boolean) {
     const tick = async () => {
       if (cancelled) return;
       const facts = factsRef.current;
-      if (document.hidden || !facts || useKeeperStore.getState().murmur) {
+      const storeNow = useKeeperStore.getState();
+      const noticeNow = usePlayerNoticeStore.getState().notice;
+      if (document.hidden || !facts || storeNow.murmur || storeNow.scene === "passport" || noticeNow) {
         timer = window.setTimeout(tick, 6000);
         return;
       }
@@ -173,6 +176,11 @@ export function useKeeperMurmurs(view: KeeperView, askEnabled: boolean) {
           text = await readKeeperFact(stationId, step.kind, step.name);
         }
         if (cancelled) return;
+        // Never overwrite a stamp bubble or notice that landed while reading.
+        const after = useKeeperStore.getState();
+        if (after.murmur || after.scene === "passport" || usePlayerNoticeStore.getState().notice) {
+          break;
+        }
         if (text) {
           say(labelFor(step, facts), text);
           break;
