@@ -73,28 +73,27 @@ internal fun KeeperPostcardPanel(station: Station, state: HallUiState, actions: 
       "It\u2019s ${it.second} in ${station.primaryCity}. $phrase. Meanwhile it\u2019s $here where you are."
     }
   }
+  if (state.keeperHushed) return
   Column(
     Modifier.fillMaxWidth().background(colors.leather).border(1.dp, colors.foilLine).padding(12.dp),
     verticalArrangement = Arrangement.spacedBy(10.dp),
   ) {
-    if (!state.keeperHushed) {
-      Row(
-        horizontalArrangement = Arrangement.spacedBy(12.dp),
-        verticalAlignment = Alignment.CenterVertically,
+    Row(
+      horizontalArrangement = Arrangement.spacedBy(12.dp),
+      verticalAlignment = Alignment.CenterVertically,
+    ) {
+      KeeperPixel(Modifier.size(60.dp))
+      Column(
+        Modifier.weight(1f).semantics { liveRegion = LiveRegionMode.Polite },
+        verticalArrangement = Arrangement.spacedBy(4.dp),
       ) {
-        KeeperPixel(Modifier.size(60.dp))
-        Column(
-          Modifier.weight(1f).semantics { liveRegion = LiveRegionMode.Polite },
-          verticalArrangement = Arrangement.spacedBy(4.dp),
-        ) {
-          SectionLabel("Out of my notebook", color = colors.foil)
-          if (note != null) {
-            Text(note, style = MaterialTheme.typography.headlineSmall, fontSize = 16.sp, lineHeight = 21.sp, color = colors.bone)
-          }
+        SectionLabel("Out of my notebook", color = colors.foil)
+        if (note != null) {
+          Text(note, style = MaterialTheme.typography.headlineSmall, fontSize = 16.sp, lineHeight = 21.sp, color = colors.bone)
         }
       }
     }
-    if (!state.keeperHushed) Text(
+    Text(
       when {
         state.isLoadingPostcard -> "Reading up on ${station.primaryCity}…"
         else -> state.keeperPostcard?.fact
