@@ -540,3 +540,18 @@ html, body {
     transform: none;
   }
 }
+
+/* Keep four full-size controls and the home mark beside the back arrow. */
+@media (max-width: 440px) {
+  .ew-site-bar:has(.ew-site-share) .ew-site-bar-side { gap: 6px; }
+  .ew-site-bar:has(.ew-site-share) .ew-site-bar-left strong { font-size: 20px; }
+}
+@media (max-width: 389px) {
+  .ew-site-bar:has(.ew-site-share) .ew-site-back + a strong { display: none; }
+}
+@media (max-width: 349px) {
+  .ew-site-bar:has(.ew-site-share) .ew-site-bar-left strong { display: none; }
+}
+@media (min-width: 961px) and (max-width: 1180px) {
+  .ew-site-bar-side:has(.ew-site-share) { gap: 8px; }
+}

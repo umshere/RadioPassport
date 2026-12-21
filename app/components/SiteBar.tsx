@@ -11,6 +11,9 @@ import {
 } from "~/components/radio-passport/productFlow";
 import { useHydrated } from "~/hooks/useHydrated";
 import { useJourneyStore } from "~/state/journeyStore";
+import { usePlayerStore } from "~/state/playerStore";
+import { shareStation } from "~/components/share/shareStation";
+import { formatClock, localDateAtLongitude } from "~/utils/localTime";
 import { GlobalSearch } from "~/components/GlobalSearch";
 import { hallReturnLabel, hallReturnLink, siteBackFor } from "~/utils/hallReturn";
 import { SettingsSheet } from "~/components/settings/SettingsSheet";
@@ -62,6 +65,7 @@ export default function SiteBar() {
   const location = useLocation();
   const navigate = useNavigate();
   const mounted = useHydrated();
+  const playing = usePlayerStore((state) => state.isPlaying ? state.nowPlaying : null);
   const stamps = useJourneyStore((state) => state.stamps);
   const count = mounted ? stamps.length : 0;
   const onTheater = location.pathname === "/listen";
@@ -90,6 +94,26 @@ export default function SiteBar() {
           paint on WebKit once the Atlas veil opens. */}
       <BandNav variant="rail" />
       <nav className="ew-site-bar-side" aria-label="Site">
+        {mounted && playing ? (
+          <IconButton
+            className="ew-site-share"
+            strong
+            label="Share"
+            aria-label={`Share ${playing.name}`}
+            aria-haspopup="dialog"
+            onClick={() => {
+              const clock = typeof playing.longitude === "number"
+                ? formatClock(localDateAtLongitude(playing.longitude))
+                : null;
+              void shareStation(playing, clock);
+            }}
+            icon={
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinejoin="round" aria-hidden="true">
+                <path d="M12 15V3m-5 5 5-5 5 5M5 12v8h14v-8" />
+              </svg>
+            }
+          />
+        ) : null}
         <GlobalSearch />
         <IconButton
           strong
