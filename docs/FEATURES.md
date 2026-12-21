@@ -25,7 +25,7 @@ Elsewhere is live radio from someone else's now. The listener picks a place or a
 | `/secret-room` | The room between hours (easter egg) | `app/routes/secret-room.tsx` |
 | any other | 404 inside the standard Shell | `ErrorBoundary` in `app/root.tsx` |
 
-Navigation is three places: **Elsewhere** (`/`), **Atlas** (`/atlas`, its own page; old `/?atlas=1` links redirect there), **Desk** (`/listen`). `app/components/BandNav.tsx` draws it: a rail in the site bar on desktop, a fixed band at the root on phones. The site bar also holds Search, Passport and Settings. While a station plays, Share appears beside Search and opens the current station’s ticket. Phones show the Share label beneath the icon. Settings still includes “Send a friend a ticket” and “How it works” (`app/components/SiteBar.tsx`).
+Navigation is three places: **Elsewhere** (`/`), **Atlas** (`/atlas`, its own page; old `/?atlas=1` links redirect there), **Desk** (`/listen`). `app/components/BandNav.tsx` draws it: a rail in the site bar on desktop, a fixed band at the root on phones. The site bar also holds Search, Passport and Settings. While a station plays, Share appears beside Search and opens the current station’s ticket. Phones show the share icon alone. Settings still includes “Send a friend a ticket” and “How it works” (`app/components/SiteBar.tsx`).
 
 ### 1.1 Home: the Departures Hall
 
