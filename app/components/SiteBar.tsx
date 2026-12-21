@@ -65,7 +65,7 @@ export default function SiteBar() {
   const location = useLocation();
   const navigate = useNavigate();
   const mounted = useHydrated();
-  const playing = usePlayerStore((state) => state.isPlaying ? state.nowPlaying : null);
+  const station = usePlayerStore((state) => state.nowPlaying);
   const stamps = useJourneyStore((state) => state.stamps);
   const count = mounted ? stamps.length : 0;
   const onTheater = location.pathname === "/listen";
@@ -94,18 +94,18 @@ export default function SiteBar() {
           paint on WebKit once the Atlas veil opens. */}
       <BandNav variant="rail" />
       <nav className="ew-site-bar-side" aria-label="Site">
-        {mounted && playing ? (
+        {mounted && station ? (
           <IconButton
             className="ew-site-share"
             strong
             label="Share"
-            aria-label={`Share ${playing.name}`}
+            aria-label={`Share ${station.name}`}
             aria-haspopup="dialog"
             onClick={() => {
-              const clock = typeof playing.longitude === "number"
-                ? formatClock(localDateAtLongitude(playing.longitude))
+              const clock = typeof station.longitude === "number"
+                ? formatClock(localDateAtLongitude(station.longitude))
                 : null;
-              void shareStation(playing, clock);
+              void shareStation(station, clock);
             }}
             icon={
               <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinejoin="round" aria-hidden="true">

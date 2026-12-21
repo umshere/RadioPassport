@@ -183,6 +183,12 @@ describe("ticket link preview", () => {
 describe("ticket sheet", () => {
   const css = readFileSync(resolve(root, "app/styles/12-share.css"), "utf8");
   const sheet = readFileSync(resolve(root, "app/components/share/TicketSheet.tsx"), "utf8");
+  it("keeps header sharing available when the loaded station is paused", () => {
+    const bar = readFileSync(resolve(root, "app/components/SiteBar.tsx"), "utf8");
+    expect(bar).toContain("usePlayerStore((state) => state.nowPlaying)");
+    expect(bar).toContain('className="ew-site-share"');
+    expect(bar).not.toContain("isPlaying");
+  });
   it("is square and uses flex columns, with 44–48px controls", () => {
     const ticketCss = css.slice(css.indexOf("the ticket sheet"));
     for (const match of ticketCss.matchAll(/border-radius:\s*([^;]+);/g)) expect(match[1]).toBe("0");
