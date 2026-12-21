@@ -98,7 +98,6 @@ export default function SiteBar() {
           <IconButton
             className="ew-site-share"
             strong
-            label="Share"
             aria-label={`Share ${playing.name}`}
             aria-haspopup="dialog"
             onClick={() => {
