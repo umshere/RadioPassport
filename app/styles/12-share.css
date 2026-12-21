@@ -58,3 +58,19 @@
 .ew-ticket-page { display: flex; flex-direction: column; align-items: center; gap: 16px; max-width: 720px; margin: 0 auto; padding: 32px 16px 48px; text-align: center; }
 .ew-ticket-page-img { display: block; width: 100%; height: auto; border: 1px solid var(--ew-passport-paper-edge); border-radius: 0; }
 .ew-ticket-page-go { display: inline-flex; align-items: center; justify-content: center; min-height: 48px; padding: 0 24px; border: 1px solid var(--ew-lacquer); border-radius: 0; background: var(--ew-lacquer); color: var(--ew-on-lacquer); font: 500 13px/1 "Azeret Mono", ui-monospace, monospace; letter-spacing: .16em; text-transform: uppercase; text-decoration: none; }
+
+/* Keep the action readable in the phone header's 44px square. */
+@media (max-width: 699px) {
+  .ew-iconbtn.ew-site-share {
+    flex-direction: column;
+    gap: 2px;
+    background: var(--ew-foil);
+    color: var(--ew-ink);
+  }
+  .ew-site-share svg { color: inherit; }
+  .ew-site-share .ew-iconbtn-label {
+    display: block;
+    font-size: 10px;
+    letter-spacing: 0;
+  }
+}
