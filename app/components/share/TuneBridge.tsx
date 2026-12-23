@@ -9,6 +9,7 @@ import { stationLocation } from "~/components/radio-passport/StationRow";
 import { VOICE } from "~/components/keeper/keeperVoice";
 import { logUsage } from "~/utils/usage";
 import { TUNE_FROM_PARAM, TUNE_PARAM } from "./shareStation";
+import { TICKET_VOICE } from "./ticketVoice";
 
 type Lookup = { uuid: string; from: "ticket" | "link"; station: Promise<Station | null>; done?: boolean };
 let lookup: Lookup | null = null;
@@ -91,6 +92,14 @@ export function TuneBridge() {
           {VOICE.notNow}
         </Button>
       </div>
+      <a
+        className="ew-tune-android"
+        href={TICKET_VOICE.androidAppUrl}
+        target="_blank"
+        rel="noreferrer"
+      >
+        {TICKET_VOICE.androidAppCta}
+      </a>
     </aside>
   );
 }

@@ -76,6 +76,14 @@ export default function TicketPage() {
       <a className="ew-ticket-page-go" href={landing}>
         {TICKET_VOICE.pageGo}
       </a>
+      <a
+        className="ew-ticket-page-android"
+        href={TICKET_VOICE.androidAppUrl}
+        target="_blank"
+        rel="noreferrer"
+      >
+        {TICKET_VOICE.androidAppCta}
+      </a>
     </main>
   );
 }

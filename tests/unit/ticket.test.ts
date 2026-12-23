@@ -216,3 +216,14 @@ describe("where the ticket goes", () => {
     expect(ticketPlace({ city: null, state: null, country: "" })).toBe("somewhere else");
   });
 });
+
+describe("Android app nudge on incoming friend tickets", () => {
+  it("links TuneBridge and /t/<uuid> to the Google Play listing", () => {
+    const voice = readFileSync(resolve(root, "app/components/share/ticketVoice.ts"), "utf8");
+    const bridge = readFileSync(resolve(root, "app/components/share/TuneBridge.tsx"), "utf8");
+    const page = readFileSync(resolve(root, "app/routes/t.$uuid.tsx"), "utf8");
+    expect(voice).toContain("https://play.google.com/store/apps/details?id=com.elsewheremusic.app");
+    expect(bridge).toContain("TICKET_VOICE.androidAppUrl");
+    expect(page).toContain("TICKET_VOICE.androidAppUrl");
+  });
+});

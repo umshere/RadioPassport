@@ -27,4 +27,6 @@ export const TICKET_VOICE = {
   description: (name: string, place: string) => `Come and land in ${place} with me. ${name}, live on Elsewhere.`,
   pageLead: "A friend sent you a ticket",
   pageGo: "Land here",
+  androidAppUrl: "https://play.google.com/store/apps/details?id=com.elsewheremusic.app",
+  androidAppCta: "Elsewhere for Android ↗\uFE0E",
 } as const;

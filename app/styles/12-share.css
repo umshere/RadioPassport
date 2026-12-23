@@ -3,6 +3,8 @@
 .ew-tune-name { font: italic 24px/1.15 "Newsreader", serif; color: var(--ew-bone); }
 .ew-tune-place { font: 11px/1.4 "Azeret Mono", monospace; letter-spacing: .14em; text-transform: uppercase; color: var(--ew-dust); }
 .ew-tune-actions { display: flex; align-items: center; gap: 16px; margin-top: 10px; }
+.ew-tune-android { justify-self: start; margin-top: 6px; font: 500 11px/1.4 "Azeret Mono", ui-monospace, monospace; letter-spacing: .12em; text-transform: uppercase; color: var(--ew-dust); text-decoration: none; }
+.ew-tune-android:hover, .ew-tune-android:focus-visible { color: var(--ew-foil); }
 @keyframes ew-tune-in { from { opacity: 0; transform: translateY(-6px); } to { opacity: 1; transform: none; } }
 @media (prefers-reduced-motion: reduce) { .ew-tune { animation: none; } }
 /* One hand: on phones the arrival card sits above the dock, in thumb reach, and leaves the hero uncovered. */
@@ -58,3 +60,5 @@
 .ew-ticket-page { display: flex; flex-direction: column; align-items: center; gap: 16px; max-width: 720px; margin: 0 auto; padding: 32px 16px 48px; text-align: center; }
 .ew-ticket-page-img { display: block; width: 100%; height: auto; border: 1px solid var(--ew-passport-paper-edge); border-radius: 0; }
 .ew-ticket-page-go { display: inline-flex; align-items: center; justify-content: center; min-height: 48px; padding: 0 24px; border: 1px solid var(--ew-lacquer); border-radius: 0; background: var(--ew-lacquer); color: var(--ew-on-lacquer); font: 500 13px/1 "Azeret Mono", ui-monospace, monospace; letter-spacing: .16em; text-transform: uppercase; text-decoration: none; }
+.ew-ticket-page-android { font: 500 11px/1.4 "Azeret Mono", ui-monospace, monospace; letter-spacing: .12em; text-transform: uppercase; color: var(--ew-dust); text-decoration: none; }
+.ew-ticket-page-android:hover, .ew-ticket-page-android:focus-visible { color: var(--ew-foil); }
