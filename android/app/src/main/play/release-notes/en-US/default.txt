@@ -1,1 +1,1 @@
-A smarter Keeper that remembers your stops and greets return visits, cleaner 18s live song titles, anonymous listener trails powering nearby picks, press-and-hold station previews on sound pages, tidier station names, and a fix for the empty postcard box when the Keeper is hushed.
+One-tap Share in the header with scannable in-room QR tickets and copy-link, a smarter Keeper that remembers your stops, cleaner 18s live song titles, anonymous listener trails, press-and-hold station previews, tidier 2-line station names, and a fix for the empty postcard box when hushed.

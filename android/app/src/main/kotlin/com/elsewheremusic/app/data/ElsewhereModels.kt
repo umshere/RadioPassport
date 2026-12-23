@@ -87,8 +87,10 @@ data class Station(
       tags.orEmpty().split(",").map { it.trim() }.filter { it.isNotBlank() }
     }
 
+  fun ticketShareUrl(): String = "https://elsewheremusic.com/t/$uuid"
+
   fun ticketShareText(): String =
-    "Come and land in $primaryCity with me. $name, live on Elsewhere.\nhttps://elsewheremusic.com/t/$uuid"
+    "Come and land in $primaryCity with me. $name, live on Elsewhere.\n${ticketShareUrl()}"
 
   /**
    * Computes the local civil clock and an approximate sky arc.

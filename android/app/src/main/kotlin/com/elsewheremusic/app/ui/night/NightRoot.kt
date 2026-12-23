@@ -42,6 +42,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.outlined.Badge
 import androidx.compose.material.icons.outlined.Map
+import androidx.compose.material.icons.outlined.Share
 import androidx.compose.material.icons.outlined.Tune
 import androidx.compose.material.icons.automirrored.outlined.ViewList
 import androidx.compose.material3.HorizontalDivider
@@ -97,6 +98,7 @@ import com.elsewheremusic.app.data.isCarUiMode
 import com.elsewheremusic.app.ui.night.desk.DeskScreen
 import com.elsewheremusic.app.ui.night.desk.KeeperDetourBar
 import com.elsewheremusic.app.ui.night.desk.MiniPlayer
+import com.elsewheremusic.app.ui.night.desk.ShareTicketSheet
 import com.elsewheremusic.app.ui.night.desk.StationSlip
 import com.elsewheremusic.app.ui.night.hall.HallScreen
 import com.elsewheremusic.app.ui.night.passport.PassportScreen
@@ -122,7 +124,7 @@ private enum class NightTab(val label: String, val overlay: ActiveOverlay, val i
   PASSPORT("Passport", ActiveOverlay.PASSPORT, Icons.Outlined.Badge),
 }
 
-private enum class BackLayer { SWIPE_PLAYER, TICKET, DESK, SLIP, SETTINGS, DETAIL, OVERLAY, ATLAS_PANE, TOUR, TAB }
+private enum class BackLayer { SWIPE_PLAYER, TICKET, DESK, SHARE, SLIP, SETTINGS, DETAIL, OVERLAY, ATLAS_PANE, TOUR, TAB }
 
 private val AtlasPaneStackSaver = listSaver<NightPageStack<Int>, Int>(
   save = { it.entries },
@@ -153,6 +155,7 @@ fun NightRoot(uiState: HallUiState, roomState: RoomState, actions: NightActions)
   var tourRequested by rememberSaveable { mutableStateOf(false) }
   val tourStep = uiState.tourStep.takeIf { tourRequested }
   var peekStation by remember { mutableStateOf<Station?>(null) }
+  var shareStation by remember { mutableStateOf<Station?>(null) }
   var swipePlayerOpen by rememberSaveable { mutableStateOf(false) }
   var swipeBackProgress by remember { mutableStateOf(0f) }
   val tab = selectedTab ?: lastTab
@@ -186,7 +189,11 @@ fun NightRoot(uiState: HallUiState, roomState: RoomState, actions: NightActions)
   fun openSwipePlayer() {
     swipePlayerOpen = true
   }
-  val swipeActions = actions.copy(onOpenSwipePlayer = ::openSwipePlayer)
+  val onShareSheet: (Station) -> Unit = { shareStation = it }
+  val swipeActions = actions.copy(
+    onOpenSwipePlayer = ::openSwipePlayer,
+    onShareTicket = onShareSheet,
+  )
   val hallVisible = overlay == ActiveOverlay.NONE && pages.top == null
   LaunchedEffect(hallVisible) {
     // The Hall can be composed during a swipe preview. A past search tap must not reopen its keyboard.
@@ -235,6 +242,7 @@ fun NightRoot(uiState: HallUiState, roomState: RoomState, actions: NightActions)
   }
 
   val pageActions = actions.copy(
+    onShareTicket = onShareSheet,
     onOpenArtist = { id ->
       pages = pages.push(NightDetail(DetailKind.ARTIST, id))
       actions.onOpenArtist(id)
@@ -265,7 +273,7 @@ fun NightRoot(uiState: HallUiState, roomState: RoomState, actions: NightActions)
   // Dialog windows (slip, settings) own Back while visible. The Activity
   // registers only one eligible layer below them, including during exit motion.
   val ticketOpen = uiState.keeperJourney.ticket != null && deskOpen && pages.top == null
-  val journeyBlocked = peekStation != null || settingsOpen || swipePlayerOpen || tourStep != null ||
+  val journeyBlocked = peekStation != null || shareStation != null || settingsOpen || swipePlayerOpen || tourStep != null ||
     coversDesk || pages.top != null || (uiState.keeperJourney.enabled && WindowInsets.ime.getBottom(LocalDensity.current) > 0)
   val carSurface = isCarUiMode(LocalConfiguration.current.uiMode)
   LaunchedEffect(deskOpen, journeyBlocked, carSurface) {
@@ -276,6 +284,7 @@ fun NightRoot(uiState: HallUiState, roomState: RoomState, actions: NightActions)
   }
   val backLayer = when {
     swipePlayerOpen -> BackLayer.SWIPE_PLAYER
+    shareStation != null -> BackLayer.SHARE
     peekStation != null -> BackLayer.SLIP
     settingsOpen -> BackLayer.SETTINGS
     ticketOpen -> BackLayer.TICKET
@@ -428,7 +437,7 @@ fun NightRoot(uiState: HallUiState, roomState: RoomState, actions: NightActions)
       }
 
       Box(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing)) {
-        val underlyingModifier = if (hasLegacyOverlay || peekStation != null || settingsOpen) {
+        val underlyingModifier = if (hasLegacyOverlay || peekStation != null || shareStation != null || settingsOpen) {
           Modifier.semantics { hideFromAccessibility() }
         } else {
           Modifier
@@ -510,13 +519,15 @@ fun NightRoot(uiState: HallUiState, roomState: RoomState, actions: NightActions)
                   } else if (!showDesk) {
                     Column(Modifier.fillMaxSize()) {
                       NightHeader(
+                        shareableStation = roomState.station,
+                        onShare = onShareSheet,
                         onSettings = { settingsOpen = true },
                       )
                       Box(
                         Modifier.weight(1f).fillMaxWidth().nightSwipe(
                           travel = tabTravel,
                           enabled = pages.top == null && !coversDesk && !deskOpen && peekStation == null &&
-                            !settingsOpen && (tab != NightTab.HALL || tourStep == null),
+                            shareStation == null && !settingsOpen && (tab != NightTab.HALL || tourStep == null),
                           reduced = reducedMotion,
                           destination = { x, width, direction ->
                             // Inward swipes in the 32dp zones inside Android's Back insets.
@@ -623,7 +634,17 @@ fun NightRoot(uiState: HallUiState, roomState: RoomState, actions: NightActions)
           )
         }
         peekStation?.let { station ->
-          StationSlip(station, uiState, roomState, actions, onDismiss = { peekStation = null })
+          StationSlip(station, uiState, roomState, pageActions, onDismiss = { peekStation = null })
+        }
+        shareStation?.let { station ->
+          ShareTicketSheet(
+            station = station,
+            onSendSystemShare = {
+              actions.onShareTicket(station)
+              shareStation = null
+            },
+            onDismiss = { shareStation = null },
+          )
         }
         AnimatedContent(
           targetState = uiState.stampToast,
@@ -715,7 +736,11 @@ private fun RoomBand(topStage: Boolean, atlas: Boolean, fallbackHour: HourBucket
 }
 
 @Composable
-private fun NightHeader(onSettings: () -> Unit) {
+private fun NightHeader(
+  shareableStation: Station?,
+  onShare: (Station) -> Unit,
+  onSettings: () -> Unit,
+) {
   val colors = LocalElsewhereColors.current
   Row(
     modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)
@@ -734,6 +759,11 @@ private fun NightHeader(onSettings: () -> Unit) {
       maxLines = 1,
       overflow = TextOverflow.Ellipsis,
     )
+    if (shareableStation != null) {
+      IconButton(onClick = { onShare(shareableStation) }, modifier = Modifier.size(48.dp)) {
+        Icon(Icons.Outlined.Share, "Share ${shareableStation.name}", tint = colors.bone)
+      }
+    }
     IconButton(onClick = onSettings, modifier = Modifier.size(48.dp)) {
       Icon(Icons.Outlined.Tune, "Settings", tint = colors.bone)
     }
