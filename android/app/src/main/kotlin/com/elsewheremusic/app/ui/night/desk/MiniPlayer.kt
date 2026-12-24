@@ -20,10 +20,12 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.input.pointer.util.VelocityTracker
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -34,6 +36,7 @@ import com.elsewheremusic.app.ui.night.CountryFlag
 import com.elsewheremusic.app.ui.night.LocalNightClock
 import com.elsewheremusic.app.ui.night.NightActions
 import com.elsewheremusic.app.ui.night.hourColor
+import com.elsewheremusic.app.ui.night.shouldCommitDragOpen
 import com.elsewheremusic.app.ui.theme.LocalElsewhereColors
 import java.time.Instant
 
@@ -45,20 +48,55 @@ fun MiniPlayer(
   onOpen: () -> Unit,
   onOpenSwipe: () -> Unit = actions.onOpenSwipePlayer,
   modifier: Modifier = Modifier,
+  deskDragEnabled: Boolean = false,
+  onDragDeskStart: () -> Unit = {},
+  onDragDeskProgress: (Float) -> Unit = {},
+  onDragDeskEnd: (Boolean) -> Unit = {},
 ) {
   val station = roomState.station ?: return
   val colors = LocalElsewhereColors.current
   val time = station.localHourAndClock(LocalNightClock.current ?: Instant.now())
-  val open by rememberUpdatedState(onOpen)
+  val latestDragStart by rememberUpdatedState(onDragDeskStart)
+  val latestDragProgress by rememberUpdatedState(onDragDeskProgress)
+  val latestDragEnd by rememberUpdatedState(onDragDeskEnd)
+  val latestOpenSwipe by rememberUpdatedState(onOpenSwipe)
+  val velocityTracker = remember { VelocityTracker() }
 
   Box(
-    modifier.pointerInput(station.uuid) {
-      var drag = 0f
-      detectVerticalDragGestures(
-        onDragStart = { drag = 0f },
-        onDragEnd = { if (drag < -32.dp.toPx()) onOpenSwipe() },
-        onVerticalDrag = { _, dy -> drag += dy },
-      )
+    modifier.pointerInput(station.uuid, deskDragEnabled) {
+      if (deskDragEnabled) {
+        val travelPx = 240.dp.toPx()
+        var totalDy = 0f
+        var progress = 0f
+        detectVerticalDragGestures(
+          onDragStart = {
+            velocityTracker.resetTracking()
+            totalDy = 0f
+            progress = 0f
+            latestDragStart()
+          },
+          onVerticalDrag = { change, dy ->
+            totalDy = (totalDy + dy).coerceAtMost(0f)
+            velocityTracker.addPosition(change.uptimeMillis, change.position)
+            progress = (-totalDy / travelPx).coerceIn(0f, 1f)
+            latestDragProgress(progress)
+          },
+          onDragCancel = {
+            latestDragEnd(false)
+          },
+          onDragEnd = {
+            val velocityY = velocityTracker.calculateVelocity().y
+            latestDragEnd(shouldCommitDragOpen(progress, velocityY))
+          },
+        )
+      } else {
+        var drag = 0f
+        detectVerticalDragGestures(
+          onDragStart = { drag = 0f },
+          onDragEnd = { if (drag < -32.dp.toPx()) latestOpenSwipe() },
+          onVerticalDrag = { _, dy -> drag += dy },
+        )
+      }
     },
   ) {
     Box(Modifier.matchParentSize().deskPanelBounds().background(colors.hide))

@@ -62,15 +62,19 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.listSaver
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
@@ -123,6 +127,7 @@ import java.time.ZoneId
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.launch
 
 private enum class NightTab(val label: String, val overlay: ActiveOverlay, val icon: ImageVector) {
   HALL("Hall", ActiveOverlay.NONE, Icons.AutoMirrored.Outlined.ViewList),
@@ -476,6 +481,9 @@ fun NightRoot(
   val skyHour = uiState.selectedHour ?: skyStation?.solarSky(clock)?.bucket
   val tabState = rememberSaveableStateHolder()
   var previousPageDepth by remember { mutableStateOf(pages.entries.size) }
+  val headerBarState = rememberEnterAlwaysBarState(barHeight = 48.dp, enabled = !reducedMotion)
+  val dragScope = rememberCoroutineScope()
+  LaunchedEffect(tab) { headerBarState.reset() }
 
   CompositionLocalProvider(
     LocalReducedMotion provides reducedMotion,
@@ -632,18 +640,25 @@ fun NightRoot(
                   } else if (!showDesk) {
                     val mainContent: @Composable (Modifier) -> Unit = { contentMod ->
                       Column(contentMod) {
-                        NightHeader(
-                          shareableStation = roomState.station,
-                          roomActive = uiState.listenRoom.isActive,
-                          onShare = onShareSheet,
-                          onOpenLiveRoom = {
-                            val st = uiState.listenRoom.station ?: roomState.station ?: uiState.arrivalStation ?: return@NightHeader
-                            openLiveRoomSheet(st)
-                          },
-                          onSettings = { settingsOpen = true },
-                        )
                         Box(
-                          Modifier.weight(1f).fillMaxWidth().nightSwipe(
+                          Modifier
+                            .collapsingLayoutHeight { headerBarState.visibleHeightPx }
+                            .clipToBounds()
+                            .graphicsLayer { alpha = headerBarState.visibleFraction },
+                        ) {
+                          NightHeader(
+                            shareableStation = roomState.station,
+                            roomActive = uiState.listenRoom.isActive,
+                            onShare = onShareSheet,
+                            onOpenLiveRoom = {
+                              val st = uiState.listenRoom.station ?: roomState.station ?: uiState.arrivalStation ?: return@NightHeader
+                              openLiveRoomSheet(st)
+                            },
+                            onSettings = { settingsOpen = true },
+                          )
+                        }
+                        Box(
+                          Modifier.weight(1f).fillMaxWidth().nestedScroll(headerBarState.connection).nightSwipe(
                             travel = tabTravel,
                             enabled = pages.top == null && !coversDesk && !deskOpen && peekStation == null &&
                               shareStation == null && !settingsOpen && (tab != NightTab.HALL || tourStep == null),
@@ -792,6 +807,32 @@ fun NightRoot(
                             onOpen = { navigate(ActiveOverlay.DESK) },
                             onOpenSwipe = ::openSwipePlayer,
                             modifier = Modifier.fillMaxWidth(),
+                            deskDragEnabled = !reducedMotion,
+                            onDragDeskStart = {
+                              gestureOwnsDesk = true
+                              gestures.begin()
+                            },
+                            onDragDeskProgress = { progress ->
+                              dragScope.launch { deskSeek.seekTo(progress, targetState = true) }
+                            },
+                            onDragDeskEnd = { commit ->
+                              dragScope.launch {
+                                try {
+                                  if (commit) {
+                                    deskSeek.animateTo(
+                                      true,
+                                      spring(dampingRatio = Spring.DampingRatioNoBouncy, stiffness = Spring.StiffnessMediumLow),
+                                    )
+                                    navigate(ActiveOverlay.DESK)
+                                  } else {
+                                    deskSeek.animateTo(false, tween(240, easing = SettleEasing))
+                                  }
+                                } finally {
+                                  gestureOwnsDesk = false
+                                  gestures.end()
+                                }
+                              }
+                            },
                           )
                         }
                         if (!windowLayout.useNavRail) {

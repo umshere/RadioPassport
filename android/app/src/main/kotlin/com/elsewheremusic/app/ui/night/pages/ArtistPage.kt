@@ -44,7 +44,12 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.input.nestedscroll.nestedScroll
+import androidx.compose.material3.HorizontalDivider
 import coil.compose.SubcomposeAsyncImage
 import com.elsewheremusic.app.audio.RoomState
 import com.elsewheremusic.app.audio.SignalState
@@ -53,11 +58,15 @@ import com.elsewheremusic.app.data.ArtistPageResponse
 import com.elsewheremusic.app.data.Station
 import com.elsewheremusic.app.data.artistGroupLabel
 import com.elsewheremusic.app.data.tagGenreSlug
+import com.elsewheremusic.app.ui.night.CollapsingHeaderState
 import com.elsewheremusic.app.ui.night.CountryFlag
+import com.elsewheremusic.app.ui.night.LocalReducedMotion
 import com.elsewheremusic.app.ui.night.SectionLabel
 import com.elsewheremusic.app.ui.night.StationPlate
+import com.elsewheremusic.app.ui.night.collapsingLayoutHeight
 import com.elsewheremusic.app.ui.night.foilText
 import com.elsewheremusic.app.ui.night.paperMuted
+import com.elsewheremusic.app.ui.night.rememberCollapsingHeaderState
 import com.elsewheremusic.app.ui.theme.LocalElsewhereColors
 
 private const val BASE_URL = "https://elsewheremusic.com"
@@ -90,25 +99,43 @@ fun ArtistPage(
   }
   BoxWithConstraints(Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
     val heroHeight = paneHeroHeight(maxWidth, maxHeight)
+    val collapseState = rememberCollapsingHeaderState(expandedHeight = heroHeight, collapsedHeight = 56.dp)
     Column(
-      Modifier.widthIn(max = 760.dp).fillMaxSize().verticalScroll(rememberScrollState())
-        .padding(horizontal = 16.dp, vertical = 8.dp),
-      verticalArrangement = Arrangement.spacedBy(18.dp),
+      Modifier.widthIn(max = 760.dp).fillMaxSize().nestedScroll(collapseState.connection),
     ) {
-      PageHero(label, groupName.takeIf(String::isNotBlank), onClose, heroHeight = heroHeight, media = {
-      if (photo != null) {
-        SubcomposeAsyncImage(
-          model = photo, contentDescription = "Photo of $label", contentScale = ContentScale.Crop,
-          modifier = Modifier.fillMaxSize(), error = {
-            val backup = (artistPage?.photo?.small ?: seed?.photoPath)?.let { if (it.startsWith("http")) it else "$BASE_URL$it" }
-            if (backup != null && backup != photo) {
-              SubcomposeAsyncImage(model = backup, contentDescription = "Photo of $label", contentScale = ContentScale.Crop,
-                modifier = Modifier.fillMaxSize(), error = { Box(Modifier.fillMaxSize().background(colors.hide), contentAlignment = Alignment.Center) { ArtistInitial(label) } })
-            } else Box(Modifier.fillMaxSize().background(colors.hide), contentAlignment = Alignment.Center) { ArtistInitial(label) }
-          },
-        )
-      } else Box(Modifier.fillMaxSize().background(colors.hide), contentAlignment = Alignment.Center) { ArtistInitial(label) }
-    })
+      CollapsingPageHero(
+        title = label,
+        eyebrow = groupName.takeIf(String::isNotBlank),
+        onClose = onClose,
+        state = collapseState,
+        media = {
+          if (photo != null) {
+            SubcomposeAsyncImage(
+              model = photo, contentDescription = "Photo of $label", contentScale = ContentScale.Crop,
+              modifier = Modifier.fillMaxSize(), error = {
+                val backup = (artistPage?.photo?.small ?: seed?.photoPath)?.let { if (it.startsWith("http")) it else "$BASE_URL$it" }
+                if (backup != null && backup != photo) {
+                  SubcomposeAsyncImage(model = backup, contentDescription = "Photo of $label", contentScale = ContentScale.Crop,
+                    modifier = Modifier.fillMaxSize(), error = { Box(Modifier.fillMaxSize().background(colors.hide), contentAlignment = Alignment.Center) { ArtistInitial(label) } })
+                } else Box(Modifier.fillMaxSize().background(colors.hide), contentAlignment = Alignment.Center) { ArtistInitial(label) }
+              },
+            )
+          } else Box(Modifier.fillMaxSize().background(colors.hide), contentAlignment = Alignment.Center) { ArtistInitial(label) }
+        },
+        collapsedAction = {
+          if (station != null) {
+            CompactHeroAction(
+              label = if (playing) "Pause" else "Listen live",
+              onClick = { if (isOurs) onTogglePlayPause() else onTuneStation(station) },
+            )
+          }
+        },
+      )
+      Column(
+        Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState())
+          .padding(horizontal = 16.dp, vertical = 14.dp),
+        verticalArrangement = Arrangement.spacedBy(18.dp),
+      ) {
     if (station != null) {
       Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
         Text(
@@ -209,7 +236,8 @@ fun ArtistPage(
       val credit = listOfNotNull(p.author, p.license).filter(String::isNotBlank).joinToString(" · ")
       if (credit.isNotEmpty()) Text("Photo · $credit", style = MaterialTheme.typography.bodySmall, color = colors.dust)
     }
-  }
+      }
+    }
   }
 }
 
@@ -245,6 +273,163 @@ internal fun PageHeader(title: String, onClose: () -> Unit, art: @Composable () 
 internal fun EmptyNote(text: String) {
   Text(text, Modifier.padding(vertical = 8.dp), style = MaterialTheme.typography.bodyMedium,
     color = LocalElsewhereColors.current.dust)
+}
+
+@Composable
+internal fun CompactHeroAction(
+  label: String,
+  onClick: () -> Unit,
+  modifier: Modifier = Modifier,
+) {
+  val colors = LocalElsewhereColors.current
+  Box(
+    modifier = modifier
+      .heightIn(min = 36.dp)
+      .background(colors.lacquer)
+      .clickable(role = Role.Button, onClick = onClick)
+      .padding(horizontal = 12.dp, vertical = 6.dp),
+    contentAlignment = Alignment.Center,
+  ) {
+    Text(
+      text = label,
+      style = MaterialTheme.typography.labelLarge,
+      color = colors.onLacquer,
+      maxLines = 1,
+    )
+  }
+}
+
+/** Collapsing full-bleed hero that shrinks on scroll into a pinned 56dp bar with Back, Title, and primary action. */
+@Composable
+internal fun CollapsingPageHero(
+  title: String,
+  eyebrow: String?,
+  onClose: () -> Unit,
+  state: CollapsingHeaderState,
+  media: @Composable () -> Unit,
+  expandedAction: @Composable () -> Unit = {},
+  collapsedAction: @Composable () -> Unit = {},
+) {
+  val colors = LocalElsewhereColors.current
+  val reducedMotion = LocalReducedMotion.current
+  Box(
+    Modifier
+      .fillMaxWidth()
+      .collapsingLayoutHeight { state.currentHeightPx }
+      .clipToBounds(),
+  ) {
+    Box(
+      Modifier
+        .fillMaxSize()
+        .graphicsLayer {
+          val p = state.progress
+          alpha = (1f - p * 1.15f).coerceIn(0f, 1f)
+          if (!reducedMotion) {
+            val s = 1f + 0.06f * p
+            scaleX = s
+            scaleY = s
+            translationY = -size.height * 0.12f * p
+          }
+        },
+    ) {
+      media()
+      Box(
+        Modifier.fillMaxSize().background(
+          Brush.verticalGradient(
+            0f to colors.ink.copy(alpha = 0.55f),
+            0.30f to Color.Transparent,
+            0.55f to colors.ink.copy(alpha = 0.25f),
+            1f to colors.ink.copy(alpha = 0.94f),
+          ),
+        ),
+      )
+    }
+    Column(
+      Modifier
+        .align(Alignment.BottomStart)
+        .padding(start = 16.dp, end = 16.dp, bottom = 16.dp)
+        .graphicsLayer {
+          val p = state.progress
+          alpha = (1f - p * 1.6f).coerceIn(0f, 1f)
+          if (!reducedMotion) {
+            translationY = -12.dp.toPx() * p
+          }
+        },
+      verticalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+      if (!eyebrow.isNullOrBlank()) {
+        Text(
+          eyebrow.uppercase(java.util.Locale.ROOT),
+          style = MaterialTheme.typography.labelLarge.copy(
+            fontWeight = FontWeight.Bold,
+            shadow = Shadow(Color.Black.copy(alpha = 0.85f), Offset(0f, 2f), 10f),
+          ),
+          color = colors.bone,
+        )
+      }
+      Text(
+        title,
+        Modifier.semantics { heading() },
+        style = MaterialTheme.typography.displaySmall.copy(fontSize = 48.sp, lineHeight = 50.sp),
+        color = colors.bone,
+        maxLines = 2,
+        overflow = TextOverflow.Ellipsis,
+      )
+      expandedAction()
+    }
+    Box(
+      Modifier
+        .align(Alignment.TopStart)
+        .fillMaxWidth()
+        .height(56.dp),
+    ) {
+      Box(
+        Modifier
+          .matchParentSize()
+          .graphicsLayer { alpha = ((state.progress - 0.45f) / 0.40f).coerceIn(0f, 1f) }
+          .background(colors.ink.copy(alpha = 0.98f)),
+      ) {
+        HorizontalDivider(
+          color = colors.rule,
+          modifier = Modifier.align(Alignment.BottomStart),
+        )
+      }
+      Row(
+        Modifier
+          .fillMaxSize()
+          .padding(start = 4.dp, end = 12.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(6.dp),
+      ) {
+        Box(
+          Modifier
+            .size(48.dp)
+            .padding(4.dp)
+            .background(colors.ink.copy(alpha = 0.45f), CircleShape),
+          contentAlignment = Alignment.Center,
+        ) {
+          IconButton(onClick = onClose, modifier = Modifier.size(40.dp)) {
+            Icon(Icons.AutoMirrored.Outlined.ArrowBack, contentDescription = "Close page", tint = colors.bone)
+          }
+        }
+        Text(
+          text = title,
+          color = colors.bone,
+          style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.SemiBold),
+          maxLines = 1,
+          overflow = TextOverflow.Ellipsis,
+          modifier = Modifier
+            .weight(1f)
+            .graphicsLayer { alpha = ((state.progress - 0.55f) / 0.35f).coerceIn(0f, 1f) },
+        )
+        Box(
+          Modifier.graphicsLayer { alpha = ((state.progress - 0.55f) / 0.35f).coerceIn(0f, 1f) },
+        ) {
+          collapsedAction()
+        }
+      }
+    }
+  }
 }
 
 /** A full-bleed celebration of the page's subject: its picture fills the top, the name sits large over it. */

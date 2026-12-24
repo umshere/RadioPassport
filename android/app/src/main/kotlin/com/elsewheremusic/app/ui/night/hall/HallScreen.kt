@@ -4,9 +4,11 @@ import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.snap
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -21,8 +23,10 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
+import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
@@ -32,8 +36,10 @@ import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Bookmark
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Search
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -46,6 +52,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
@@ -58,7 +65,9 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.elsewheremusic.app.audio.RoomState
@@ -66,6 +75,7 @@ import com.elsewheremusic.app.data.HourBucket
 import com.elsewheremusic.app.data.Station
 import com.elsewheremusic.app.ui.HallUiState
 import com.elsewheremusic.app.ui.night.AdaptiveTwoPane
+import com.elsewheremusic.app.ui.night.CountryFlag
 import com.elsewheremusic.app.ui.night.ElsewhereMark
 import com.elsewheremusic.app.ui.night.HallLayout
 import com.elsewheremusic.app.ui.night.LocalNightClock
@@ -73,12 +83,15 @@ import com.elsewheremusic.app.ui.night.LocalReducedMotion
 import com.elsewheremusic.app.ui.night.NightActions
 import com.elsewheremusic.app.ui.night.SectionLabel
 import com.elsewheremusic.app.ui.night.SettleEasing
+import com.elsewheremusic.app.ui.night.StationPlate
 import com.elsewheremusic.app.ui.night.StationRow
 import com.elsewheremusic.app.ui.night.foilText
 import com.elsewheremusic.app.ui.night.hourColor
+import com.elsewheremusic.app.ui.theme.AzeretMonoFamily
 import com.elsewheremusic.app.ui.theme.LocalElsewhereColors
 import java.time.Instant
 
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 fun HallScreen(
   uiState: HallUiState,
@@ -104,8 +117,6 @@ fun HallScreen(
   }
   val counts = remember(boardHours) { boardHours.values.filterNotNull().groupingBy { it }.eachCount() }
   val selectedHour = uiState.selectedHour
-  var shortcutHourName by rememberSaveable { mutableStateOf(PlaceHour.BREAKFAST.name) }
-  val shortcutHour = PlaceHour.valueOf(shortcutHourName)
   val departures = remember(boardHours, selectedHour, seeking) {
     boardHours.filterValues { hour -> seeking || selectedHour == null || selectedHour == hour }.keys.toList()
   }
@@ -144,7 +155,9 @@ fun HallScreen(
   val listState = androidx.compose.foundation.lazy.rememberLazyListState()
   val searchFocus = remember { androidx.compose.ui.focus.FocusRequester() }
   var searchOpen by rememberSaveable { mutableStateOf(false) }
-  val searchIndex = (if (!seeking && places.isNotEmpty()) 1 else 0) + (if (!seeking) 2 else 0)
+  val searchIndex = (if (!seeking && places.isNotEmpty()) 1 else 0) +
+    (if (!seeking && keptStations.isNotEmpty()) 1 else 0) +
+    (if (!seeking) 2 else 0)
   val caption = remember(places, departures, selectedHour, now) { hallCaption(places, boardHours.size, selectedHour, now) }
   // The header search icon lands here: bring the field into view and open the keyboard.
   androidx.compose.runtime.LaunchedEffect(searchTick, layout) {
@@ -254,17 +267,13 @@ fun HallScreen(
             contentPadding = PaddingValues(bottom = 28.dp),
           ) {
             if (!seeking && keptStations.isNotEmpty()) {
-              item(key = "kept-heading") { ShelfHeading("Kept") }
-              stationItems("kept", keptStations, keptIds, activeId, { actions.onTuneFrom(it, keptStations) }, onPeek, reducedMotion)
-            }
-            if (!seeking) {
-              item(key = "place-hour-shortcuts") {
-                PlaceHourShortcuts(
-                  stations = uiState.catalogStations,
-                  selected = shortcutHour,
-                  onSelect = { shortcutHourName = it.name },
-                  onTune = actions.onTuneStation,
+              item(key = "kept-strip") {
+                HallKeptStrip(
+                  stations = keptStations,
+                  activeId = activeId,
                   now = now,
+                  onTune = { actions.onTuneFrom(it, keptStations) },
+                  onPeek = onPeek,
                 )
               }
             }
@@ -281,22 +290,20 @@ fun HallScreen(
           }
         }
         if (!seeking && keptStations.isNotEmpty()) {
-          item(key = "kept-heading") { ShelfHeading("Kept") }
-          stationItems("kept", keptStations, keptIds, activeId, { actions.onTuneFrom(it, keptStations) }, onPeek, reducedMotion)
-        }
-        if (!seeking) {
-          item(key = "place-hour-shortcuts") {
-            PlaceHourShortcuts(
-              stations = uiState.catalogStations,
-              selected = shortcutHour,
-              onSelect = { shortcutHourName = it.name },
-              onTune = actions.onTuneStation,
+          item(key = "kept-strip") {
+            HallKeptStrip(
+              stations = keptStations,
+              activeId = activeId,
               now = now,
+              onTune = { actions.onTuneFrom(it, keptStations) },
+              onPeek = onPeek,
             )
           }
         }
         if (!seeking) {
-          item(key = "hours") { HallHourRail(selectedHour, counts, actions.onToggleHour) }
+          stickyHeader(key = "hours", contentType = "hours") {
+            HallHourRail(selectedHour, counts, actions.onToggleHour, pinned = true)
+          }
         }
         if (!seeking) {
           item(key = "caption") { HallCaption(caption) }
@@ -339,19 +346,116 @@ private fun LazyListScope.stationItems(
   }
 }
 
+@OptIn(ExperimentalFoundationApi::class)
+@Composable
+private fun HallKeptStrip(
+  stations: List<Station>,
+  activeId: String?,
+  now: Instant,
+  onTune: (Station) -> Unit,
+  onPeek: (Station) -> Unit,
+) {
+  val colors = LocalElsewhereColors.current
+  Column(Modifier.fillMaxWidth().padding(top = 18.dp, bottom = 6.dp)) {
+    SectionLabel(
+      "Kept · ${stations.size}",
+      modifier = Modifier.padding(horizontal = 16.dp, vertical = 6.dp),
+      color = colors.dust,
+    )
+    LazyRow(
+      contentPadding = PaddingValues(horizontal = 16.dp),
+      horizontalArrangement = Arrangement.spacedBy(10.dp),
+    ) {
+      items(stations, key = { "kept-${it.uuid}" }, contentType = { "kept-card" }) { station ->
+        val active = station.uuid == activeId
+        val time = remember(station, now.epochSecond / 60L) { station.localHourAndClock(now) }
+        Row(
+          modifier = Modifier
+            .width(204.dp)
+            .heightIn(min = 64.dp)
+            .background(colors.hide.copy(alpha = 0.90f))
+            .border(1.dp, if (active) colors.foil else colors.rule)
+            .combinedClickable(
+              role = Role.Button,
+              onClickLabel = "Tune to ${station.name}",
+              onLongClickLabel = "Station details",
+              onLongClick = { onPeek(station) },
+              onClick = { onTune(station) },
+            )
+            .padding(horizontal = 10.dp, vertical = 8.dp),
+          horizontalArrangement = Arrangement.spacedBy(9.dp),
+          verticalAlignment = Alignment.CenterVertically,
+        ) {
+          StationPlate(station, 40.dp)
+          Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            Row(
+              horizontalArrangement = Arrangement.spacedBy(4.dp),
+              verticalAlignment = Alignment.CenterVertically,
+            ) {
+              CountryFlag(station.countryCode)
+              Text(
+                station.primaryCity,
+                style = MaterialTheme.typography.titleSmall,
+                fontSize = 13.sp,
+                color = colors.bone,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.weight(1f, fill = false),
+              )
+              Icon(Icons.Filled.Bookmark, contentDescription = null, modifier = Modifier.size(12.dp), tint = colors.foil)
+            }
+            Text(
+              station.name,
+              style = MaterialTheme.typography.bodySmall,
+              fontSize = 12.sp,
+              color = colors.dust,
+              maxLines = 1,
+              overflow = TextOverflow.Ellipsis,
+            )
+          }
+          if (time != null) {
+            Text(
+              time.second,
+              style = MaterialTheme.typography.labelSmall.copy(
+                fontFamily = AzeretMonoFamily,
+                fontSize = 11.sp,
+                letterSpacing = 0.sp,
+                fontFeatureSettings = "tnum",
+              ),
+              color = colors.hourColor(time.first),
+              maxLines = 1,
+            )
+          }
+        }
+      }
+    }
+  }
+}
+
 @Composable
 private fun HallHourRail(
   selectedHour: HourBucket?,
   counts: Map<HourBucket, Int>,
   onSelect: (HourBucket) -> Unit,
+  pinned: Boolean = false,
 ) {
-  Row(
-    Modifier.fillMaxWidth().padding(horizontal = 8.dp).padding(top = 6.dp).selectableGroup(),
-    horizontalArrangement = Arrangement.SpaceBetween,
+  val colors = LocalElsewhereColors.current
+  Column(
+    Modifier
+      .fillMaxWidth()
+      .padding(top = if (pinned) 0.dp else 10.dp)
+      .background(colors.ink.copy(alpha = 0.96f)),
   ) {
-    HourBucket.entries.forEach { hour ->
-      HourTile(hour, counts[hour] ?: 0, selectedHour == hour, { onSelect(hour) }, Modifier.weight(1f))
+    HorizontalDivider(color = colors.rule.copy(alpha = 0.55f))
+    Row(
+      Modifier.fillMaxWidth().padding(horizontal = 6.dp).selectableGroup(),
+      horizontalArrangement = Arrangement.SpaceBetween,
+    ) {
+      HourBucket.entries.forEach { hour ->
+        HourTile(hour, counts[hour] ?: 0, selectedHour == hour, { onSelect(hour) }, Modifier.weight(1f))
+      }
     }
+    HorizontalDivider(color = colors.rule)
   }
 }
 
@@ -359,6 +463,7 @@ private fun HallHourRail(
 private fun HourTile(hour: HourBucket, count: Int, selected: Boolean, onSelect: () -> Unit, modifier: Modifier) {
   val colors = LocalElsewhereColors.current
   val tint = colors.hourColor(hour)
+  val empty = count == 0 && !selected
   val underline by animateFloatAsState(
     targetValue = if (selected) 1f else 0f,
     animationSpec = if (LocalReducedMotion.current) snap() else tween(350, easing = SettleEasing),
@@ -366,21 +471,46 @@ private fun HourTile(hour: HourBucket, count: Int, selected: Boolean, onSelect: 
   )
   Box(
     modifier
-      .heightIn(min = 48.dp)
+      .heightIn(min = 54.dp)
+      .background(if (selected) tint.copy(alpha = 0.12f) else colors.ink.copy(alpha = 0f))
       .selectable(selected = selected, role = Role.Tab, onClick = onSelect)
-      .semantics { contentDescription = "${hour.label}, $count stations" },
+      .semantics { contentDescription = "${hour.label}, $count stations" }
+      .alpha(if (empty) 0.44f else 1f),
     contentAlignment = Alignment.Center,
   ) {
-    Row(horizontalArrangement = Arrangement.spacedBy(7.dp), verticalAlignment = Alignment.CenterVertically) {
-      HourGlyph(hour, Modifier.size(16.dp))
+    Column(
+      horizontalAlignment = Alignment.CenterHorizontally,
+      verticalArrangement = Arrangement.spacedBy(2.dp),
+      modifier = Modifier.padding(vertical = 8.dp, horizontal = 2.dp),
+    ) {
+      Row(horizontalArrangement = Arrangement.spacedBy(5.dp), verticalAlignment = Alignment.CenterVertically) {
+        HourGlyph(hour, Modifier.size(14.dp))
+        Text(
+          hour.label,
+          style = MaterialTheme.typography.bodyMedium.copy(
+            fontSize = 13.sp,
+            fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
+          ),
+          color = if (selected) colors.bone else colors.dust,
+          maxLines = 1,
+          overflow = TextOverflow.Ellipsis,
+        )
+      }
       Text(
-        hour.label,
-        style = MaterialTheme.typography.bodyMedium,
-        color = if (selected) colors.bone else colors.dust,
+        text = if (count > 0) "$count" else "—",
+        style = MaterialTheme.typography.labelSmall.copy(
+          fontFamily = AzeretMonoFamily,
+          fontSize = 11.sp,
+          lineHeight = 13.sp,
+          letterSpacing = 0.sp,
+          fontFeatureSettings = "tnum",
+        ),
+        color = if (selected) tint else colors.dust.copy(alpha = 0.72f),
+        maxLines = 1,
       )
     }
     Canvas(Modifier.align(Alignment.BottomCenter).fillMaxWidth().height(2.dp)) {
-      val half = size.width * 0.30f * underline
+      val half = size.width * 0.36f * underline
       drawLine(tint, Offset(center.x - half, center.y), Offset(center.x + half, center.y), size.height)
     }
   }

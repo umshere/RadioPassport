@@ -10,13 +10,17 @@ import androidx.compose.ui.tooling.preview.Preview
 import com.elsewheremusic.app.audio.RoomState
 import com.elsewheremusic.app.audio.SignalState
 import com.elsewheremusic.app.data.CountryItem
+import com.elsewheremusic.app.data.GenreInfo
+import com.elsewheremusic.app.data.GenrePageResponse
 import com.elsewheremusic.app.data.GenreTile
 import com.elsewheremusic.app.data.StampedStationRecord
 import com.elsewheremusic.app.data.Station
+import com.elsewheremusic.app.data.SubgenreFilter
 import com.elsewheremusic.app.ui.ActiveOverlay
 import com.elsewheremusic.app.ui.HallUiState
 import com.elsewheremusic.app.ui.night.desk.DeskScreen
 import com.elsewheremusic.app.ui.night.hall.HallScreen
+import com.elsewheremusic.app.ui.night.pages.GenrePage
 import com.elsewheremusic.app.ui.night.passport.PassportScreen
 import com.elsewheremusic.app.ui.theme.ElsewhereTheme
 import com.elsewheremusic.app.ui.theme.LocalElsewhereColors
@@ -255,5 +259,36 @@ private fun PreviewAtlasListDetail() {
         posture = NightPosture.Standard,
       ),
     )
+  }
+}
+
+@Preview(name = "Genre Collapsing Hero 360x800", widthDp = 360, heightDp = 800)
+@Composable
+private fun PreviewGenrePage() {
+  ElsewhereTheme(darkTheme = true) {
+    Box(Modifier.fillMaxSize().background(LocalElsewhereColors.current.ink)) {
+      GenrePage(
+        slug = "jazz",
+        genrePage = GenrePageResponse(
+          genre = GenreInfo(slug = "jazz", family = "jazz", name = "Jazz and blues"),
+          stations = listOf(PreviewTokyo, PreviewLisbon, PreviewKochi),
+          subgenres = listOf(
+            SubgenreFilter(name = "Smooth jazz", stationIds = listOf(PreviewTokyo.uuid)),
+            SubgenreFilter(name = "Late night", stationIds = listOf(PreviewLisbon.uuid)),
+            SubgenreFilter(name = "Ambient jazz", stationIds = listOf(PreviewKochi.uuid)),
+          ),
+          others = listOf(
+            GenreTile(slug = "ambient", name = "Ambient", count = 12),
+            GenreTile(slug = "classical", name = "Classical", count = 18),
+          ),
+        ),
+        isLoading = false,
+        errorMessage = null,
+        roomState = PreviewRoom,
+        onClose = {},
+        onTuneStation = {},
+        onOpenGenre = {},
+      )
+    }
   }
 }

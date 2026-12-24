@@ -30,10 +30,12 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.ArrowBack
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
+import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -66,6 +68,7 @@ import com.elsewheremusic.app.ui.night.StationPlate
 import com.elsewheremusic.app.ui.night.foilText
 import com.elsewheremusic.app.ui.night.atlas.hourBucketFor
 import com.elsewheremusic.app.ui.night.hourColor
+import com.elsewheremusic.app.ui.night.rememberCollapsingHeaderState
 import com.elsewheremusic.app.ui.screens.GenreSleeveArtwork
 import com.elsewheremusic.app.ui.theme.LocalElsewhereColors
 import java.time.Instant
@@ -107,24 +110,41 @@ fun GenrePage(
   val title = genrePage?.genre?.name?.takeIf(String::isNotBlank) ?: slug.replace('-', ' ').replaceFirstChar(Char::uppercase)
   BoxWithConstraints(Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
     val heroHeight = paneHeroHeight(maxWidth, maxHeight)
-    LazyColumn(
-      Modifier.widthIn(max = 760.dp).fillMaxSize(),
-      contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
+    val collapseState = rememberCollapsingHeaderState(expandedHeight = heroHeight, collapsedHeight = 56.dp)
+    val firstStation = listed.firstOrNull()
+    Column(
+      Modifier.widthIn(max = 760.dp).fillMaxSize().nestedScroll(collapseState.connection),
     ) {
-      item(key = "title", contentType = "header") {
-        PageHero(title, if (stations.isNotEmpty()) "LIVE NOW · ${stations.size}" else null, onClose, heroHeight = heroHeight, media = {
-        GenreSleeveArtwork(genreSleeveKind(slug), slug, minOf(stations.size, 24), Modifier.fillMaxSize())
-      }, actions = {
-        val first = listed.firstOrNull()
-        if (first != null) {
-          Box(Modifier.heightIn(min = 48.dp).background(colors.lacquer)
-            .clickable(role = Role.Button, onClickLabel = "Tune to ${first.name}") { onTuneStation(first) }
-            .padding(horizontal = 22.dp), contentAlignment = Alignment.Center) {
-            Text("Tune in", style = MaterialTheme.typography.titleSmall, color = colors.onLacquer)
+      CollapsingPageHero(
+        title = title,
+        eyebrow = if (stations.isNotEmpty()) "LIVE NOW · ${stations.size}" else null,
+        onClose = onClose,
+        state = collapseState,
+        media = {
+          GenreSleeveArtwork(genreSleeveKind(slug), slug, minOf(stations.size, 24), Modifier.fillMaxSize())
+        },
+        expandedAction = {
+          if (firstStation != null) {
+            Box(
+              Modifier.heightIn(min = 48.dp).background(colors.lacquer)
+                .clickable(role = Role.Button, onClickLabel = "Tune to ${firstStation.name}") { onTuneStation(firstStation) }
+                .padding(horizontal = 22.dp),
+              contentAlignment = Alignment.Center,
+            ) {
+              Text("Tune in", style = MaterialTheme.typography.titleSmall, color = colors.onLacquer)
+            }
           }
-        }
-      })
-    }
+        },
+        collapsedAction = {
+          if (firstStation != null) {
+            CompactHeroAction(label = "Tune in", onClick = { onTuneStation(firstStation) })
+          }
+        },
+      )
+      LazyColumn(
+        Modifier.weight(1f).fillMaxWidth(),
+        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 28.dp),
+      ) {
     if (genrePage == null) {
       item(key = "status", contentType = "message") {
         if (!errorMessage.isNullOrBlank()) EmptyNote(errorMessage)
@@ -132,15 +152,18 @@ fun GenrePage(
       }
     }
     if (subgenres.isNotEmpty()) {
-      item(key = "sounds", contentType = "choices") {
-        Row(Modifier.horizontalScroll(rememberScrollState())) {
-          GenreChoice("All sounds", activeSubgenre == null) { selectedSubgenre = null; selectedHour = null }
-          subgenres.forEach { sub ->
-            GenreChoice(sub.name, sub == activeSubgenre) {
-              selectedSubgenre = if (sub == activeSubgenre) null else sub.name
-              selectedHour = null
+      stickyHeader(key = "sounds", contentType = "choices") {
+        Column(Modifier.fillMaxWidth().background(colors.ink.copy(alpha = 0.96f))) {
+          Row(Modifier.horizontalScroll(rememberScrollState())) {
+            GenreChoice("All sounds", activeSubgenre == null) { selectedSubgenre = null; selectedHour = null }
+            subgenres.forEach { sub ->
+              GenreChoice(sub.name, sub == activeSubgenre) {
+                selectedSubgenre = if (sub == activeSubgenre) null else sub.name
+                selectedHour = null
+              }
             }
           }
+          HorizontalDivider(color = colors.rule)
         }
       }
     }
@@ -250,7 +273,8 @@ fun GenrePage(
         }
       }
     }
-  }
+      }
+    }
   }
 }
 

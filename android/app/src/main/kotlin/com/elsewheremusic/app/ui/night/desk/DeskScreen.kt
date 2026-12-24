@@ -52,19 +52,26 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
+import androidx.compose.ui.input.nestedscroll.NestedScrollSource
+import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.input.pointer.util.VelocityTracker
 import androidx.compose.ui.layout.boundsInWindow
 import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Velocity
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.em
 import com.elsewheremusic.app.ui.night.hall.localDateLabel
@@ -94,6 +101,7 @@ import com.elsewheremusic.app.ui.night.StationPlate
 import com.elsewheremusic.app.ui.night.TabletopSplitPane
 import com.elsewheremusic.app.ui.night.foilText
 import com.elsewheremusic.app.ui.night.hourColor
+import com.elsewheremusic.app.ui.night.shouldCommitDragClose
 import com.elsewheremusic.app.ui.theme.LocalElsewhereColors
 import java.time.Instant
 import java.util.Locale
@@ -135,15 +143,74 @@ fun DeskScreen(
     requester.requestFocus()
   }
   val close by rememberUpdatedState(onClose)
+  val density = LocalDensity.current
+  val dismissThresholdPx = with(density) { 100.dp.toPx() }
+  val latestThreshold by rememberUpdatedState(dismissThresholdPx)
   var drag by remember { mutableFloatStateOf(0f) }
   var dragging by remember { mutableStateOf(false) }
   var settleFrom by remember { mutableFloatStateOf(0f) }
+  val headerVelocityTracker = remember { VelocityTracker() }
   ReportRoomGesture(dragging)
   val settle = animateFloatAsState(
     targetValue = if (dragging) 1f else 0f,
     animationSpec = if (reduced || dragging) snap() else tween(300, easing = SettleEasing),
     label = "deskDragReturn",
   )
+  val pullDownDismissConnection = remember(reduced) {
+    object : NestedScrollConnection {
+      override fun onPreScroll(available: Offset, source: NestedScrollSource): Offset {
+        if (reduced || source != NestedScrollSource.UserInput) return Offset.Zero
+        if (drag > 0f && available.y < 0f) {
+          val next = (drag + available.y).coerceAtLeast(0f)
+          val consumedY = next - drag
+          drag = next
+          if (drag == 0f) dragging = false
+          return Offset(0f, consumedY)
+        }
+        return Offset.Zero
+      }
+
+      override fun onPostScroll(
+        consumed: Offset,
+        available: Offset,
+        source: NestedScrollSource,
+      ): Offset {
+        if (reduced || source != NestedScrollSource.UserInput) return Offset.Zero
+        if (available.y > 0f) {
+          drag += available.y
+          dragging = true
+          return Offset(0f, available.y)
+        }
+        return Offset.Zero
+      }
+
+      override suspend fun onPreFling(available: Velocity): Velocity {
+        if (drag <= 0f) return Velocity.Zero
+        if (shouldCommitDragClose(drag, latestThreshold, available.y)) {
+          close()
+        } else {
+          settleFrom = drag
+          dragging = false
+          drag = 0f
+        }
+        return available
+      }
+
+      override suspend fun onPostFling(consumed: Velocity, available: Velocity): Velocity {
+        if (drag > 0f && dragging) {
+          if (shouldCommitDragClose(drag, latestThreshold, available.y)) {
+            close()
+          } else {
+            settleFrom = drag
+            dragging = false
+            drag = 0f
+          }
+          return available
+        }
+        return Velocity.Zero
+      }
+    }
+  }
   val time = station.localHourAndClock(LocalNightClock.current ?: Instant.now())
   val stamped = station.uuid in uiState.stampedIds
   // The station's own hour lights the Desk, so it reads as that place, with a light scrim for the type.
@@ -152,7 +219,13 @@ fun DeskScreen(
   )
   val deskHour = time?.first ?: com.elsewheremusic.app.data.HourBucket.NIGHT
   Box(
-    modifier.graphicsLayer { translationY = if (reduced) 0f else if (dragging) drag else settleFrom * settle.value },
+    modifier
+      .nestedScroll(pullDownDismissConnection)
+      .graphicsLayer {
+        val currentOffset = if (reduced) 0f else if (dragging) drag else settleFrom * settle.value
+        translationY = currentOffset
+        alpha = if (reduced) 1f else (1f - (currentOffset / 900f)).coerceIn(0.85f, 1f)
+      },
     contentAlignment = Alignment.TopCenter,
   ) {
     Box(Modifier.matchParentSize().deskPanelBounds()) {
@@ -166,16 +239,29 @@ fun DeskScreen(
     }
     val headerGestureModifier = Modifier.pointerInput(reduced) {
       detectVerticalDragGestures(
-        onDragStart = { drag = 0f; dragging = true },
-        onVerticalDrag = { _, dy -> drag = (drag + dy).coerceAtLeast(0f) },
-        onDragCancel = { settleFrom = drag; dragging = false },
+        onDragStart = {
+          headerVelocityTracker.resetTracking()
+          drag = 0f
+          dragging = true
+        },
+        onVerticalDrag = { change, dy ->
+          headerVelocityTracker.addPosition(change.uptimeMillis, change.position)
+          drag = (drag + dy).coerceAtLeast(0f)
+        },
+        onDragCancel = {
+          settleFrom = drag
+          dragging = false
+          drag = 0f
+        },
         onDragEnd = {
-          if (drag >= 110.dp.toPx()) {
+          val velocityY = headerVelocityTracker.calculateVelocity().y
+          if (shouldCommitDragClose(drag, latestThreshold, velocityY)) {
             close()
             // Keep the translated position as the shared transition takes over.
           } else {
             settleFrom = drag
             dragging = false
+            drag = 0f
           }
         },
       )
@@ -437,15 +523,7 @@ private fun DeskNowPlayingBlock(
     Text("NOW PLAYING", style = MaterialTheme.typography.labelLarge, color = colors.dust)
     Box(
       Modifier.fillMaxWidth().heightIn(min = 48.dp)
-        .clickable(role = Role.Button, onClickLabel = "Open full-screen now playing", onClick = onOpenSwipePlayer)
-        .pointerInput(onOpenSwipePlayer) {
-          var upward = 0f
-          detectVerticalDragGestures(
-            onDragStart = { upward = 0f },
-            onVerticalDrag = { _, dy -> upward += dy },
-            onDragEnd = { if (upward < -32.dp.toPx()) onOpenSwipePlayer() },
-          )
-        },
+        .clickable(role = Role.Button, onClickLabel = "Open full-screen now playing", onClick = onOpenSwipePlayer),
       contentAlignment = if (alignStart) Alignment.CenterStart else Alignment.Center,
     ) {
       StationTitle(
