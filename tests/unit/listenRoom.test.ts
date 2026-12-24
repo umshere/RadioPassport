@@ -283,12 +283,17 @@ describe("r.$code route", () => {
     }
   });
 
-  it("exposes QR toggle, native Share, and 1-tap Desk live room entry", () => {
+  it("exposes QR toggle, native Share, 1-tap Desk live room QR, and 1-tap /r/ join", () => {
     const bar = readFileSync(resolve(process.cwd(), "app/components/share/ListenRoomBar.tsx"), "utf8");
     const desk = readFileSync(resolve(process.cwd(), "app/components/desk/DeskPlace.tsx"), "utf8");
+    const page = readFileSync(resolve(process.cwd(), "app/routes/r.$code.tsx"), "utf8");
     expect(bar).toContain("TicketQr");
     expect(bar).toContain("navigator.share");
     expect(desk).toContain("useListenRoomStore");
     expect(desk).toContain("TICKET_VOICE.listenTogether");
+    expect(desk).toContain('open(station, hour?.clock ?? null, "room")');
+    expect(page).toContain("startStation(");
+    expect(page).toContain("joinRoom(code)");
+    expect(page).toContain('navigate("/", { replace: true })');
   });
 });

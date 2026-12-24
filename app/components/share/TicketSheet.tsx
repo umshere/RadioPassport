@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useId, useRef, useState } from "react";
 import { createPortal } from "react-dom";
-import { useTicketStore } from "~/state/ticketStore";
+import { useTicketStore, type TicketSheetMode } from "~/state/ticketStore";
 import { logUsage } from "~/utils/usage";
 import { InstagramGlyph } from "~/components/ui/InstagramGlyph";
 import { INSTAGRAM_HANDLE, INSTAGRAM_URL } from "~/utils/social";
@@ -11,7 +11,7 @@ import { TicketQr } from "./TicketQr";
 import { TICKET_VOICE } from "./ticketVoice";
 import { useListenRoomStore } from "~/state/listenRoomStore";
 
-type SheetMode = TicketFormat | "qr" | "room";
+type SheetMode = TicketSheetMode;
 type Printed = { format: TicketFormat; file: File | null; failed: boolean };
 
 function slug(value: string) {
@@ -43,27 +43,39 @@ const FOCUSABLE = 'button:not([disabled]), a[href], input:not([disabled]), [tabi
 export function TicketSheet() {
   const station = useTicketStore((state) => state.station);
   const clock = useTicketStore((state) => state.clock);
+  const initialMode = useTicketStore((state) => state.initialMode);
   const close = useTicketStore((state) => state.close);
   const [mounted, setMounted] = useState(false);
   useEffect(() => setMounted(true), []);
   if (!mounted || !station) return null;
-  return createPortal(<TicketDialog key={station.uuid} station={station} clock={clock} onClose={close} />, document.body);
+  return createPortal(
+    <TicketDialog
+      key={`${station.uuid}:${initialMode}`}
+      station={station}
+      clock={clock}
+      initialMode={initialMode}
+      onClose={close}
+    />,
+    document.body,
+  );
 }
 
 function TicketDialog({
   station,
   clock,
+  initialMode,
   onClose,
 }: {
   station: ShareableStation;
   clock: string | null;
+  initialMode: SheetMode;
   onClose: () => void;
 }) {
   const titleId = useId();
   const leadId = useId();
   const dialogRef = useRef<HTMLElement>(null);
   const sendRef = useRef<HTMLButtonElement>(null);
-  const [mode, setMode] = useState<SheetMode>("card");
+  const [mode, setMode] = useState<SheetMode>(initialMode);
   const [printed, setPrinted] = useState<Printed | null>(null);
   const [imageReady, setImageReady] = useState(false);
   const [status, setStatus] = useState("");

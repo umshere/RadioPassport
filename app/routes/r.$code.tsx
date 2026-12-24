@@ -1,7 +1,10 @@
 import { json, type LoaderFunctionArgs, type MetaFunction } from "@remix-run/node";
-import { useLoaderData } from "@remix-run/react";
+import { useLoaderData, useNavigate } from "@remix-run/react";
 import { ticketImagePath, ticketPlace } from "~/components/share/ticketModel";
 import { TICKET_VOICE } from "~/components/share/ticketVoice";
+import { useListenRoomStore } from "~/state/listenRoomStore";
+import { usePlayerStore } from "~/state/playerStore";
+import type { Station } from "~/types/radio";
 import {
   devGetRoom,
   isValidRoomCode,
@@ -90,6 +93,7 @@ export const meta: MetaFunction<typeof loader> = ({ data }) => {
 
 export default function ListenRoomPage() {
   const { code, room } = useLoaderData<typeof loader>();
+  const navigate = useNavigate();
 
   if (!room) {
     return (
@@ -126,7 +130,17 @@ export default function ListenRoomPage() {
       />
       <h1 className="ew-tune-name">{room.station.name}</h1>
       <p className="ew-tune-place">{[place, listenerLine].filter(Boolean).join(" · ")}</p>
-      <a className="ew-ticket-page-go" href={`/?room=${encodeURIComponent(code)}`}>
+      <a
+        className="ew-ticket-page-go"
+        href={`/?room=${encodeURIComponent(code)}`}
+        onClick={(event) => {
+          if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey || event.button !== 0) return;
+          event.preventDefault();
+          usePlayerStore.getState().startStation(room.station as Station, { autoPlay: true });
+          void useListenRoomStore.getState().joinRoom(code);
+          navigate("/", { replace: true });
+        }}
+      >
         Join room
       </a>
       <a

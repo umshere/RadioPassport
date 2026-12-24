@@ -5,6 +5,7 @@ import { Eyebrow } from "~/components/ui/Eyebrow";
 import { ShareButton } from "~/components/share/ShareButton";
 import { TICKET_VOICE } from "~/components/share/ticketVoice";
 import { useListenRoomStore } from "~/state/listenRoomStore";
+import { useTicketStore } from "~/state/ticketStore";
 import { keeperAnchor } from "~/components/keeper/keeperRoamModel";
 import { spokenHour, tidyStationName, titleCase, type KeeperFacts } from "~/components/keeper/keeperFacts";
 import { hourWord, VOICE } from "~/components/keeper/keeperVoice";
@@ -103,6 +104,7 @@ export function DeskPlace({
     if (roomActive && roomCode && typeof window !== "undefined") {
       const url = `${window.location.origin}/r/${encodeURIComponent(roomCode)}`;
       void navigator.clipboard?.writeText(url).catch(() => undefined);
+      useTicketStore.getState().open(station, hour?.clock ?? null, "room");
       setRoomNote("Room link copied");
       window.setTimeout(() => setRoomNote(null), 2200);
       return;
@@ -115,6 +117,7 @@ export function DeskPlace({
         setRoomBusy(false);
         if (!created) return;
         void navigator.clipboard?.writeText(created.url).catch(() => undefined);
+        useTicketStore.getState().open(station, hour?.clock ?? null, "room");
         setRoomNote("Room live");
         window.setTimeout(() => setRoomNote(null), 2200);
       })
