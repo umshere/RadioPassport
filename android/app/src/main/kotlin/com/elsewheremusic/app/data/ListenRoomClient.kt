@@ -1,0 +1,156 @@
+package com.elsewheremusic.app.data
+
+import java.util.concurrent.TimeUnit
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import kotlinx.serialization.json.Json
+import okhttp3.MediaType.Companion.toMediaType
+import okhttp3.OkHttpClient
+import okhttp3.Request
+import okhttp3.RequestBody.Companion.toRequestBody
+import okhttp3.Response
+import okhttp3.WebSocket
+import okhttp3.WebSocketListener
+
+class ListenRoomClient(
+  private val baseUrl: String = "https://elsewheremusic.com",
+  private val wsBaseUrl: String = "wss://elsewheremusic.com",
+) {
+  private val json = Json {
+    ignoreUnknownKeys = true
+    encodeDefaults = false
+  }
+
+  private val httpClient: OkHttpClient = OkHttpClient.Builder()
+    .connectTimeout(12, TimeUnit.SECONDS)
+    .readTimeout(12, TimeUnit.SECONDS)
+    .writeTimeout(12, TimeUnit.SECONDS)
+    .build()
+
+  private val wsClient: OkHttpClient = httpClient.newBuilder()
+    .readTimeout(0, TimeUnit.MILLISECONDS)
+    .pingInterval(25, TimeUnit.SECONDS)
+    .build()
+
+  private val jsonMediaType = "application/json; charset=utf-8".toMediaType()
+
+  suspend fun createRoom(station: Station): Result<ListenRoomCreateResponse> =
+    withContext(Dispatchers.IO) {
+      runCatching {
+        val roomStation = station.toListenRoomStation()
+        val requestPayload = if (roomStation != null) {
+          ListenRoomCreateRequest(station = roomStation)
+        } else {
+          ListenRoomCreateRequest(uuid = station.uuid.trim())
+        }
+        val body = json.encodeToString(ListenRoomCreateRequest.serializer(), requestPayload)
+          .toRequestBody(jsonMediaType)
+        val request = Request.Builder()
+          .url("$baseUrl/api/listen-room")
+          .post(body)
+          .header("Accept", "application/json")
+          .header("User-Agent", "ElsewhereAndroid/1.0")
+          .build()
+        httpClient.newCall(request).execute().use { response ->
+          val text = response.body?.string().orEmpty()
+          if (!response.isSuccessful) {
+            error("HTTP ${response.code} creating room")
+          }
+          json.decodeFromString(ListenRoomCreateResponse.serializer(), text)
+        }
+      }.onFailure { if (it is CancellationException) throw it }
+    }
+
+  suspend fun fetchRoom(code: String): Result<ListenRoomSnapshot> =
+    withContext(Dispatchers.IO) {
+      runCatching {
+        val clean = code.trim().lowercase()
+        require(LISTEN_ROOM_CODE_REGEX.matches(clean)) { "Invalid room code" }
+        val request = Request.Builder()
+          .url("$baseUrl/api/listen-room/$clean")
+          .get()
+          .header("Accept", "application/json")
+          .header("User-Agent", "ElsewhereAndroid/1.0")
+          .build()
+        httpClient.newCall(request).execute().use { response ->
+          val text = response.body?.string().orEmpty()
+          if (response.code == 404) error("That room has closed.")
+          if (!response.isSuccessful) error("HTTP ${response.code} reading room")
+          json.decodeFromString(ListenRoomStateResponse.serializer(), text).room
+        }
+      }.onFailure { if (it is CancellationException) throw it }
+    }
+
+  suspend fun tuneRoom(code: String, hostToken: String, station: Station): Result<ListenRoomSnapshot> =
+    withContext(Dispatchers.IO) {
+      runCatching {
+        val clean = code.trim().lowercase()
+        val roomStation = station.toListenRoomStation() ?: error("Station has no stream URL")
+        val body = json.encodeToString(
+          ListenRoomTuneRequest.serializer(),
+          ListenRoomTuneRequest(hostToken = hostToken, station = roomStation),
+        ).toRequestBody(jsonMediaType)
+        val request = Request.Builder()
+          .url("$baseUrl/api/listen-room/$clean")
+          .post(body)
+          .header("Accept", "application/json")
+          .header("User-Agent", "ElsewhereAndroid/1.0")
+          .build()
+        httpClient.newCall(request).execute().use { response ->
+          val text = response.body?.string().orEmpty()
+          if (response.code == 403) error("Only the host can tune this room.")
+          if (response.code == 404) error("That room has closed.")
+          if (!response.isSuccessful) error("HTTP ${response.code} updating room")
+          json.decodeFromString(ListenRoomStateResponse.serializer(), text).room
+        }
+      }.onFailure { if (it is CancellationException) throw it }
+    }
+
+  fun connectWebSocket(
+    code: String,
+    onOpen: () -> Unit,
+    onMessage: (ListenRoomServerMessage) -> Unit,
+    onFailure: (Throwable?) -> Unit,
+    onClosed: (Int, String) -> Unit,
+  ): WebSocket {
+    val clean = code.trim().lowercase()
+    val request = Request.Builder()
+      .url("$wsBaseUrl/api/listen-room/$clean/ws")
+      .header("User-Agent", "ElsewhereAndroid/1.0")
+      .build()
+    return wsClient.newWebSocket(
+      request,
+      object : WebSocketListener() {
+        override fun onOpen(webSocket: WebSocket, response: Response) {
+          onOpen()
+        }
+
+        override fun onMessage(webSocket: WebSocket, text: String) {
+          val parsed = parseListenRoomServerMessage(text) ?: return
+          onMessage(parsed)
+        }
+
+        override fun onFailure(webSocket: WebSocket, t: Throwable, response: Response?) {
+          onFailure(t)
+        }
+
+        override fun onClosed(webSocket: WebSocket, code: Int, reason: String) {
+          onClosed(code, reason)
+        }
+      },
+    )
+  }
+
+  fun sendTuneOverSocket(webSocket: WebSocket?, hostToken: String, station: Station): Boolean {
+    val socket = webSocket ?: return false
+    val roomStation = station.toListenRoomStation() ?: return false
+    return socket.send(encodeListenRoomTuneMessage(hostToken, roomStation))
+  }
+
+  fun shutdown() {
+    runCatching { wsClient.dispatcher.executorService.shutdown() }
+    runCatching { httpClient.dispatcher.executorService.shutdown() }
+    runCatching { httpClient.connectionPool.evictAll() }
+  }
+}

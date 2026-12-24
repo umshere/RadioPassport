@@ -24,6 +24,7 @@ import androidx.compose.ui.Modifier
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.elsewheremusic.app.data.Station
+import com.elsewheremusic.app.data.listenRoomShareText
 import com.elsewheremusic.app.ui.ElsewhereViewModel
 import com.elsewheremusic.app.ui.night.KeeperJourneyActions
 import com.elsewheremusic.app.ui.screens.ElsewhereApp
@@ -108,6 +109,11 @@ class MainActivity : AppCompatActivity() {
             onAnotherPostcard = viewModel::loadAnotherPostcard,
             onConfirmArtist = viewModel::confirmKeeperArtist,
             onShareTicket = ::shareStationTicket,
+            onStartHostRoom = viewModel::startHostRoom,
+            onShareRoomInvite = ::shareRoomInvite,
+            onLeaveListenRoom = viewModel::leaveListenRoom,
+            onAcceptIncomingRoom = viewModel::acceptIncomingRoom,
+            onDismissIncomingRoom = viewModel::dismissIncomingRoom,
             onHopStation = viewModel::hopStation,
             onStartSleepTimer = viewModel::startSleepTimer,
             onCancelSleepTimer = viewModel::cancelSleepTimer,
@@ -189,5 +195,14 @@ class MainActivity : AppCompatActivity() {
       putExtra(Intent.EXTRA_TEXT, station.ticketShareText())
     }
     startActivity(Intent.createChooser(sendIntent, "Send a ticket"))
+  }
+
+  private fun shareRoomInvite(code: String, station: Station) {
+    val sendIntent = Intent(Intent.ACTION_SEND).apply {
+      type = "text/plain"
+      putExtra(Intent.EXTRA_SUBJECT, "Listen together — ${station.primaryCity}")
+      putExtra(Intent.EXTRA_TEXT, listenRoomShareText(code, station))
+    }
+    startActivity(Intent.createChooser(sendIntent, "Invite to your room"))
   }
 }

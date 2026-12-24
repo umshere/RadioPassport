@@ -1,0 +1,136 @@
+package com.elsewheremusic.app.data
+
+import java.io.File
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+class ListenRoomProtocolTest {
+
+  @Test
+  fun `extractRoomCode parses valid path and query links`() {
+    assertEquals("seattle-9vp9", extractRoomCode("https://elsewheremusic.com/r/seattle-9vp9"))
+    assertEquals("russia-z7ev", extractRoomCode("https://www.elsewheremusic.com/r/RUSSIA-Z7EV/"))
+    assertEquals("tokyo-4k2m", extractRoomCode("https://elsewheremusic.com/?room=tokyo-4k2m"))
+    assertEquals("lisbon-9a2b", extractRoomCode("/r/lisbon-9a2b"))
+    assertNull(extractRoomCode("https://example.com/r/seattle-9vp9"))
+    assertNull(extractRoomCode("https://elsewheremusic.com/t/12345678-1234-1234-1234-1234567890ab"))
+    assertNull(extractRoomCode("https://elsewheremusic.com/r/ab"))
+    assertNull(extractRoomCode("https://elsewheremusic.com/r/bad_code!"))
+  }
+
+  @Test
+  fun `station round-trips cleanly through ListenRoomStation`() {
+    val station = Station(
+      uuid = "11111111-2222-3333-4444-555555555555",
+      name = "KEXP 90.3 FM",
+      url = "https://kexp.streamguys1.com/kexp160.aac",
+      streamUrl = "https://kexp.streamguys1.com/kexp160.aac",
+      favicon = "https://kexp.org/favicon.ico",
+      country = "United States of America",
+      state = "Washington",
+      city = "Seattle",
+      longitude = -122.3321,
+      language = "english",
+      tagList = listOf("indie", "alternative"),
+      bitrate = 160,
+      codec = "AAC",
+    )
+
+    val wire = station.toListenRoomStation()
+    assertNotNull(wire)
+    val back = wire!!.toStation()
+    assertEquals(station.uuid, back.uuid)
+    assertEquals(station.name, back.name)
+    assertEquals(station.url, back.url)
+    assertEquals(station.city, back.city)
+    assertEquals(station.country, back.country)
+    assertEquals(station.longitude, back.longitude)
+    assertEquals("indie, alternative", back.tags)
+    assertEquals(160, back.bitrate)
+    assertEquals("AAC", back.codec)
+  }
+
+  @Test
+  fun `toListenRoomStation rejects missing or non-http stream urls`() {
+    val invalid = Station(uuid = "abc", name = "Test", url = "ftp://example.com/stream")
+    assertNull(invalid.toListenRoomStation())
+    val blank = Station(uuid = "abc", name = "Test", url = "")
+    assertNull(blank.toListenRoomStation())
+  }
+
+  @Test
+  fun `parseListenRoomServerMessage decodes pong, state, and error`() {
+    assertEquals(ListenRoomServerMessage.Pong, parseListenRoomServerMessage("""{"type":"pong"}"""))
+
+    val stateJson = """
+      {"type":"state","room":{"code":"seattle-9vp9","listeners":3,"updatedAt":1700000000000,
+      "station":{"uuid":"11111111-2222-3333-4444-555555555555","name":"KEXP","url":"https://kexp.streamguys1.com/kexp160.aac","country":"USA","city":"Seattle"}}}
+    """.trimIndent()
+    val state = parseListenRoomServerMessage(stateJson) as? ListenRoomServerMessage.State
+    assertNotNull(state)
+    assertEquals("seattle-9vp9", state!!.room.code)
+    assertEquals(3, state.room.listeners)
+    assertEquals("KEXP", state.room.station.name)
+
+    val err = parseListenRoomServerMessage("""{"type":"error","message":"forbidden"}""") as? ListenRoomServerMessage.Error
+    assertNotNull(err)
+    assertEquals("forbidden", err!!.message)
+
+    assertNull(parseListenRoomServerMessage("not-json"))
+    assertNull(parseListenRoomServerMessage("""{"type":"unknown"}"""))
+  }
+
+  @Test
+  fun `encodeListenRoomTuneMessage produces expected tune payload`() {
+    val wire = ListenRoomStation(
+      uuid = "11111111-2222-3333-4444-555555555555",
+      name = "FIP",
+      url = "https://icecast.radiofrance.fr/fip-midfi.mp3",
+      country = "France",
+      city = "Paris",
+    )
+    val encoded = encodeListenRoomTuneMessage("secret-host-token", wire)
+    assertTrue(encoded.contains(""""type":"tune""""))
+    assertTrue(encoded.contains(""""hostToken":"secret-host-token""""))
+    assertTrue(encoded.contains(""""name":"FIP""""))
+  }
+
+  @Test
+  fun `listenRoomShareText includes room url and uses zero banned words`() {
+    val station = Station(
+      uuid = "11111111-2222-3333-4444-555555555555",
+      name = "FIP",
+      url = "https://icecast.radiofrance.fr/fip-midfi.mp3",
+      country = "France",
+      city = "Paris",
+    )
+    val text = listenRoomShareText("paris-2k4m", station)
+    assertTrue(text.contains("https://elsewheremusic.com/r/paris-2k4m"))
+    assertTrue(text.contains("Paris"))
+    assertTrue(text.contains("FIP"))
+    val lower = text.lowercase()
+    val banned = listOf("discover", "seamless", "ai-powered", "widget", "playlist", "unlock", "explore")
+    banned.forEach { word ->
+      assertFalse("Found banned word '$word' in share text: $text", lower.contains(word))
+    }
+  }
+
+  @Test
+  fun `room UI files contain zero hardcoded Color hex literals`() {
+    val files = listOf(
+      "src/main/kotlin/com/elsewheremusic/app/ui/night/desk/RoomIcons.kt",
+      "src/main/kotlin/com/elsewheremusic/app/ui/night/desk/ListenRoomBar.kt",
+      "src/main/kotlin/com/elsewheremusic/app/ui/night/desk/ShareTicketSheet.kt",
+    )
+    files.forEach { rel ->
+      val file = listOf(File(rel), File("app/$rel"), File("android/app/$rel")).firstOrNull { it.exists() }
+      assertNotNull("Missing file: $rel (cwd=${File(".").absolutePath})", file)
+      val content = file!!.readText()
+      assertFalse("Hardcoded Color(0x literal found in $rel", content.contains("Color(0x"))
+    }
+  }
+}

@@ -56,6 +56,13 @@ import com.elsewheremusic.app.data.KeeperAskStation
 import com.elsewheremusic.app.data.KeeperAskTrack
 import com.elsewheremusic.app.data.SearchAliases
 import com.elsewheremusic.app.data.LibraryStore
+import com.elsewheremusic.app.data.IncomingRoomInvite
+import com.elsewheremusic.app.data.ListenRoomClient
+import com.elsewheremusic.app.data.ListenRoomRole
+import com.elsewheremusic.app.data.ListenRoomServerMessage
+import com.elsewheremusic.app.data.ListenRoomSnapshot
+import com.elsewheremusic.app.data.ListenRoomStatus
+import com.elsewheremusic.app.data.ListenRoomUiState
 import com.elsewheremusic.app.data.StampStore
 import com.elsewheremusic.app.data.ThemePreference
 import com.elsewheremusic.app.data.StampedStationRecord
@@ -64,7 +71,9 @@ import com.elsewheremusic.app.data.buildPlayQueue
 import com.elsewheremusic.app.data.stepInQueue
 import com.elsewheremusic.app.data.extractArtistId
 import com.elsewheremusic.app.data.extractGenreSlug
+import com.elsewheremusic.app.data.extractRoomCode
 import com.elsewheremusic.app.data.extractTicketUuid
+import okhttp3.WebSocket
 import com.elsewheremusic.app.data.keeperRecoveryStation
 import com.elsewheremusic.app.data.languageLabel
 import com.elsewheremusic.app.data.languageChipsFromStations
@@ -178,6 +187,10 @@ data class HallUiState(
   val keeperNotice: String? = null,
   /** A station from a friend's ticket link. Nothing plays until the listener lands. */
   val incomingTicket: Station? = null,
+  /** A friend's live Listen Together room invite. Nothing plays until the listener joins. */
+  val incomingRoom: IncomingRoomInvite? = null,
+  /** Active Listen Together room state (hosting or listening as a guest). */
+  val listenRoom: ListenRoomUiState = ListenRoomUiState(),
   val keeperPostcard: KeeperPostcard? = null,
   val isLoadingPostcard: Boolean = false,
   val keeperHistory: List<KeeperExchange> = emptyList(),
@@ -271,6 +284,13 @@ private const val MAX_CAST_AUTO_SKIPS = 3
 
 class ElsewhereViewModel(application: Application) : AndroidViewModel(application), KeeperJourneyTransport {
   private val api = ElsewhereApi()
+  private val listenRoomClient = ListenRoomClient()
+  private var activeRoomHostToken: String? = null
+  private var activeRoomSocket: WebSocket? = null
+  private var roomPollJob: Job? = null
+  private var roomReconnectJob: Job? = null
+  private var roomSessionGen: Long = 0L
+  private var tuningFromRoomHost: Boolean = false
   private val askedArtists = mutableSetOf<String>()
   private val stampStore = StampStore(application)
   private val libraryStore = LibraryStore(application)
@@ -575,6 +595,27 @@ class ElsewhereViewModel(application: Application) : AndroidViewModel(applicatio
   }
 
   fun handleDeepLinkUri(uriString: String?) {
+    val roomCode = extractRoomCode(uriString)
+    if (roomCode != null) {
+      viewModelScope.launch {
+        listenRoomClient.fetchRoom(roomCode)
+          .onSuccess { snapshot ->
+            _uiState.update {
+              it.copy(
+                incomingRoom = IncomingRoomInvite(
+                  code = snapshot.code,
+                  station = snapshot.station.toStation(),
+                  listeners = snapshot.listeners,
+                ),
+              )
+            }
+          }
+          .onFailure {
+            _uiState.update { it.copy(keeperNotice = "That room has closed.") }
+          }
+      }
+      return
+    }
     val artistId = extractArtistId(uriString)
     val genreSlug = extractGenreSlug(uriString)
     val uuid = extractTicketUuid(uriString)
@@ -1570,7 +1611,298 @@ class ElsewhereViewModel(application: Application) : AndroidViewModel(applicatio
     pendingArtistAutoPlay = null
   }
 
+  fun startHostRoom(station: Station? = null) {
+    val target = station ?: roomState.value.station ?: _uiState.value.arrivalStation ?: return
+    val current = _uiState.value.listenRoom
+    val currentToken = activeRoomHostToken
+    if (current.role == ListenRoomRole.HOST && current.code != null && currentToken != null &&
+      current.status in setOf(ListenRoomStatus.CREATING, ListenRoomStatus.CONNECTING, ListenRoomStatus.CONNECTED)
+    ) {
+      if (current.station?.uuid != target.uuid) {
+        syncHostStationToRoom(current.code, currentToken, target)
+      }
+      return
+    }
+
+    tearDownRoomSession()
+    val gen = roomSessionGen
+    _uiState.update {
+      it.copy(
+        listenRoom = ListenRoomUiState(
+          role = ListenRoomRole.HOST,
+          status = ListenRoomStatus.CREATING,
+          listeners = 1,
+          station = target,
+        ),
+      )
+    }
+    viewModelScope.launch {
+      listenRoomClient.createRoom(target)
+        .onSuccess { created ->
+          if (gen != roomSessionGen) return@onSuccess
+          activeRoomHostToken = created.hostToken
+          val roomStation = created.room.station.toStation()
+          _uiState.update {
+            it.copy(
+              listenRoom = ListenRoomUiState(
+                code = created.code,
+                role = ListenRoomRole.HOST,
+                status = ListenRoomStatus.CONNECTING,
+                listeners = created.room.listeners.coerceAtLeast(1),
+                station = roomStation,
+                updatedAt = created.room.updatedAt,
+              ),
+            )
+          }
+          viewModelScope.launch { api.logUsage("room_open") }
+          connectRoomSocket(created.code, gen, reconnectAttempt = 0)
+        }
+        .onFailure { err ->
+          if (gen != roomSessionGen) return@onFailure
+          _uiState.update {
+            it.copy(
+              listenRoom = ListenRoomUiState(
+                role = ListenRoomRole.HOST,
+                status = ListenRoomStatus.ERROR,
+                station = target,
+                error = err.message ?: "Could not open a live line right now.",
+              ),
+            )
+          }
+        }
+    }
+  }
+
+  fun acceptIncomingRoom() {
+    val invite = _uiState.value.incomingRoom ?: return
+    _uiState.update { it.copy(incomingRoom = null) }
+    joinListenRoom(invite.code, initialStation = invite.station)
+  }
+
+  fun dismissIncomingRoom() {
+    _uiState.update { it.copy(incomingRoom = null) }
+  }
+
+  fun joinListenRoom(code: String, initialStation: Station? = null) {
+    val cleanCode = code.trim().lowercase()
+    if (cleanCode.isEmpty()) return
+    tearDownRoomSession()
+    val gen = roomSessionGen
+    _uiState.update {
+      it.copy(
+        listenRoom = ListenRoomUiState(
+          code = cleanCode,
+          role = ListenRoomRole.GUEST,
+          status = ListenRoomStatus.CONNECTING,
+          listeners = 1,
+          station = initialStation,
+        ),
+      )
+    }
+    if (initialStation != null) {
+      tuneFromRoomHost(initialStation)
+      connectRoomSocket(cleanCode, gen, reconnectAttempt = 0)
+    } else {
+      viewModelScope.launch {
+        listenRoomClient.fetchRoom(cleanCode)
+          .onSuccess { snapshot ->
+            if (gen != roomSessionGen) return@onSuccess
+            applyRoomSnapshot(snapshot, gen, isGuest = true)
+            connectRoomSocket(cleanCode, gen, reconnectAttempt = 0)
+          }
+          .onFailure { err ->
+            if (gen != roomSessionGen) return@onFailure
+            _uiState.update {
+              it.copy(
+                listenRoom = ListenRoomUiState(
+                  code = cleanCode,
+                  role = ListenRoomRole.GUEST,
+                  status = ListenRoomStatus.ERROR,
+                  error = err.message ?: "That room has closed.",
+                ),
+              )
+            }
+          }
+      }
+    }
+  }
+
+  /** Leaving a room never stops audio playback. */
+  fun leaveListenRoom() {
+    tearDownRoomSession()
+    _uiState.update { it.copy(listenRoom = ListenRoomUiState()) }
+  }
+
+  private fun tearDownRoomSession() {
+    roomSessionGen += 1L
+    roomPollJob?.cancel()
+    roomPollJob = null
+    roomReconnectJob?.cancel()
+    roomReconnectJob = null
+    activeRoomHostToken = null
+    val socket = activeRoomSocket
+    activeRoomSocket = null
+    runCatching { socket?.close(1000, "left") }
+  }
+
+  private fun tuneFromRoomHost(station: Station) {
+    tuningFromRoomHost = true
+    try {
+      tune(station)
+    } finally {
+      tuningFromRoomHost = false
+    }
+  }
+
+  private fun syncHostStationToRoom(code: String, hostToken: String, station: Station) {
+    _uiState.update {
+      it.copy(listenRoom = it.listenRoom.copy(station = station, error = null))
+    }
+    val sentOverWs = listenRoomClient.sendTuneOverSocket(activeRoomSocket, hostToken, station)
+    if (!sentOverWs) {
+      val gen = roomSessionGen
+      viewModelScope.launch {
+        listenRoomClient.tuneRoom(code, hostToken, station)
+          .onSuccess { snapshot -> applyRoomSnapshot(snapshot, gen, isGuest = false) }
+      }
+    }
+  }
+
+  private fun applyRoomSnapshot(snapshot: ListenRoomSnapshot, gen: Long, isGuest: Boolean) {
+    if (gen != roomSessionGen) return
+    val nextStation = snapshot.station.toStation()
+    _uiState.update { state ->
+      if (state.listenRoom.code != snapshot.code) return@update state
+      state.copy(
+        listenRoom = state.listenRoom.copy(
+          code = snapshot.code,
+          listeners = snapshot.listeners.coerceAtLeast(1),
+          station = nextStation,
+          updatedAt = snapshot.updatedAt,
+          error = null,
+        ),
+      )
+    }
+    if (isGuest && roomState.value.station?.uuid != nextStation.uuid) {
+      tuneFromRoomHost(nextStation)
+    }
+  }
+
+  private fun connectRoomSocket(code: String, gen: Long, reconnectAttempt: Int) {
+    if (gen != roomSessionGen) return
+    activeRoomSocket?.let { old -> runCatching { old.cancel() } }
+    val socket = listenRoomClient.connectWebSocket(
+      code = code,
+      onOpen = {
+        viewModelScope.launch {
+          if (gen != roomSessionGen) return@launch
+          roomPollJob?.cancel()
+          roomPollJob = null
+          _uiState.update { state ->
+            if (state.listenRoom.code != code) return@update state
+            state.copy(
+              listenRoom = state.listenRoom.copy(
+                status = ListenRoomStatus.CONNECTED,
+                error = null,
+              ),
+            )
+          }
+        }
+      },
+      onMessage = { message ->
+        viewModelScope.launch {
+          if (gen != roomSessionGen) return@launch
+          when (message) {
+            is ListenRoomServerMessage.Pong -> Unit
+            is ListenRoomServerMessage.State -> {
+              val isGuest = _uiState.value.listenRoom.role == ListenRoomRole.GUEST
+              applyRoomSnapshot(message.room, gen, isGuest = isGuest)
+            }
+            is ListenRoomServerMessage.Error -> {
+              _uiState.update { state ->
+                if (state.listenRoom.code != code) return@update state
+                state.copy(listenRoom = state.listenRoom.copy(error = message.message))
+              }
+            }
+          }
+        }
+      },
+      onFailure = {
+        viewModelScope.launch { scheduleRoomReconnect(code, gen, reconnectAttempt) }
+      },
+      onClosed = { _, _ ->
+        viewModelScope.launch { scheduleRoomReconnect(code, gen, reconnectAttempt) }
+      },
+    )
+    activeRoomSocket = socket
+  }
+
+  private fun scheduleRoomReconnect(code: String, gen: Long, attempt: Int) {
+    if (gen != roomSessionGen) return
+    if (roomReconnectJob?.isActive == true) return
+    val backoffMs = listOf(1_500L, 3_000L, 6_000L)
+    if (attempt < backoffMs.size) {
+      _uiState.update { state ->
+        if (state.listenRoom.code != code) return@update state
+        state.copy(listenRoom = state.listenRoom.copy(status = ListenRoomStatus.RECONNECTING))
+      }
+      roomReconnectJob = viewModelScope.launch {
+        delay(backoffMs[attempt])
+        if (gen == roomSessionGen) {
+          connectRoomSocket(code, gen, reconnectAttempt = attempt + 1)
+        }
+      }
+    } else {
+      startRoomHttpPolling(code, gen)
+    }
+  }
+
+  private fun startRoomHttpPolling(code: String, gen: Long) {
+    roomPollJob?.cancel()
+    _uiState.update { state ->
+      if (state.listenRoom.code != code) return@update state
+      state.copy(listenRoom = state.listenRoom.copy(status = ListenRoomStatus.RECONNECTING))
+    }
+    roomPollJob = viewModelScope.launch {
+      while (gen == roomSessionGen) {
+        listenRoomClient.fetchRoom(code)
+          .onSuccess { snapshot ->
+            if (gen != roomSessionGen) return@onSuccess
+            val isGuest = _uiState.value.listenRoom.role == ListenRoomRole.GUEST
+            _uiState.update { state ->
+              if (state.listenRoom.code != code) return@update state
+              state.copy(listenRoom = state.listenRoom.copy(status = ListenRoomStatus.CONNECTED))
+            }
+            applyRoomSnapshot(snapshot, gen, isGuest = isGuest)
+          }
+          .onFailure { err ->
+            if (gen != roomSessionGen) return@onFailure
+            if (err.message?.contains("closed", ignoreCase = true) == true) {
+              _uiState.update { state ->
+                if (state.listenRoom.code != code) return@update state
+                state.copy(
+                  listenRoom = state.listenRoom.copy(
+                    status = ListenRoomStatus.ERROR,
+                    error = "That room has closed.",
+                  ),
+                )
+              }
+              return@launch
+            }
+          }
+        delay(8_000L)
+      }
+    }
+  }
+
   private fun playStation(station: Station, generation: Long = 0) {
+    if (!tuningFromRoomHost) {
+      val room = _uiState.value.listenRoom
+      val hostToken = activeRoomHostToken
+      if (room.role == ListenRoomRole.HOST && room.code != null && hostToken != null) {
+        syncHostStationToRoom(room.code, hostToken, station)
+      }
+    }
     if (castController.isConnected) {
       playerController.tuneForCast(station, generation)
       castController.loadStation(station, generation)
@@ -1999,6 +2331,8 @@ class ElsewhereViewModel(application: Application) : AndroidViewModel(applicatio
       ?: stations.firstOrNull { it.playableUrl != null }
 
   override fun onCleared() {
+    tearDownRoomSession()
+    listenRoomClient.shutdown()
     PlaybackHopBridge.onHopRequest = null
     if (BuildConfig.KEEPER_JOURNEY) PlaybackHopBridge.onQueueReplaced = null
     castController.release()

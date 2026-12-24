@@ -88,6 +88,7 @@ import com.elsewheremusic.app.ui.night.ReportRoomGesture
 import com.elsewheremusic.app.ui.night.SectionLabel
 import com.elsewheremusic.app.ui.night.SettleEasing
 import com.elsewheremusic.app.ui.night.StationPlate
+import com.elsewheremusic.app.ui.night.foilText
 import com.elsewheremusic.app.ui.night.hourColor
 import com.elsewheremusic.app.ui.theme.LocalElsewhereColors
 import java.time.Instant
@@ -286,6 +287,30 @@ fun DeskScreen(
             Modifier.weight(1f), icon = Icons.Outlined.ConfirmationNumber,
           )
           DeskButton("Stop", actions.onStopPlayback, Modifier.weight(1f), icon = Icons.Default.Stop)
+        }
+        val room = uiState.listenRoom
+        val roomActive = room.isActive
+        Row(
+          modifier = Modifier
+            .fillMaxWidth()
+            .heightIn(min = 48.dp)
+            .background(if (roomActive) colors.foilWash else colors.ink.copy(alpha = 0.45f))
+            .border(1.dp, if (roomActive) colors.foil else colors.foilLine)
+            .clickable(role = Role.Button, onClickLabel = "Listen together live") {
+              actions.onStartHostRoom(station)
+            }
+            .padding(horizontal = 12.dp, vertical = 10.dp),
+          horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
+          verticalAlignment = Alignment.CenterVertically,
+        ) {
+          SignalTableIcon(tint = colors.foilText, size = 18.dp, live = roomActive)
+          Text(
+            text = if (roomActive) "Open line · ${room.listeners.coerceAtLeast(1)}" else "Listen together",
+            style = MaterialTheme.typography.labelLarge,
+            color = colors.foilText,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+          )
         }
         if (journey.enabled) {
           // Layout can finish while the incoming Desk is still transparent.

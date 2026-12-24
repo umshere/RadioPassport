@@ -74,6 +74,7 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.hideFromAccessibility
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
@@ -97,8 +98,11 @@ import com.elsewheremusic.app.ui.night.atlas.hourBucketFor
 import com.elsewheremusic.app.data.isCarUiMode
 import com.elsewheremusic.app.ui.night.desk.DeskScreen
 import com.elsewheremusic.app.ui.night.desk.KeeperDetourBar
+import com.elsewheremusic.app.ui.night.desk.ListenRoomBar
 import com.elsewheremusic.app.ui.night.desk.MiniPlayer
+import com.elsewheremusic.app.ui.night.desk.ShareSheetTab
 import com.elsewheremusic.app.ui.night.desk.ShareTicketSheet
+import com.elsewheremusic.app.ui.night.desk.SignalTableIcon
 import com.elsewheremusic.app.ui.night.desk.StationSlip
 import com.elsewheremusic.app.ui.night.hall.HallScreen
 import com.elsewheremusic.app.ui.night.passport.PassportScreen
@@ -124,7 +128,7 @@ private enum class NightTab(val label: String, val overlay: ActiveOverlay, val i
   PASSPORT("Passport", ActiveOverlay.PASSPORT, Icons.Outlined.Badge),
 }
 
-private enum class BackLayer { SWIPE_PLAYER, TICKET, DESK, SHARE, SLIP, SETTINGS, DETAIL, OVERLAY, ATLAS_PANE, TOUR, TAB }
+private enum class BackLayer { SWIPE_PLAYER, TICKET, DESK, SHARE, SLIP, SETTINGS, ROOM_INVITE, DETAIL, OVERLAY, ATLAS_PANE, TOUR, TAB }
 
 private val AtlasPaneStackSaver = listSaver<NightPageStack<Int>, Int>(
   save = { it.entries },
@@ -156,6 +160,7 @@ fun NightRoot(uiState: HallUiState, roomState: RoomState, actions: NightActions)
   val tourStep = uiState.tourStep.takeIf { tourRequested }
   var peekStation by remember { mutableStateOf<Station?>(null) }
   var shareStation by remember { mutableStateOf<Station?>(null) }
+  var shareInitialTab by remember { mutableStateOf(ShareSheetTab.TICKET) }
   var swipePlayerOpen by rememberSaveable { mutableStateOf(false) }
   var swipeBackProgress by remember { mutableStateOf(0f) }
   val tab = selectedTab ?: lastTab
@@ -189,10 +194,19 @@ fun NightRoot(uiState: HallUiState, roomState: RoomState, actions: NightActions)
   fun openSwipePlayer() {
     swipePlayerOpen = true
   }
-  val onShareSheet: (Station) -> Unit = { shareStation = it }
+  val onShareSheet: (Station) -> Unit = {
+    shareInitialTab = ShareSheetTab.TICKET
+    shareStation = it
+  }
+  val openLiveRoomSheet: (Station) -> Unit = { station ->
+    shareInitialTab = ShareSheetTab.LIVE_ROOM
+    shareStation = station
+    if (!uiState.listenRoom.isActive) actions.onStartHostRoom(station)
+  }
   val swipeActions = actions.copy(
     onOpenSwipePlayer = ::openSwipePlayer,
     onShareTicket = onShareSheet,
+    onStartHostRoom = { st -> openLiveRoomSheet(st ?: roomState.station ?: uiState.arrivalStation ?: return@copy) },
   )
   val hallVisible = overlay == ActiveOverlay.NONE && pages.top == null
   LaunchedEffect(hallVisible) {
@@ -287,6 +301,7 @@ fun NightRoot(uiState: HallUiState, roomState: RoomState, actions: NightActions)
     shareStation != null -> BackLayer.SHARE
     peekStation != null -> BackLayer.SLIP
     settingsOpen -> BackLayer.SETTINGS
+    uiState.incomingRoom != null -> BackLayer.ROOM_INVITE
     ticketOpen -> BackLayer.TICKET
     overlay == ActiveOverlay.DESK && deskOpen -> BackLayer.DESK
     hasLegacyOverlay -> BackLayer.OVERLAY
@@ -366,6 +381,9 @@ fun NightRoot(uiState: HallUiState, roomState: RoomState, actions: NightActions)
       gestureOwnsDesk = false
       gestures.end()
     }
+  }
+  BackHandler(enabled = backLayer == BackLayer.ROOM_INVITE) {
+    actions.onDismissIncomingRoom()
   }
   BackHandler(enabled = backLayer == BackLayer.TICKET) {
     actions.keeperJourney.onBack()
@@ -483,6 +501,23 @@ fun NightRoot(uiState: HallUiState, roomState: RoomState, actions: NightActions)
                   if (uiState.keeperJourney.enabled && uiState.keeperJourney.ticket == null) {
                     KeeperDetourBar(uiState.keeperJourney.detour, actions.keeperJourney)
                   }
+                  if (uiState.listenRoom.isActive) {
+                    ListenRoomBar(
+                      room = uiState.listenRoom,
+                      onInvite = {
+                        val code = uiState.listenRoom.code ?: return@ListenRoomBar
+                        val st = uiState.listenRoom.station ?: roomState.station ?: return@ListenRoomBar
+                        actions.onShareRoomInvite(code, st)
+                      },
+                      onOpenQr = {
+                        val st = uiState.listenRoom.station ?: roomState.station ?: return@ListenRoomBar
+                        shareInitialTab = ShareSheetTab.LIVE_ROOM
+                        shareStation = st
+                      },
+                      onLeave = actions.onLeaveListenRoom,
+                      modifier = Modifier.fillMaxWidth(),
+                    )
+                  }
                   MiniPlayer(
                     uiState = uiState,
                     roomState = roomState,
@@ -520,7 +555,12 @@ fun NightRoot(uiState: HallUiState, roomState: RoomState, actions: NightActions)
                     Column(Modifier.fillMaxSize()) {
                       NightHeader(
                         shareableStation = roomState.station,
+                        roomActive = uiState.listenRoom.isActive,
                         onShare = onShareSheet,
+                        onOpenLiveRoom = {
+                          val st = uiState.listenRoom.station ?: roomState.station ?: uiState.arrivalStation ?: return@NightHeader
+                          openLiveRoomSheet(st)
+                        },
                         onSettings = { settingsOpen = true },
                       )
                       Box(
@@ -595,6 +635,23 @@ fun NightRoot(uiState: HallUiState, roomState: RoomState, actions: NightActions)
                         if (uiState.keeperJourney.enabled && uiState.keeperJourney.ticket == null) {
                           KeeperDetourBar(uiState.keeperJourney.detour, actions.keeperJourney)
                         }
+                        if (uiState.listenRoom.isActive) {
+                          ListenRoomBar(
+                            room = uiState.listenRoom,
+                            onInvite = {
+                              val code = uiState.listenRoom.code ?: return@ListenRoomBar
+                              val st = uiState.listenRoom.station ?: roomState.station ?: return@ListenRoomBar
+                              actions.onShareRoomInvite(code, st)
+                            },
+                            onOpenQr = {
+                              val st = uiState.listenRoom.station ?: roomState.station ?: return@ListenRoomBar
+                              shareInitialTab = ShareSheetTab.LIVE_ROOM
+                              shareStation = st
+                            },
+                            onLeave = actions.onLeaveListenRoom,
+                            modifier = Modifier.fillMaxWidth(),
+                          )
+                        }
                         MiniPlayer(
                           uiState = uiState,
                           roomState = roomState,
@@ -639,10 +696,15 @@ fun NightRoot(uiState: HallUiState, roomState: RoomState, actions: NightActions)
         shareStation?.let { station ->
           ShareTicketSheet(
             station = station,
+            listenRoom = uiState.listenRoom,
+            initialTab = shareInitialTab,
             onSendSystemShare = {
               actions.onShareTicket(station)
               shareStation = null
             },
+            onStartHostRoom = actions.onStartHostRoom,
+            onShareRoomInvite = actions.onShareRoomInvite,
+            onLeaveListenRoom = actions.onLeaveListenRoom,
             onDismiss = { shareStation = null },
           )
         }
@@ -676,23 +738,77 @@ fun NightRoot(uiState: HallUiState, roomState: RoomState, actions: NightActions)
             )
           }
         }
-        uiState.incomingTicket?.let { ticket ->
+        uiState.incomingRoom?.let { invite ->
           Column(
             Modifier.align(Alignment.BottomCenter).fillMaxWidth().padding(16.dp)
               .background(colors.hide).border(1.dp, colors.foilLine).padding(16.dp)
               .semantics { liveRegion = LiveRegionMode.Polite },
             verticalArrangement = Arrangement.spacedBy(8.dp),
           ) {
-            Text("A friend sent you a ticket", color = colors.dust, style = MaterialTheme.typography.labelLarge)
-            Text(ticket.name, color = colors.bone, style = MaterialTheme.typography.titleMedium)
-            Text(ticket.primaryCity, color = colors.dust, style = MaterialTheme.typography.bodyMedium)
+            Row(
+              horizontalArrangement = Arrangement.spacedBy(8.dp),
+              verticalAlignment = Alignment.CenterVertically,
+            ) {
+              SignalTableIcon(tint = colors.foilText, size = 18.dp, live = true)
+              Text(
+                text = if (invite.listeners <= 1) "A friend opened a live line" else "${invite.listeners} listening together",
+                color = colors.foilText,
+                style = MaterialTheme.typography.labelLarge,
+              )
+            }
+            Text(
+              text = invite.station.name,
+              color = colors.bone,
+              style = MaterialTheme.typography.titleMedium,
+              maxLines = 2,
+              overflow = TextOverflow.Ellipsis,
+            )
+            Text(
+              text = invite.station.primaryCity,
+              color = colors.dust,
+              style = MaterialTheme.typography.bodyMedium,
+              maxLines = 1,
+              overflow = TextOverflow.Ellipsis,
+            )
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-              Text("Land here", color = colors.foilText, style = MaterialTheme.typography.labelLarge,
+              Text(
+                text = "PULL UP A CHAIR",
+                color = colors.foilText,
+                style = MaterialTheme.typography.labelLarge,
                 modifier = Modifier.heightIn(min = 48.dp)
-                  .clickable(role = Role.Button, onClick = actions.onAcceptIncomingTicket).padding(12.dp))
-              Text("Not now", color = colors.dust, style = MaterialTheme.typography.labelLarge,
+                  .clickable(role = Role.Button, onClick = actions.onAcceptIncomingRoom)
+                  .padding(horizontal = 12.dp, vertical = 12.dp),
+              )
+              Text(
+                text = "Not now",
+                color = colors.dust,
+                style = MaterialTheme.typography.labelLarge,
                 modifier = Modifier.heightIn(min = 48.dp)
-                  .clickable(role = Role.Button, onClick = actions.onDismissIncomingTicket).padding(12.dp))
+                  .clickable(role = Role.Button, onClick = actions.onDismissIncomingRoom)
+                  .padding(horizontal = 12.dp, vertical = 12.dp),
+              )
+            }
+          }
+        }
+        if (uiState.incomingRoom == null) {
+          uiState.incomingTicket?.let { ticket ->
+            Column(
+              Modifier.align(Alignment.BottomCenter).fillMaxWidth().padding(16.dp)
+                .background(colors.hide).border(1.dp, colors.foilLine).padding(16.dp)
+                .semantics { liveRegion = LiveRegionMode.Polite },
+              verticalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+              Text("A friend sent you a ticket", color = colors.dust, style = MaterialTheme.typography.labelLarge)
+              Text(ticket.name, color = colors.bone, style = MaterialTheme.typography.titleMedium)
+              Text(ticket.primaryCity, color = colors.dust, style = MaterialTheme.typography.bodyMedium)
+              Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text("Land here", color = colors.foilText, style = MaterialTheme.typography.labelLarge,
+                  modifier = Modifier.heightIn(min = 48.dp)
+                    .clickable(role = Role.Button, onClick = actions.onAcceptIncomingTicket).padding(12.dp))
+                Text("Not now", color = colors.dust, style = MaterialTheme.typography.labelLarge,
+                  modifier = Modifier.heightIn(min = 48.dp)
+                    .clickable(role = Role.Button, onClick = actions.onDismissIncomingTicket).padding(12.dp))
+              }
             }
           }
         }
@@ -738,7 +854,9 @@ private fun RoomBand(topStage: Boolean, atlas: Boolean, fallbackHour: HourBucket
 @Composable
 private fun NightHeader(
   shareableStation: Station?,
+  roomActive: Boolean,
   onShare: (Station) -> Unit,
+  onOpenLiveRoom: () -> Unit,
   onSettings: () -> Unit,
 ) {
   val colors = LocalElsewhereColors.current
@@ -759,6 +877,20 @@ private fun NightHeader(
       maxLines = 1,
       overflow = TextOverflow.Ellipsis,
     )
+    if (shareableStation != null || roomActive) {
+      IconButton(
+        onClick = onOpenLiveRoom,
+        modifier = Modifier.size(48.dp).semantics {
+          contentDescription = if (roomActive) "Open live room pass" else "Listen together live"
+        },
+      ) {
+        SignalTableIcon(
+          tint = if (roomActive) colors.foilText else colors.bone,
+          size = 20.dp,
+          live = roomActive,
+        )
+      }
+    }
     if (shareableStation != null) {
       IconButton(onClick = { onShare(shareableStation) }, modifier = Modifier.size(48.dp)) {
         Icon(Icons.Outlined.Share, "Share ${shareableStation.name}", tint = colors.bone)

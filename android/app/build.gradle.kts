@@ -25,8 +25,8 @@ android {
     applicationId = "com.elsewheremusic.app"
     minSdk = 26
     targetSdk = 36
-    versionCode = 21
-    versionName = "1.7.4"
+    versionCode = 22
+    versionName = "1.7.5"
     testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     buildConfigField("boolean", "KEEPER_JOURNEY", keeperJourneyEnabled.toString())
   }
@@ -119,6 +119,7 @@ dependencies {
   implementation(libs.androidx.media3.session)
   implementation(libs.coil.compose)
   implementation(libs.zxing.core)
+  implementation(libs.okhttp)
   // Tooling
   debugImplementation(libs.androidx.compose.ui.tooling)
   // Instrumented tests
