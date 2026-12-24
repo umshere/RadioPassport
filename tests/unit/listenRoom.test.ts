@@ -304,5 +304,10 @@ describe("r.$code route", () => {
     expect(icons).toContain("InvitePassIcon");
     expect(icons).toContain("QrStampIcon");
     expect(icons).toContain("StepOutIcon");
+    const dock = readFileSync(resolve(process.cwd(), "app/components/PlayerDock.tsx"), "utf8");
+    expect(dock).toContain("rp-dock-room");
+    expect(dock).toContain("ew-dock-share-group");
+    expect(dock).toContain("openLiveRoom");
+    expect(dock).not.toContain("Keeper");
   });
 });

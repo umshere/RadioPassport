@@ -134,8 +134,12 @@
   .rp-dock-cast.is-connecting svg { animation: none; }
 }
 
-/* Under the deck's transport: the sleep timer, one quiet line. */
-.ew-dock-extras { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; border-bottom: 1px solid var(--ew-rule); padding: 8px max(20px, calc((100vw - 1360px) / 2)); }
+/* Under the deck's transport: sleep timer left, share and live room right. */
+.ew-dock-extras { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 16px; border-bottom: 1px solid var(--ew-rule); padding: 8px max(20px, calc((100vw - 1360px) / 2)); }
+.ew-dock-share-group { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.ew-dock-action-chip { display: inline-flex; align-items: center; gap: 6px; padding: 0 10px; border-color: var(--ew-foil-line); color: var(--ew-bone); }
+.ew-dock-action-chip:hover, .ew-dock-action-chip:focus-visible { border-color: var(--ew-foil); color: var(--ew-foil); }
+.ew-dock-action-chip.is-live { border-color: var(--ew-foil); color: var(--ew-foil); }
 .ew-dock-sleep { display: flex; align-items: center; gap: 6px; min-width: 0; }
 .ew-dock-sleep .rp-dock-clabel { margin-right: 4px; white-space: nowrap; }
 .ew-dock-chip { min-width: 40px; height: 36px; border: 1px solid var(--ew-rule); border-radius: 0; background: transparent; padding: 0 8px; color: var(--ew-dust); font: 500 11px/1 "Azeret Mono", ui-monospace, monospace; letter-spacing: .06em; cursor: pointer; }
@@ -155,6 +159,12 @@
 .rp-dock-pip { display: grid; flex: none; width: 44px; height: 44px; place-items: center; border: 0; background: transparent; padding: 0; color: var(--ew-dust); cursor: pointer; }
 .rp-dock-pip:hover, .rp-dock-pip:focus-visible { color: var(--ew-bone); }
 .rp-dock-pip.is-on { color: var(--ew-foil); }
+
+/* 1-click Live Room trigger in the compact dock row. */
+.rp-dock-room { display: grid; flex: none; width: 44px; height: 44px; place-items: center; border: 0; background: transparent; padding: 0; color: var(--ew-dust); cursor: pointer; }
+.rp-dock-room:hover, .rp-dock-room:focus-visible { color: var(--ew-bone); }
+.rp-dock-room.is-on { color: var(--ew-foil); }
+.rp-dock-room:disabled { opacity: .55; cursor: progress; }
 
 /* Subtle 1px top hairline accent and shimmer along the dock edge. */
 .rp-dock::before {

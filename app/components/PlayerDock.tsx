@@ -25,6 +25,10 @@ import { useAirPlay } from "~/hooks/useAirPlay";
 import { useSleepTimer } from "~/hooks/useSleepTimer";
 import { useMuted, usePlayerKeys } from "~/hooks/usePlayerKeys";
 import { SLEEP_CHOICES, useSleepTimerStore } from "~/state/sleepTimerStore";
+import { InvitePassIcon, QrStampIcon, SignalTableIcon } from "~/components/share/RoomIcons";
+import { useListenRoomStore } from "~/state/listenRoomStore";
+import { useTicketStore } from "~/state/ticketStore";
+import { formatClock, localDateAtLongitude } from "~/utils/localTime";
 
 const DOCK_ART_FALLBACK = "/elsewhere-mark.webp";
 
@@ -51,6 +55,13 @@ export default function PlayerDock() {
   const castDevice = useCastStore((state) =>
     state.status === "connected" ? state.device ?? "a speaker" : null
   );
+  const castStatus = useCastStore((state) => state.status);
+  const requestCast = useCastStore((state) => state.requestSession);
+  const roomCode = useListenRoomStore((state) => state.code);
+  const roomStatus = useListenRoomStore((state) => state.status);
+  const roomListeners = useListenRoomStore((state) => state.listeners);
+  const roomActive = Boolean(roomCode && (roomStatus === "live" || roomStatus === "connecting"));
+  const [roomBusy, setRoomBusy] = useState(false);
   const audioElement = usePlayerStore((state) => state.audioElement);
   const airplay = useAirPlay(audioElement);
   const sleep = useSleepTimer();
@@ -175,6 +186,34 @@ export default function PlayerDock() {
     stamped,
     secondsLeft,
   });
+  const stationClock =
+    typeof nowPlaying.longitude === "number"
+      ? formatClock(localDateAtLongitude(nowPlaying.longitude))
+      : null;
+
+  const openLiveRoom = () => {
+    if (roomActive && roomCode && typeof window !== "undefined") {
+      const url = `${window.location.origin}/r/${encodeURIComponent(roomCode)}`;
+      void navigator.clipboard?.writeText(url).catch(() => undefined);
+      useTicketStore.getState().open(nowPlaying, stationClock, "room");
+      return;
+    }
+    setRoomBusy(true);
+    void useListenRoomStore
+      .getState()
+      .startHostRoom(nowPlaying)
+      .then((created) => {
+        setRoomBusy(false);
+        if (!created) return;
+        void navigator.clipboard?.writeText(created.url).catch(() => undefined);
+        useTicketStore.getState().open(nowPlaying, stationClock, "room");
+      })
+      .catch(() => setRoomBusy(false));
+  };
+
+  const openTicketMode = (mode: "card" | "qr") => {
+    useTicketStore.getState().open(nowPlaying, stationClock, mode);
+  };
 
   return (
     <aside
@@ -316,6 +355,53 @@ export default function PlayerDock() {
                 </button>
               ))}
             </div>
+            <div className="ew-dock-share-group" role="group" aria-label="Share and listen together">
+              <button
+                type="button"
+                className={`ew-dock-chip ew-dock-action-chip${roomActive ? " is-live" : ""}`}
+                disabled={roomBusy}
+                onClick={openLiveRoom}
+                tabIndex={deckOpen ? undefined : -1}
+              >
+                <SignalTableIcon size={13} live={roomActive} />
+                <span>
+                  {roomActive
+                    ? roomListeners > 1
+                      ? `Open line · ${roomListeners}`
+                      : "Open line"
+                    : "Listen together"}
+                </span>
+              </button>
+              <button
+                type="button"
+                className="ew-dock-chip ew-dock-action-chip"
+                onClick={() => openTicketMode("qr")}
+                tabIndex={deckOpen ? undefined : -1}
+              >
+                <QrStampIcon size={13} />
+                <span>QR</span>
+              </button>
+              <button
+                type="button"
+                className="ew-dock-chip ew-dock-action-chip"
+                onClick={() => openTicketMode("card")}
+                tabIndex={deckOpen ? undefined : -1}
+              >
+                <InvitePassIcon size={13} />
+                <span>Share</span>
+              </button>
+              {castStatus !== "off" && requestCast ? (
+                <button
+                  type="button"
+                  className="ew-dock-chip ew-dock-action-chip"
+                  aria-pressed={castStatus === "connected"}
+                  onClick={() => requestCast()}
+                  tabIndex={deckOpen ? undefined : -1}
+                >
+                  <span>{castDevice ? `Cast · ${castDevice}` : "Cast"}</span>
+                </button>
+              ) : null}
+            </div>
           </div>
         </div>
       </div>
@@ -383,6 +469,16 @@ export default function PlayerDock() {
         </button>
       ) : null}
       <MiniPlayerButton />
+      <button
+        type="button"
+        className={`rp-dock-room${roomActive ? " is-on" : ""}`}
+        disabled={roomBusy}
+        onClick={openLiveRoom}
+        aria-label={roomActive ? "Open live room pass" : "Listen together — open a live room"}
+        title={roomActive ? "Open live room pass" : "Listen together"}
+      >
+        <SignalTableIcon size={19} live={roomActive} />
+      </button>
       <button
         type="button"
         className="rp-dock-control rp-dock-prev"
