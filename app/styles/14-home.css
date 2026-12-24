@@ -169,8 +169,8 @@
 .ew-home-stamp { display: block; width: 100%; min-height: 96px; font: inherit; text-align: left; cursor: pointer; }
 .ew-home-stamp:focus-visible { outline: 2px solid var(--ew-foil); outline-offset: 2px; }
 .ew-home-stamp .ew-postcard-topic { display: block; }
-.ew-home-stamp-city { display: block; font: italic 400 24px/1.1 "Newsreader", "Iowan Old Style", serif; color: var(--ew-postcard-ink); overflow-wrap: anywhere; }
-.ew-home-stamp-station { display: block; margin-top: 6px; font: 400 13px/1.3 "Schibsted Grotesk", sans-serif; color: var(--ew-postcard-ink); opacity: .75; overflow-wrap: anywhere; }
+.ew-home-stamp-city { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font: italic 400 24px/1.1 "Newsreader", "Iowan Old Style", serif; color: var(--ew-postcard-ink); }
+.ew-home-stamp-station { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; margin-top: 6px; font: 400 13px/1.3 "Schibsted Grotesk", sans-serif; color: var(--ew-postcard-ink); opacity: .75; overflow-wrap: anywhere; }
 
 /* ---- The landing band: the arrival card beside the gates. On a phone the
    band is not a box (display: contents), so the gates still stick under the
@@ -230,8 +230,8 @@
 .ew-card-time b { font: 500 16px/1 "Azeret Mono", ui-monospace, monospace; color: var(--sky-tint); }
 .ew-card-time i { font: 500 9px/1 "Azeret Mono", ui-monospace, monospace; font-style: normal; letter-spacing: .16em; text-transform: uppercase; color: var(--sky-tint); }
 .ew-card-name { font: 500 15px/1.25 "Schibsted Grotesk", sans-serif; color: var(--ew-bone); overflow-wrap: anywhere; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
-.ew-card-place { font: 400 12px/1.3 "Schibsted Grotesk", sans-serif; color: var(--ew-dust); overflow-wrap: anywhere; }
-.ew-card-label { min-height: 12px; font: 500 10px/1.2 "Azeret Mono", ui-monospace, monospace; letter-spacing: .08em; text-transform: uppercase; color: var(--ew-ether); }
+.ew-card-place { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font: 400 12px/1.3 "Schibsted Grotesk", sans-serif; color: var(--ew-dust); }
+.ew-card-label { min-height: 12px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font: 500 10px/1.2 "Azeret Mono", ui-monospace, monospace; letter-spacing: .08em; text-transform: uppercase; color: var(--ew-ether); }
 .ew-card-go { position: absolute; bottom: 16px; left: 12px; font: 500 10px/1 "Azeret Mono", ui-monospace, monospace; letter-spacing: .12em; text-transform: uppercase; color: var(--ew-foil); }
 .ew-card[data-live] .ew-card-go { color: var(--ew-ether); }
 .ew-card-tools { position: absolute; right: 0; bottom: 0; display: flex; }

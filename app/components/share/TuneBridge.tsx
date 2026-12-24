@@ -6,6 +6,7 @@ import { useFriendStore } from "~/state/friendStore";
 import { usePlayerStore } from "~/state/playerStore";
 import type { Station } from "~/types/radio";
 import { stationLocation } from "~/components/radio-passport/StationRow";
+import { tidyStationName } from "~/components/keeper/keeperFacts";
 import { VOICE } from "~/components/keeper/keeperVoice";
 import { logUsage } from "~/utils/usage";
 import { TUNE_FROM_PARAM, TUNE_PARAM } from "./shareStation";
@@ -66,7 +67,7 @@ export function TuneBridge() {
   return (
     <aside className="ew-tune" role="dialog" aria-label={VOICE.friendCard}>
       <Eyebrow tone="foil">{VOICE.friendCard}</Eyebrow>
-      <strong className="ew-tune-name">{station.name}</strong>
+      <strong className="ew-tune-name" title={station.name}>{tidyStationName(station.name)}</strong>
       <span className="ew-tune-place">{[place, station.country].filter(Boolean).join(" · ")}</span>
       <div className="ew-tune-actions">
         <Button

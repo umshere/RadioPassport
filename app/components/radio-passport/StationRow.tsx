@@ -1,6 +1,7 @@
 import { titlePlace } from "~/utils/titlePlace";
 import { useEffect, useState } from "react";
 import { Row, RowText } from "~/components/ui/Row";
+import { tidyStationName } from "~/components/keeper/keeperFacts";
 import type { Station } from "~/types/radio";
 import {
   markArtworkUrlFailed,
@@ -157,9 +158,10 @@ export function StationRow({
         type="button"
         onClick={onPlay}
         className="min-w-0 flex-1 text-left"
+        title={station.name}
         aria-label={`Play ${station.name} from ${location}`}
       >
-        <RowText title={station.name} sub={stationPlaceLine(station)} />
+        <RowText title={tidyStationName(station.name)} sub={stationPlaceLine(station)} />
       </button>
       <span className="rp-telemetry hidden shrink-0 sm:block">
         {stationTelemetry(station)}

@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { useLocation } from "@remix-run/react";
 import { stationLocation } from "~/components/radio-passport/StationRow";
+import { tidyStationName } from "~/components/keeper/keeperFacts";
 import type { ListenRoomSnapshot } from "~/services/room/listenRoomProtocol";
 import { useListenRoomStore } from "~/state/listenRoomStore";
 import { usePlayerStore } from "~/state/playerStore";
@@ -174,7 +175,9 @@ export function ListenRoomBar() {
       {arrival ? (
         <aside className="ew-tune" role="dialog" aria-label={TICKET_VOICE.roomTitle}>
           <p className="rp-eyebrow text-foil">{TICKET_VOICE.roomGuestEyebrow}</p>
-          <strong className="ew-tune-name">{arrival.station.name}</strong>
+          <strong className="ew-tune-name" title={arrival.station.name}>
+            {tidyStationName(arrival.station.name)}
+          </strong>
           <span className="ew-tune-place">
             {[
               arrivalPlace,
@@ -231,7 +234,9 @@ export function ListenRoomBar() {
           </div>
 
           <div className="ew-room-qr-story">
-            <strong className="ew-room-qr-station">{roomStation?.name ?? "Elsewhere"}</strong>
+            <strong className="ew-room-qr-station" title={roomStation?.name}>
+              {tidyStationName(roomStation?.name ?? "Elsewhere")}
+            </strong>
             <span className="ew-room-qr-meta">
               {[roomPlace, listeners > 1 ? `${listeners} together` : "Open line"]
                 .filter(Boolean)

@@ -1,7 +1,7 @@
 /* ---- shared links — the card a friend's link opens on. */
 .ew-tune { position: fixed; z-index: 45; top: calc(124px + env(safe-area-inset-top, 0px)); left: 16px; right: 16px; max-width: 420px; margin-inline: auto; display: grid; gap: 4px; padding: 14px 16px 12px; border: 1px solid var(--ew-foil-line); background: var(--ew-ink); animation: ew-tune-in .32s var(--ew-settle) both; }
-.ew-tune-name { font: italic 24px/1.15 "Newsreader", serif; color: var(--ew-bone); }
-.ew-tune-place { font: 11px/1.4 "Azeret Mono", monospace; letter-spacing: .14em; text-transform: uppercase; color: var(--ew-dust); }
+.ew-tune-name { max-width: 100%; overflow-wrap: anywhere; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; font: italic 24px/1.15 "Newsreader", serif; color: var(--ew-bone); }
+.ew-tune-place { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font: 11px/1.4 "Azeret Mono", monospace; letter-spacing: .14em; text-transform: uppercase; color: var(--ew-dust); }
 .ew-tune-actions { display: flex; align-items: center; gap: 16px; margin-top: 10px; }
 .ew-tune-android { justify-self: start; margin-top: 6px; font: 500 11px/1.4 "Azeret Mono", ui-monospace, monospace; letter-spacing: .12em; text-transform: uppercase; color: var(--ew-dust); text-decoration: none; }
 .ew-tune-android:hover, .ew-tune-android:focus-visible { color: var(--ew-foil); }
@@ -32,7 +32,7 @@
 .ew-ticket-figure[data-ready] img { opacity: 1; }
 .ew-ticket-printing { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; padding: 16px; font: italic 400 16px/1.3 "Newsreader", serif; color: var(--ew-postcard-ink); text-align: center; }
 .ew-ticket-figure[data-format="story"] .ew-ticket-printing { color: var(--ew-dust); }
-.ew-ticket-message { margin: 0; font: 400 14px/1.45 "Schibsted Grotesk", sans-serif; color: var(--ew-bone); overflow-wrap: anywhere; }
+.ew-ticket-message { display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; margin: 0; font: 400 14px/1.45 "Schibsted Grotesk", sans-serif; color: var(--ew-bone); overflow-wrap: anywhere; }
 .ew-ticket-link { font: 400 12px/1.45 "Azeret Mono", ui-monospace, monospace; color: var(--ew-dust); user-select: all; -webkit-user-select: all; }
 .ew-ticket-actions { display: flex; flex-direction: column; gap: 8px; }
 .ew-ticket-send { display: flex; align-items: center; justify-content: center; gap: 8px; min-height: 48px; padding: 0 16px; border: 1px solid var(--ew-lacquer); border-radius: 0; background: var(--ew-lacquer); color: var(--ew-on-lacquer); font: 500 13px/1 "Azeret Mono", ui-monospace, monospace; letter-spacing: .16em; text-transform: uppercase; cursor: pointer; }
@@ -98,14 +98,14 @@
 .ew-room-bar-btn:focus-visible { outline: 2px solid var(--ew-foil); outline-offset: 2px; }
 
 /* ---- Handcrafted Room Pass QR card (fixed above bar, flex only, square edges). */
-.ew-room-qr-pop { position: fixed; z-index: 45; left: 16px; right: 16px; bottom: calc(var(--player-dock-clearance, 96px) + 84px + env(safe-area-inset-bottom, 0px)); width: min(340px, calc(100vw - 32px)); margin-inline: auto; display: flex; flex-direction: column; align-items: center; gap: 12px; padding: 14px 16px 16px; border: 1px solid var(--ew-foil-line); border-radius: 0; background: var(--ew-dock); color: var(--ew-bone); text-align: center; }
+.ew-room-qr-pop { position: fixed; z-index: 45; left: 16px; right: 16px; bottom: calc(var(--player-dock-clearance, 96px) + 84px + env(safe-area-inset-bottom, 0px)); width: min(340px, calc(100vw - 32px)); max-height: calc(100dvh - 140px); overflow-y: auto; overscroll-behavior: contain; margin-inline: auto; display: flex; flex-direction: column; align-items: center; gap: 12px; padding: 14px 16px 16px; border: 1px solid var(--ew-foil-line); border-radius: 0; background: var(--ew-dock); color: var(--ew-bone); text-align: center; }
 .ew-room-qr-head { display: flex; align-items: center; justify-content: space-between; width: 100%; padding-bottom: 8px; border-bottom: 1px solid var(--ew-rule); }
 .ew-room-qr-eyebrow { display: inline-flex; align-items: center; gap: 7px; font: 500 10px/1 "Azeret Mono", ui-monospace, monospace; letter-spacing: .18em; text-transform: uppercase; color: var(--ew-foil); }
 .ew-room-qr-close { display: inline-flex; align-items: center; justify-content: center; width: 44px; height: 44px; margin: -10px -10px -10px 0; border: 1px solid transparent; border-radius: 0; background: none; color: var(--ew-dust); cursor: pointer; }
 .ew-room-qr-close:hover, .ew-room-qr-close:focus-visible { border-color: var(--ew-foil-line); color: var(--ew-bone); outline: none; }
-.ew-room-qr-story { display: flex; flex-direction: column; align-items: center; gap: 4px; max-width: 30ch; }
-.ew-room-qr-station { font: italic 400 22px/1.15 "Newsreader", serif; color: var(--ew-bone); }
-.ew-room-qr-meta { font: 500 10px/1.3 "Azeret Mono", ui-monospace, monospace; letter-spacing: .14em; text-transform: uppercase; color: var(--ew-dust); }
+.ew-room-qr-story { display: flex; flex-direction: column; align-items: center; gap: 4px; width: 100%; min-width: 0; max-width: 30ch; }
+.ew-room-qr-station { max-width: 100%; overflow-wrap: anywhere; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; font: italic 400 22px/1.15 "Newsreader", serif; color: var(--ew-bone); }
+.ew-room-qr-meta { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font: 500 10px/1.3 "Azeret Mono", ui-monospace, monospace; letter-spacing: .14em; text-transform: uppercase; color: var(--ew-dust); }
 .ew-room-qr-line { margin: 4px 0 0; font: 400 13px/1.4 "Schibsted Grotesk", sans-serif; color: var(--ew-dust); }
 .ew-room-qr-frame { padding: 10px; border: 1px solid var(--ew-foil-line); border-radius: 0; background: var(--ew-bone); }
 .ew-room-qr-url { width: 100%; min-height: 40px; padding: 0 10px; border: 1px solid var(--ew-rule); border-radius: 0; background: var(--ew-ink); color: var(--ew-dust); font: 400 12px/1 "Azeret Mono", ui-monospace, monospace; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; cursor: pointer; }

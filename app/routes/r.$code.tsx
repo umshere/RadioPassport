@@ -1,6 +1,7 @@
 import { json, type LoaderFunctionArgs, type MetaFunction } from "@remix-run/node";
 import { useLoaderData, useNavigate } from "@remix-run/react";
 import { ticketImagePath, ticketPlace } from "~/components/share/ticketModel";
+import { tidyStationName } from "~/components/keeper/keeperFacts";
 import { SignalTableIcon } from "~/components/share/RoomIcons";
 import { TICKET_VOICE } from "~/components/share/ticketVoice";
 import { useListenRoomStore } from "~/state/listenRoomStore";
@@ -130,7 +131,9 @@ export default function ListenRoomPage() {
         width={1200}
         height={630}
       />
-      <h1 className="ew-tune-name">{room.station.name}</h1>
+      <h1 className="ew-tune-name" title={room.station.name}>
+        {tidyStationName(room.station.name)}
+      </h1>
       <p className="ew-tune-place">{[place, listenerLine].filter(Boolean).join(" · ")}</p>
       <p className="ew-ticket-room-sub">{TICKET_VOICE.roomGuestStory(place)}</p>
       <a

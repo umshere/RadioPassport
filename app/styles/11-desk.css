@@ -200,22 +200,27 @@
   overflow-wrap: anywhere;
   hyphens: auto;
   text-wrap: balance;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
   color: var(--ew-bone);
 }
 .ew-place-name.is-quiet { font-size: clamp(32px, 11cqi, 52px); }
-.ew-place-when { display: flex; align-items: center; gap: 8px; margin: 0; font: 500 11px/1.4 "Azeret Mono", ui-monospace, monospace; letter-spacing: .1em; text-transform: uppercase; color: color-mix(in srgb, var(--sky-tint) 55%, var(--ew-bone)); }
+.ew-place-when { display: flex; align-items: center; gap: 8px; min-width: 0; margin: 0; font: 500 11px/1.4 "Azeret Mono", ui-monospace, monospace; letter-spacing: .1em; text-transform: uppercase; color: color-mix(in srgb, var(--sky-tint) 55%, var(--ew-bone)); }
+.ew-place-when span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .ew-place-flag { flex: none; }
 .ew-place-note { margin: 0; max-width: 34ch; font: italic 400 15px/1.4 "Newsreader", serif; color: var(--ew-dust); }
 .ew-place-keeper-line { display: none; }
 @media (max-width: 699px) {
   .ew-place-keeper-line { display: grid; gap: 3px; margin: 14px 0 0; padding: 10px 0 0 12px; border-left: 1px solid var(--ew-foil-line); }
   .ew-place-keeper-say { font: italic 400 17px/1.35 "Newsreader", "Iowan Old Style", serif; color: var(--ew-bone); }
-  .ew-place-keeper-sub { font: 400 12px/1.4 "Schibsted Grotesk", sans-serif; color: var(--ew-dust); }
+  .ew-place-keeper-sub { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; font: 400 12px/1.4 "Schibsted Grotesk", sans-serif; color: var(--ew-dust); }
 }
 .ew-place-where .ew-secret-trail { min-height: 0; }
 .ew-place-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; margin: 0; padding-top: 12px; border-top: 1px solid var(--ew-rule); }
 .ew-place-grid dt { font: 500 10px/1.3 "Azeret Mono", ui-monospace, monospace; letter-spacing: .14em; text-transform: uppercase; color: var(--ew-dust); }
-.ew-place-grid dd { margin: 4px 0 0; font: 400 14px/1.35 "Schibsted Grotesk", sans-serif; color: var(--ew-bone); overflow-wrap: anywhere; }
+.ew-place-grid dd { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; margin: 4px 0 0; font: 400 14px/1.35 "Schibsted Grotesk", sans-serif; color: var(--ew-bone); overflow-wrap: anywhere; }
 .ew-place-grid [data-missing] dd { font: italic 400 14px/1.35 "Newsreader", serif; color: var(--ew-dust); }
 .ew-place-stamp { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 12px; margin-top: auto; padding-top: 12px; border-top: 1px solid var(--ew-rule); }
 .ew-place-ring { --ring-fill: 0; flex: none; width: 34px; height: 34px; }
@@ -252,17 +257,17 @@
 .ew-onair-eq b:nth-child(3) { transform: scaleY(.8); }
 .ew-onair-copy { display: flex; flex: 1 1 0%; flex-direction: column; gap: 6px; min-width: 0; }
 .ew-onair-label { display: inline-flex; align-items: center; gap: 8px; margin: 0; }
-.ew-onair-title { margin: 0; font: 500 21px/1.2 "Schibsted Grotesk", sans-serif; letter-spacing: -.01em; color: var(--ew-bone); overflow-wrap: anywhere; }
+.ew-onair-title { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; margin: 0; font: 500 21px/1.2 "Schibsted Grotesk", sans-serif; letter-spacing: -.01em; color: var(--ew-bone); overflow-wrap: anywhere; }
 .ew-onair-title.is-programme { font: italic 400 22px/1.2 "Newsreader", serif; }
-.ew-onair-artist { margin: 0; font: 400 15px/1.35 "Schibsted Grotesk", sans-serif; color: var(--ew-dust); overflow-wrap: anywhere; }
+.ew-onair-artist { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; margin: 0; font: 400 15px/1.35 "Schibsted Grotesk", sans-serif; color: var(--ew-dust); overflow-wrap: anywhere; }
 .ew-onair-src { font: 500 10px/1.3 "Azeret Mono", ui-monospace, monospace; letter-spacing: .14em; text-transform: uppercase; color: var(--ew-ether); }
 .ew-onair-note { margin: 0; font: 400 14px/1.4 "Schibsted Grotesk", sans-serif; color: var(--ew-dust); }
 .ew-onair-note.is-lead { font: italic 400 18px/1.35 "Newsreader", serif; color: var(--ew-bone); }
 .ew-onair-note.is-waiting { color: var(--ew-foil); }
 .ew-onair-recommendation { flex: 1 1 100%; min-width: 0; margin: 4px 0 0; padding: 12px 0 0; border-top: 1px solid var(--ew-rule); }
 .ew-onair-recommendation-reason { margin: 0 0 5px; font: 500 10px/1.35 "Azeret Mono", ui-monospace, monospace; letter-spacing: .12em; text-transform: uppercase; color: var(--ew-foil); }
-.ew-onair-recommendation-name { margin: 0; font: italic 400 22px/1.12 "Newsreader", "Iowan Old Style", serif; color: var(--ew-bone); overflow-wrap: anywhere; }
-.ew-onair-recommendation-place { margin: 3px 0 0; font: 400 12px/1.4 "Schibsted Grotesk", sans-serif; color: var(--ew-dust); }
+.ew-onair-recommendation-name { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; margin: 0; font: italic 400 22px/1.12 "Newsreader", "Iowan Old Style", serif; color: var(--ew-bone); overflow-wrap: anywhere; }
+.ew-onair-recommendation-place { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; margin: 3px 0 0; font: 400 12px/1.4 "Schibsted Grotesk", sans-serif; color: var(--ew-dust); }
 .ew-onair-recommendation-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; margin-top: 10px; }
 .ew-onair-recommendation-tune { min-height: 44px; }
 .ew-onair-recommendation-all { min-height: 44px; }
@@ -368,7 +373,7 @@
 .ew-note-more { display: inline-flex; align-items: center; min-height: 44px; margin-top: 6px; padding: 0; border: 0; background: none; color: var(--ew-foil); font: 500 10px/1 "Azeret Mono", ui-monospace, monospace; letter-spacing: .14em; text-transform: uppercase; cursor: pointer; }
 .ew-note-more:hover { color: var(--ew-bone); }
 .ew-ask { display: flex; flex-direction: column; }
-.ew-onair-station { margin: 2px 0 0; font: 400 14px/1.35 "Schibsted Grotesk", sans-serif; color: var(--ew-dust); overflow-wrap: anywhere; }
+.ew-onair-station { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; margin: 2px 0 0; font: 400 14px/1.35 "Schibsted Grotesk", sans-serif; color: var(--ew-dust); overflow-wrap: anywhere; }
 .ew-onair-station b { font-weight: 500; color: var(--ew-bone); }
 
 .ew-shelf { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
