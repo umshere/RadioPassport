@@ -4,6 +4,7 @@ import { BRAND } from "~/constants/brand";
 import { ButtonLink } from "~/components/ui/Button";
 import { InstagramGlyph } from "~/components/ui/InstagramGlyph";
 import { INSTAGRAM_HANDLE, INSTAGRAM_URL } from "~/utils/social";
+import { TICKET_VOICE } from "~/components/share/ticketVoice";
 
 const DESCRIPTION =
   "Elsewhere is live radio from someone else's now. The Keeper of the Passport will stamp you in.";
@@ -29,7 +30,7 @@ const STEPS = [
   },
   {
     title: "Send a ticket",
-    body: "Found a good one? Send a friend a ticket. One tap, and they land on the same station you’re hearing.",
+    body: "Found a good one? Send a friend a ticket, scan a QR code across the room, or open a live room so everyone hears every city you tune next.",
   },
   {
     title: "Ask me things",
@@ -125,6 +126,9 @@ export default function About() {
             <a href={INSTAGRAM_URL} target="_blank" rel="noopener noreferrer">
               <InstagramGlyph size={18} /> {INSTAGRAM_HANDLE}
             </a>
+            <a href={TICKET_VOICE.androidAppUrl} target="_blank" rel="noopener noreferrer">
+              {TICKET_VOICE.androidAppCta}
+            </a>
           </p>
         </section>
 
@@ -136,6 +140,8 @@ export default function About() {
         <p className="ew-about-foot rp-telemetry text-dust">
           {BRAND.name} &middot; the Keeper &middot;{" "}
           <Link to="/legal" prefetch="intent">Terms, privacy, credits</Link>
+          {" "}&middot;{" "}
+          <a href={TICKET_VOICE.androidAppUrl} target="_blank" rel="noopener noreferrer">Android app</a>
           {" "}&middot;{" "}
           <a href="https://miraiseasonsgroup.com/" target="_blank" rel="noopener noreferrer">A Mirai Seasons Group project</a>
         </p>

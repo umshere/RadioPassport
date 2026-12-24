@@ -3,6 +3,8 @@ import { CountryFlag } from "~/components/CountryFlag";
 import { FlipBoard } from "~/components/radio-passport/FlipBoard";
 import { Eyebrow } from "~/components/ui/Eyebrow";
 import { ShareButton } from "~/components/share/ShareButton";
+import { TICKET_VOICE } from "~/components/share/ticketVoice";
+import { useListenRoomStore } from "~/state/listenRoomStore";
 import { keeperAnchor } from "~/components/keeper/keeperRoamModel";
 import { spokenHour, tidyStationName, titleCase, type KeeperFacts } from "~/components/keeper/keeperFacts";
 import { hourWord, VOICE } from "~/components/keeper/keeperVoice";
@@ -91,6 +93,33 @@ export function DeskPlace({
       ? VOICE.stampSeconds(seconds, place)
       : VOICE.stampPending;
   const fill = stamped ? 1 : (ink ?? 0);
+  const [roomNote, setRoomNote] = useState<string | null>(null);
+  const [roomBusy, setRoomBusy] = useState(false);
+  const roomCode = useListenRoomStore((state) => state.code);
+  const roomStatus = useListenRoomStore((state) => state.status);
+  const roomActive = Boolean(roomCode && (roomStatus === "live" || roomStatus === "connecting"));
+
+  const onRoomTap = () => {
+    if (roomActive && roomCode && typeof window !== "undefined") {
+      const url = `${window.location.origin}/r/${encodeURIComponent(roomCode)}`;
+      void navigator.clipboard?.writeText(url).catch(() => undefined);
+      setRoomNote("Room link copied");
+      window.setTimeout(() => setRoomNote(null), 2200);
+      return;
+    }
+    setRoomBusy(true);
+    void useListenRoomStore
+      .getState()
+      .startHostRoom(station)
+      .then((created) => {
+        setRoomBusy(false);
+        if (!created) return;
+        void navigator.clipboard?.writeText(created.url).catch(() => undefined);
+        setRoomNote("Room live");
+        window.setTimeout(() => setRoomNote(null), 2200);
+      })
+      .catch(() => setRoomBusy(false));
+  };
 
   return (
     <section
@@ -164,7 +193,17 @@ export function DeskPlace({
           {stampLine}
           <small>{VOICE.stampCount(stampCount)}</small>
         </span>
-        <ShareButton station={station} clock={hour?.clock ?? null} className="ew-place-share" />
+        <div className="ew-place-actions">
+          <ShareButton station={station} clock={hour?.clock ?? null} className="ew-place-share" />
+          <button
+            type="button"
+            className="ew-place-room"
+            disabled={roomBusy}
+            onClick={onRoomTap}
+          >
+            {roomNote ?? (roomActive ? "Live room" : TICKET_VOICE.listenTogether)}
+          </button>
+        </div>
       </div>
     </section>
   );

@@ -32,6 +32,7 @@ import {
 } from "~/components/radio-passport/productFlow";
 import { solarHourFromDate, type SolarHour } from "~/utils/localTime";
 import { Button } from "~/components/ui/Button";
+import { TICKET_VOICE } from "~/components/share/ticketVoice";
 import { useHomeStations } from "~/hooks/home/useHomeStations";
 import { useCatalogSearch } from "~/hooks/home/useCatalogSearch";
 import { useHomePlay } from "~/hooks/home/useHomePlay";
@@ -737,6 +738,9 @@ export function HomeRedesign() {
             </Link>
             <a href={INSTAGRAM_URL} target="_blank" rel="noopener noreferrer" aria-label={`Instagram ${INSTAGRAM_HANDLE}`}>
               <InstagramGlyph size={16} /> {INSTAGRAM_HANDLE}
+            </a>
+            <a href={TICKET_VOICE.androidAppUrl} target="_blank" rel="noopener noreferrer">
+              {TICKET_VOICE.androidAppCta}
             </a>
             <a href="https://miraiseasonsgroup.com/" target="_blank" rel="noopener noreferrer">
               A Mirai Seasons Group project

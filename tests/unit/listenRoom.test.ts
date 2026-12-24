@@ -275,11 +275,20 @@ describe("r.$code route", () => {
   });
 
   it("declares explicit button types in created components", () => {
-    for (const rel of ["app/components/share/ListenRoomBar.tsx", "app/routes/r.$code.tsx"]) {
+    for (const rel of ["app/components/share/ListenRoomBar.tsx", "app/routes/r.$code.tsx", "app/components/desk/DeskPlace.tsx"]) {
       const src = readFileSync(resolve(process.cwd(), rel), "utf8");
       for (const match of src.matchAll(/<button\b([^>]*)>/gs)) {
         expect(match[1] ?? "").toMatch(/\btype=/);
       }
     }
+  });
+
+  it("exposes QR toggle, native Share, and 1-tap Desk live room entry", () => {
+    const bar = readFileSync(resolve(process.cwd(), "app/components/share/ListenRoomBar.tsx"), "utf8");
+    const desk = readFileSync(resolve(process.cwd(), "app/components/desk/DeskPlace.tsx"), "utf8");
+    expect(bar).toContain("TicketQr");
+    expect(bar).toContain("navigator.share");
+    expect(desk).toContain("useListenRoomStore");
+    expect(desk).toContain("TICKET_VOICE.listenTogether");
   });
 });

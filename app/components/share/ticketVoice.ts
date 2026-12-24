@@ -10,7 +10,15 @@ export const TICKET_VOICE = {
   shapeCard: "Card",
   shapeStory: "Story",
   shapeQr: "QR",
+  shapeRoom: "Live room",
   qrCaption: "Point a phone camera here to land on this station.",
+  roomLead: (place: string) =>
+    `Open a live room in ${place}. Share the link or QR — whoever joins hears every city you tune next.`,
+  roomSub: "Zero accounts. Every station you tune plays for the whole room.",
+  roomOpenCta: "Open live room",
+  roomShareCta: "Share room link",
+  roomAlreadyLive: "Your live room is open",
+  roomQrCaption: "Point a phone camera here to join this live room.",
   listenTogether: "Listen together",
   roomCreated: "Live room open. Link copied — anyone with it hears what you tune.",
   roomFailed: "Couldn’t open a live room right now.",
@@ -34,4 +42,5 @@ export const TICKET_VOICE = {
   pageGo: "Land here",
   androidAppUrl: "https://play.google.com/store/apps/details?id=com.elsewheremusic.app",
   androidAppCta: "Elsewhere for Android ↗\uFE0E",
+  androidPlayShort: "Google Play ↗\uFE0E",
 } as const;

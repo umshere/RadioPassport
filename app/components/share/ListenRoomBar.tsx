@@ -5,6 +5,7 @@ import type { ListenRoomSnapshot } from "~/services/room/listenRoomProtocol";
 import { useListenRoomStore } from "~/state/listenRoomStore";
 import { usePlayerStore } from "~/state/playerStore";
 import type { Station } from "~/types/radio";
+import { TicketQr } from "./TicketQr";
 
 type RoomLookup = {
   code: string;
@@ -22,6 +23,7 @@ export function ListenRoomBar() {
   const { search } = useLocation();
   const [arrival, setArrival] = useState<ListenRoomSnapshot | null>(null);
   const [copied, setCopied] = useState(false);
+  const [qrOpen, setQrOpen] = useState(false);
   const copyTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   const code = useListenRoomStore((state) => state.code);
@@ -80,6 +82,10 @@ export function ListenRoomBar() {
   }, [role, roomStation]);
 
   useEffect(() => {
+    setQrOpen(false);
+  }, [code, status]);
+
+  useEffect(() => {
     return () => {
       if (copyTimerRef.current !== null) {
         clearTimeout(copyTimerRef.current);
@@ -87,9 +93,13 @@ export function ListenRoomBar() {
     };
   }, []);
 
+  const shareUrl =
+    code && typeof window !== "undefined"
+      ? `${window.location.origin}/r/${encodeURIComponent(code)}`
+      : "";
+
   const handleCopy = () => {
-    if (!code || typeof window === "undefined") return;
-    const shareUrl = `${window.location.origin}/r/${encodeURIComponent(code)}`;
+    if (!shareUrl) return;
     void navigator.clipboard
       ?.writeText(shareUrl)
       .then(() => {
@@ -103,6 +113,24 @@ export function ListenRoomBar() {
       .catch(() => {
         // Clipboard unavailable in this context.
       });
+  };
+
+  const handleShare = () => {
+    if (!shareUrl) return;
+    if (typeof navigator !== "undefined" && typeof navigator.share === "function") {
+      void navigator
+        .share({
+          title: roomStation ? `${roomStation.name} · Elsewhere` : "Elsewhere",
+          text: "Come listen live with me on Elsewhere.",
+          url: shareUrl,
+        })
+        .catch((error: unknown) => {
+          if (error instanceof DOMException && error.name === "AbortError") return;
+          handleCopy();
+        });
+      return;
+    }
+    handleCopy();
   };
 
   const arrivalPlace = arrival
@@ -157,9 +185,24 @@ export function ListenRoomBar() {
         </aside>
       ) : null}
 
+      {showBar && qrOpen && shareUrl ? (
+        <aside className="ew-room-qr-pop" role="dialog" aria-label="Live room QR code">
+          <TicketQr
+            url={shareUrl}
+            stationName={roomStation?.name ?? "Elsewhere"}
+            label="QR code to join live room"
+          />
+          <span className="ew-ticket-link">{shareUrl}</span>
+          <button type="button" className="ew-room-bar-btn" onClick={() => setQrOpen(false)}>
+            Close
+          </button>
+        </aside>
+      ) : null}
+
       {showBar ? (
         <aside className="ew-room-bar" role="region" aria-label="Live listening room">
           <div className="ew-room-bar-meta">
+            <span className="ew-room-bar-dot" aria-hidden="true" />
             <span className="ew-room-bar-status">
               {role === "host" ? "LIVE ROOM · HOST" : "LIVE ROOM"}
             </span>
@@ -168,8 +211,16 @@ export function ListenRoomBar() {
             </span>
           </div>
           <div className="ew-room-bar-actions">
-            <button type="button" className="ew-room-bar-btn" onClick={handleCopy}>
-              {copied ? "Copied" : "Copy link"}
+            <button type="button" className="ew-room-bar-btn" onClick={handleShare}>
+              {copied ? "Copied" : "Share"}
+            </button>
+            <button
+              type="button"
+              className="ew-room-bar-btn"
+              aria-pressed={qrOpen}
+              onClick={() => setQrOpen((open) => !open)}
+            >
+              QR
             </button>
             <button type="button" className="ew-room-bar-btn" onClick={() => leaveRoom()}>
               Leave

@@ -11,7 +11,7 @@ import { TicketQr } from "./TicketQr";
 import { TICKET_VOICE } from "./ticketVoice";
 import { useListenRoomStore } from "~/state/listenRoomStore";
 
-type SheetMode = TicketFormat | "qr";
+type SheetMode = TicketFormat | "qr" | "room";
 type Printed = { format: TicketFormat; file: File | null; failed: boolean };
 
 function slug(value: string) {
@@ -70,6 +70,15 @@ function TicketDialog({
   const [busy, setBusy] = useState(false);
   const [roomBusy, setRoomBusy] = useState(false);
 
+  const roomCode = useListenRoomStore((state) => state.code);
+  const roomStatus = useListenRoomStore((state) => state.status);
+  const roomListeners = useListenRoomStore((state) => state.listeners);
+  const roomActive = Boolean(roomCode && (roomStatus === "live" || roomStatus === "connecting"));
+  const roomUrl =
+    roomActive && roomCode && typeof window !== "undefined"
+      ? `${window.location.origin}/r/${encodeURIComponent(roomCode)}`
+      : null;
+
   const place = ticketPlace(station);
   const link = tuneLink(station, typeof window !== "undefined" ? window.location.origin : undefined);
   const activeFormat: TicketFormat = mode === "story" ? "story" : "card";
@@ -77,7 +86,7 @@ function TicketDialog({
 
   // Print the chosen shape as soon as it is asked for, so Send has the picture in hand.
   useEffect(() => {
-    if (mode === "qr") return;
+    if (mode !== "card" && mode !== "story") return;
     let alive = true;
     setImageReady(false);
     setPrinted(null);
@@ -119,7 +128,7 @@ function TicketDialog({
     [onClose],
   );
 
-  const file = mode !== "qr" && printed?.format === activeFormat ? printed.file : null;
+  const file = (mode === "card" || mode === "story") && printed?.format === activeFormat ? printed.file : null;
 
   const onSend = async () => {
     setBusy(true);
@@ -159,6 +168,16 @@ function TicketDialog({
   };
 
   const onListenTogether = async () => {
+    if (roomActive && roomUrl) {
+      setMode("room");
+      try {
+        await navigator.clipboard?.writeText(roomUrl);
+        setStatus(TICKET_VOICE.copied);
+      } catch {
+        // Clipboard unavailable; QR and link stay visible.
+      }
+      return;
+    }
     setRoomBusy(true);
     const created = await useListenRoomStore.getState().startHostRoom(station);
     setRoomBusy(false);
@@ -171,8 +190,41 @@ function TicketDialog({
     } catch {
       // Clipboard may be unavailable; the room bar still offers Copy link.
     }
+    setMode("room");
     setStatus(TICKET_VOICE.roomCreated);
-    window.setTimeout(() => onClose(), 450);
+  };
+
+  const onShareRoom = async () => {
+    if (!roomUrl) return;
+    if (typeof navigator !== "undefined" && typeof navigator.share === "function") {
+      try {
+        await navigator.share({
+          title: `${station.name} · Elsewhere`,
+          text: `Come listen live in ${place} with me on Elsewhere.`,
+          url: roomUrl,
+        });
+        setStatus(TICKET_VOICE.sent);
+        return;
+      } catch (error) {
+        if (error instanceof DOMException && error.name === "AbortError") return;
+      }
+    }
+    try {
+      await navigator.clipboard?.writeText(roomUrl);
+      setStatus(TICKET_VOICE.copied);
+    } catch {
+      setStatus(TICKET_VOICE.copyFailed);
+    }
+  };
+
+  const onCopyRoomLink = async () => {
+    if (!roomUrl) return;
+    try {
+      await navigator.clipboard?.writeText(roomUrl);
+      setStatus(TICKET_VOICE.copied);
+    } catch {
+      setStatus(TICKET_VOICE.copyFailed);
+    }
   };
 
   const { text } = shareCopy(station, clock);
@@ -203,7 +255,7 @@ function TicketDialog({
           {TICKET_VOICE.sheetLead(place)}
         </p>
         <div className="ew-ticket-shapes" role="group" aria-label={TICKET_VOICE.shapeLabel}>
-          {(["card", "story", "qr"] as const).map((shape) => (
+          {(["card", "story", "qr", "room"] as const).map((shape) => (
             <button
               key={shape}
               type="button"
@@ -215,11 +267,36 @@ function TicketDialog({
                 ? TICKET_VOICE.shapeCard
                 : shape === "story"
                   ? TICKET_VOICE.shapeStory
-                  : TICKET_VOICE.shapeQr}
+                  : shape === "qr"
+                    ? TICKET_VOICE.shapeQr
+                    : TICKET_VOICE.shapeRoom}
             </button>
           ))}
         </div>
-        {mode === "qr" ? (
+        {mode === "room" ? (
+          <figure className="ew-ticket-figure" data-format="room" data-ready="true">
+            {roomActive && roomUrl ? (
+              <>
+                <TicketQr
+                  url={roomUrl}
+                  stationName={station.name}
+                  label={`QR code for live room on ${station.name}`}
+                />
+                <figcaption className="ew-ticket-qr-cap">
+                  <strong>{TICKET_VOICE.roomAlreadyLive}</strong>
+                  {" · "}
+                  {roomListeners > 0 ? `${roomListeners} listening` : "Room open"}
+                </figcaption>
+                <span className="ew-ticket-link">{roomUrl}</span>
+              </>
+            ) : (
+              <div className="ew-ticket-room-pitch">
+                <p className="ew-ticket-room-lead">{TICKET_VOICE.roomLead(place)}</p>
+                <p className="ew-ticket-room-sub">{TICKET_VOICE.roomSub}</p>
+              </div>
+            )}
+          </figure>
+        ) : mode === "qr" ? (
           <figure className="ew-ticket-figure" data-format="qr" data-ready="true">
             <TicketQr url={link} stationName={station.name} />
             <figcaption className="ew-ticket-qr-cap">{TICKET_VOICE.qrCaption}</figcaption>
@@ -240,41 +317,73 @@ function TicketDialog({
             ) : null}
           </figure>
         )}
-        <p className="ew-ticket-message">
-          <span>{text}</span> <span className="ew-ticket-link">{link}</span>
-        </p>
-        <div className="ew-ticket-actions">
-          <button ref={sendRef} type="button" className="ew-ticket-send" onClick={() => void onSend()} disabled={busy}>
-            {TICKET_VOICE.send}
-          </button>
-          <div className="ew-ticket-row">
-            <button type="button" className="ew-ticket-act" onClick={() => void onCopyBoth()}>
-              {TICKET_VOICE.copyBoth}
-            </button>
-            <button type="button" className="ew-ticket-act" onClick={() => void onCopy()}>
-              {TICKET_VOICE.copy}
-            </button>
-            <button type="button" className="ew-ticket-act" onClick={() => void onSave()}>
-              {TICKET_VOICE.save}
-            </button>
+        {mode === "room" ? (
+          <div className="ew-ticket-actions">
+            {roomActive && roomUrl ? (
+              <>
+                <button ref={sendRef} type="button" className="ew-ticket-send" onClick={() => void onShareRoom()}>
+                  {TICKET_VOICE.roomShareCta}
+                </button>
+                <div className="ew-ticket-row">
+                  <button type="button" className="ew-ticket-act" onClick={() => void onCopyRoomLink()}>
+                    {TICKET_VOICE.copy}
+                  </button>
+                </div>
+              </>
+            ) : (
+              <button
+                ref={sendRef}
+                type="button"
+                className="ew-ticket-send"
+                onClick={() => void onListenTogether()}
+                disabled={roomBusy}
+              >
+                {TICKET_VOICE.roomOpenCta}
+              </button>
+            )}
           </div>
-          <button
-            type="button"
-            className="ew-ticket-act ew-ticket-room-btn"
-            onClick={() => void onListenTogether()}
-            disabled={roomBusy}
-          >
-            {TICKET_VOICE.listenTogether}
-          </button>
-        </div>
+        ) : (
+          <>
+            <p className="ew-ticket-message">
+              <span>{text}</span> <span className="ew-ticket-link">{link}</span>
+            </p>
+            <div className="ew-ticket-actions">
+              <button ref={sendRef} type="button" className="ew-ticket-send" onClick={() => void onSend()} disabled={busy}>
+                {TICKET_VOICE.send}
+              </button>
+              <div className="ew-ticket-row">
+                <button type="button" className="ew-ticket-act" onClick={() => void onCopyBoth()}>
+                  {TICKET_VOICE.copyBoth}
+                </button>
+                <button type="button" className="ew-ticket-act" onClick={() => void onCopy()}>
+                  {TICKET_VOICE.copy}
+                </button>
+                <button type="button" className="ew-ticket-act" onClick={() => void onSave()}>
+                  {TICKET_VOICE.save}
+                </button>
+              </div>
+              <button
+                type="button"
+                className="ew-ticket-act ew-ticket-room-btn"
+                onClick={() => void onListenTogether()}
+                disabled={roomBusy}
+              >
+                {roomActive ? TICKET_VOICE.roomAlreadyLive : `${TICKET_VOICE.listenTogether} — ${TICKET_VOICE.roomOpenCta.toLowerCase()}`}
+              </button>
+            </div>
+          </>
+        )}
         <p className="ew-ticket-pass">
-          {VOICE.spreadSheet}{" "}
+          <span>{VOICE.spreadSheet}</span>
           <a href={INSTAGRAM_URL} target="_blank" rel="noopener noreferrer">
             <InstagramGlyph size={14} /> {INSTAGRAM_HANDLE}
           </a>
+          <a href={TICKET_VOICE.androidAppUrl} target="_blank" rel="noopener noreferrer">
+            {TICKET_VOICE.androidPlayShort}
+          </a>
         </p>
         <p className="ew-ticket-status" role="status" aria-live="polite">
-          {status || (mode !== "qr" && printed?.failed && printed.format === activeFormat ? TICKET_VOICE.unprinted : "")}
+          {status || ((mode === "card" || mode === "story") && printed?.failed && printed.format === activeFormat ? TICKET_VOICE.unprinted : "")}
         </p>
       </section>
     </div>

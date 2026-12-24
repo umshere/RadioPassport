@@ -218,12 +218,21 @@ describe("where the ticket goes", () => {
 });
 
 describe("Android app nudge on incoming friend tickets", () => {
-  it("links TuneBridge and /t/<uuid> to the Google Play listing", () => {
+  it("links TuneBridge, /t/<uuid>, TicketSheet, Home, About, and Settings to Google Play", () => {
     const voice = readFileSync(resolve(root, "app/components/share/ticketVoice.ts"), "utf8");
     const bridge = readFileSync(resolve(root, "app/components/share/TuneBridge.tsx"), "utf8");
     const page = readFileSync(resolve(root, "app/routes/t.$uuid.tsx"), "utf8");
+    const sheet = readFileSync(resolve(root, "app/components/share/TicketSheet.tsx"), "utf8");
+    const home = readFileSync(resolve(root, "app/pages/HomeRedesign.tsx"), "utf8");
+    const about = readFileSync(resolve(root, "app/routes/about.tsx"), "utf8");
+    const settings = readFileSync(resolve(root, "app/components/settings/SettingsSheet.tsx"), "utf8");
     expect(voice).toContain("https://play.google.com/store/apps/details?id=com.elsewheremusic.app");
     expect(bridge).toContain("TICKET_VOICE.androidAppUrl");
     expect(page).toContain("TICKET_VOICE.androidAppUrl");
+    expect(sheet).toContain("TICKET_VOICE.androidAppUrl");
+    expect(sheet).toContain('"room"');
+    expect(home).toContain("TICKET_VOICE.androidAppUrl");
+    expect(about).toContain("TICKET_VOICE.androidAppUrl");
+    expect(settings).toContain("TICKET_VOICE.androidAppUrl");
   });
 });
