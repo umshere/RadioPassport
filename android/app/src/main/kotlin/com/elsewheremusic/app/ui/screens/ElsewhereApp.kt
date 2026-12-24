@@ -156,11 +156,15 @@ fun ElsewhereApp(
   onSelectCountryState: (String?) -> Unit = {},
   onRetryPlayback: () -> Unit = {},
   onTryNextStation: () -> Unit = {},
+  updateReadyToInstall: Boolean = false,
+  onCompleteAppUpdate: () -> Unit = {},
+  onDismissAppUpdate: () -> Unit = {},
   keeperJourney: KeeperJourneyActions = KeeperJourneyActions(),
 ) {
   NightRoot(
     uiState = uiState,
     roomState = roomState,
+    updateReadyToInstall = updateReadyToInstall,
     actions = NightActions(
       onSearchQueryChange = onSearchQueryChange,
       onToggleHour = onToggleHour,
@@ -206,6 +210,8 @@ fun ElsewhereApp(
       onSelectCountryState = onSelectCountryState,
       onRetryPlayback = onRetryPlayback,
       onTryNextStation = onTryNextStation,
+      onCompleteAppUpdate = onCompleteAppUpdate,
+      onDismissAppUpdate = onDismissAppUpdate,
       keeperJourney = keeperJourney,
     ),
   )

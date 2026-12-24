@@ -137,7 +137,12 @@ private val AtlasPaneStackSaver = listSaver<NightPageStack<Int>, Int>(
 
 @OptIn(ExperimentalSharedTransitionApi::class)
 @Composable
-fun NightRoot(uiState: HallUiState, roomState: RoomState, actions: NightActions) {
+fun NightRoot(
+  uiState: HallUiState,
+  roomState: RoomState,
+  actions: NightActions,
+  updateReadyToInstall: Boolean = false,
+) {
   val colors = LocalElsewhereColors.current
   val systemReduced = rememberSystemReducedMotion()
   var inAppReduced by rememberSaveable { mutableStateOf(false) }
@@ -809,6 +814,35 @@ fun NightRoot(uiState: HallUiState, roomState: RoomState, actions: NightActions)
                   modifier = Modifier.heightIn(min = 48.dp)
                     .clickable(role = Role.Button, onClick = actions.onDismissIncomingTicket).padding(12.dp))
               }
+            }
+          }
+        }
+        if (updateReadyToInstall && uiState.incomingRoom == null && uiState.incomingTicket == null) {
+          Column(
+            Modifier.align(Alignment.BottomCenter).fillMaxWidth().padding(16.dp)
+              .background(colors.hide).border(1.dp, colors.foilLine).padding(16.dp)
+              .semantics { liveRegion = LiveRegionMode.Polite },
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+          ) {
+            Text("A new Elsewhere is ready.", color = colors.bone, style = MaterialTheme.typography.titleSmall)
+            Text("Downloaded quietly while you listened.", color = colors.dust, style = MaterialTheme.typography.bodySmall)
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+              Text(
+                text = "RESTART",
+                color = colors.foilText,
+                style = MaterialTheme.typography.labelLarge,
+                modifier = Modifier.heightIn(min = 48.dp)
+                  .clickable(role = Role.Button, onClick = actions.onCompleteAppUpdate)
+                  .padding(horizontal = 12.dp, vertical = 12.dp),
+              )
+              Text(
+                text = "Later",
+                color = colors.dust,
+                style = MaterialTheme.typography.labelLarge,
+                modifier = Modifier.heightIn(min = 48.dp)
+                  .clickable(role = Role.Button, onClick = actions.onDismissAppUpdate)
+                  .padding(horizontal = 12.dp, vertical = 12.dp),
+              )
             }
           }
         }

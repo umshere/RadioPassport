@@ -70,5 +70,7 @@ data class NightActions(
   val onSelectCountryState: (String?) -> Unit = {},
   val onRetryPlayback: () -> Unit = {},
   val onTryNextStation: () -> Unit = {},
+  val onCompleteAppUpdate: () -> Unit = {},
+  val onDismissAppUpdate: () -> Unit = {},
   val keeperJourney: KeeperJourneyActions = KeeperJourneyActions(),
 )

@@ -29,16 +29,26 @@ import com.elsewheremusic.app.ui.ElsewhereViewModel
 import com.elsewheremusic.app.ui.night.KeeperJourneyActions
 import com.elsewheremusic.app.ui.screens.ElsewhereApp
 import com.elsewheremusic.app.ui.theme.ElsewhereTheme
+import com.elsewheremusic.app.update.InAppUpdateController
 
 class MainActivity : AppCompatActivity() {
   private val viewModel: ElsewhereViewModel by viewModels()
+  private lateinit var inAppUpdateController: InAppUpdateController
 
   private val requestNotificationsPermission = registerForActivityResult(
     ActivityResultContracts.RequestPermission(),
   ) { /* Notification permission is optional; playback continues regardless. */ }
 
+  private val appUpdateLauncher = registerForActivityResult(
+    ActivityResultContracts.StartIntentSenderForResult(),
+  ) { /* InstallStateUpdatedListener handles download completion. */ }
+
   override fun onCreate(savedInstanceState: Bundle?) {
     super.onCreate(savedInstanceState)
+
+    inAppUpdateController = InAppUpdateController(this)
+    inAppUpdateController.register()
+    inAppUpdateController.checkAndPrompt(appUpdateLauncher)
 
     if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
       val granted = ContextCompat.checkSelfPermission(
@@ -55,6 +65,7 @@ class MainActivity : AppCompatActivity() {
     setContent {
       val uiState by viewModel.uiState.collectAsStateWithLifecycle()
       val roomState by viewModel.roomState.collectAsStateWithLifecycle()
+      val updateReadyToInstall by inAppUpdateController.updateReadyToInstall.collectAsStateWithLifecycle()
       val systemIsDark = isSystemInDarkTheme()
       SideEffect { viewModel.onSystemThemeChanged(systemIsDark) }
 
@@ -130,6 +141,9 @@ class MainActivity : AppCompatActivity() {
             onDismissMurmur = viewModel::dismissMurmur,
             onToggleKeeperHush = viewModel::toggleKeeperHush,
             onOpenCastPicker = { viewModel.openCastPicker(this@MainActivity) },
+            updateReadyToInstall = updateReadyToInstall,
+            onCompleteAppUpdate = inAppUpdateController::completeUpdate,
+            onDismissAppUpdate = inAppUpdateController::dismissBanner,
             keeperJourney = KeeperJourneyActions(
               onVisit = viewModel::onKeeperVisit,
               onOfferVisibility = viewModel::onKeeperOfferVisibility,
@@ -155,6 +169,12 @@ class MainActivity : AppCompatActivity() {
   override fun onResume() {
     super.onResume()
     if (BuildConfig.KEEPER_JOURNEY) viewModel.onKeeperForeground(true)
+    if (::inAppUpdateController.isInitialized) inAppUpdateController.checkIfDownloaded()
+  }
+
+  override fun onDestroy() {
+    if (::inAppUpdateController.isInitialized) inAppUpdateController.unregister()
+    super.onDestroy()
   }
 
   override fun onPause() {
