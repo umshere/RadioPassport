@@ -52,6 +52,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -79,7 +80,9 @@ import com.elsewheremusic.app.data.Station
 import com.elsewheremusic.app.data.distanceKm
 import com.elsewheremusic.app.data.formatDistanceLabel
 import com.elsewheremusic.app.ui.HallUiState
+import com.elsewheremusic.app.ui.night.AdaptiveTwoPane
 import com.elsewheremusic.app.ui.night.CountryFlag
+import com.elsewheremusic.app.ui.night.DeskLayout
 import com.elsewheremusic.app.ui.night.LocalAnimatedVisibilityScope
 import com.elsewheremusic.app.ui.night.LocalNightClock
 import com.elsewheremusic.app.ui.night.LocalReducedMotion
@@ -88,6 +91,7 @@ import com.elsewheremusic.app.ui.night.ReportRoomGesture
 import com.elsewheremusic.app.ui.night.SectionLabel
 import com.elsewheremusic.app.ui.night.SettleEasing
 import com.elsewheremusic.app.ui.night.StationPlate
+import com.elsewheremusic.app.ui.night.TabletopSplitPane
 import com.elsewheremusic.app.ui.night.foilText
 import com.elsewheremusic.app.ui.night.hourColor
 import com.elsewheremusic.app.ui.theme.LocalElsewhereColors
@@ -102,6 +106,8 @@ fun DeskScreen(
   onClose: () -> Unit,
   onPeek: (Station) -> Unit,
   modifier: Modifier = Modifier,
+  layout: DeskLayout = DeskLayout.Compact,
+  hingeBounds: Rect? = null,
 ) {
   val station = roomState.station ?: return
   val colors = LocalElsewhereColors.current
@@ -158,215 +164,413 @@ fun DeskScreen(
       )
       Box(Modifier.matchParentSize().background(panel))
     }
-    BoxWithConstraints(Modifier.widthIn(max = 540.dp).fillMaxSize().imePadding()) {
-    val compactTransport = ticketOpen && maxHeight < FullTransportMinHeight
-    // The artwork gives way first, so Play and the hops stay above an open ticket.
-    val showPlate = !ticketOpen || maxHeight >= PlateWithTicketMinHeight
-    Column(Modifier.fillMaxSize()) {
-      if (compactTransport) {
-        // Reserve a real transport row even when the remaining window is very short.
-        Row(
-          Modifier.fillMaxWidth().height(48.dp).padding(horizontal = 8.dp),
-          verticalAlignment = Alignment.CenterVertically,
-        ) {
-          Text(station.name, Modifier.weight(1f), color = colors.bone, maxLines = 1, overflow = TextOverflow.Ellipsis)
-          IconButton({ actions.onHopStation(-1) }, Modifier.size(48.dp)) {
-            Icon(Icons.Default.SkipPrevious, "Previous station", tint = colors.bone)
+    val headerGestureModifier = Modifier.pointerInput(reduced) {
+      detectVerticalDragGestures(
+        onDragStart = { drag = 0f; dragging = true },
+        onVerticalDrag = { _, dy -> drag = (drag + dy).coerceAtLeast(0f) },
+        onDragCancel = { settleFrom = drag; dragging = false },
+        onDragEnd = {
+          if (drag >= 110.dp.toPx()) {
+            close()
+            // Keep the translated position as the shared transition takes over.
+          } else {
+            settleFrom = drag
+            dragging = false
           }
-          PlaySeal(roomState, stamped, actions)
-          IconButton({ actions.onHopStation(1) }, Modifier.size(48.dp)) {
-            Icon(Icons.Default.SkipNext, "Next station", tint = colors.bone)
-          }
-        }
-      } else DeskHeader(
-        roomState, onClose, { onPeek(station) },
-        Modifier.pointerInput(reduced) {
-          detectVerticalDragGestures(
-            onDragStart = { drag = 0f; dragging = true },
-            onVerticalDrag = { _, dy -> drag = (drag + dy).coerceAtLeast(0f) },
-            onDragCancel = { settleFrom = drag; dragging = false },
-            onDragEnd = {
-              if (drag >= 110.dp.toPx()) {
-                close()
-                // Keep the translated position as the shared transition takes over.
-              } else {
-                settleFrom = drag
-                dragging = false
+        },
+      )
+    }
+
+    when (layout) {
+      DeskLayout.Expanded -> {
+        Column(Modifier.widthIn(max = 1080.dp).fillMaxSize().imePadding()) {
+          DeskHeader(roomState, onClose, { onPeek(station) }, headerGestureModifier)
+          AdaptiveTwoPane(
+            hingeBounds = hingeBounds,
+            defaultLeadingWeight = 0.46f,
+            modifier = Modifier.weight(1f).fillMaxWidth(),
+            leading = {
+              Column(
+                Modifier.fillMaxSize().verticalScroll(rememberScrollState())
+                  .padding(start = 16.dp, end = 16.dp, bottom = 24.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(10.dp),
+              ) {
+                DeskPlaceHeader(station, time)
+                DeskPlate(station, 168.dp)
+                DeskStationIdentity(station)
+                DeskNowPlayingBlock(roomState, actions.onOpenSwipePlayer)
+                DeskTransport(roomState, stamped, actions)
+                DeskStampLine(station, roomState, stamped)
+                DeskQuickActions(station, uiState, actions)
+              }
+            },
+            trailing = {
+              Column(Modifier.fillMaxSize()) {
+                Column(
+                  Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState())
+                    .padding(start = 16.dp, end = 16.dp, bottom = 24.dp),
+                  horizontalAlignment = Alignment.CenterHorizontally,
+                  verticalArrangement = Arrangement.spacedBy(12.dp),
+                ) {
+                  DeskEditorialContent(
+                    station = station,
+                    uiState = uiState,
+                    roomState = roomState,
+                    actions = actions,
+                    offerFocus = offerFocus,
+                    languageFocus = languageFocus,
+                    cityFocus = cityFocus,
+                    questionFocus = questionFocus,
+                    onReturnFocus = { returnFocus = it },
+                  )
+                }
+                if (journey.enabled) {
+                  KeeperJourneyBottom(journey, actions.keeperJourney)
+                }
               }
             },
           )
-        },
-      )
-      Column(
-        Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState())
-          .padding(start = 16.dp, end = 16.dp, bottom = 24.dp),
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(10.dp),
-      ) {
-        Row(
-          Modifier.fillMaxWidth().heightIn(min = 48.dp),
-          horizontalArrangement = Arrangement.spacedBy(10.dp),
-          verticalAlignment = Alignment.CenterVertically,
-        ) {
-          if (!station.countryCode.isNullOrBlank()) CountryFlag(station.countryCode)
-          val deskNow = LocalNightClock.current ?: java.time.Instant.now()
-          val placeName = remember(station) {
-            val city = station.primaryCity
-            val country = station.country.takeIf { it.isNotBlank() }
-            if (country != null && !city.equals(country, ignoreCase = true)) "$city, $country" else station.placeLabel
-          }
-          val dateLine = remember(station, deskNow, time?.first) {
-            listOfNotNull(
-              station.localDateLabel(deskNow)?.uppercase(Locale.ROOT),
-              time?.first?.label?.uppercase(Locale.ROOT),
-              station.offsetAt(deskNow)?.replace("UTC", "UTC")?.replace(":00", ""),
-            ).joinToString(" · ")
-          }
-          Column(Modifier.weight(1f)) {
-            Text(placeName, style = MaterialTheme.typography.titleSmall, color = colors.bone, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
-            if (dateLine.isNotEmpty()) SectionLabel(dateLine, color = colors.dust)
-          }
-          if (time != null) {
-            Text(
-              time.second,
-              style = MaterialTheme.typography.bodyLarge.copy(fontFamily = com.elsewheremusic.app.ui.theme.SchibstedGroteskFamily),
-              fontSize = 38.sp,
-              lineHeight = 42.sp,
-              letterSpacing = (-0.02).em,
-              color = colors.hourColor(time.first),
-            )
-          }
         }
-        if (showPlate) DeskPlate(station, 168.dp)
-        Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(4.dp)) {
-          Text(
-            station.name, style = MaterialTheme.typography.titleMedium, fontSize = 26.sp,
-            lineHeight = 32.sp, color = colors.bone, textAlign = TextAlign.Center,
-          )
-          val facts = station.resolvedTags.take(3)
-          if (facts.isNotEmpty()) {
-            Text(
-              facts.joinToString(" · ").uppercase(Locale.ROOT),
-              style = MaterialTheme.typography.labelLarge,
-              color = colors.dust,
-              textAlign = TextAlign.Center,
-            )
-          }
-        }
-        Column(horizontalAlignment = Alignment.CenterHorizontally) {
-          Text("NOW PLAYING", style = MaterialTheme.typography.labelLarge, color = colors.dust)
-          Box(
-            Modifier.fillMaxWidth().heightIn(min = 48.dp)
-              .clickable(role = Role.Button, onClickLabel = "Open full-screen now playing", onClick = actions.onOpenSwipePlayer)
-              .pointerInput(actions.onOpenSwipePlayer) {
-                var upward = 0f
-                detectVerticalDragGestures(
-                  onDragStart = { upward = 0f },
-                  onVerticalDrag = { _, dy -> upward += dy },
-                  onDragEnd = { if (upward < -32.dp.toPx()) actions.onOpenSwipePlayer() },
-                )
-              },
-            contentAlignment = Alignment.Center,
-          ) { StationTitle(roomState.nowPlayingTitle) }
-        }
-        if (!compactTransport) DeskTransport(roomState, stamped, actions)
-        val stampLine = when {
-          stamped -> "Stamped · ${station.primaryCity} is in your passport"
-          roomState.signal == SignalState.LIVE && roomState.listenSeconds < 60 ->
-            "Stamp lands in ${60 - roomState.listenSeconds}s"
-          else -> "${roomState.listenSeconds.coerceIn(0, 60)}s of 60s toward a stamp"
-        }
-        Text(
-          stampLine.uppercase(Locale.ROOT), style = MaterialTheme.typography.labelLarge,
-          color = colors.dust, textAlign = TextAlign.Center,
-        )
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-          KeepStationButton(station, uiState, actions, Modifier.weight(1f))
-          DeskButton(
-            "Ticket", { actions.onShareTicket(station) },
-            Modifier.weight(1f), icon = Icons.Outlined.ConfirmationNumber,
-          )
-          DeskButton("Stop", actions.onStopPlayback, Modifier.weight(1f), icon = Icons.Default.Stop)
-        }
-        val room = uiState.listenRoom
-        val roomActive = room.isActive
-        Row(
-          modifier = Modifier
-            .fillMaxWidth()
-            .heightIn(min = 48.dp)
-            .background(if (roomActive) colors.foilWash else colors.ink.copy(alpha = 0.45f))
-            .border(1.dp, if (roomActive) colors.foil else colors.foilLine)
-            .clickable(role = Role.Button, onClickLabel = "Listen together live") {
-              actions.onStartHostRoom(station)
+      }
+      DeskLayout.Tabletop -> {
+        TabletopSplitPane(
+          hingeBounds = hingeBounds,
+          defaultTopWeight = 0.48f,
+          modifier = Modifier.fillMaxSize().imePadding(),
+          top = {
+            Column(
+              Modifier.fillMaxSize().padding(bottom = 8.dp),
+              horizontalAlignment = Alignment.CenterHorizontally,
+            ) {
+              DeskHeader(roomState, onClose, { onPeek(station) }, headerGestureModifier)
+              Column(
+                Modifier.weight(1f).widthIn(max = 640.dp).fillMaxWidth().padding(horizontal = 16.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterVertically),
+              ) {
+                DeskPlaceHeader(station, time)
+                Row(
+                  modifier = Modifier.fillMaxWidth(),
+                  horizontalArrangement = Arrangement.spacedBy(16.dp, Alignment.CenterHorizontally),
+                  verticalAlignment = Alignment.CenterVertically,
+                ) {
+                  DeskPlate(station, 112.dp)
+                  Column(
+                    modifier = Modifier.weight(1f),
+                    horizontalAlignment = Alignment.Start,
+                    verticalArrangement = Arrangement.spacedBy(4.dp),
+                  ) {
+                    DeskStationIdentity(station, alignStart = true)
+                    DeskNowPlayingBlock(roomState, actions.onOpenSwipePlayer, alignStart = true)
+                  }
+                }
+              }
             }
-            .padding(horizontal = 12.dp, vertical = 10.dp),
-          horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
-          verticalAlignment = Alignment.CenterVertically,
-        ) {
-          SignalTableIcon(tint = colors.foilText, size = 18.dp, live = roomActive)
-          Text(
-            text = if (roomActive) "Open line · ${room.listeners.coerceAtLeast(1)}" else "Listen together",
-            style = MaterialTheme.typography.labelLarge,
-            color = colors.foilText,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-          )
-        }
-        if (journey.enabled) {
-          // Layout can finish while the incoming Desk is still transparent.
-          val transition = LocalAnimatedVisibilityScope.current?.transition
-          val exposed = journey.offerVisible && (transition == null ||
-            (transition.currentState == EnterExitState.Visible && transition.targetState == EnterExitState.Visible))
-          KeeperOfferSlot(
-            journey = journey,
-            offerFocus = offerFocus,
-            onOpen = {
-              returnFocus = "offer"
-              actions.keeperJourney.onOpenTicket()
-            },
-            onDismiss = actions.keeperJourney.onDismissOffer,
-            // The scroll viewport clips the invitation and excludes the fixed bottom row.
-            modifier = if (!exposed) Modifier else Modifier.onGloballyPositioned { layout ->
-              val bounds = layout.boundsInWindow()
-              val area = layout.size.width.toFloat() * layout.size.height
-              if (area > 0f) actions.keeperJourney.onOfferVisibility(bounds.width * bounds.height / area)
-            },
-          )
-        }
-        if (roomState.hasFailed) {
-          Column(
-            Modifier.fillMaxWidth().background(colors.leather).border(1.dp, colors.rule).padding(12.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp),
-          ) {
-            Text(roomState.errorMessage ?: "Station unreachable", color = colors.lacquerText)
-            DeskButton("Next nearby →", actions.onTryNextStation)
-          }
-        }
-        KeeperPostcardPanel(station, uiState, actions)
-        if (uiState.nearbyStations.isNotEmpty()) {
-          NearbyStations(station, uiState.nearbyStations, actions)
-        }
-        KeeperQuestionPanel(
-          station,
-          uiState,
-          actions,
-          songArtist = roomState.nowPlayingArtist,
-          languageFocus = languageFocus,
-          cityFocus = cityFocus,
-          questionFocus = questionFocus,
-          onTypedQuestion = { returnFocus = "question" },
-          onJourneyChoice = { intent ->
-            returnFocus = if (intent == KeeperJourneyIntent.LANGUAGE_ABROAD) "language" else "city"
-            actions.keeperJourney.onChoice(intent)
+          },
+          bottom = {
+            Column(Modifier.fillMaxSize(), horizontalAlignment = Alignment.CenterHorizontally) {
+              Column(
+                Modifier.weight(1f).widthIn(max = 640.dp).fillMaxWidth().verticalScroll(rememberScrollState())
+                  .padding(horizontal = 16.dp, vertical = 10.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(10.dp),
+              ) {
+                DeskTransport(roomState, stamped, actions)
+                DeskStampLine(station, roomState, stamped)
+                DeskQuickActions(station, uiState, actions)
+                DeskEditorialContent(
+                  station = station,
+                  uiState = uiState,
+                  roomState = roomState,
+                  actions = actions,
+                  offerFocus = offerFocus,
+                  languageFocus = languageFocus,
+                  cityFocus = cityFocus,
+                  questionFocus = questionFocus,
+                  onReturnFocus = { returnFocus = it },
+                )
+              }
+              if (journey.enabled) {
+                Box(Modifier.widthIn(max = 640.dp).fillMaxWidth()) {
+                  KeeperJourneyBottom(journey, actions.keeperJourney)
+                }
+              }
+            }
           },
         )
       }
-      if (journey.enabled) {
-        KeeperJourneyBottom(journey, actions.keeperJourney)
+      DeskLayout.Compact -> {
+        BoxWithConstraints(Modifier.widthIn(max = 540.dp).fillMaxSize().imePadding()) {
+          val compactTransport = ticketOpen && maxHeight < FullTransportMinHeight
+          // The artwork gives way first, so Play and the hops stay above an open ticket.
+          val showPlate = !ticketOpen || maxHeight >= PlateWithTicketMinHeight
+          Column(Modifier.fillMaxSize()) {
+            if (compactTransport) {
+              // Reserve a real transport row even when the remaining window is very short.
+              Row(
+                Modifier.fillMaxWidth().height(48.dp).padding(horizontal = 8.dp),
+                verticalAlignment = Alignment.CenterVertically,
+              ) {
+                Text(station.name, Modifier.weight(1f), color = colors.bone, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                IconButton({ actions.onHopStation(-1) }, Modifier.size(48.dp)) {
+                  Icon(Icons.Default.SkipPrevious, "Previous station", tint = colors.bone)
+                }
+                PlaySeal(roomState, stamped, actions)
+                IconButton({ actions.onHopStation(1) }, Modifier.size(48.dp)) {
+                  Icon(Icons.Default.SkipNext, "Next station", tint = colors.bone)
+                }
+              }
+            } else {
+              DeskHeader(roomState, onClose, { onPeek(station) }, headerGestureModifier)
+            }
+            Column(
+              Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState())
+                .padding(start = 16.dp, end = 16.dp, bottom = 24.dp),
+              horizontalAlignment = Alignment.CenterHorizontally,
+              verticalArrangement = Arrangement.spacedBy(10.dp),
+            ) {
+              DeskPlaceHeader(station, time)
+              if (showPlate) DeskPlate(station, 168.dp)
+              DeskStationIdentity(station)
+              DeskNowPlayingBlock(roomState, actions.onOpenSwipePlayer)
+              if (!compactTransport) DeskTransport(roomState, stamped, actions)
+              DeskStampLine(station, roomState, stamped)
+              DeskQuickActions(station, uiState, actions)
+              DeskEditorialContent(
+                station = station,
+                uiState = uiState,
+                roomState = roomState,
+                actions = actions,
+                offerFocus = offerFocus,
+                languageFocus = languageFocus,
+                cityFocus = cityFocus,
+                questionFocus = questionFocus,
+                onReturnFocus = { returnFocus = it },
+              )
+            }
+            if (journey.enabled) {
+              KeeperJourneyBottom(journey, actions.keeperJourney)
+            }
+          }
+        }
       }
     }
+  }
+}
+
+@Composable
+private fun DeskPlaceHeader(
+  station: Station,
+  time: Pair<com.elsewheremusic.app.data.HourBucket, String>?,
+) {
+  val colors = LocalElsewhereColors.current
+  Row(
+    Modifier.fillMaxWidth().heightIn(min = 48.dp),
+    horizontalArrangement = Arrangement.spacedBy(10.dp),
+    verticalAlignment = Alignment.CenterVertically,
+  ) {
+    if (!station.countryCode.isNullOrBlank()) CountryFlag(station.countryCode)
+    val deskNow = LocalNightClock.current ?: Instant.now()
+    val placeName = remember(station) {
+      val city = station.primaryCity
+      val country = station.country.takeIf { it.isNotBlank() }
+      if (country != null && !city.equals(country, ignoreCase = true)) "$city, $country" else station.placeLabel
+    }
+    val dateLine = remember(station, deskNow, time?.first) {
+      listOfNotNull(
+        station.localDateLabel(deskNow)?.uppercase(Locale.ROOT),
+        time?.first?.label?.uppercase(Locale.ROOT),
+        station.offsetAt(deskNow)?.replace("UTC", "UTC")?.replace(":00", ""),
+      ).joinToString(" · ")
+    }
+    Column(Modifier.weight(1f)) {
+      Text(placeName, style = MaterialTheme.typography.titleSmall, color = colors.bone, maxLines = 1, overflow = TextOverflow.Ellipsis)
+      if (dateLine.isNotEmpty()) SectionLabel(dateLine, color = colors.dust)
+    }
+    if (time != null) {
+      Text(
+        time.second,
+        style = MaterialTheme.typography.bodyLarge.copy(fontFamily = com.elsewheremusic.app.ui.theme.SchibstedGroteskFamily),
+        fontSize = 38.sp,
+        lineHeight = 42.sp,
+        letterSpacing = (-0.02).em,
+        color = colors.hourColor(time.first),
+      )
     }
   }
+}
+
+@Composable
+private fun DeskStationIdentity(station: Station, alignStart: Boolean = false) {
+  val colors = LocalElsewhereColors.current
+  val align = if (alignStart) Alignment.Start else Alignment.CenterHorizontally
+  val textAlign = if (alignStart) TextAlign.Start else TextAlign.Center
+  Column(horizontalAlignment = align, verticalArrangement = Arrangement.spacedBy(4.dp)) {
+    Text(
+      station.name, style = MaterialTheme.typography.titleMedium, fontSize = if (alignStart) 22.sp else 26.sp,
+      lineHeight = if (alignStart) 27.sp else 32.sp, color = colors.bone, textAlign = textAlign,
+      maxLines = if (alignStart) 2 else Int.MAX_VALUE, overflow = TextOverflow.Ellipsis,
+    )
+    val facts = station.resolvedTags.take(3)
+    if (facts.isNotEmpty()) {
+      Text(
+        facts.joinToString(" · ").uppercase(Locale.ROOT),
+        style = MaterialTheme.typography.labelLarge,
+        color = colors.dust,
+        textAlign = textAlign,
+        maxLines = 1,
+        overflow = TextOverflow.Ellipsis,
+      )
+    }
+  }
+}
+
+@Composable
+private fun DeskNowPlayingBlock(
+  roomState: RoomState,
+  onOpenSwipePlayer: () -> Unit,
+  alignStart: Boolean = false,
+) {
+  val colors = LocalElsewhereColors.current
+  Column(horizontalAlignment = if (alignStart) Alignment.Start else Alignment.CenterHorizontally) {
+    Text("NOW PLAYING", style = MaterialTheme.typography.labelLarge, color = colors.dust)
+    Box(
+      Modifier.fillMaxWidth().heightIn(min = 48.dp)
+        .clickable(role = Role.Button, onClickLabel = "Open full-screen now playing", onClick = onOpenSwipePlayer)
+        .pointerInput(onOpenSwipePlayer) {
+          var upward = 0f
+          detectVerticalDragGestures(
+            onDragStart = { upward = 0f },
+            onVerticalDrag = { _, dy -> upward += dy },
+            onDragEnd = { if (upward < -32.dp.toPx()) onOpenSwipePlayer() },
+          )
+        },
+      contentAlignment = if (alignStart) Alignment.CenterStart else Alignment.Center,
+    ) {
+      StationTitle(
+        title = roomState.nowPlayingTitle,
+        textAlign = if (alignStart) TextAlign.Start else TextAlign.Center,
+        horizontalPadding = if (alignStart) 0.dp else 8.dp,
+      )
+    }
+  }
+}
+
+@Composable
+private fun DeskStampLine(station: Station, roomState: RoomState, stamped: Boolean) {
+  val colors = LocalElsewhereColors.current
+  val stampLine = when {
+    stamped -> "Stamped · ${station.primaryCity} is in your passport"
+    roomState.signal == SignalState.LIVE && roomState.listenSeconds < 60 ->
+      "Stamp lands in ${60 - roomState.listenSeconds}s"
+    else -> "${roomState.listenSeconds.coerceIn(0, 60)}s of 60s toward a stamp"
+  }
+  Text(
+    stampLine.uppercase(Locale.ROOT), style = MaterialTheme.typography.labelLarge,
+    color = colors.dust, textAlign = TextAlign.Center,
+  )
+}
+
+@Composable
+private fun DeskQuickActions(station: Station, uiState: HallUiState, actions: NightActions) {
+  val colors = LocalElsewhereColors.current
+  Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+    KeepStationButton(station, uiState, actions, Modifier.weight(1f))
+    DeskButton(
+      "Ticket", { actions.onShareTicket(station) },
+      Modifier.weight(1f), icon = Icons.Outlined.ConfirmationNumber,
+    )
+    DeskButton("Stop", actions.onStopPlayback, Modifier.weight(1f), icon = Icons.Default.Stop)
+  }
+  val room = uiState.listenRoom
+  val roomActive = room.isActive
+  Row(
+    modifier = Modifier
+      .fillMaxWidth()
+      .heightIn(min = 48.dp)
+      .background(if (roomActive) colors.foilWash else colors.ink.copy(alpha = 0.45f))
+      .border(1.dp, if (roomActive) colors.foil else colors.foilLine)
+      .clickable(role = Role.Button, onClickLabel = "Listen together live") {
+        actions.onStartHostRoom(station)
+      }
+      .padding(horizontal = 12.dp, vertical = 10.dp),
+    horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
+    verticalAlignment = Alignment.CenterVertically,
+  ) {
+    SignalTableIcon(tint = colors.foilText, size = 18.dp, live = roomActive)
+    Text(
+      text = if (roomActive) "Open line · ${room.listeners.coerceAtLeast(1)}" else "Listen together",
+      style = MaterialTheme.typography.labelLarge,
+      color = colors.foilText,
+      maxLines = 1,
+      overflow = TextOverflow.Ellipsis,
+    )
+  }
+}
+
+@Composable
+private fun DeskEditorialContent(
+  station: Station,
+  uiState: HallUiState,
+  roomState: RoomState,
+  actions: NightActions,
+  offerFocus: FocusRequester,
+  languageFocus: FocusRequester,
+  cityFocus: FocusRequester,
+  questionFocus: FocusRequester,
+  onReturnFocus: (String) -> Unit,
+) {
+  val colors = LocalElsewhereColors.current
+  val journey = uiState.keeperJourney
+  if (journey.enabled) {
+    // Layout can finish while the incoming Desk is still transparent.
+    val transition = LocalAnimatedVisibilityScope.current?.transition
+    val exposed = journey.offerVisible && (transition == null ||
+      (transition.currentState == EnterExitState.Visible && transition.targetState == EnterExitState.Visible))
+    KeeperOfferSlot(
+      journey = journey,
+      offerFocus = offerFocus,
+      onOpen = {
+        onReturnFocus("offer")
+        actions.keeperJourney.onOpenTicket()
+      },
+      onDismiss = actions.keeperJourney.onDismissOffer,
+      // The scroll viewport clips the invitation and excludes the fixed bottom row.
+      modifier = if (!exposed) Modifier else Modifier.onGloballyPositioned { layout ->
+        val bounds = layout.boundsInWindow()
+        val area = layout.size.width.toFloat() * layout.size.height
+        if (area > 0f) actions.keeperJourney.onOfferVisibility(bounds.width * bounds.height / area)
+      },
+    )
+  }
+  if (roomState.hasFailed) {
+    Column(
+      Modifier.fillMaxWidth().background(colors.leather).border(1.dp, colors.rule).padding(12.dp),
+      verticalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+      Text(roomState.errorMessage ?: "Station unreachable", color = colors.lacquerText)
+      DeskButton("Next nearby →", actions.onTryNextStation)
+    }
+  }
+  KeeperPostcardPanel(station, uiState, actions)
+  if (uiState.nearbyStations.isNotEmpty()) {
+    NearbyStations(station, uiState.nearbyStations, actions)
+  }
+  KeeperQuestionPanel(
+    station,
+    uiState,
+    actions,
+    songArtist = roomState.nowPlayingArtist,
+    languageFocus = languageFocus,
+    cityFocus = cityFocus,
+    questionFocus = questionFocus,
+    onTypedQuestion = { onReturnFocus("question") },
+    onJourneyChoice = { intent ->
+      onReturnFocus(if (intent == KeeperJourneyIntent.LANGUAGE_ABROAD) "language" else "city")
+      actions.keeperJourney.onChoice(intent)
+    },
+  )
 }
 
 /** Below these, first the artwork and then the full header no longer fit above an open ticket. */

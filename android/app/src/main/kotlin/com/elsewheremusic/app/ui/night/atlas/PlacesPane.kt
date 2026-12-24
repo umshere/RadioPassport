@@ -16,6 +16,7 @@ import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.lazy.LazyColumn
@@ -91,10 +92,11 @@ internal fun PlacesPane(
     if (!searching && region == AllChip) groupPlaces(filtered) else emptyList()
   }
 
-  LazyColumn(
-    modifier = modifier.fillMaxSize().imePadding(),
-    contentPadding = PaddingValues(bottom = 28.dp),
-  ) {
+  Box(modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
+    LazyColumn(
+      modifier = Modifier.widthIn(max = 720.dp).fillMaxSize().imePadding(),
+      contentPadding = PaddingValues(bottom = 28.dp),
+    ) {
     item(key = "search", contentType = "search") {
       RegisterSearch(query = query, onQueryChange = { query = it })
     }
@@ -169,6 +171,7 @@ internal fun PlacesPane(
         }
       }
     }
+  }
   }
 }
 

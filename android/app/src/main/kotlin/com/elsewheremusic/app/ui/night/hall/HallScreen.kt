@@ -14,6 +14,8 @@ import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
@@ -22,11 +24,13 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Search
@@ -44,6 +48,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.drawscope.Stroke
@@ -60,7 +65,9 @@ import com.elsewheremusic.app.audio.RoomState
 import com.elsewheremusic.app.data.HourBucket
 import com.elsewheremusic.app.data.Station
 import com.elsewheremusic.app.ui.HallUiState
+import com.elsewheremusic.app.ui.night.AdaptiveTwoPane
 import com.elsewheremusic.app.ui.night.ElsewhereMark
+import com.elsewheremusic.app.ui.night.HallLayout
 import com.elsewheremusic.app.ui.night.LocalNightClock
 import com.elsewheremusic.app.ui.night.LocalReducedMotion
 import com.elsewheremusic.app.ui.night.NightActions
@@ -80,6 +87,8 @@ fun HallScreen(
   onPeek: (Station) -> Unit,
   modifier: Modifier = Modifier,
   searchTick: Int = 0,
+  layout: HallLayout = HallLayout.Compact,
+  hingeBounds: Rect? = null,
 ) {
   val now = LocalNightClock.current ?: Instant.now()
   val reducedMotion = LocalReducedMotion.current
@@ -138,49 +147,18 @@ fun HallScreen(
   val searchIndex = (if (!seeking && places.isNotEmpty()) 1 else 0) + (if (!seeking) 2 else 0)
   val caption = remember(places, departures, selectedHour, now) { hallCaption(places, boardHours.size, selectedHour, now) }
   // The header search icon lands here: bring the field into view and open the keyboard.
-  androidx.compose.runtime.LaunchedEffect(searchTick) {
+  androidx.compose.runtime.LaunchedEffect(searchTick, layout) {
     if (searchTick > 0) {
       searchOpen = true
       kotlinx.coroutines.yield()
-      listState.scrollToItem(searchIndex)
+      if (layout == HallLayout.Compact) {
+        listState.scrollToItem(searchIndex)
+      }
       runCatching { searchFocus.requestFocus() }
     }
   }
 
-  LazyColumn(state = listState, modifier = modifier, contentPadding = PaddingValues(bottom = 28.dp)) {
-    if (!seeking && places.isNotEmpty()) {
-      item(key = "place-pager") {
-        HallPlacePager(places, now, roomState, uiState.stampedIds, actions, onPeek, selectedHour to country)
-      }
-    }
-    if (!seeking && keptStations.isNotEmpty()) {
-      item(key = "kept-heading") { ShelfHeading("Kept") }
-      stationItems("kept", keptStations, keptIds, activeId, { actions.onTuneFrom(it, keptStations) }, onPeek, reducedMotion)
-    }
-    if (!seeking) {
-      item(key = "place-hour-shortcuts") {
-        PlaceHourShortcuts(
-          stations = uiState.catalogStations,
-          selected = shortcutHour,
-          onSelect = { shortcutHourName = it.name },
-          onTune = actions.onTuneStation,
-          now = now,
-        )
-      }
-    }
-    if (!seeking) {
-      item(key = "hours") { HallHourRail(selectedHour, counts, actions.onToggleHour) }
-    }
-    if (!seeking) {
-      item(key = "caption") { HallCaption(caption) }
-    }
-    if (searchOpen || uiState.searchQuery.isNotEmpty()) {
-      item(key = "search") { HallSearch(uiState.searchQuery, actions.onSearchQueryChange, searchFocus) }
-    }
-    if (country != null || uiState.selectedLanguage != null || uiState.selectedState != null) {
-      item(key = "filters") { HallFilters(uiState, actions) }
-    }
-
+  val boardContent: LazyListScope.() -> Unit = {
     item(key = "departures-heading") {
       val heading = if (seeking) "Search results" else "Departures"
       Row(
@@ -237,6 +215,99 @@ fun HallScreen(
       if (uiState.recentStations.isNotEmpty()) {
         item(key = "recent-heading") { ShelfHeading("Recently played") }
         stationItems("recent", uiState.recentStations, keptIds, activeId, { actions.onTuneFrom(it, uiState.recentStations) }, onPeek, reducedMotion)
+      }
+    }
+  }
+
+  when (layout) {
+    HallLayout.Expanded -> {
+      AdaptiveTwoPane(
+        hingeBounds = hingeBounds,
+        defaultLeadingWeight = 0.46f,
+        modifier = modifier.fillMaxSize(),
+        leading = {
+          Column(
+            modifier = Modifier
+              .fillMaxSize()
+              .verticalScroll(rememberScrollState())
+              .padding(bottom = 24.dp),
+          ) {
+            if (!seeking && places.isNotEmpty()) {
+              HallPlacePager(places, now, roomState, uiState.stampedIds, actions, onPeek, selectedHour to country)
+            }
+            if (!seeking) {
+              HallHourRail(selectedHour, counts, actions.onToggleHour)
+              HallCaption(caption)
+            }
+            if (searchOpen || uiState.searchQuery.isNotEmpty()) {
+              HallSearch(uiState.searchQuery, actions.onSearchQueryChange, searchFocus)
+            }
+            if (country != null || uiState.selectedLanguage != null || uiState.selectedState != null) {
+              HallFilters(uiState, actions)
+            }
+          }
+        },
+        trailing = {
+          LazyColumn(
+            state = listState,
+            modifier = Modifier.fillMaxSize(),
+            contentPadding = PaddingValues(bottom = 28.dp),
+          ) {
+            if (!seeking && keptStations.isNotEmpty()) {
+              item(key = "kept-heading") { ShelfHeading("Kept") }
+              stationItems("kept", keptStations, keptIds, activeId, { actions.onTuneFrom(it, keptStations) }, onPeek, reducedMotion)
+            }
+            if (!seeking) {
+              item(key = "place-hour-shortcuts") {
+                PlaceHourShortcuts(
+                  stations = uiState.catalogStations,
+                  selected = shortcutHour,
+                  onSelect = { shortcutHourName = it.name },
+                  onTune = actions.onTuneStation,
+                  now = now,
+                )
+              }
+            }
+            boardContent()
+          }
+        },
+      )
+    }
+    HallLayout.Compact -> {
+      LazyColumn(state = listState, modifier = modifier, contentPadding = PaddingValues(bottom = 28.dp)) {
+        if (!seeking && places.isNotEmpty()) {
+          item(key = "place-pager") {
+            HallPlacePager(places, now, roomState, uiState.stampedIds, actions, onPeek, selectedHour to country)
+          }
+        }
+        if (!seeking && keptStations.isNotEmpty()) {
+          item(key = "kept-heading") { ShelfHeading("Kept") }
+          stationItems("kept", keptStations, keptIds, activeId, { actions.onTuneFrom(it, keptStations) }, onPeek, reducedMotion)
+        }
+        if (!seeking) {
+          item(key = "place-hour-shortcuts") {
+            PlaceHourShortcuts(
+              stations = uiState.catalogStations,
+              selected = shortcutHour,
+              onSelect = { shortcutHourName = it.name },
+              onTune = actions.onTuneStation,
+              now = now,
+            )
+          }
+        }
+        if (!seeking) {
+          item(key = "hours") { HallHourRail(selectedHour, counts, actions.onToggleHour) }
+        }
+        if (!seeking) {
+          item(key = "caption") { HallCaption(caption) }
+        }
+        if (searchOpen || uiState.searchQuery.isNotEmpty()) {
+          item(key = "search") { HallSearch(uiState.searchQuery, actions.onSearchQueryChange, searchFocus) }
+        }
+        if (country != null || uiState.selectedLanguage != null || uiState.selectedState != null) {
+          item(key = "filters") { HallFilters(uiState, actions) }
+        }
+        boardContent()
       }
     }
   }

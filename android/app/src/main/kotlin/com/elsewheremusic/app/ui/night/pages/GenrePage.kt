@@ -13,6 +13,7 @@ import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -22,6 +23,7 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.sizeIn
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
@@ -103,12 +105,14 @@ fun GenrePage(
       .sortedBy { clockMinutes(clocks[it]?.second) ?: Int.MAX_VALUE }
   }
   val title = genrePage?.genre?.name?.takeIf(String::isNotBlank) ?: slug.replace('-', ' ').replaceFirstChar(Char::uppercase)
-  LazyColumn(
-    Modifier.fillMaxSize(),
-    contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
-  ) {
-    item(key = "title", contentType = "header") {
-      PageHero(title, if (stations.isNotEmpty()) "LIVE NOW · ${stations.size}" else null, onClose, media = {
+  BoxWithConstraints(Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
+    val heroHeight = paneHeroHeight(maxWidth, maxHeight)
+    LazyColumn(
+      Modifier.widthIn(max = 760.dp).fillMaxSize(),
+      contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
+    ) {
+      item(key = "title", contentType = "header") {
+        PageHero(title, if (stations.isNotEmpty()) "LIVE NOW · ${stations.size}" else null, onClose, heroHeight = heroHeight, media = {
         GenreSleeveArtwork(genreSleeveKind(slug), slug, minOf(stations.size, 24), Modifier.fillMaxSize())
       }, actions = {
         val first = listed.firstOrNull()
@@ -246,6 +250,7 @@ fun GenrePage(
         }
       }
     }
+  }
   }
 }
 

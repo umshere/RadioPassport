@@ -37,8 +37,9 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.text.font.FontWeight
@@ -71,7 +72,9 @@ fun SettingsSheet(
   val context = LocalContext.current
   val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
   val version = remember(context) { appVersionName(context) }
-  val sheetCap = LocalConfiguration.current.screenHeightDp.dp * 0.92f
+  val density = LocalDensity.current
+  val containerHeightPx = LocalWindowInfo.current.containerSize.height
+  val sheetCap = with(density) { (containerHeightPx * 0.92f).toDp() }.coerceAtLeast(320.dp)
   ModalBottomSheet(
     onDismissRequest = onDismiss,
     sheetState = sheetState,

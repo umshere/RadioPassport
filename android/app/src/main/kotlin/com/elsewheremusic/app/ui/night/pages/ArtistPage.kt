@@ -5,6 +5,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
@@ -13,6 +14,7 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.sizeIn
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
@@ -86,12 +88,14 @@ fun ArtistPage(
   val photo = (artistPage?.photo?.large ?: artistPage?.photo?.small ?: seed?.photoPath)?.let {
     if (it.startsWith("http")) it else "$BASE_URL$it"
   }
-  Column(
-    Modifier.fillMaxSize().verticalScroll(rememberScrollState())
-      .padding(horizontal = 16.dp, vertical = 8.dp),
-    verticalArrangement = Arrangement.spacedBy(18.dp),
-  ) {
-    PageHero(label, groupName.takeIf(String::isNotBlank), onClose, media = {
+  BoxWithConstraints(Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
+    val heroHeight = paneHeroHeight(maxWidth, maxHeight)
+    Column(
+      Modifier.widthIn(max = 760.dp).fillMaxSize().verticalScroll(rememberScrollState())
+        .padding(horizontal = 16.dp, vertical = 8.dp),
+      verticalArrangement = Arrangement.spacedBy(18.dp),
+    ) {
+      PageHero(label, groupName.takeIf(String::isNotBlank), onClose, heroHeight = heroHeight, media = {
       if (photo != null) {
         SubcomposeAsyncImage(
           model = photo, contentDescription = "Photo of $label", contentScale = ContentScale.Crop,
@@ -206,7 +210,17 @@ fun ArtistPage(
       if (credit.isNotEmpty()) Text("Photo · $credit", style = MaterialTheme.typography.bodySmall, color = colors.dust)
     }
   }
+  }
 }
+
+internal fun paneHeroHeight(paneWidth: Dp, paneHeight: Dp): Dp = when {
+  paneHeight < PaneShortHeightThreshold -> 220.dp
+  paneWidth >= PaneWideWidthThreshold -> 300.dp
+  else -> 380.dp
+}
+
+private val PaneShortHeightThreshold = 560.dp
+private val PaneWideWidthThreshold = 640.dp
 
 @Composable
 private fun ArtistInitial(label: String) {
@@ -239,12 +253,13 @@ internal fun PageHero(
   title: String,
   eyebrow: String?,
   onClose: () -> Unit,
+  heroHeight: Dp = 380.dp,
   media: @Composable () -> Unit,
   actions: @Composable () -> Unit = {},
 ) {
   val colors = LocalElsewhereColors.current
   Box(
-    Modifier.fullBleed(16.dp).fillMaxWidth().height(380.dp),
+    Modifier.fullBleed(16.dp).fillMaxWidth().height(heroHeight),
   ) {
     Box(Modifier.fillMaxSize()) { media() }
     Box(Modifier.fillMaxSize().background(Brush.verticalGradient(

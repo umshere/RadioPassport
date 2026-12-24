@@ -194,7 +194,11 @@ internal fun DeskButton(
 }
 
 @Composable
-internal fun StationTitle(title: String?) {
+internal fun StationTitle(
+  title: String?,
+  textAlign: TextAlign = TextAlign.Center,
+  horizontalPadding: Dp = 8.dp,
+) {
   val colors = LocalElsewhereColors.current
   Text(
     title ?: "No title from this station",
@@ -202,10 +206,10 @@ internal fun StationTitle(title: String?) {
     fontSize = 17.sp,
     lineHeight = 22.sp,
     color = if (title == null) colors.dust else colors.bone,
-    textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+    textAlign = textAlign,
     maxLines = 2,
     overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
-    modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp),
+    modifier = Modifier.fillMaxWidth().padding(horizontal = horizontalPadding),
   )
 }
 

@@ -26,6 +26,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -35,6 +36,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
@@ -135,6 +137,21 @@ private val AtlasPaneStackSaver = listSaver<NightPageStack<Int>, Int>(
   restore = { NightPageStack(it) },
 )
 
+internal val NightDetailStackSaver = listSaver<NightPageStack<NightDetail>, String>(
+  save = { stack -> stack.entries.map { "${it.kind.name}|${it.id}" } },
+  restore = { raw ->
+    val entries = raw.mapNotNull { entry ->
+      val sep = entry.indexOf('|')
+      if (sep <= 0) return@mapNotNull null
+      val kind = DetailKind.entries.firstOrNull { it.name == entry.substring(0, sep) }
+        ?: return@mapNotNull null
+      val id = entry.substring(sep + 1)
+      if (id.isEmpty()) null else NightDetail(kind, id)
+    }
+    NightPageStack(entries)
+  },
+)
+
 @OptIn(ExperimentalSharedTransitionApi::class)
 @Composable
 fun NightRoot(
@@ -142,6 +159,7 @@ fun NightRoot(
   roomState: RoomState,
   actions: NightActions,
   updateReadyToInstall: Boolean = false,
+  windowLayout: NightWindowLayout = rememberNightWindowLayout(),
 ) {
   val colors = LocalElsewhereColors.current
   val systemReduced = rememberSystemReducedMotion()
@@ -164,8 +182,36 @@ fun NightRoot(
   var tourRequested by rememberSaveable { mutableStateOf(false) }
   val tourStep = uiState.tourStep.takeIf { tourRequested }
   var peekStation by remember { mutableStateOf<Station?>(null) }
-  var shareStation by remember { mutableStateOf<Station?>(null) }
-  var shareInitialTab by remember { mutableStateOf(ShareSheetTab.TICKET) }
+  var shareStationUuid by rememberSaveable { mutableStateOf<String?>(null) }
+  var shareStationFallback by remember { mutableStateOf<Station?>(null) }
+  var shareInitialTabName by rememberSaveable { mutableStateOf(ShareSheetTab.TICKET.name) }
+  val shareInitialTab = ShareSheetTab.entries.firstOrNull { it.name == shareInitialTabName } ?: ShareSheetTab.TICKET
+  val shareStation = shareStationUuid?.let { uuid ->
+    sequenceOf(
+      shareStationFallback,
+      roomState.station,
+      uiState.listenRoom.station,
+      uiState.arrivalStation,
+      uiState.resumeStation,
+      uiState.artistPage?.route?.stops?.firstOrNull()?.station,
+    ).filterNotNull().firstOrNull { it.uuid == uuid }
+      ?: uiState.catalogStations.firstOrNull { it.uuid == uuid }
+      ?: uiState.keptStations.firstOrNull { it.uuid == uuid }
+      ?: uiState.recentStations.firstOrNull { it.uuid == uuid }
+      ?: uiState.countryStations.firstOrNull { it.uuid == uuid }
+      ?: uiState.searchResults?.firstOrNull { it.uuid == uuid }
+      ?: uiState.artistPage?.sound?.firstOrNull { it.uuid == uuid }
+      ?: uiState.genrePage?.stations?.firstOrNull { it.uuid == uuid }
+  }
+  fun openShareSheet(station: Station, initialTab: ShareSheetTab) {
+    shareInitialTabName = initialTab.name
+    shareStationFallback = station
+    shareStationUuid = station.uuid
+  }
+  fun closeShareSheet() {
+    shareStationUuid = null
+    shareStationFallback = null
+  }
   var swipePlayerOpen by rememberSaveable { mutableStateOf(false) }
   var swipeBackProgress by remember { mutableStateOf(0f) }
   val tab = selectedTab ?: lastTab
@@ -193,19 +239,15 @@ fun NightRoot(
   }
 
   val externalDetail = uiState.overlayDetail()
-  var pages by remember {
+  var pages by rememberSaveable(stateSaver = NightDetailStackSaver) {
     mutableStateOf(NightPageStack(listOfNotNull(externalDetail)))
   }
   fun openSwipePlayer() {
     swipePlayerOpen = true
   }
-  val onShareSheet: (Station) -> Unit = {
-    shareInitialTab = ShareSheetTab.TICKET
-    shareStation = it
-  }
+  val onShareSheet: (Station) -> Unit = { openShareSheet(it, ShareSheetTab.TICKET) }
   val openLiveRoomSheet: (Station) -> Unit = { station ->
-    shareInitialTab = ShareSheetTab.LIVE_ROOM
-    shareStation = station
+    openShareSheet(station, ShareSheetTab.LIVE_ROOM)
     if (!uiState.listenRoom.isActive) actions.onStartHostRoom(station)
   }
   val swipeActions = actions.copy(
@@ -221,7 +263,13 @@ fun NightRoot(
   var atlasPanes by rememberSaveable(stateSaver = AtlasPaneStackSaver) {
     mutableStateOf(NightPageStack(listOf(0)))
   }
-  val detailTravel = remember { NightTravel<NightDetail?>(pages.top) }
+  val inlineAtlasDetail = windowLayout.atlasHostLayout == AtlasHostLayout.ListDetail &&
+    tab == NightTab.ATLAS &&
+    pages.top != null &&
+    !deskOpen &&
+    !hasLegacyOverlay
+  val fullScreenDetailPage = if (inlineAtlasDetail) null else pages.top
+  val detailTravel = remember { NightTravel<NightDetail?>(fullScreenDetailPage) }
   val tabTravel = remember { NightTravel(tab) }
   val atlasTravel = remember { NightTravel(atlasPanes.top ?: 0) }
   val swipeEdges = nightSwipeEdges()
@@ -238,6 +286,7 @@ fun NightRoot(
     removed.forEach { page ->
       retainedDetails.remove(page)
       detailStates.removeState(page.saveKey)
+      detailStates.removeState("inline-${page.saveKey}")
     }
     retainedPages.forEach { page ->
       uiState.detailContent(page)?.let { retainedDetails[page] = it }
@@ -332,14 +381,17 @@ fun NightRoot(
     }
   }
   PredictiveNightBack(
-    enabled = backLayer == BackLayer.DETAIL,
+    enabled = backLayer == BackLayer.DETAIL && !inlineAtlasDetail,
     reduced = reducedMotion,
     travel = detailTravel,
-    destination = pages.top,
+    destination = fullScreenDetailPage,
     previous = pages.previous,
     gestures = gestures,
     onCommit = ::closePage,
   )
+  BackHandler(enabled = backLayer == BackLayer.DETAIL && inlineAtlasDetail) {
+    closePage()
+  }
   PredictiveNightBack(
     enabled = backLayer == BackLayer.ATLAS_PANE,
     reduced = reducedMotion,
@@ -468,7 +520,7 @@ fun NightRoot(
 
         NightTravelContent(
           travel = detailTravel,
-          destination = pages.top,
+          destination = fullScreenDetailPage,
           reduced = reducedMotion,
           moveTo = { next ->
             val popping = pages.entries.size < previousPageDepth
@@ -478,7 +530,7 @@ fun NightRoot(
           },
           modifier = underlyingModifier.fillMaxSize().nightSwipe(
             travel = detailTravel,
-            enabled = backLayer == BackLayer.DETAIL,
+            enabled = backLayer == BackLayer.DETAIL && !inlineAtlasDetail,
             reduced = reducedMotion,
             destination = { x, width, direction ->
               val inward = if (direction > 0) swipeEdges.left(x) else swipeEdges.right(x, width)
@@ -490,48 +542,60 @@ fun NightRoot(
           if (page != null) {
             detailStates.SaveableStateProvider(page.saveKey) {
               // Rule: every screen except the Desk keeps the mini player while a station is loaded.
-              Column(Modifier.fillMaxSize()) {
-                Box(Modifier.weight(1f).fillMaxWidth()) {
-                  NightDetailPage(
-                    page = page,
-                    content = uiState.detailContent(page) ?: retainedDetails[page],
-                    uiState = uiState,
-                    roomState = roomState,
-                    actions = pageActions,
-                    onClose = ::closePage,
-                    onPeek = onPeek,
-                  )
-                }
-                if (roomState.station != null) {
-                  if (uiState.keeperJourney.enabled && uiState.keeperJourney.ticket == null) {
-                    KeeperDetourBar(uiState.keeperJourney.detour, actions.keeperJourney)
+              val detailColumn: @Composable (Modifier) -> Unit = { colMod ->
+                Column(colMod) {
+                  Box(Modifier.weight(1f).fillMaxWidth()) {
+                    NightDetailPage(
+                      page = page,
+                      content = uiState.detailContent(page) ?: retainedDetails[page],
+                      uiState = uiState,
+                      roomState = roomState,
+                      actions = pageActions,
+                      onClose = ::closePage,
+                      onPeek = onPeek,
+                    )
                   }
-                  if (uiState.listenRoom.isActive) {
-                    ListenRoomBar(
-                      room = uiState.listenRoom,
-                      onInvite = {
-                        val code = uiState.listenRoom.code ?: return@ListenRoomBar
-                        val st = uiState.listenRoom.station ?: roomState.station ?: return@ListenRoomBar
-                        actions.onShareRoomInvite(code, st)
-                      },
-                      onOpenQr = {
-                        val st = uiState.listenRoom.station ?: roomState.station ?: return@ListenRoomBar
-                        shareInitialTab = ShareSheetTab.LIVE_ROOM
-                        shareStation = st
-                      },
-                      onLeave = actions.onLeaveListenRoom,
+                  if (roomState.station != null) {
+                    if (uiState.keeperJourney.enabled && uiState.keeperJourney.ticket == null) {
+                      KeeperDetourBar(uiState.keeperJourney.detour, actions.keeperJourney)
+                    }
+                    if (uiState.listenRoom.isActive) {
+                      ListenRoomBar(
+                        room = uiState.listenRoom,
+                        onInvite = {
+                          val code = uiState.listenRoom.code ?: return@ListenRoomBar
+                          val st = uiState.listenRoom.station ?: roomState.station ?: return@ListenRoomBar
+                          actions.onShareRoomInvite(code, st)
+                        },
+                        onOpenQr = {
+                          val st = uiState.listenRoom.station ?: roomState.station ?: return@ListenRoomBar
+                          openShareSheet(st, ShareSheetTab.LIVE_ROOM)
+                        },
+                        onLeave = actions.onLeaveListenRoom,
+                        modifier = Modifier.fillMaxWidth(),
+                      )
+                    }
+                    MiniPlayer(
+                      uiState = uiState,
+                      roomState = roomState,
+                      actions = actions,
+                      onOpen = { navigate(ActiveOverlay.DESK) },
+                      onOpenSwipe = ::openSwipePlayer,
                       modifier = Modifier.fillMaxWidth(),
                     )
                   }
-                  MiniPlayer(
-                    uiState = uiState,
-                    roomState = roomState,
-                    actions = actions,
-                    onOpen = { navigate(ActiveOverlay.DESK) },
-                    onOpenSwipe = ::openSwipePlayer,
-                    modifier = Modifier.fillMaxWidth(),
-                  )
                 }
+              }
+              if (windowLayout.useNavRail) {
+                Row(Modifier.fillMaxSize()) {
+                  NightNavRail(tab, onSearch = { navigate(ActiveOverlay.NONE); searchTick++ }) {
+                    if (pages.top != null) closePage()
+                    navigate(it.overlay)
+                  }
+                  detailColumn(Modifier.weight(1f).fillMaxHeight())
+                }
+              } else {
+                detailColumn(Modifier.fillMaxSize())
               }
             }
           } else {
@@ -555,118 +619,193 @@ fun NightRoot(
                   LocalAnimatedVisibilityScope provides if (reducedMotion) null else this,
                 ) {
                   if (showDesk && roomState.station != null) {
-                    DeskScreen(uiState, roomState, swipeActions, ::closeOverlay, onPeek, Modifier.fillMaxSize())
+                    DeskScreen(
+                      uiState = uiState,
+                      roomState = roomState,
+                      actions = swipeActions,
+                      onClose = ::closeOverlay,
+                      onPeek = onPeek,
+                      modifier = Modifier.fillMaxSize(),
+                      layout = windowLayout.deskLayout,
+                      hingeBounds = windowLayout.hingeBounds,
+                    )
                   } else if (!showDesk) {
-                    Column(Modifier.fillMaxSize()) {
-                      NightHeader(
-                        shareableStation = roomState.station,
-                        roomActive = uiState.listenRoom.isActive,
-                        onShare = onShareSheet,
-                        onOpenLiveRoom = {
-                          val st = uiState.listenRoom.station ?: roomState.station ?: uiState.arrivalStation ?: return@NightHeader
-                          openLiveRoomSheet(st)
-                        },
-                        onSettings = { settingsOpen = true },
-                      )
-                      Box(
-                        Modifier.weight(1f).fillMaxWidth().nightSwipe(
-                          travel = tabTravel,
-                          enabled = pages.top == null && !coversDesk && !deskOpen && peekStation == null &&
-                            shareStation == null && !settingsOpen && (tab != NightTab.HALL || tourStep == null),
-                          reduced = reducedMotion,
-                          destination = { x, width, direction ->
-                            // Inward swipes in the 32dp zones inside Android's Back insets.
-                            // The mini player and Desk are outside this detector.
-                            val inward = if (direction > 0) swipeEdges.left(x) else swipeEdges.right(x, width)
-                            if (inward) {
-                              val next = NightTab.entries[wrapTabIndex(tab.ordinal, -direction, NightTab.entries.size)]
-                              TravelMove(next, direction, TravelStyle.PAGER)
-                            } else null
+                    val mainContent: @Composable (Modifier) -> Unit = { contentMod ->
+                      Column(contentMod) {
+                        NightHeader(
+                          shareableStation = roomState.station,
+                          roomActive = uiState.listenRoom.isActive,
+                          onShare = onShareSheet,
+                          onOpenLiveRoom = {
+                            val st = uiState.listenRoom.station ?: roomState.station ?: uiState.arrivalStation ?: return@NightHeader
+                            openLiveRoomSheet(st)
                           },
-                          onCommit = { navigate(it.destination.overlay) },
-                        ),
-                      ) {
-                        NightTravelContent(
-                          travel = tabTravel,
-                          destination = tab,
-                          reduced = reducedMotion,
-                          moveTo = { next ->
-                            TravelMove(next, if (next.ordinal > tabTravel.current.ordinal) -1 else 1, TravelStyle.PAGER)
-                          },
-                          modifier = Modifier.fillMaxSize(),
-                        ) { shownTab ->
-                          tabState.SaveableStateProvider(shownTab.name) {
-                            val modifier = Modifier.fillMaxSize()
-                            when (shownTab) {
-                              NightTab.HALL -> HallScreen(uiState, roomState, pageActions, onPeek, modifier, searchTick)
-                              NightTab.ATLAS -> AtlasScreen(
-                                uiState = uiState,
-                                roomState = roomState,
-                                actions = pageActions,
-                                panes = atlasPanes,
-                                travel = atlasTravel,
-                                active = tab == NightTab.ATLAS && pages.top == null && !coversDesk && !deskOpen &&
-                                  peekStation == null && !settingsOpen,
-                                onSelectPane = { atlasPanes = atlasPanes.push(it) },
-                                onOpenCountry = ::openCountry,
-                                modifier = modifier,
-                              )
-                              NightTab.PASSPORT -> PassportScreen(uiState, roomState, actions, onPeek, modifier)
+                          onSettings = { settingsOpen = true },
+                        )
+                        Box(
+                          Modifier.weight(1f).fillMaxWidth().nightSwipe(
+                            travel = tabTravel,
+                            enabled = pages.top == null && !coversDesk && !deskOpen && peekStation == null &&
+                              shareStation == null && !settingsOpen && (tab != NightTab.HALL || tourStep == null),
+                            reduced = reducedMotion,
+                            destination = { x, width, direction ->
+                              // Inward swipes in the 32dp zones inside Android's Back insets.
+                              // The mini player and Desk are outside this detector.
+                              val inward = if (direction > 0) swipeEdges.left(x) else swipeEdges.right(x, width)
+                              if (inward) {
+                                val next = NightTab.entries[wrapTabIndex(tab.ordinal, -direction, NightTab.entries.size)]
+                                TravelMove(next, direction, TravelStyle.PAGER)
+                              } else null
+                            },
+                            onCommit = { navigate(it.destination.overlay) },
+                          ),
+                        ) {
+                          NightTravelContent(
+                            travel = tabTravel,
+                            destination = tab,
+                            reduced = reducedMotion,
+                            moveTo = { next ->
+                              TravelMove(next, if (next.ordinal > tabTravel.current.ordinal) -1 else 1, TravelStyle.PAGER)
+                            },
+                            modifier = Modifier.fillMaxSize(),
+                          ) { shownTab ->
+                            tabState.SaveableStateProvider(shownTab.name) {
+                              val modifier = Modifier.fillMaxSize()
+                              when (shownTab) {
+                                NightTab.HALL -> HallScreen(
+                                  uiState = uiState,
+                                  roomState = roomState,
+                                  actions = pageActions,
+                                  onPeek = onPeek,
+                                  modifier = modifier,
+                                  searchTick = searchTick,
+                                  layout = windowLayout.hallLayout,
+                                  hingeBounds = windowLayout.hingeBounds,
+                                )
+                                NightTab.ATLAS -> {
+                                  val atlasActive = tab == NightTab.ATLAS && !coversDesk && !deskOpen &&
+                                    peekStation == null && !settingsOpen
+                                  if (windowLayout.atlasHostLayout == AtlasHostLayout.ListDetail && pages.top != null && inlineAtlasDetail) {
+                                    val activeDetail = pages.top!!
+                                    AdaptiveTwoPane(
+                                      hingeBounds = windowLayout.hingeBounds,
+                                      defaultLeadingWeight = 0.44f,
+                                      modifier = modifier,
+                                      leading = {
+                                        AtlasScreen(
+                                          uiState = uiState,
+                                          roomState = roomState,
+                                          actions = pageActions,
+                                          panes = atlasPanes,
+                                          travel = atlasTravel,
+                                          active = atlasActive,
+                                          onSelectPane = { atlasPanes = atlasPanes.push(it) },
+                                          onOpenCountry = ::openCountry,
+                                          modifier = Modifier.fillMaxSize(),
+                                        )
+                                      },
+                                      trailing = {
+                                        detailStates.SaveableStateProvider("inline-${activeDetail.saveKey}") {
+                                          NightDetailPage(
+                                            page = activeDetail,
+                                            content = uiState.detailContent(activeDetail) ?: retainedDetails[activeDetail],
+                                            uiState = uiState,
+                                            roomState = roomState,
+                                            actions = pageActions,
+                                            onClose = ::closePage,
+                                            onPeek = onPeek,
+                                          )
+                                        }
+                                      },
+                                    )
+                                  } else {
+                                    AtlasScreen(
+                                      uiState = uiState,
+                                      roomState = roomState,
+                                      actions = pageActions,
+                                      panes = atlasPanes,
+                                      travel = atlasTravel,
+                                      active = atlasActive && pages.top == null,
+                                      onSelectPane = { atlasPanes = atlasPanes.push(it) },
+                                      onOpenCountry = ::openCountry,
+                                      modifier = modifier,
+                                    )
+                                  }
+                                }
+                                NightTab.PASSPORT -> PassportScreen(
+                                  uiState = uiState,
+                                  roomState = roomState,
+                                  actions = actions,
+                                  onPeek = onPeek,
+                                  modifier = modifier,
+                                  layout = windowLayout.passportLayout,
+                                  hingeBounds = windowLayout.hingeBounds,
+                                )
+                              }
+                            }
+                          }
+                          if (tab == NightTab.HALL && tourStep != null) {
+                            Box(if (backLayer == BackLayer.TOUR) Modifier.predictiveTravel(layerTravel) else Modifier) {
+                            TourCard(
+                              step = tourStep,
+                              artistPick = ARTIST_CHIPS.firstOrNull(),
+                              genrePick = uiState.genres.firstOrNull(),
+                              onBoardArtist = { pageActions.onOpenArtist(it.id) },
+                              onOpenGenre = { pageActions.onOpenGenre(it.slug) },
+                              onStartListening = {
+                                (uiState.arrivalStation ?: uiState.visibleStations.firstOrNull())?.let(actions.onTuneStation)
+                              },
+                              onNext = actions.onNextTourStep,
+                              onPrev = actions.onPrevTourStep,
+                              onDismiss = {
+                                tourRequested = false
+                                actions.onDismissTour()
+                              },
+                            )
                             }
                           }
                         }
-                        if (tab == NightTab.HALL && tourStep != null) {
-                          Box(if (backLayer == BackLayer.TOUR) Modifier.predictiveTravel(layerTravel) else Modifier) {
-                          TourCard(
-                            step = tourStep,
-                            artistPick = ARTIST_CHIPS.firstOrNull(),
-                            genrePick = uiState.genres.firstOrNull(),
-                            onBoardArtist = { pageActions.onOpenArtist(it.id) },
-                            onOpenGenre = { pageActions.onOpenGenre(it.slug) },
-                            onStartListening = {
-                              (uiState.arrivalStation ?: uiState.visibleStations.firstOrNull())?.let(actions.onTuneStation)
-                            },
-                            onNext = actions.onNextTourStep,
-                            onPrev = actions.onPrevTourStep,
-                            onDismiss = {
-                              tourRequested = false
-                              actions.onDismissTour()
-                            },
-                          )
+                        if (roomState.station != null) {
+                          if (uiState.keeperJourney.enabled && uiState.keeperJourney.ticket == null) {
+                            KeeperDetourBar(uiState.keeperJourney.detour, actions.keeperJourney)
                           }
-                        }
-                      }
-                      if (roomState.station != null) {
-                        if (uiState.keeperJourney.enabled && uiState.keeperJourney.ticket == null) {
-                          KeeperDetourBar(uiState.keeperJourney.detour, actions.keeperJourney)
-                        }
-                        if (uiState.listenRoom.isActive) {
-                          ListenRoomBar(
-                            room = uiState.listenRoom,
-                            onInvite = {
-                              val code = uiState.listenRoom.code ?: return@ListenRoomBar
-                              val st = uiState.listenRoom.station ?: roomState.station ?: return@ListenRoomBar
-                              actions.onShareRoomInvite(code, st)
-                            },
-                            onOpenQr = {
-                              val st = uiState.listenRoom.station ?: roomState.station ?: return@ListenRoomBar
-                              shareInitialTab = ShareSheetTab.LIVE_ROOM
-                              shareStation = st
-                            },
-                            onLeave = actions.onLeaveListenRoom,
+                          if (uiState.listenRoom.isActive) {
+                            ListenRoomBar(
+                              room = uiState.listenRoom,
+                              onInvite = {
+                                val code = uiState.listenRoom.code ?: return@ListenRoomBar
+                                val st = uiState.listenRoom.station ?: roomState.station ?: return@ListenRoomBar
+                                actions.onShareRoomInvite(code, st)
+                              },
+                              onOpenQr = {
+                                val st = uiState.listenRoom.station ?: roomState.station ?: return@ListenRoomBar
+                                openShareSheet(st, ShareSheetTab.LIVE_ROOM)
+                              },
+                              onLeave = actions.onLeaveListenRoom,
+                              modifier = Modifier.fillMaxWidth(),
+                            )
+                          }
+                          MiniPlayer(
+                            uiState = uiState,
+                            roomState = roomState,
+                            actions = actions,
+                            onOpen = { navigate(ActiveOverlay.DESK) },
+                            onOpenSwipe = ::openSwipePlayer,
                             modifier = Modifier.fillMaxWidth(),
                           )
                         }
-                        MiniPlayer(
-                          uiState = uiState,
-                          roomState = roomState,
-                          actions = actions,
-                          onOpen = { navigate(ActiveOverlay.DESK) },
-                          onOpenSwipe = ::openSwipePlayer,
-                          modifier = Modifier.fillMaxWidth(),
-                        )
+                        if (!windowLayout.useNavRail) {
+                          NightTabs(tab, onSearch = { navigate(ActiveOverlay.NONE); searchTick++ }) { navigate(it.overlay) }
+                        }
                       }
-                      NightTabs(tab, onSearch = { navigate(ActiveOverlay.NONE); searchTick++ }) { navigate(it.overlay) }
+                    }
+                    if (windowLayout.useNavRail) {
+                      Row(Modifier.fillMaxSize()) {
+                        NightNavRail(tab, onSearch = { navigate(ActiveOverlay.NONE); searchTick++ }) { navigate(it.overlay) }
+                        mainContent(Modifier.weight(1f).fillMaxHeight())
+                      }
+                    } else {
+                      mainContent(Modifier.fillMaxSize())
                     }
                   }
                 }
@@ -705,12 +844,12 @@ fun NightRoot(
             initialTab = shareInitialTab,
             onSendSystemShare = {
               actions.onShareTicket(station)
-              shareStation = null
+              closeShareSheet()
             },
             onStartHostRoom = actions.onStartHostRoom,
             onShareRoomInvite = actions.onShareRoomInvite,
             onLeaveListenRoom = actions.onLeaveListenRoom,
-            onDismiss = { shareStation = null },
+            onDismiss = ::closeShareSheet,
           )
         }
         AnimatedContent(
@@ -745,7 +884,7 @@ fun NightRoot(
         }
         uiState.incomingRoom?.let { invite ->
           Column(
-            Modifier.align(Alignment.BottomCenter).fillMaxWidth().padding(16.dp)
+            Modifier.align(Alignment.BottomCenter).widthIn(max = 520.dp).fillMaxWidth().padding(16.dp)
               .background(colors.hide).border(1.dp, colors.foilLine).padding(16.dp)
               .semantics { liveRegion = LiveRegionMode.Polite },
             verticalArrangement = Arrangement.spacedBy(8.dp),
@@ -798,7 +937,7 @@ fun NightRoot(
         if (uiState.incomingRoom == null) {
           uiState.incomingTicket?.let { ticket ->
             Column(
-              Modifier.align(Alignment.BottomCenter).fillMaxWidth().padding(16.dp)
+              Modifier.align(Alignment.BottomCenter).widthIn(max = 520.dp).fillMaxWidth().padding(16.dp)
                 .background(colors.hide).border(1.dp, colors.foilLine).padding(16.dp)
                 .semantics { liveRegion = LiveRegionMode.Polite },
               verticalArrangement = Arrangement.spacedBy(8.dp),
@@ -819,7 +958,7 @@ fun NightRoot(
         }
         if (updateReadyToInstall && uiState.incomingRoom == null && uiState.incomingTicket == null) {
           Column(
-            Modifier.align(Alignment.BottomCenter).fillMaxWidth().padding(16.dp)
+            Modifier.align(Alignment.BottomCenter).widthIn(max = 520.dp).fillMaxWidth().padding(16.dp)
               .background(colors.hide).border(1.dp, colors.foilLine).padding(16.dp)
               .semantics { liveRegion = LiveRegionMode.Polite },
             verticalArrangement = Arrangement.spacedBy(8.dp),
@@ -855,6 +994,8 @@ fun NightRoot(
             keptIds = uiState.keptIds,
             onClose = { swipePlayerOpen = false },
             backProgress = swipeBackProgress,
+            layout = windowLayout.swipePlayerLayout,
+            hingeBounds = windowLayout.hingeBounds,
           )
         }
       }
@@ -933,6 +1074,89 @@ private fun NightHeader(
     IconButton(onClick = onSettings, modifier = Modifier.size(48.dp)) {
       Icon(Icons.Outlined.Tune, "Settings", tint = colors.bone)
     }
+  }
+}
+
+@Composable
+private fun NightNavRail(selected: NightTab, onSearch: () -> Unit, onSelect: (NightTab) -> Unit) {
+  val colors = LocalElsewhereColors.current
+  Row(Modifier.fillMaxHeight().background(colors.ink)) {
+    Column(
+      modifier = Modifier
+        .width(76.dp)
+        .fillMaxHeight()
+        .padding(vertical = 8.dp)
+        .selectableGroup(),
+      verticalArrangement = Arrangement.spacedBy(4.dp, Alignment.CenterVertically),
+      horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+      NightTab.entries.forEach { tab ->
+        val current = selected == tab
+        val tint = if (current) colors.foilText else colors.dust
+        Box(
+          Modifier
+            .fillMaxWidth()
+            .heightIn(min = 56.dp)
+            .selectable(selected = current, role = Role.Tab, onClick = { onSelect(tab) }),
+          contentAlignment = Alignment.Center,
+        ) {
+          if (current) {
+            Box(
+              Modifier
+                .align(Alignment.CenterStart)
+                .width(2.dp)
+                .height(28.dp)
+                .background(colors.foil),
+            )
+          }
+          Column(
+            modifier = Modifier.padding(vertical = 8.dp, horizontal = 4.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(4.dp),
+          ) {
+            Icon(tab.icon, contentDescription = tab.label, modifier = Modifier.size(22.dp), tint = tint)
+            Text(
+              text = tab.label.uppercase(),
+              color = tint,
+              style = MaterialTheme.typography.labelSmall.copy(
+                fontFamily = com.elsewheremusic.app.ui.theme.AzeretMonoFamily,
+                fontSize = 10.sp,
+                letterSpacing = 0.6.sp,
+              ),
+              maxLines = 1,
+              overflow = TextOverflow.Ellipsis,
+            )
+          }
+        }
+      }
+      Box(
+        Modifier
+          .fillMaxWidth()
+          .heightIn(min = 56.dp)
+          .clickable(role = Role.Button, onClickLabel = "Search stations", onClick = onSearch),
+        contentAlignment = Alignment.Center,
+      ) {
+        Column(
+          modifier = Modifier.padding(vertical = 8.dp, horizontal = 4.dp),
+          horizontalAlignment = Alignment.CenterHorizontally,
+          verticalArrangement = Arrangement.spacedBy(4.dp),
+        ) {
+          Icon(Icons.Filled.Search, contentDescription = "Search", modifier = Modifier.size(22.dp), tint = colors.dust)
+          Text(
+            text = "SEARCH",
+            color = colors.dust,
+            style = MaterialTheme.typography.labelSmall.copy(
+              fontFamily = com.elsewheremusic.app.ui.theme.AzeretMonoFamily,
+              fontSize = 10.sp,
+              letterSpacing = 0.6.sp,
+            ),
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+          )
+        }
+      }
+    }
+    Box(Modifier.width(1.dp).fillMaxHeight().background(colors.rule))
   }
 }
 

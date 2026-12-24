@@ -12,8 +12,9 @@ internal object StationTimeZone {
 
   private val byCountry: Map<String, List<Reference>> by lazy {
     val availableIds = ZoneId.getAvailableZoneIds()
-    requireNotNull(StationTimeZone::class.java.getResourceAsStream("/elsewhere/zone.tab"))
-      .bufferedReader()
+    val stream = StationTimeZone::class.java.getResourceAsStream("/elsewhere/zone.tab")
+      ?: return@lazy emptyMap()
+    stream.bufferedReader()
       .useLines { lines ->
         lines.filter { it.isNotBlank() && !it.startsWith('#') }
           .mapNotNull { line ->

@@ -50,6 +50,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
@@ -71,10 +72,12 @@ import com.elsewheremusic.app.data.Station
 import com.elsewheremusic.app.data.StampedStationRecord
 import com.elsewheremusic.app.ui.HallUiState
 import com.elsewheremusic.app.ui.StampToast
+import com.elsewheremusic.app.ui.night.AdaptiveTwoPane
 import com.elsewheremusic.app.ui.night.LocalNightClock
 import com.elsewheremusic.app.ui.night.LocalReducedMotion
-import com.elsewheremusic.app.ui.night.ReportRoomGesture
 import com.elsewheremusic.app.ui.night.NightActions
+import com.elsewheremusic.app.ui.night.PassportLayout
+import com.elsewheremusic.app.ui.night.ReportRoomGesture
 import com.elsewheremusic.app.ui.night.SectionLabel
 import com.elsewheremusic.app.ui.night.StationPlate
 import com.elsewheremusic.app.ui.night.paperHourColor
@@ -96,6 +99,8 @@ fun PassportScreen(
   actions: NightActions,
   onPeek: (Station) -> Unit,
   modifier: Modifier = Modifier,
+  layout: PassportLayout = PassportLayout.Compact,
+  hingeBounds: Rect? = null,
 ) {
   val colors = LocalElsewhereColors.current
   val reduced = LocalReducedMotion.current
@@ -116,13 +121,27 @@ fun PassportScreen(
     if (landingId != null) freshId = landingId
   }
 
-  LaunchedEffect(landingId, reduced) {
+  LaunchedEffect(landingId, reduced, layout) {
     val id = landingId ?: return@LaunchedEffect
     if (id in finished) return@LaunchedEffect
-    if (pagerState.currentPage != 0) {
+    if (layout == PassportLayout.Compact && pagerState.currentPage != 0) {
       if (reduced) pagerState.scrollToPage(0) else pagerState.animateScrollToPage(0)
     }
   }
+
+  val onLandingStart: (String) -> Unit = { id ->
+    if (announced.value != id) {
+      announced.value = id
+      scope.launch {
+        if (!reduced) {
+          delay(260)
+          thud.snapTo(0f)
+          thud.animateTo(1f, tween(500, easing = LinearEasing))
+        }
+      }
+    }
+  }
+  val onLandingFinished: (String) -> Unit = { id -> finished = finished + id }
 
   Column(
     modifier
@@ -133,7 +152,7 @@ fun PassportScreen(
         rotationZ = if (t in 0.2f..0.8f) 0.15f else 0f
       }
       .clipToBounds()
-      .drawBehind { drawPassportPaper(colors) }
+      .drawBehind { drawPassportPaper(colors, spread = layout == PassportLayout.Expanded) }
       .padding(horizontal = 8.dp, vertical = 8.dp),
   ) {
     Text(
@@ -142,43 +161,77 @@ fun PassportScreen(
       style = ledgerStyle(22.sp, 28.sp),
       color = paper,
     )
-    PassportTabs(pagerState, paper, colors.paperMuted, reduced)
-    PassportPagerMotion(pagerState)
-    HorizontalPager(
-      state = pagerState,
-      modifier = Modifier.weight(1f).fillMaxWidth(),
-    ) { page ->
-      val hide = pagerState.currentPage != page
-      Box(
-        Modifier
-          .fillMaxSize()
-          .semantics { if (hide) hideFromAccessibility() },
-      ) {
-        when (page) {
-          0 -> StampsPane(
-            records = records,
-            savedCount = uiState.stampedIds.size,
-            stillLoading = uiState.isLoading,
-            landingId = landingId,
-            finished = finished,
-            freshId = freshId,
-            roomState = roomState,
-            onPeek = onPeek,
-            onLandingStart = { id ->
-              if (announced.value != id) {
-                announced.value = id
-                scope.launch {
-                  if (!reduced) {
-                    delay(260)
-                    thud.snapTo(0f)
-                    thud.animateTo(1f, tween(500, easing = LinearEasing))
-                  }
-                }
-              }
-            },
-            onLandingFinished = { id -> finished = finished + id },
-          )
-          else -> KeptPane(kept, roomState, actions, onPeek)
+    when (layout) {
+      PassportLayout.Expanded -> {
+        AdaptiveTwoPane(
+          hingeBounds = hingeBounds,
+          defaultLeadingWeight = 0.54f,
+          showDivider = true,
+          modifier = Modifier.weight(1f).fillMaxWidth().padding(top = 6.dp),
+          leading = {
+            Column(Modifier.fillMaxSize().padding(end = 6.dp)) {
+              Text(
+                text = "Stamps",
+                modifier = Modifier.padding(horizontal = 8.dp, vertical = 6.dp),
+                style = ledgerStyle(16.sp, 22.sp),
+                color = colors.paperMuted,
+              )
+              StampsPane(
+                records = records,
+                savedCount = uiState.stampedIds.size,
+                stillLoading = uiState.isLoading,
+                landingId = landingId,
+                finished = finished,
+                freshId = freshId,
+                roomState = roomState,
+                onPeek = onPeek,
+                onLandingStart = onLandingStart,
+                onLandingFinished = onLandingFinished,
+              )
+            }
+          },
+          trailing = {
+            Column(Modifier.fillMaxSize().padding(start = 6.dp)) {
+              Text(
+                text = "Kept",
+                modifier = Modifier.padding(horizontal = 8.dp, vertical = 6.dp),
+                style = ledgerStyle(16.sp, 22.sp),
+                color = colors.paperMuted,
+              )
+              KeptPane(kept, roomState, actions, onPeek)
+            }
+          },
+        )
+      }
+      PassportLayout.Compact -> {
+        PassportTabs(pagerState, paper, colors.paperMuted, reduced)
+        PassportPagerMotion(pagerState)
+        HorizontalPager(
+          state = pagerState,
+          modifier = Modifier.weight(1f).fillMaxWidth(),
+        ) { page ->
+          val hide = pagerState.currentPage != page
+          Box(
+            Modifier
+              .fillMaxSize()
+              .semantics { if (hide) hideFromAccessibility() },
+          ) {
+            when (page) {
+              0 -> StampsPane(
+                records = records,
+                savedCount = uiState.stampedIds.size,
+                stillLoading = uiState.isLoading,
+                landingId = landingId,
+                finished = finished,
+                freshId = freshId,
+                roomState = roomState,
+                onPeek = onPeek,
+                onLandingStart = onLandingStart,
+                onLandingFinished = onLandingFinished,
+              )
+              else -> KeptPane(kept, roomState, actions, onPeek)
+            }
+          }
         }
       }
     }
@@ -277,9 +330,13 @@ private fun StampsPane(
     )
     return
   }
-  val columns = if (LocalDensity.current.fontScale >= 1.4f) 1 else 2
+  val columns = if (LocalDensity.current.fontScale >= 1.4f) {
+    GridCells.Fixed(1)
+  } else {
+    GridCells.Adaptive(minSize = 148.dp)
+  }
   LazyVerticalGrid(
-    columns = GridCells.Fixed(columns),
+    columns = columns,
     modifier = Modifier.fillMaxSize(),
     contentPadding = PaddingValues(start = 2.dp, end = 2.dp, bottom = 28.dp),
     horizontalArrangement = Arrangement.spacedBy(2.dp),
@@ -469,11 +526,15 @@ private fun rememberNewStampId(records: List<StampedStationRecord>, toast: Stamp
   return landingId
 }
 
-private fun androidx.compose.ui.graphics.drawscope.DrawScope.drawPassportPaper(colors: ElsewherePalette) {
+private fun androidx.compose.ui.graphics.drawscope.DrawScope.drawPassportPaper(
+  colors: ElsewherePalette,
+  spread: Boolean = false,
+) {
   drawRect(colors.passportPaper)
+  val domeRadius = (if (spread) minOf(size.width * 0.5f, size.height * 0.55f) else size.width) * 0.85f
   drawCircle(
     color = colors.passportInk0.copy(alpha = 0.14f),
-    radius = size.width * 0.85f,
+    radius = domeRadius,
     center = Offset(size.width * 0.5f, size.height * 1.08f),
   )
   drawRect(
@@ -502,6 +563,23 @@ private fun androidx.compose.ui.graphics.drawscope.DrawScope.drawPassportPaper(c
     ),
     size = Size(bind, size.height),
   )
+  if (spread) {
+    val spineX = size.width * 0.54f
+    val spineHalf = 14.dp.toPx()
+    drawRect(
+      brush = androidx.compose.ui.graphics.Brush.horizontalGradient(
+        colors = listOf(
+          androidx.compose.ui.graphics.Color.Transparent,
+          colors.passportInk2.copy(alpha = 0.13f),
+          androidx.compose.ui.graphics.Color.Transparent,
+        ),
+        startX = spineX - spineHalf,
+        endX = spineX + spineHalf,
+      ),
+      topLeft = Offset(spineX - spineHalf, 0f),
+      size = Size(spineHalf * 2f, size.height),
+    )
+  }
   val speck = colors.passportInk0.copy(alpha = 0.045f)
   var n = 0x15A4E35
   val speckRadius = 0.7.dp.toPx()

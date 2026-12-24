@@ -27,6 +27,7 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.rememberScrollState
@@ -121,9 +122,10 @@ internal fun CountryRegister(
       .fillMaxSize()
       .background(colors.ink)
       .semantics { contentDescription = "$label register" },
+    contentAlignment = Alignment.TopCenter,
   ) {
     LazyColumn(
-      modifier = Modifier.fillMaxSize().imePadding(),
+      modifier = Modifier.widthIn(max = 760.dp).fillMaxSize().imePadding(),
       contentPadding = PaddingValues(bottom = 28.dp),
     ) {
       stickyHeader(key = "header", contentType = "header") {

@@ -1,1 +1,1 @@
-Gentle in-app update prompts: when a new version is live on Google Play, it downloads quietly while your radio keeps playing and lets you restart when ready. Includes 1.7.5's native Listen Together live rooms, one-tap Open Line button, Room Pass QR, and /r/ links.
+Adaptive layouts for foldables and tablets: unfolded two-pane Hall, Desk, and Atlas list-detail with a leading navigation rail, open two-page Passport book spread, and Tabletop half-folded radio posture for the Desk and full-screen player. Also preserves your open page and Room Pass QR across fold and unfold.

@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.MaterialTheme
@@ -34,8 +35,12 @@ fun AboutPage(
 ) {
   val colors = LocalElsewhereColors.current
   val context = LocalContext.current
+  Box(
+    Modifier.fillMaxSize().background(colors.ink),
+    contentAlignment = Alignment.TopCenter,
+  ) {
   Column(
-    Modifier.fillMaxSize().background(colors.ink).verticalScroll(rememberScrollState())
+    Modifier.widthIn(max = 640.dp).fillMaxSize().verticalScroll(rememberScrollState())
       .padding(horizontal = 16.dp, vertical = 8.dp),
     verticalArrangement = Arrangement.spacedBy(14.dp),
   ) {
@@ -69,5 +74,6 @@ fun AboutPage(
         }
       }
     }
+  }
   }
 }

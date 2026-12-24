@@ -423,11 +423,12 @@ private fun PlaceSky(sky: SolarSkyInfo, modifier: Modifier) {
       HourBucket.NIGHT -> 66f
     }
     val body = point(x, y)
+    val bodyScale = minOf(sx, sy)
     val radius = when (sky.bucket) {
       HourBucket.DAWN -> 30f
       HourBucket.DUSK -> 40f
       else -> 17f
-    } * sx
+    } * bodyScale
     val glow = Brush.radialGradient(
       listOf(tint.copy(alpha = if (colors.isDark) 0.43f else 0.24f), tint.copy(alpha = 0f)),
       center = body,
