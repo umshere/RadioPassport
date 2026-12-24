@@ -5,7 +5,15 @@ import type { ListenRoomSnapshot } from "~/services/room/listenRoomProtocol";
 import { useListenRoomStore } from "~/state/listenRoomStore";
 import { usePlayerStore } from "~/state/playerStore";
 import type { Station } from "~/types/radio";
+import {
+  CloseCrossIcon,
+  InvitePassIcon,
+  QrStampIcon,
+  SignalTableIcon,
+  StepOutIcon,
+} from "./RoomIcons";
 import { TicketQr } from "./TicketQr";
+import { TICKET_VOICE } from "./ticketVoice";
 
 type RoomLookup = {
   code: string;
@@ -15,16 +23,26 @@ type RoomLookup = {
 
 let pendingLookup: RoomLookup | null = null;
 
+function placeLabel(station: ListenRoomSnapshot["station"] | null | undefined): string {
+  if (!station) return "";
+  return [stationLocation(station as Station), station.country]
+    .filter((part) => part && part !== "Unknown location")
+    .join(" · ");
+}
+
 /**
- * Handles `?room=<code>` arrivals and shows the compact bar while a listener
- * is inside a live listening room. Audio starts only on a user tap.
+ * Handles `?room=<code>` arrivals and renders the handcrafted live room bar
+ * and Room Pass QR card while a listener is sharing a dial. Audio starts only
+ * on a user tap.
  */
 export function ListenRoomBar() {
   const { search } = useLocation();
   const [arrival, setArrival] = useState<ListenRoomSnapshot | null>(null);
   const [copied, setCopied] = useState(false);
+  const [urlCopied, setUrlCopied] = useState(false);
   const [qrOpen, setQrOpen] = useState(false);
   const copyTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const urlTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   const code = useListenRoomStore((state) => state.code);
   const role = useListenRoomStore((state) => state.role);
@@ -87,9 +105,8 @@ export function ListenRoomBar() {
 
   useEffect(() => {
     return () => {
-      if (copyTimerRef.current !== null) {
-        clearTimeout(copyTimerRef.current);
-      }
+      if (copyTimerRef.current !== null) clearTimeout(copyTimerRef.current);
+      if (urlTimerRef.current !== null) clearTimeout(urlTimerRef.current);
     };
   }, []);
 
@@ -97,12 +114,22 @@ export function ListenRoomBar() {
     code && typeof window !== "undefined"
       ? `${window.location.origin}/r/${encodeURIComponent(code)}`
       : "";
+  const shortUrl = code ? `elsewheremusic.com/r/${code}` : "";
 
-  const handleCopy = () => {
+  const handleCopy = (kind: "bar" | "url" = "bar") => {
     if (!shareUrl) return;
     void navigator.clipboard
       ?.writeText(shareUrl)
       .then(() => {
+        if (kind === "url") {
+          setUrlCopied(true);
+          if (urlTimerRef.current !== null) clearTimeout(urlTimerRef.current);
+          urlTimerRef.current = setTimeout(() => {
+            setUrlCopied(false);
+            urlTimerRef.current = null;
+          }, 2000);
+          return;
+        }
         setCopied(true);
         if (copyTimerRef.current !== null) clearTimeout(copyTimerRef.current);
         copyTimerRef.current = setTimeout(() => {
@@ -121,24 +148,23 @@ export function ListenRoomBar() {
       void navigator
         .share({
           title: roomStation ? `${roomStation.name} · Elsewhere` : "Elsewhere",
-          text: "Come listen live with me on Elsewhere.",
+          text:
+            role === "host"
+              ? TICKET_VOICE.roomQrStoryHost
+              : TICKET_VOICE.roomQrStoryGuest,
           url: shareUrl,
         })
         .catch((error: unknown) => {
           if (error instanceof DOMException && error.name === "AbortError") return;
-          handleCopy();
+          handleCopy("bar");
         });
       return;
     }
-    handleCopy();
+    handleCopy("bar");
   };
 
-  const arrivalPlace = arrival
-    ? [stationLocation(arrival.station as Station), arrival.station.country]
-        .filter((part) => part && part !== "Unknown location")
-        .join(" · ")
-    : "";
-
+  const arrivalPlace = arrival ? placeLabel(arrival.station) : "";
+  const roomPlace = placeLabel(roomStation);
   const showBar = Boolean(code && (status === "live" || status === "connecting"));
 
   if (!arrival && !showBar) return null;
@@ -146,21 +172,22 @@ export function ListenRoomBar() {
   return (
     <>
       {arrival ? (
-        <aside className="ew-tune" role="dialog" aria-label="Listen together">
-          <p className="rp-eyebrow text-foil">Listen together</p>
+        <aside className="ew-tune" role="dialog" aria-label={TICKET_VOICE.roomTitle}>
+          <p className="rp-eyebrow text-foil">{TICKET_VOICE.roomGuestEyebrow}</p>
           <strong className="ew-tune-name">{arrival.station.name}</strong>
           <span className="ew-tune-place">
             {[
               arrivalPlace,
-              arrival.listeners > 0 ? `${arrival.listeners} listening now` : "Room open",
+              arrival.listeners > 1 ? `${arrival.listeners} listening together` : "A seat is open",
             ]
               .filter(Boolean)
               .join(" · ")}
           </span>
+          <p className="ew-ticket-room-sub">{TICKET_VOICE.roomGuestStory(arrivalPlace || "another city")}</p>
           <div className="ew-tune-actions">
             <button
               type="button"
-              className="rp-surprise"
+              className="rp-surprise ew-room-inline-btn"
               onClick={() => {
                 if (pendingLookup) pendingLookup.done = true;
                 const target = arrival;
@@ -169,7 +196,8 @@ export function ListenRoomBar() {
                 void joinRoom(target.code);
               }}
             >
-              Join room
+              <SignalTableIcon size={15} live />
+              <span>{TICKET_VOICE.roomJoinCta}</span>
             </button>
             <button
               type="button"
@@ -186,15 +214,54 @@ export function ListenRoomBar() {
       ) : null}
 
       {showBar && qrOpen && shareUrl ? (
-        <aside className="ew-room-qr-pop" role="dialog" aria-label="Live room QR code">
-          <TicketQr
-            url={shareUrl}
-            stationName={roomStation?.name ?? "Elsewhere"}
-            label="QR code to join live room"
-          />
-          <span className="ew-ticket-link">{shareUrl}</span>
-          <button type="button" className="ew-room-bar-btn" onClick={() => setQrOpen(false)}>
-            Close
+        <aside className="ew-room-qr-pop" role="dialog" aria-label="Room pass QR code">
+          <div className="ew-room-qr-head">
+            <span className="ew-room-qr-eyebrow">
+              <SignalTableIcon size={14} live />
+              <span>Room pass</span>
+            </span>
+            <button
+              type="button"
+              className="ew-room-qr-close"
+              aria-label="Close room pass"
+              onClick={() => setQrOpen(false)}
+            >
+              <CloseCrossIcon size={15} />
+            </button>
+          </div>
+
+          <div className="ew-room-qr-story">
+            <strong className="ew-room-qr-station">{roomStation?.name ?? "Elsewhere"}</strong>
+            <span className="ew-room-qr-meta">
+              {[roomPlace, listeners > 1 ? `${listeners} together` : "Open line"]
+                .filter(Boolean)
+                .join(" · ")}
+            </span>
+            <p className="ew-room-qr-line">
+              {role === "host" ? TICKET_VOICE.roomQrStoryHost : TICKET_VOICE.roomQrStoryGuest}
+            </p>
+          </div>
+
+          <div className="ew-room-qr-frame">
+            <TicketQr
+              url={shareUrl}
+              stationName={roomStation?.name ?? "Elsewhere"}
+              label="QR code to join live room"
+            />
+          </div>
+
+          <button
+            type="button"
+            className="ew-room-qr-url"
+            onClick={() => handleCopy("url")}
+            title="Copy room link"
+          >
+            {urlCopied ? "Link copied" : shortUrl}
+          </button>
+
+          <button type="button" className="ew-room-qr-send" onClick={handleShare}>
+            <InvitePassIcon size={15} />
+            <span>{copied ? "Copied" : TICKET_VOICE.roomShareCta}</span>
           </button>
         </aside>
       ) : null}
@@ -202,17 +269,20 @@ export function ListenRoomBar() {
       {showBar ? (
         <aside className="ew-room-bar" role="region" aria-label="Live listening room">
           <div className="ew-room-bar-meta">
-            <span className="ew-room-bar-dot" aria-hidden="true" />
-            <span className="ew-room-bar-status">
-              {role === "host" ? "LIVE ROOM · HOST" : "LIVE ROOM"}
-            </span>
-            <span className="ew-room-bar-count">
-              {listeners > 0 ? `${listeners} listening` : "Connecting…"}
-            </span>
+            <SignalTableIcon size={18} live={status === "live"} />
+            <div className="ew-room-bar-copy">
+              <span className="ew-room-bar-status">
+                {role === "host" ? TICKET_VOICE.roomEyebrowHost : TICKET_VOICE.roomEyebrowGuest}
+              </span>
+              <span className="ew-room-bar-count">
+                {status === "connecting" ? "Opening the line…" : TICKET_VOICE.roomCount(listeners)}
+              </span>
+            </div>
           </div>
           <div className="ew-room-bar-actions">
-            <button type="button" className="ew-room-bar-btn" onClick={handleShare}>
-              {copied ? "Copied" : "Share"}
+            <button type="button" className="ew-room-bar-btn is-primary" onClick={handleShare}>
+              <InvitePassIcon size={14} />
+              <span>{copied ? "Copied" : TICKET_VOICE.roomInviteCta}</span>
             </button>
             <button
               type="button"
@@ -220,10 +290,17 @@ export function ListenRoomBar() {
               aria-pressed={qrOpen}
               onClick={() => setQrOpen((open) => !open)}
             >
-              QR
+              <QrStampIcon size={14} />
+              <span>QR</span>
             </button>
-            <button type="button" className="ew-room-bar-btn" onClick={() => leaveRoom()}>
-              Leave
+            <button
+              type="button"
+              className="ew-room-bar-btn is-icon"
+              aria-label={TICKET_VOICE.roomLeaveLabel}
+              title="Step out"
+              onClick={() => leaveRoom()}
+            >
+              <StepOutIcon size={15} />
             </button>
           </div>
         </aside>

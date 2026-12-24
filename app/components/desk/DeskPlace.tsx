@@ -3,6 +3,7 @@ import { CountryFlag } from "~/components/CountryFlag";
 import { FlipBoard } from "~/components/radio-passport/FlipBoard";
 import { Eyebrow } from "~/components/ui/Eyebrow";
 import { ShareButton } from "~/components/share/ShareButton";
+import { SignalTableIcon } from "~/components/share/RoomIcons";
 import { TICKET_VOICE } from "~/components/share/ticketVoice";
 import { useListenRoomStore } from "~/state/listenRoomStore";
 import { useTicketStore } from "~/state/ticketStore";
@@ -204,7 +205,8 @@ export function DeskPlace({
             disabled={roomBusy}
             onClick={onRoomTap}
           >
-            {roomNote ?? (roomActive ? "Live room" : TICKET_VOICE.listenTogether)}
+            <SignalTableIcon size={14} live={roomActive} />
+            <span>{roomNote ?? (roomActive ? "Open line" : TICKET_VOICE.listenTogether)}</span>
           </button>
         </div>
       </div>

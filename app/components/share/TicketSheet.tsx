@@ -8,6 +8,7 @@ import { VOICE } from "~/components/keeper/keeperVoice";
 import { copyTicketAndLink, copyTicketLink, sendTicket, shareCopy, tuneLink, type ShareableStation } from "./shareStation";
 import { ticketImagePath, ticketPlace, type TicketFormat } from "./ticketModel";
 import { TicketQr } from "./TicketQr";
+import { InvitePassIcon, QrStampIcon, SignalTableIcon } from "./RoomIcons";
 import { TICKET_VOICE } from "./ticketVoice";
 import { useListenRoomStore } from "~/state/listenRoomStore";
 
@@ -275,34 +276,46 @@ function TicketDialog({
               aria-pressed={mode === shape}
               onClick={() => setMode(shape)}
             >
-              {shape === "card"
-                ? TICKET_VOICE.shapeCard
-                : shape === "story"
-                  ? TICKET_VOICE.shapeStory
-                  : shape === "qr"
-                    ? TICKET_VOICE.shapeQr
-                    : TICKET_VOICE.shapeRoom}
+              {shape === "card" ? (
+                TICKET_VOICE.shapeCard
+              ) : shape === "story" ? (
+                TICKET_VOICE.shapeStory
+              ) : shape === "qr" ? (
+                <>
+                  <QrStampIcon size={13} />
+                  <span>{TICKET_VOICE.shapeQr}</span>
+                </>
+              ) : (
+                <>
+                  <SignalTableIcon size={13} live={roomActive} />
+                  <span>{TICKET_VOICE.shapeRoom}</span>
+                </>
+              )}
             </button>
           ))}
         </div>
         {mode === "room" ? (
           <figure className="ew-ticket-figure" data-format="room" data-ready="true">
-            {roomActive && roomUrl ? (
+            {roomActive && roomUrl && roomCode ? (
               <>
-                <TicketQr
-                  url={roomUrl}
-                  stationName={station.name}
-                  label={`QR code for live room on ${station.name}`}
-                />
+                <div className="ew-room-qr-frame">
+                  <TicketQr
+                    url={roomUrl}
+                    stationName={station.name}
+                    label={`QR code for live room on ${station.name}`}
+                  />
+                </div>
                 <figcaption className="ew-ticket-qr-cap">
                   <strong>{TICKET_VOICE.roomAlreadyLive}</strong>
                   {" · "}
-                  {roomListeners > 0 ? `${roomListeners} listening` : "Room open"}
+                  {TICKET_VOICE.roomCount(roomListeners)}
                 </figcaption>
-                <span className="ew-ticket-link">{roomUrl}</span>
+                <span className="ew-ticket-link">{`elsewheremusic.com/r/${roomCode}`}</span>
               </>
             ) : (
               <div className="ew-ticket-room-pitch">
+                <SignalTableIcon size={24} live />
+                <p className="ew-ticket-room-title">{TICKET_VOICE.roomTitle}</p>
                 <p className="ew-ticket-room-lead">{TICKET_VOICE.roomLead(place)}</p>
                 <p className="ew-ticket-room-sub">{TICKET_VOICE.roomSub}</p>
               </div>
@@ -310,7 +323,9 @@ function TicketDialog({
           </figure>
         ) : mode === "qr" ? (
           <figure className="ew-ticket-figure" data-format="qr" data-ready="true">
-            <TicketQr url={link} stationName={station.name} />
+            <div className="ew-room-qr-frame">
+              <TicketQr url={link} stationName={station.name} />
+            </div>
             <figcaption className="ew-ticket-qr-cap">{TICKET_VOICE.qrCaption}</figcaption>
           </figure>
         ) : (
@@ -334,7 +349,8 @@ function TicketDialog({
             {roomActive && roomUrl ? (
               <>
                 <button ref={sendRef} type="button" className="ew-ticket-send" onClick={() => void onShareRoom()}>
-                  {TICKET_VOICE.roomShareCta}
+                  <InvitePassIcon size={15} />
+                  <span>{TICKET_VOICE.roomShareCta}</span>
                 </button>
                 <div className="ew-ticket-row">
                   <button type="button" className="ew-ticket-act" onClick={() => void onCopyRoomLink()}>
@@ -350,7 +366,8 @@ function TicketDialog({
                 onClick={() => void onListenTogether()}
                 disabled={roomBusy}
               >
-                {TICKET_VOICE.roomOpenCta}
+                <SignalTableIcon size={15} live />
+                <span>{TICKET_VOICE.roomOpenCta}</span>
               </button>
             )}
           </div>

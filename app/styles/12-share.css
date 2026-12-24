@@ -23,7 +23,7 @@
 .ew-ticket-close:hover { color: var(--ew-bone); border-color: var(--ew-foil-line); }
 .ew-ticket-lead { margin: -4px 0 0; font: 400 14px/1.4 "Schibsted Grotesk", sans-serif; color: var(--ew-dust); }
 .ew-ticket-shapes { display: flex; flex-wrap: wrap; gap: 0; border: 1px solid var(--ew-foil-line); align-self: flex-start; }
-.ew-ticket-shape { min-width: 88px; min-height: 44px; padding: 0 16px; border: 0; border-radius: 0; background: none; color: var(--ew-dust); font: 500 11px/1 "Azeret Mono", ui-monospace, monospace; letter-spacing: .16em; text-transform: uppercase; cursor: pointer; }
+.ew-ticket-shape { display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-width: 78px; min-height: 44px; padding: 0 14px; border: 0; border-radius: 0; background: none; color: var(--ew-dust); font: 500 11px/1 "Azeret Mono", ui-monospace, monospace; letter-spacing: .16em; text-transform: uppercase; cursor: pointer; }
 .ew-ticket-shape + .ew-ticket-shape { border-left: 1px solid var(--ew-foil-line); }
 .ew-ticket-shape[aria-pressed="true"] { background: var(--ew-foil-wash-strong); color: var(--ew-bone); }
 .ew-ticket-figure { position: relative; display: flex; align-items: center; justify-content: center; width: 100%; margin: 0; aspect-ratio: 1200 / 630; border: 1px solid var(--ew-passport-paper-edge); border-radius: 0; background: var(--ew-passport-paper); overflow: hidden; }
@@ -35,7 +35,7 @@
 .ew-ticket-message { margin: 0; font: 400 14px/1.45 "Schibsted Grotesk", sans-serif; color: var(--ew-bone); overflow-wrap: anywhere; }
 .ew-ticket-link { font: 400 12px/1.45 "Azeret Mono", ui-monospace, monospace; color: var(--ew-dust); user-select: all; -webkit-user-select: all; }
 .ew-ticket-actions { display: flex; flex-direction: column; gap: 8px; }
-.ew-ticket-send { display: flex; align-items: center; justify-content: center; min-height: 48px; padding: 0 16px; border: 1px solid var(--ew-lacquer); border-radius: 0; background: var(--ew-lacquer); color: var(--ew-on-lacquer); font: 500 13px/1 "Azeret Mono", ui-monospace, monospace; letter-spacing: .16em; text-transform: uppercase; cursor: pointer; }
+.ew-ticket-send { display: flex; align-items: center; justify-content: center; gap: 8px; min-height: 48px; padding: 0 16px; border: 1px solid var(--ew-lacquer); border-radius: 0; background: var(--ew-lacquer); color: var(--ew-on-lacquer); font: 500 13px/1 "Azeret Mono", ui-monospace, monospace; letter-spacing: .16em; text-transform: uppercase; cursor: pointer; }
 .ew-ticket-send:hover { filter: brightness(1.08); }
 .ew-ticket-send:disabled { opacity: .7; cursor: progress; }
 .ew-ticket-row { display: flex; gap: 8px; }
@@ -59,29 +59,56 @@
 /* ---- /t/<uuid> — the ticket page a friend opens, for the moment before the hand-off. */
 .ew-ticket-page { display: flex; flex-direction: column; align-items: center; gap: 16px; max-width: 720px; margin: 0 auto; padding: 32px 16px 48px; text-align: center; }
 .ew-ticket-page-img { display: block; width: 100%; height: auto; border: 1px solid var(--ew-passport-paper-edge); border-radius: 0; }
-.ew-ticket-page-go { display: inline-flex; align-items: center; justify-content: center; min-height: 48px; padding: 0 24px; border: 1px solid var(--ew-lacquer); border-radius: 0; background: var(--ew-lacquer); color: var(--ew-on-lacquer); font: 500 13px/1 "Azeret Mono", ui-monospace, monospace; letter-spacing: .16em; text-transform: uppercase; text-decoration: none; }
+.ew-ticket-page-go { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 48px; padding: 0 24px; border: 1px solid var(--ew-lacquer); border-radius: 0; background: var(--ew-lacquer); color: var(--ew-on-lacquer); font: 500 13px/1 "Azeret Mono", ui-monospace, monospace; letter-spacing: .16em; text-transform: uppercase; text-decoration: none; }
 .ew-ticket-page-android { font: 500 11px/1.4 "Azeret Mono", ui-monospace, monospace; letter-spacing: .12em; text-transform: uppercase; color: var(--ew-dust); text-decoration: none; }
 .ew-ticket-page-android:hover, .ew-ticket-page-android:focus-visible { color: var(--ew-foil); }
 
+/* ---- Bespoke broadcast signal icon (stepped pulse only when motion allowed). */
+.ew-signal-icon { flex: none; display: inline-block; color: var(--ew-foil); }
+.ew-signal-icon[data-live="true"] { color: var(--ew-lacquer-text, var(--ew-lacquer)); }
+@media (prefers-reduced-motion: no-preference) {
+  .ew-signal-icon[data-live="true"] { animation: ew-signal-pulse 2.4s steps(4, end) infinite; }
+}
+@keyframes ew-signal-pulse { 0%, 100% { opacity: 1; } 50% { opacity: .62; } }
+
 /* ---- QR & Live room modes in the ticket sheet (square, flex only, token colors). */
 .ew-ticket-figure[data-format="qr"], .ew-ticket-figure[data-format="room"] { flex-direction: column; gap: 10px; aspect-ratio: auto; padding: 20px 16px; background: var(--ew-ink); border-color: var(--ew-foil-line); }
-.ew-ticket-qr { display: block; width: min(220px, 62vw); height: auto; aspect-ratio: 1 / 1; background: var(--ew-bone); border: 1px solid var(--ew-foil-line); border-radius: 0; }
+.ew-ticket-qr { display: block; width: min(210px, 60vw); height: auto; aspect-ratio: 1 / 1; background: var(--ew-bone); border-radius: 0; }
 .ew-ticket-qr-cap { font: 400 13px/1.35 "Schibsted Grotesk", sans-serif; color: var(--ew-dust); text-align: center; }
 .ew-ticket-room-pitch { display: flex; flex-direction: column; align-items: center; gap: 8px; max-width: 34ch; padding: 12px 4px; text-align: center; }
-.ew-ticket-room-lead { margin: 0; font: italic 400 18px/1.35 "Newsreader", serif; color: var(--ew-bone); }
+.ew-ticket-room-title { margin: 0; font: italic 400 22px/1.15 "Newsreader", serif; color: var(--ew-bone); }
+.ew-ticket-room-lead { margin: 0; font: 400 14px/1.45 "Schibsted Grotesk", sans-serif; color: var(--ew-bone); }
 .ew-ticket-room-sub { margin: 0; font: 400 13px/1.4 "Schibsted Grotesk", sans-serif; color: var(--ew-dust); }
-.ew-ticket-room-btn { width: 100%; border-color: var(--ew-foil-line); color: var(--ew-foil); }
+.ew-ticket-room-btn { display: inline-flex; align-items: center; justify-content: center; gap: 7px; width: 100%; border-color: var(--ew-foil-line); color: var(--ew-foil); }
 .ew-ticket-room-btn:hover { border-color: var(--ew-foil); color: var(--ew-bone); }
 .ew-ticket-room-btn:disabled { opacity: .7; cursor: progress; }
+.ew-room-inline-btn { display: inline-flex; align-items: center; gap: 7px; }
 
 /* ---- Live listening room bar (fixed above dock, flex only, square edges). */
-.ew-room-bar { position: fixed; z-index: 44; left: 16px; right: 16px; bottom: calc(var(--player-dock-clearance, 96px) + 10px + env(safe-area-inset-bottom, 0px)); max-width: 560px; margin-inline: auto; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; padding: 8px 12px; border: 1px solid var(--ew-foil-line); border-radius: 0; background: var(--ew-dock); color: var(--ew-bone); }
-.ew-room-bar-meta { display: flex; align-items: center; gap: 8px; min-width: 0; }
-.ew-room-bar-dot { width: 7px; height: 7px; background: var(--ew-lacquer); border-radius: 0; flex: none; }
+.ew-room-bar { position: fixed; z-index: 44; left: 16px; right: 16px; bottom: calc(var(--player-dock-clearance, 96px) + 10px + env(safe-area-inset-bottom, 0px)); max-width: 580px; margin-inline: auto; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px 12px; padding: 10px 12px 10px 14px; border: 1px solid var(--ew-foil-line); border-radius: 0; background: var(--ew-dock); color: var(--ew-bone); }
+.ew-room-bar-meta { display: flex; align-items: center; gap: 10px; min-width: 0; flex: 1 1 180px; }
+.ew-room-bar-copy { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
 .ew-room-bar-status { font: 500 10px/1.2 "Azeret Mono", ui-monospace, monospace; letter-spacing: .16em; text-transform: uppercase; color: var(--ew-foil); white-space: nowrap; }
-.ew-room-bar-count { font: 400 12px/1.2 "Schibsted Grotesk", sans-serif; color: var(--ew-dust); white-space: nowrap; }
+.ew-room-bar-count { font: 400 12px/1.25 "Schibsted Grotesk", sans-serif; color: var(--ew-dust); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .ew-room-bar-actions { display: flex; align-items: center; gap: 6px; }
-.ew-room-bar-btn { min-height: 44px; padding: 0 12px; border: 1px solid var(--ew-foil-line); border-radius: 0; background: none; color: var(--ew-bone); font: 500 10px/1 "Azeret Mono", ui-monospace, monospace; letter-spacing: .14em; text-transform: uppercase; cursor: pointer; }
+.ew-room-bar-btn { display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-height: 44px; padding: 0 12px; border: 1px solid var(--ew-foil-line); border-radius: 0; background: none; color: var(--ew-bone); font: 500 10px/1 "Azeret Mono", ui-monospace, monospace; letter-spacing: .14em; text-transform: uppercase; cursor: pointer; }
+.ew-room-bar-btn.is-primary { border-color: var(--ew-foil); color: var(--ew-foil); }
+.ew-room-bar-btn.is-icon { width: 44px; padding: 0; color: var(--ew-dust); }
 .ew-room-bar-btn:hover, .ew-room-bar-btn:focus-visible, .ew-room-bar-btn[aria-pressed="true"] { border-color: var(--ew-foil); color: var(--ew-foil); outline: none; }
 .ew-room-bar-btn:focus-visible { outline: 2px solid var(--ew-foil); outline-offset: 2px; }
-.ew-room-qr-pop { position: fixed; z-index: 45; left: 16px; right: 16px; bottom: calc(var(--player-dock-clearance, 96px) + 74px + env(safe-area-inset-bottom, 0px)); max-width: 280px; margin-inline: auto; display: flex; flex-direction: column; align-items: center; gap: 10px; padding: 16px; border: 1px solid var(--ew-foil-line); border-radius: 0; background: var(--ew-dock); color: var(--ew-bone); text-align: center; }
+
+/* ---- Handcrafted Room Pass QR card (fixed above bar, flex only, square edges). */
+.ew-room-qr-pop { position: fixed; z-index: 45; left: 16px; right: 16px; bottom: calc(var(--player-dock-clearance, 96px) + 84px + env(safe-area-inset-bottom, 0px)); width: min(340px, calc(100vw - 32px)); margin-inline: auto; display: flex; flex-direction: column; align-items: center; gap: 12px; padding: 14px 16px 16px; border: 1px solid var(--ew-foil-line); border-radius: 0; background: var(--ew-dock); color: var(--ew-bone); text-align: center; }
+.ew-room-qr-head { display: flex; align-items: center; justify-content: space-between; width: 100%; padding-bottom: 8px; border-bottom: 1px solid var(--ew-rule); }
+.ew-room-qr-eyebrow { display: inline-flex; align-items: center; gap: 7px; font: 500 10px/1 "Azeret Mono", ui-monospace, monospace; letter-spacing: .18em; text-transform: uppercase; color: var(--ew-foil); }
+.ew-room-qr-close { display: inline-flex; align-items: center; justify-content: center; width: 44px; height: 44px; margin: -10px -10px -10px 0; border: 1px solid transparent; border-radius: 0; background: none; color: var(--ew-dust); cursor: pointer; }
+.ew-room-qr-close:hover, .ew-room-qr-close:focus-visible { border-color: var(--ew-foil-line); color: var(--ew-bone); outline: none; }
+.ew-room-qr-story { display: flex; flex-direction: column; align-items: center; gap: 4px; max-width: 30ch; }
+.ew-room-qr-station { font: italic 400 22px/1.15 "Newsreader", serif; color: var(--ew-bone); }
+.ew-room-qr-meta { font: 500 10px/1.3 "Azeret Mono", ui-monospace, monospace; letter-spacing: .14em; text-transform: uppercase; color: var(--ew-dust); }
+.ew-room-qr-line { margin: 4px 0 0; font: 400 13px/1.4 "Schibsted Grotesk", sans-serif; color: var(--ew-dust); }
+.ew-room-qr-frame { padding: 10px; border: 1px solid var(--ew-foil-line); border-radius: 0; background: var(--ew-bone); }
+.ew-room-qr-url { width: 100%; min-height: 40px; padding: 0 10px; border: 1px solid var(--ew-rule); border-radius: 0; background: var(--ew-ink); color: var(--ew-dust); font: 400 12px/1 "Azeret Mono", ui-monospace, monospace; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; cursor: pointer; }
+.ew-room-qr-url:hover, .ew-room-qr-url:focus-visible { border-color: var(--ew-foil-line); color: var(--ew-foil); outline: none; }
+.ew-room-qr-send { display: inline-flex; align-items: center; justify-content: center; gap: 8px; width: 100%; min-height: 46px; padding: 0 16px; border: 1px solid var(--ew-lacquer); border-radius: 0; background: var(--ew-lacquer); color: var(--ew-on-lacquer); font: 500 11px/1 "Azeret Mono", ui-monospace, monospace; letter-spacing: .16em; text-transform: uppercase; cursor: pointer; }
+.ew-room-qr-send:hover, .ew-room-qr-send:focus-visible { filter: brightness(1.08); outline: none; }

@@ -227,7 +227,7 @@
 .ew-place-stamp:not([data-stamped]) .ew-place-stamp-line { color: var(--ew-dust); }
 .ew-place-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; }
 .ew-place-share { min-height: 44px; }
-.ew-place-room { min-height: 44px; padding: 0 12px; border: 1px solid var(--ew-foil-line); border-radius: 0; background: none; color: var(--ew-foil); font: 500 11px/1 "Azeret Mono", ui-monospace, monospace; letter-spacing: .14em; text-transform: uppercase; cursor: pointer; }
+.ew-place-room { display: inline-flex; align-items: center; gap: 7px; min-height: 44px; padding: 0 12px; border: 1px solid var(--ew-foil-line); border-radius: 0; background: none; color: var(--ew-foil); font: 500 11px/1 "Azeret Mono", ui-monospace, monospace; letter-spacing: .14em; text-transform: uppercase; cursor: pointer; }
 .ew-place-room:hover, .ew-place-room:focus-visible { border-color: var(--ew-foil); color: var(--ew-bone); }
 .ew-place-room:disabled { opacity: .7; cursor: progress; }
 .ew-place.is-empty { min-height: min(520px, 64svh); }

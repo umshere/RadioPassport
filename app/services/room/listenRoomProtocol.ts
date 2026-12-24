@@ -60,14 +60,51 @@ function randomChars(length: number): string {
   return out;
 }
 
+const PLACE_SLUG_MAP: Record<string, string> = {
+  "the russian federation": "russia",
+  "russian federation": "russia",
+  "the united states of america": "usa",
+  "united states of america": "usa",
+  "united states": "usa",
+  "the united kingdom of great britain and northern ireland": "uk",
+  "united kingdom": "uk",
+  "the netherlands": "netherlands",
+  "united arab emirates": "uae",
+  "republic of korea": "korea",
+  "south korea": "korea",
+  "czech republic": "czechia",
+  czechia: "czechia",
+  "islamic republic of iran": "iran",
+  "bolivarian republic of venezuela": "venezuela",
+  "the philippines": "philippines",
+};
+
 export function generateRoomCode(placeHint?: string | null): string {
-  const raw = typeof placeHint === "string" ? placeHint : "";
-  const slug = raw
+  const normalized = (typeof placeHint === "string" ? placeHint : "")
     .normalize("NFD")
     .replace(/[\u0300-\u036f]/g, "")
     .toLowerCase()
-    .replace(/[^a-z0-9]/g, "")
-    .slice(0, 12);
+    .replace(/\s+/g, " ")
+    .trim();
+
+  const mapped = PLACE_SLUG_MAP[normalized];
+  let slug = "";
+  if (mapped) {
+    slug = mapped;
+  } else {
+    const stripped = normalized.replace(/^the\s+/, "");
+    const words = stripped.split(/[^a-z0-9]+/).filter(Boolean);
+    const first = words[0] ?? "";
+    const second = words[1] ?? "";
+    if (first.length >= 3) {
+      slug = first.length <= 10 ? first : first.slice(0, 10);
+    } else if (first && second && first.length + second.length <= 10) {
+      slug = `${first}${second}`;
+    } else if (first) {
+      slug = `${first}${second}`.slice(0, 10);
+    }
+  }
+
   if (slug.length > 0) {
     return `${slug}-${randomChars(4)}`;
   }

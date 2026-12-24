@@ -74,6 +74,8 @@ describe("listenRoomProtocol", () => {
       expect(code).toMatch(ROOM_CODE_RE);
       expect(isValidRoomCode(code)).toBe(true);
     }
+    expect(generateRoomCode("The Russian Federation")).toMatch(/^russia-[a-z2-9]{4}$/);
+    expect(generateRoomCode("United States of America")).toMatch(/^usa-[a-z2-9]{4}$/);
     expect(generateHostToken()).toHaveLength(32);
   });
 
@@ -287,13 +289,20 @@ describe("r.$code route", () => {
     const bar = readFileSync(resolve(process.cwd(), "app/components/share/ListenRoomBar.tsx"), "utf8");
     const desk = readFileSync(resolve(process.cwd(), "app/components/desk/DeskPlace.tsx"), "utf8");
     const page = readFileSync(resolve(process.cwd(), "app/routes/r.$code.tsx"), "utf8");
+    const icons = readFileSync(resolve(process.cwd(), "app/components/share/RoomIcons.tsx"), "utf8");
     expect(bar).toContain("TicketQr");
+    expect(bar).toContain("SignalTableIcon");
     expect(bar).toContain("navigator.share");
     expect(desk).toContain("useListenRoomStore");
+    expect(desk).toContain("SignalTableIcon");
     expect(desk).toContain("TICKET_VOICE.listenTogether");
     expect(desk).toContain('open(station, hour?.clock ?? null, "room")');
     expect(page).toContain("startStation(");
     expect(page).toContain("joinRoom(code)");
     expect(page).toContain('navigate("/", { replace: true })');
+    expect(icons).toContain("SignalTableIcon");
+    expect(icons).toContain("InvitePassIcon");
+    expect(icons).toContain("QrStampIcon");
+    expect(icons).toContain("StepOutIcon");
   });
 });

@@ -1,6 +1,7 @@
 import { json, type LoaderFunctionArgs, type MetaFunction } from "@remix-run/node";
 import { useLoaderData, useNavigate } from "@remix-run/react";
 import { ticketImagePath, ticketPlace } from "~/components/share/ticketModel";
+import { SignalTableIcon } from "~/components/share/RoomIcons";
 import { TICKET_VOICE } from "~/components/share/ticketVoice";
 import { useListenRoomStore } from "~/state/listenRoomStore";
 import { usePlayerStore } from "~/state/playerStore";
@@ -116,11 +117,12 @@ export default function ListenRoomPage() {
   }
 
   const place = ticketPlace(room.station);
-  const listenerLine = room.listeners > 0 ? `${room.listeners} listening now` : "Room open";
+  const listenerLine =
+    room.listeners > 1 ? `${room.listeners} listening together` : "A seat is open";
 
   return (
     <main className="ew-ticket-page">
-      <p className="rp-eyebrow text-foil">Listen together</p>
+      <p className="rp-eyebrow text-foil">{TICKET_VOICE.roomGuestEyebrow}</p>
       <img
         className="ew-ticket-page-img"
         src={ticketImagePath(room.station.uuid)}
@@ -130,6 +132,7 @@ export default function ListenRoomPage() {
       />
       <h1 className="ew-tune-name">{room.station.name}</h1>
       <p className="ew-tune-place">{[place, listenerLine].filter(Boolean).join(" · ")}</p>
+      <p className="ew-ticket-room-sub">{TICKET_VOICE.roomGuestStory(place)}</p>
       <a
         className="ew-ticket-page-go"
         href={`/?room=${encodeURIComponent(code)}`}
@@ -141,7 +144,8 @@ export default function ListenRoomPage() {
           navigate("/", { replace: true });
         }}
       >
-        Join room
+        <SignalTableIcon size={16} live />
+        <span>{TICKET_VOICE.roomJoinCta}</span>
       </a>
       <a
         className="ew-ticket-page-android"
