@@ -12,3 +12,18 @@ routes = [
 [assets]
 directory = "./build/client"
 binding = "ASSETS"
+
+[durable_objects]
+bindings = [
+  { name = "LISTEN_ROOMS", class_name = "ListenRoomDO" }
+]
+
+[[migrations]]
+tag = "v1"
+new_sqlite_classes = ["ListenRoomDO"]
+
+[triggers]
+crons = ["0 */3 * * *"]
+
+[observability]
+enabled = true

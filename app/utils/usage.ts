@@ -23,6 +23,8 @@ export const USAGE_EVENTS = [
   "desk_rec_audio_started",
   "desk_rec_listened_30s",
   "desk_rec_see_all",
+  "room_create",
+  "room_join",
 ] as const;
 export type UsageEvent = (typeof USAGE_EVENTS)[number];
 

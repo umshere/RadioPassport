@@ -10,6 +10,7 @@ import { adminAttempts, counterStoreKind, readCounters } from "~/services/admin/
 import { classifyKeeperQuestion, jevDecide } from "~/services/keeper/jev.server";
 import { isKeeperAskEnabled } from "~/services/keeper/flag.server";
 import { readTrailSummary } from "~/services/keeper/trail.server";
+import { readStreamHealthReport, runStreamHealthTriage } from "~/services/health/streamHealth.server";
 
 /**
  * /admin: a private console. It answers 404 to everyone except
@@ -100,13 +101,18 @@ export async function loader({ request }: LoaderFunctionArgs) {
   }
   const asked = Number(new URL(request.url).searchParams.get("days"));
   const rangeDays = RANGES.some((r) => r.days === asked) ? asked : 30;
-  const [counters, trails] = await Promise.all([readCounters(rangeDays), readTrailSummary(8)]);
+  const [counters, trails, streamHealth] = await Promise.all([
+    readCounters(rangeDays),
+    readTrailSummary(8),
+    readStreamHealthReport(),
+  ]);
   const flag = (name: string) => Boolean(trimEnv(process.env[name]));
   return json({
     store: counterStoreKind(),
     rangeDays,
     counters,
     trails,
+    streamHealth,
     system: {
       commit: trimEnv(process.env.BUILD_COMMIT) || git("git rev-parse --short HEAD"),
       subject: trimEnv(process.env.BUILD_SUBJECT) || git("git log -1 --pretty=%s"),
@@ -142,6 +148,10 @@ export async function action({ request }: ActionFunctionArgs) {
     return redirect(dest, { headers: { "Set-Cookie": unlockCookie(key), "Cache-Control": "no-store" } });
   }
   assertAccess(request);
+  if (form.get("intent") === "health_triage") {
+    await runStreamHealthTriage({ limit: 24 });
+    return json({ ok: true, healthChecked: true });
+  }
   const question = String(form.get("question") ?? "").trim().slice(0, 200);
   if (!question) return json({ error: "Type a question first." });
   const started = performance.now();
@@ -185,6 +195,8 @@ const OTHER_ACTIONS: Array<[string, string]> = [
   ["ticket_save", "Saved a ticket image"],
   ["desk_view", "Opened the desk page"],
   ["station_share", "Shared a station"],
+  ["room_create", "Opened a live room"],
+  ["room_join", "Joined a live room"],
 ];
 
 const RECOMMENDATION_ACTIONS: Array<[string, string]> = [
@@ -269,11 +281,12 @@ function Bar({ value, max, tone = "foil" }: { value: number; max: number; tone?:
   );
 }
 
-type AdminTab = "traffic" | "journey" | "capture" | "tools";
+type AdminTab = "traffic" | "journey" | "health" | "capture" | "tools";
 
 const TABS: Array<{ id: AdminTab; label: string }> = [
   { id: "traffic", label: "Traffic & Sources" },
   { id: "journey", label: "Journey & Trails" },
+  { id: "health", label: "Stream Health" },
   { id: "capture", label: "What We Capture" },
   { id: "tools", label: "Tools & System" },
 ];
@@ -301,6 +314,7 @@ const CAPTURED_GROUPS: Array<{ title: string; items: Array<[string, string]> }> 
     title: "Sharing & Recommendations",
     items: [
       ["ticket_open / share / copy / save", "Ticket card opens, native shares, link copies, and image saves."],
+      ["room_create / room_join", "Listen Together live room opens and guest joins (zero accounts)."],
       ["tune_join:ticket | link", "Friend landed via a shared ticket or direct station link."],
       ["desk_rec_*", "Desk recommendation eligibility, visibility, tap, playback start, and 30s listen."],
       ["pilot:<platform>:<variant>:<step>", "Return-ticket experiment funnel across web and Android."],
@@ -650,6 +664,63 @@ export default function Admin() {
               </table>
             </section>
           </div>
+        </div>
+      ) : null}
+
+      {tab === "health" ? (
+        <div className="adm-grid">
+          <section className="adm-card">
+            <h2>Stream health triage</h2>
+            <p className="note">
+              Background check of featured and curated stations run every 3 hours via Cloudflare Cron (off the live audio path).
+            </p>
+            <Form method="post" className="adm-form">
+              <button type="submit" name="intent" value="health_triage">
+                Run stream check
+              </button>
+            </Form>
+            {result && "healthChecked" in result ? (
+              <p className="note">Check complete.</p>
+            ) : null}
+            {data.streamHealth ? (
+              <table>
+                <tbody>
+                  <tr><td>Checked</td><td>{data.streamHealth.checkedAt}</td></tr>
+                  <tr><td>Total probed</td><td>{data.streamHealth.total}</td></tr>
+                  <tr><td>Healthy (HTTPS)</td><td>{data.streamHealth.ok}</td></tr>
+                  <tr><td>Slow (&gt; 1.8s)</td><td>{data.streamHealth.slow}</td></tr>
+                  <tr><td>Down</td><td>{data.streamHealth.down}</td></tr>
+                  <tr><td>HTTP-only</td><td>{data.streamHealth.mixedContent}</td></tr>
+                </tbody>
+              </table>
+            ) : (
+              <p className="note">No stream health report recorded yet. Run a check or wait for the next cron cycle.</p>
+            )}
+          </section>
+
+          <section className="adm-card">
+            <h2>Flagged stations</h2>
+            {!data.streamHealth || data.streamHealth.flagged.length === 0 ? (
+              <p className="note">No flagged stations in the latest check.</p>
+            ) : (
+              <table>
+                <thead>
+                  <tr><th>Station</th><th>Country</th><th>Status</th><th>Latency</th><th>Reason</th></tr>
+                </thead>
+                <tbody>
+                  {data.streamHealth.flagged.map((row) => (
+                    <tr key={row.uuid}>
+                      <td>{row.name}</td>
+                      <td>{row.country}</td>
+                      <td>{row.status}</td>
+                      <td>{row.latencyMs !== null ? `${row.latencyMs}ms` : "—"}</td>
+                      <td><code>{row.reason}</code></td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            )}
+          </section>
         </div>
       ) : null}
 

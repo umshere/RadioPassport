@@ -81,6 +81,7 @@ import { STALE_BUILD_SCRIPT } from "~/utils/staleBuild";
 import { Button, ButtonLink, Chip } from "~/components/ui/Button";
 import { KeeperHost } from "~/components/keeper/KeeperHost";
 import { TuneBridge } from "~/components/share/TuneBridge";
+import { ListenRoomBar } from "~/components/share/ListenRoomBar";
 import { EnvLayer } from "~/components/env/EnvLayer";
 import { PageViewBridge } from "~/components/usage/PageViewBridge";
 import { isKeeperAskEnabled } from "~/services/keeper/flag.server";
@@ -332,6 +333,7 @@ function Shell({ children, title }: { children: ReactNode; title?: string }) {
             one keeper sheet. It reads the Room and never touches playback. */}
         <KeeperHost />
             <TuneBridge />
+            <ListenRoomBar />
         {/* Phone band: fixed at the root beside the dock, outside the sticky
             header and the overflow-hidden frame, so WebKit keeps painting it
             while the Atlas veil stands. */}

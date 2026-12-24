@@ -24,5 +24,5 @@
     "ignoreDeprecations": "5.0"
   },
   "include": ["remix.env.d.ts", "**/*.ts", "**/*.tsx"],
-  "exclude": ["node_modules", "worker.ts", "app/entry.server.cloudflare.tsx"]
+  "exclude": ["node_modules", "worker.ts", "app/entry.server.cloudflare.tsx", "server/cloudflare/listenRoom.do.ts"]
 }
