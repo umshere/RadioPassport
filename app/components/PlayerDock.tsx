@@ -25,11 +25,12 @@ import { useAirPlay } from "~/hooks/useAirPlay";
 import { useSleepTimer } from "~/hooks/useSleepTimer";
 import { useMuted, usePlayerKeys } from "~/hooks/usePlayerKeys";
 import { SLEEP_CHOICES, useSleepTimerStore } from "~/state/sleepTimerStore";
-import { InvitePassIcon, QrStampIcon, SignalTableIcon } from "~/components/share/RoomIcons";
+import { QrStampIcon, SignalTableIcon } from "~/components/share/RoomIcons";
 import { useListenRoomStore } from "~/state/listenRoomStore";
 import { useTicketStore } from "~/state/ticketStore";
 import { formatClock, solarHourFromLocal, stationLocalDate } from "~/utils/localTime";
 import { LikeBurstGlyph } from "~/components/ui/LikeBurstGlyph";
+import { PaperPlaneGlyph, useSendPulse } from "~/components/ui/PaperPlaneGlyph";
 import { useBurstTrigger } from "~/hooks/useBurstTrigger";
 
 const DOCK_ART_FALLBACK = "/elsewhere-mark.webp";
@@ -157,6 +158,7 @@ export default function PlayerDock() {
   const fresh = freshCity !== null && freshCity === city;
   const keptNow = nowPlaying ? favorites.includes(nowPlaying.uuid) : false;
   const keepBurst = useBurstTrigger(keptNow, nowPlaying?.uuid ?? null);
+  const { launched: shareLaunched, trigger: launchShare } = useSendPulse(740);
 
   useEffect(() => {
     if (!deckOpen) return;
@@ -396,11 +398,15 @@ export default function PlayerDock() {
               </button>
               <button
                 type="button"
-                className="ew-dock-chip ew-dock-action-chip"
-                onClick={() => openTicketMode("card")}
+                className="ew-dock-chip ew-dock-action-chip ew-send-moment"
+                data-sent={shareLaunched ? "true" : undefined}
+                onClick={() => {
+                  launchShare();
+                  openTicketMode("card");
+                }}
                 tabIndex={deckOpen ? undefined : -1}
               >
-                <InvitePassIcon size={13} />
+                <PaperPlaneGlyph size={14} />
                 <span>Share</span>
               </button>
               {castStatus !== "off" && requestCast ? (

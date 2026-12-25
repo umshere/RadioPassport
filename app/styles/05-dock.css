@@ -140,10 +140,33 @@
 .ew-dock-action-chip { display: inline-flex; align-items: center; gap: 6px; padding: 0 10px; border-color: var(--ew-foil-line); color: var(--ew-bone); }
 .ew-dock-action-chip:hover, .ew-dock-action-chip:focus-visible { border-color: var(--ew-foil); color: var(--ew-foil); }
 .ew-dock-action-chip.is-live { border-color: var(--ew-foil); color: var(--ew-foil); }
-.ew-dock-sleep { display: flex; align-items: center; gap: 6px; min-width: 0; }
+.ew-dock-sleep { position: relative; display: flex; align-items: center; gap: 6px; min-width: 0; }
 .ew-dock-sleep .rp-dock-clabel { margin-right: 4px; white-space: nowrap; }
-.ew-dock-chip { min-width: 40px; height: 36px; border: 1px solid var(--ew-rule); border-radius: 0; background: transparent; padding: 0 8px; color: var(--ew-dust); font: 500 11px/1 "Azeret Mono", ui-monospace, monospace; letter-spacing: .06em; cursor: pointer; }
-.ew-dock-chip[aria-pressed="true"] { border-color: var(--ew-foil); color: var(--ew-foil); }
+.ew-dock-chip { position: relative; z-index: 1; min-width: 40px; height: 36px; border: 1px solid var(--ew-rule); border-radius: 0; background: transparent; padding: 0 8px; color: var(--ew-dust); font: 500 11px/1 "Azeret Mono", ui-monospace, monospace; letter-spacing: .06em; cursor: pointer; }
+.ew-dock-chip[aria-pressed="true"] { border-color: transparent; border-image: var(--ew-glide-border) 1; background: var(--ew-glide-fill); color: var(--ew-bone); }
+@supports (anchor-name: --ew-anchor-dock-sleep) {
+  .ew-dock-sleep .ew-dock-chip[aria-pressed="true"] { anchor-name: --ew-anchor-dock-sleep; border-image: none; border-color: transparent; background: transparent; }
+  .ew-dock-sleep::before {
+    content: "";
+    position: absolute;
+    z-index: 0;
+    pointer-events: none;
+    position-anchor: --ew-anchor-dock-sleep;
+    inset-block-start: anchor(self-start);
+    inset-block-end: anchor(self-end);
+    inset-inline-start: anchor(self-start);
+    inset-inline-end: anchor(self-end);
+    border: 1px solid transparent;
+    border-image: var(--ew-glide-border) 1;
+    background: var(--ew-glide-fill);
+  }
+  @media (forced-colors: active) {
+    .ew-dock-sleep::before { border-image: none; border-color: Highlight; background: transparent; }
+  }
+  @media (prefers-reduced-motion: no-preference) {
+    .ew-dock-sleep::before { transition: inset 360ms var(--ew-spring); }
+  }
+}
 .ew-dock-chip:disabled { opacity: .45; cursor: default; }
 @media (max-width: 960px) {
   .ew-dock-extras { padding: 6px max(10px, env(safe-area-inset-right, 0px)) 6px max(10px, env(safe-area-inset-left, 0px)); }

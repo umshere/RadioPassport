@@ -1,5 +1,6 @@
 import { Link, useLocation, useNavigate } from "@remix-run/react";
 import { IconButton } from "~/components/ui/IconButton";
+import { PaperPlaneGlyph, useSendPulse } from "~/components/ui/PaperPlaneGlyph";
 import { useCallback, useState } from "react";
 import { SignalWordmark } from "~/components/radio-passport/SignalMark";
 import { keeperAnchor } from "~/components/keeper/keeperRoamModel";
@@ -71,6 +72,7 @@ export default function SiteBar() {
   const onTheater = location.pathname === "/listen";
   const [settingsOpen, setSettingsOpen] = useState(false);
   const closeSettings = useCallback(() => setSettingsOpen(false), []);
+  const { launched: shareLaunched, trigger: launchShare } = useSendPulse(740);
 
   return (
     <header className={`ew-site-bar${onTheater ? " is-theater" : ""}`}>
@@ -96,22 +98,20 @@ export default function SiteBar() {
       <nav className="ew-site-bar-side" aria-label="Site">
         {mounted && station ? (
           <IconButton
-            className="ew-site-share"
+            className="ew-site-share ew-send-moment"
+            data-sent={shareLaunched ? "true" : undefined}
             strong
             label="Share"
             aria-label={`Share ${station.name}`}
             aria-haspopup="dialog"
             onClick={() => {
+              launchShare();
               const clock = typeof station.longitude === "number"
                 ? formatClock(localDateAtLongitude(station.longitude))
                 : null;
               void shareStation(station, clock);
             }}
-            icon={
-              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinejoin="round" aria-hidden="true">
-                <path d="M12 15V3m-5 5 5-5 5 5M5 12v8h14v-8" />
-              </svg>
-            }
+            icon={<PaperPlaneGlyph size={17} />}
           />
         ) : null}
         <GlobalSearch />

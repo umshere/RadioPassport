@@ -244,8 +244,30 @@ html, body {
    page, the same condition Room paints under. Passport and country drill
    down ride the same veil, so they keep their chrome too. */
 .rp-overlay { bottom: calc(44px + env(safe-area-inset-bottom, 0px)); }
-.ew-band-nav-slot { display: grid; place-items: center; min-height: 44px; border: 0; background: transparent; padding: 0; color: var(--ew-dust); font: 500 10px/1 "Azeret Mono", monospace; letter-spacing: .16em; text-transform: uppercase; text-decoration: none; cursor: pointer; }
+.ew-band-nav-slot { position: relative; z-index: 1; display: grid; place-items: center; min-height: 44px; border: 0; background: transparent; padding: 0; color: var(--ew-dust); font: 500 10px/1 "Azeret Mono", monospace; letter-spacing: .16em; text-transform: uppercase; text-decoration: none; cursor: pointer; }
 .ew-band-nav-slot.is-current { color: var(--ew-foil); box-shadow: inset 0 -1px 0 var(--ew-foil); }
+@supports (anchor-name: --ew-anchor-nav-band) {
+  .ew-band-nav.is-band .ew-band-nav-slot.is-current { anchor-name: --ew-anchor-nav-band; box-shadow: none; }
+  .ew-band-nav.is-band::before {
+    content: "";
+    position: absolute;
+    z-index: 2;
+    pointer-events: none;
+    position-anchor: --ew-anchor-nav-band;
+    inset-block-start: 0;
+    inset-block-end: auto;
+    inset-inline-start: anchor(self-start);
+    inset-inline-end: anchor(self-end);
+    height: 2px;
+    background: var(--ew-glide-border);
+  }
+  @media (forced-colors: active) {
+    .ew-band-nav.is-band::before { background: Highlight; }
+  }
+  @media (prefers-reduced-motion: no-preference) {
+    .ew-band-nav.is-band::before { transition: inset 360ms var(--ew-spring); }
+  }
+}
 .ew-band-nav-slot.is-disabled { color: rgba(154,143,128,.4); cursor: default; pointer-events: none; }
 :root[data-atmosphere="day"] .ew-band-nav-slot.is-disabled { color: rgba(111,103,92,.4); }
 
@@ -280,8 +302,31 @@ html, body {
 .ew-site-bar-left { display: inline-flex; align-items: center; gap: 12px; justify-self: start; min-width: 0; }
 .ew-band-nav.is-rail { display: flex; align-items: stretch; gap: 2px; justify-self: center; margin: 0; }
 .ew-site-bar-side { justify-self: end; margin-left: 0; }
-.ew-band-nav-slot { display: grid; place-items: center; min-height: 52px; border: 0; background: transparent; padding: 0 16px; color: var(--ew-dust); font: 500 11px/1 "Azeret Mono", monospace; letter-spacing: .18em; text-transform: uppercase; text-decoration: none; cursor: pointer; }
+.ew-band-nav-slot { position: relative; z-index: 1; display: grid; place-items: center; min-height: 52px; border: 0; background: transparent; padding: 0 16px; color: var(--ew-dust); font: 500 11px/1 "Azeret Mono", monospace; letter-spacing: .18em; text-transform: uppercase; text-decoration: none; cursor: pointer; }
 .ew-band-nav-slot.is-current { color: var(--ew-foil); box-shadow: inset 0 -1px 0 var(--ew-foil); }
+@supports (anchor-name: --ew-anchor-nav-rail) {
+  .ew-band-nav.is-rail { position: relative; }
+  .ew-band-nav.is-rail .ew-band-nav-slot.is-current { anchor-name: --ew-anchor-nav-rail; box-shadow: none; }
+  .ew-band-nav.is-rail::before {
+    content: "";
+    position: absolute;
+    z-index: 2;
+    pointer-events: none;
+    position-anchor: --ew-anchor-nav-rail;
+    inset-block-start: auto;
+    inset-block-end: 0;
+    inset-inline-start: anchor(self-start);
+    inset-inline-end: anchor(self-end);
+    height: 2px;
+    background: var(--ew-glide-border);
+  }
+  @media (forced-colors: active) {
+    .ew-band-nav.is-rail::before { background: Highlight; }
+  }
+  @media (prefers-reduced-motion: no-preference) {
+    .ew-band-nav.is-rail::before { transition: inset 360ms var(--ew-spring); }
+  }
+}
 .ew-band-nav-slot.is-disabled { color: rgba(154,143,128,.4); cursor: default; pointer-events: none; }
 :root[data-atmosphere="day"] .ew-band-nav-slot { color: #665F55; }
 :root[data-atmosphere="day"] .ew-band-nav-slot.is-current { color: #6F582D; }

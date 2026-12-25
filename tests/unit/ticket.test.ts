@@ -186,7 +186,7 @@ describe("ticket sheet", () => {
   it("keeps header sharing available when the loaded station is paused", () => {
     const bar = readFileSync(resolve(root, "app/components/SiteBar.tsx"), "utf8");
     expect(bar).toContain("usePlayerStore((state) => state.nowPlaying)");
-    expect(bar).toContain('className="ew-site-share"');
+    expect(bar).toContain("ew-site-share");
     expect(bar).not.toContain("isPlaying");
   });
   it("is square and uses flex columns, with 44–48px controls", () => {

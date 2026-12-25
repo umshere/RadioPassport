@@ -31,6 +31,12 @@
     --ew-signal-dusk-b: #B46CFF;
     --ew-signal-night-a: #68E0CF;
     --ew-signal-night-b: #9D8CFF;
+    --ew-glide-border: linear-gradient(125deg, var(--ew-lacquer-text), var(--ew-foil));
+    --ew-glide-fill: linear-gradient(
+      135deg,
+      color-mix(in srgb, var(--ew-lacquer) 16%, transparent),
+      color-mix(in srgb, var(--ew-foil) 14%, transparent)
+    );
     --ew-on-lacquer: #FBF6EC;
     --ew-on-ink: #E8DFD0;
     /* Lacquer as small text: the seal red is 3.84:1 on ink, so text uses this lift (5.1:1). */
@@ -112,6 +118,12 @@
     --ew-signal-dusk-b: #7C3AED;
     --ew-signal-night-a: #0F766E;
     --ew-signal-night-b: #5B3FD1;
+    --ew-glide-border: linear-gradient(125deg, var(--ew-lacquer-text), var(--ew-foil));
+    --ew-glide-fill: linear-gradient(
+      135deg,
+      color-mix(in srgb, var(--ew-lacquer) 12%, transparent),
+      color-mix(in srgb, var(--ew-foil) 16%, transparent)
+    );
     --ew-on-lacquer: #FBF6EC;
     --ew-on-ink: #E8DFD0;
     --ew-lacquer-text: #B5302F;

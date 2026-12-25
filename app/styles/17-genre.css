@@ -203,10 +203,10 @@
 
 .ew-genre-chip { position: relative; z-index: 1; display: inline-flex; align-items: center; gap: 8px; min-height: 40px; padding: 0 14px; border: 1px solid var(--ew-foil-line); border-radius: 2px; background: transparent; color: var(--ew-bone); font-size: 14px; cursor: pointer; }
 .ew-genre-chip b { font-weight: 500; color: var(--ew-dust); font-variant-numeric: tabular-nums; }
-.ew-genre-chip[aria-pressed="true"] { border-color: var(--ew-genre); background: color-mix(in srgb, var(--ew-genre) 12%, transparent); }
-.ew-genre-chip[aria-pressed="true"] b { color: var(--ew-genre); }
+.ew-genre-chip[aria-pressed="true"] { border-color: transparent; border-image: var(--ew-glide-border) 1; background: var(--ew-glide-fill); }
+.ew-genre-chip[aria-pressed="true"] b { color: var(--ew-foil); }
 @supports (anchor-name: --ew-genre-active) {
-  .ew-genre-chip[aria-pressed="true"] { anchor-name: --ew-genre-active; background: transparent; }
+  .ew-genre-chip[aria-pressed="true"] { anchor-name: --ew-genre-active; border-image: none; border-color: transparent; background: transparent; }
   .ew-genre-chips::before {
     content: "";
     position: absolute;
@@ -217,12 +217,13 @@
     inset-block-end: anchor(self-end);
     inset-inline-start: anchor(self-start);
     inset-inline-end: anchor(self-end);
-    border: 1px solid var(--ew-genre);
-    border-radius: 2px;
-    background: color-mix(in srgb, var(--ew-genre) 14%, transparent);
+    border: 1px solid transparent;
+    border-image: var(--ew-glide-border) 1;
+    border-radius: 0;
+    background: var(--ew-glide-fill);
   }
   @media (forced-colors: active) {
-    .ew-genre-chips::before { border-color: Highlight; }
+    .ew-genre-chips::before { border-image: none; border-color: Highlight; background: transparent; }
   }
   @media (prefers-reduced-motion: no-preference) {
     .ew-genre-chips::before { transition: inset 360ms var(--ew-spring); }

@@ -80,3 +80,29 @@ button:disabled, [aria-disabled="true"] { opacity: .45; cursor: not-allowed; }
   .ew-level-bars i:nth-child(3) { animation-duration: 1080ms; animation-delay: -520ms; }
   .ew-level-bars i:nth-child(4) { animation-duration: 880ms; animation-delay: -760ms; }
 }
+
+/* ---- Paper plane send moment: pull-back anticipation, diagonal launch, settle. */
+.ew-send-moment { overflow: hidden; }
+.ew-plane-stage { display: inline-flex; align-items: center; justify-content: center; width: 17px; height: 17px; flex: none; }
+.ew-plane-svg { display: block; }
+@media (prefers-reduced-motion: no-preference) {
+  @keyframes ew-plane-launch {
+    0% { transform: translate(0, 0) scale(1); opacity: 1; }
+    22% { transform: translate(-3px, 3px) scale(.92); opacity: 1; }
+    64% { transform: translate(16px, -16px) scale(.9); opacity: 0; }
+    65% { transform: translate(-12px, 12px) scale(.85); opacity: 0; }
+    100% { transform: translate(0, 0) scale(1); opacity: 1; }
+  }
+  .ew-send-moment .ew-plane-svg,
+  .ew-counter-send .ew-plane-svg,
+  .ew-keeper-ask-btn .ew-plane-svg { transition: transform 180ms var(--ew-spring); }
+  .ew-send-moment:not(:disabled):hover .ew-plane-svg,
+  .ew-counter-send:not(:disabled):hover .ew-plane-svg,
+  .ew-keeper-ask-btn:not(:disabled):hover .ew-plane-svg { transform: translate(2px, -2px); }
+  .ew-send-moment:not(:disabled):active .ew-plane-svg,
+  .ew-counter-send:not(:disabled):active .ew-plane-svg,
+  .ew-keeper-ask-btn:not(:disabled):active .ew-plane-svg { transform: translate(-2px, 2px) scale(.93); }
+  .ew-send-moment[data-sent="true"] .ew-plane-svg,
+  .ew-counter-send[data-sent="true"] .ew-plane-svg,
+  .ew-keeper-ask-btn[data-sent="true"] .ew-plane-svg { animation: ew-plane-launch 740ms var(--ew-settle) both; }
+}

@@ -220,15 +220,39 @@
 .ew-shelf-why { margin: 0; max-width: 62ch; font: 400 13px/1.4 "Schibsted Grotesk", sans-serif; color: var(--ew-dust); }
 .ew-shelf-count { flex: none; font: 500 10px/1.3 "Azeret Mono", ui-monospace, monospace; letter-spacing: .14em; text-transform: uppercase; color: var(--ew-foil); }
 .ew-yours-tabbar { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; min-width: 0; }
-.ew-yours-tabs { display: flex; flex-wrap: wrap; gap: 6px; min-width: 0; }
+.ew-yours-tabs { position: relative; display: flex; flex-wrap: wrap; gap: 6px; min-width: 0; }
 .ew-yours.is-empty { padding-top: 20px; }
 .ew-yours.is-empty .ew-yours-head { align-items: center; }
 .ew-yours-empty-line { flex: 1 1 100%; margin: 0; font: italic 400 15px/1.4 "Newsreader", "Iowan Old Style", serif; color: var(--ew-dust); }
 .ew-yours-find { border-style: dashed; }
-.ew-yours-tab { display: inline-flex; align-items: center; gap: 6px; min-height: 40px; padding: 0 12px; border: 1px solid var(--ew-rule); border-radius: 0; background: none; color: var(--ew-dust); font: 400 14px/1.2 "Schibsted Grotesk", sans-serif; cursor: pointer; }
+.ew-yours-tab { position: relative; z-index: 1; display: inline-flex; align-items: center; gap: 6px; min-height: 40px; padding: 0 12px; border: 1px solid var(--ew-rule); border-radius: 0; background: none; color: var(--ew-dust); font: 400 14px/1.2 "Schibsted Grotesk", sans-serif; cursor: pointer; }
 .ew-yours-tab small { font: 500 10px/1 "Azeret Mono", ui-monospace, monospace; letter-spacing: .1em; color: var(--ew-dust); }
-.ew-yours-tab[aria-pressed="true"] { border-color: var(--ew-bone); background: var(--ew-bone); color: var(--ew-ink); }
-.ew-yours-tab[aria-pressed="true"] small { color: var(--ew-ink); }
+.ew-yours-tab[aria-pressed="true"] { border-color: transparent; border-image: var(--ew-glide-border) 1; background: var(--ew-glide-fill); color: var(--ew-bone); }
+.ew-yours-tab[aria-pressed="true"] small { color: var(--ew-foil); }
+@supports (anchor-name: --ew-anchor-yours) {
+  .ew-yours-tab[aria-pressed="true"] { anchor-name: --ew-anchor-yours; border-image: none; border-color: transparent; background: transparent; }
+  .ew-yours-tabs::before {
+    content: "";
+    position: absolute;
+    z-index: 0;
+    pointer-events: none;
+    position-anchor: --ew-anchor-yours;
+    inset-block-start: anchor(self-start);
+    inset-block-end: anchor(self-end);
+    inset-inline-start: anchor(self-start);
+    inset-inline-end: anchor(self-end);
+    border: 1px solid transparent;
+    border-image: var(--ew-glide-border) 1;
+    border-radius: 0;
+    background: var(--ew-glide-fill);
+  }
+  @media (forced-colors: active) {
+    .ew-yours-tabs::before { border-image: none; border-color: Highlight; background: transparent; }
+  }
+  @media (prefers-reduced-motion: no-preference) {
+    .ew-yours-tabs::before { transition: inset 360ms var(--ew-spring); }
+  }
+}
 .ew-yours-tab.is-new { border-style: dashed; }
 .ew-yours-tab:hover, .ew-yours-tab:focus-visible { border-color: var(--ew-foil-line); }
 .ew-yours-tab:focus-visible { outline: 1px solid var(--ew-foil); outline-offset: 2px; }
@@ -551,6 +575,7 @@
 .ew-atlas-route .rp-overlay-head input { width: 100%; max-width: 100%; }
 /* Unified Atlas section tabs (Places / Sounds / Artists — mirrors Android Atlas). */
 .ew-atlas-sections {
+  position: relative;
   display: grid;
   grid-template-columns: repeat(3, 1fr);
   border-bottom: 1px solid var(--ew-rule);
@@ -559,6 +584,8 @@
   background: var(--ew-ink);
 }
 .ew-atlas-section-tab {
+  position: relative;
+  z-index: 1;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -579,6 +606,29 @@
 .ew-atlas-section-tab.is-active {
   color: var(--ew-foil);
   border-bottom-color: var(--ew-foil);
+}
+@supports (anchor-name: --ew-anchor-atlas-section) {
+  .ew-atlas-section-tab.is-active { anchor-name: --ew-anchor-atlas-section; border-bottom-color: transparent; }
+  .ew-atlas-sections::before {
+    content: "";
+    position: absolute;
+    z-index: 2;
+    pointer-events: none;
+    position-anchor: --ew-anchor-atlas-section;
+    inset-block-start: auto;
+    inset-block-end: 0;
+    inset-inline-start: anchor(self-start);
+    inset-inline-end: anchor(self-end);
+    height: 2px;
+    border-radius: 0;
+    background: var(--ew-glide-border);
+  }
+  @media (forced-colors: active) {
+    .ew-atlas-sections::before { background: Highlight; }
+  }
+  @media (prefers-reduced-motion: no-preference) {
+    .ew-atlas-sections::before { transition: inset 360ms var(--ew-spring); }
+  }
 }
 .ew-atlas-section-tab:focus-visible {
   outline: 1px solid var(--ew-foil);

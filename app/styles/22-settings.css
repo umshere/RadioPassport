@@ -46,7 +46,7 @@ body.ew-settings-open { overflow: hidden; }
 .ew-settings-content { min-height: 0; overflow: auto; overscroll-behavior: contain; }
 .ew-settings-section { padding: 17px 0 16px; border-bottom: 1px solid var(--ew-rule); }
 .ew-settings-section h3 { margin: 0 0 10px; color: var(--ew-dust); font: 10px/1.4 "Azeret Mono", monospace; letter-spacing: .08em; text-transform: uppercase; }
-.ew-settings-choice { display: flex; gap: 6px; }
+.ew-settings-choice { position: relative; display: flex; gap: 6px; }
 .ew-settings-theme-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
 .ew-theme-coin { display: inline-flex; align-items: center; justify-content: center; width: 44px; height: 44px; padding: 0; border: 0; background: transparent; cursor: pointer; perspective: 420px; flex: none; }
 .ew-theme-coin:focus-visible { outline: 1px solid var(--ew-foil); outline-offset: 2px; }
@@ -64,9 +64,50 @@ body.ew-settings-open { overflow: hidden; }
   .ew-theme-coin:active .ew-theme-coin-body { scale: .94; }
 }
 html[data-motion="reduced"] .ew-theme-coin-body { transition: none; }
-.ew-settings-choice button { min-height: 44px; min-width: 62px; padding: 0 13px; border: 1px solid var(--ew-rule); background: transparent; color: var(--ew-bone); font: 13px/1 "Schibsted Grotesk", sans-serif; cursor: pointer; }
-.ew-settings-choice button[aria-pressed="true"] { border-color: var(--ew-foil); background: var(--ew-foil-wash-strong); color: var(--ew-bone); font-weight: 500; }
+.ew-settings-choice button { position: relative; z-index: 1; min-height: 44px; min-width: 62px; padding: 0 13px; border: 1px solid var(--ew-rule); background: transparent; color: var(--ew-bone); font: 13px/1 "Schibsted Grotesk", sans-serif; cursor: pointer; }
+.ew-settings-choice button[aria-pressed="true"] { border-color: transparent; border-image: var(--ew-glide-border) 1; background: var(--ew-glide-fill); color: var(--ew-bone); font-weight: 500; }
 .ew-settings-choice button:disabled { opacity: .4; cursor: not-allowed; }
+@supports (anchor-name: --ew-anchor-settings-theme) {
+  .ew-settings-choice.is-theme button[aria-pressed="true"] { anchor-name: --ew-anchor-settings-theme; border-image: none; border-color: transparent; background: transparent; }
+  .ew-settings-choice.is-theme::before {
+    content: "";
+    position: absolute;
+    z-index: 0;
+    pointer-events: none;
+    position-anchor: --ew-anchor-settings-theme;
+    inset-block-start: anchor(self-start);
+    inset-block-end: anchor(self-end);
+    inset-inline-start: anchor(self-start);
+    inset-inline-end: anchor(self-end);
+    border: 1px solid transparent;
+    border-image: var(--ew-glide-border) 1;
+    background: var(--ew-glide-fill);
+  }
+  .ew-settings-choice.is-sleep button[aria-pressed="true"] { anchor-name: --ew-anchor-settings-sleep; border-image: none; border-color: transparent; background: transparent; }
+  .ew-settings-choice.is-sleep::before {
+    content: "";
+    position: absolute;
+    z-index: 0;
+    pointer-events: none;
+    position-anchor: --ew-anchor-settings-sleep;
+    inset-block-start: anchor(self-start);
+    inset-block-end: anchor(self-end);
+    inset-inline-start: anchor(self-start);
+    inset-inline-end: anchor(self-end);
+    border: 1px solid transparent;
+    border-image: var(--ew-glide-border) 1;
+    background: var(--ew-glide-fill);
+  }
+  @media (forced-colors: active) {
+    .ew-settings-choice.is-theme::before,
+    .ew-settings-choice.is-sleep::before { border-image: none; border-color: Highlight; background: transparent; }
+  }
+  @media (prefers-reduced-motion: no-preference) {
+    .ew-settings-choice.is-theme::before,
+    .ew-settings-choice.is-sleep::before { transition: inset 360ms var(--ew-spring); }
+    .ew-settings-choice button:active { transform: scale(.97); }
+  }
+}
 .ew-settings-row { display: flex; min-height: 58px; align-items: center; justify-content: space-between; gap: 16px; border-bottom: 1px solid var(--ew-rule); font: 14px/1.4 "Schibsted Grotesk", sans-serif; }
 .ew-settings-switch { position: relative; width: 64px; height: 44px; flex: none; border: 1px solid var(--ew-dust); background: transparent; cursor: pointer; }
 .ew-settings-switch span { position: absolute; top: 11px; left: 6px; width: 20px; height: 20px; background: var(--ew-dust); transition: transform 160ms var(--ew-settle), background-color 160ms ease; }

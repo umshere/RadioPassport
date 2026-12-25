@@ -1,4 +1,5 @@
 import { Button } from "~/components/ui/Button";
+import { PaperPlaneGlyph, useSendPulse } from "~/components/ui/PaperPlaneGlyph";
 import { VOICE } from "~/components/keeper/keeperVoice";
 import { shareStation, type ShareableStation } from "./shareStation";
 
@@ -12,14 +13,20 @@ export function ShareButton({
   clock?: string | null;
   className?: string;
 }) {
+  const { launched, trigger } = useSendPulse(740);
   return (
     <Button
       variant="text"
-      className={className}
+      className={className ? `${className} ew-send-moment` : "ew-send-moment"}
+      data-sent={launched ? "true" : undefined}
       aria-haspopup="dialog"
-      onClick={() => void shareStation(station, clock)}
+      onClick={() => {
+        trigger();
+        void shareStation(station, clock);
+      }}
     >
-      {VOICE.share} <span aria-hidden="true">{"\u2197\uFE0E"}</span>
+      <span>{VOICE.share}</span>
+      <PaperPlaneGlyph size={15} />
     </Button>
   );
 }

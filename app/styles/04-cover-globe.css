@@ -211,9 +211,32 @@
   }
   .ew-atlas-more { margin-top: 16px; }
   .ew-atlas-hint { margin-top: 16px; color: var(--ew-dust); font-size: 13px; }
-  .ew-atlas-tabs button { flex: none; padding-inline: 12px; min-height: 40px; }
+  .ew-atlas-tabs button { position: relative; z-index: 1; flex: none; padding-inline: 12px; min-height: 40px; }
   .ew-atlas-tabs {
     position: sticky; top: calc(-1 * clamp(20px, 5vw, 64px)); z-index: 3;
     background: var(--ew-veil); padding-block: 8px; margin-bottom: 14px;
+  }
+  @supports (anchor-name: --ew-anchor-atlas-region) {
+    .ew-atlas-tabs button[aria-pressed="true"] { anchor-name: --ew-anchor-atlas-region; border-color: transparent; background: transparent; }
+    .ew-atlas-tabs::before {
+      content: "";
+      position: absolute;
+      z-index: 0;
+      pointer-events: none;
+      position-anchor: --ew-anchor-atlas-region;
+      inset-block-start: anchor(self-start);
+      inset-block-end: anchor(self-end);
+      inset-inline-start: anchor(self-start);
+      inset-inline-end: anchor(self-end);
+      border: 1px solid transparent;
+      border-image: var(--ew-glide-border) 1;
+      background: var(--ew-glide-fill);
+    }
+    @media (forced-colors: active) {
+      .ew-atlas-tabs::before { border-image: none; border-color: Highlight; background: transparent; }
+    }
+    @media (prefers-reduced-motion: no-preference) {
+      .ew-atlas-tabs::before { transition: inset 360ms var(--ew-spring); }
+    }
   }
   @media (max-width: 760px) { .ew-atlas-tabs { top: calc(-56px - env(safe-area-inset-top, 0px)); } }

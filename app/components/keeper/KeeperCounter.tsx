@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Button, Chip } from "~/components/ui/Button";
+import { PaperPlaneGlyph, useSendPulse } from "~/components/ui/PaperPlaneGlyph";
 import { shareStation } from "~/components/share/shareStation";
 import { usePlayerNoticeStore } from "~/state/playerNoticeStore";
 import { useKeeperStore, type KeeperFactEntry } from "~/state/keeperStore";
@@ -51,26 +52,6 @@ export function KeeperMoves({
   );
 }
 
-function PaperPlaneGlyph() {
-  return (
-    <svg
-      className="ew-plane-svg"
-      viewBox="0 0 20 20"
-      width="16"
-      height="16"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="1.6"
-      strokeLinecap="square"
-      strokeLinejoin="miter"
-      aria-hidden="true"
-    >
-      <path d="M3 9.5 17 3.5 11.5 17 9.2 11.2 3 9.5Z" />
-      <path d="M9.2 11.2 17 3.5" />
-    </svg>
-  );
-}
-
 /** "Ask me: where, when, who…" and Ask. One field for the sheet, the desk and the home. */
 export function KeeperAskField({
   draft,
@@ -96,14 +77,7 @@ export function KeeperAskField({
   /** A round send arrow in place of the word Ask (the sheet). */
   arrow?: boolean;
 }) {
-  const [justSent, setJustSent] = useState(false);
-  const sentTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
-
-  useEffect(() => {
-    return () => {
-      if (sentTimerRef.current !== null) clearTimeout(sentTimerRef.current);
-    };
-  }, []);
+  const { launched: justSent, trigger: launchSend } = useSendPulse(780);
 
   return (
     <form
@@ -112,12 +86,7 @@ export function KeeperAskField({
         event.preventDefault();
         const question = draft.trim().slice(0, KEEPER_QUESTION_MAX);
         if (question) {
-          setJustSent(true);
-          if (sentTimerRef.current !== null) clearTimeout(sentTimerRef.current);
-          sentTimerRef.current = setTimeout(() => {
-            setJustSent(false);
-            sentTimerRef.current = null;
-          }, 780);
+          launchSend();
           onSubmit(question);
         }
       }}
@@ -147,9 +116,7 @@ export function KeeperAskField({
           aria-label={VOICE.askSendLabel}
           disabled={disabled || !draft.trim()}
         >
-          <span className="ew-plane-stage" aria-hidden="true">
-            <PaperPlaneGlyph />
-          </span>
+          <PaperPlaneGlyph size={16} />
         </button>
       ) : (
         <Button
@@ -160,9 +127,7 @@ export function KeeperAskField({
           disabled={disabled || !draft.trim()}
         >
           <span className="ew-keeper-ask-label">{justSent ? "Sent" : VOICE.guideAskSend}</span>
-          <span className="ew-plane-stage" aria-hidden="true">
-            <PaperPlaneGlyph />
-          </span>
+          <PaperPlaneGlyph size={16} />
         </Button>
       )}
     </form>

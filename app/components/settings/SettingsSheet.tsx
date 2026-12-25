@@ -10,6 +10,7 @@ import { shareStation } from "~/components/share/shareStation";
 import { TicketSheet } from "~/components/share/TicketSheet";
 import { TICKET_VOICE } from "~/components/share/ticketVoice";
 import { formatClock, localDateAtLongitude } from "~/utils/localTime";
+import { PaperPlaneGlyph, useSendPulse } from "~/components/ui/PaperPlaneGlyph";
 
 const FOCUSABLE = 'button:not([disabled]), a[href], [tabindex]:not([tabindex="-1"])';
 
@@ -31,6 +32,7 @@ export function SettingsSheet({ open, onClose }: { open: boolean; onClose: () =>
   const sleep = useSleepTimer();
   const startSleep = useSleepTimerStore((state) => state.start);
   const cancelSleep = useSleepTimerStore((state) => state.cancel);
+  const { launched: ticketLaunched, trigger: launchTicket } = useSendPulse(740);
 
   useEffect(() => {
     if (!open) return;
@@ -61,7 +63,7 @@ export function SettingsSheet({ open, onClose }: { open: boolean; onClose: () =>
           <section className="ew-settings-section" aria-labelledby="ew-settings-theme">
             <h3 id="ew-settings-theme">Theme</h3>
             <div className="ew-settings-theme-row">
-              <div className="ew-settings-choice" role="group" aria-label="Theme">
+              <div className="ew-settings-choice is-theme" role="group" aria-label="Theme">
                 <button type="button" aria-pressed={atmosphere === "day"} onClick={() => setAtmosphere("day")}>Day</button>
                 <button type="button" aria-pressed={atmosphere === "night"} onClick={() => setAtmosphere("night")}>Night</button>
               </div>
@@ -91,8 +93,8 @@ export function SettingsSheet({ open, onClose }: { open: boolean; onClose: () =>
           </section>
           <div className="ew-settings-row"><span>Quiet Keeper</span><SettingsSwitch label="Quiet Keeper" checked={hushed} onChange={setHushed} /></div>
           <div className="ew-settings-row"><span>Reduced motion</span><SettingsSwitch label="Reduced motion" checked={reduced} onChange={setReduced} /></div>
-          <section className="ew-settings-section" aria-labelledby="ew-settings-sleep"><h3 id="ew-settings-sleep">Sleep timer{sleep.minutes && sleep.minutesLeft !== null ? ` · ${sleep.minutesLeft}m left` : ""}</h3><div className="ew-settings-choice" role="group" aria-label="Sleep timer"><button type="button" aria-pressed={sleep.minutes === null} onClick={cancelSleep}>Off</button>{SLEEP_CHOICES.map((minutes) => <button key={minutes} type="button" aria-pressed={sleep.minutes === minutes} disabled={!isPlaying} onClick={() => startSleep(minutes)}>{minutes} min</button>)}</div></section>
-          <nav className="ew-settings-links" aria-label="More"><Link to="/about" onClick={onClose}>How it works <span aria-hidden="true">→︎</span></Link>{station ? <button type="button" onClick={() => { void shareStation(station, clock); onClose(); }}>Send a friend a ticket <span aria-hidden="true">↗︎</span></button> : null}<Link to="/" onClick={() => { try { window.sessionStorage.setItem("elsewhere-start-tour", "1"); } catch { /* tour remains available from the home */ } onClose(); window.dispatchEvent(new Event("elsewhere:show-tour")); }}>Show me around <span aria-hidden="true">→︎</span></Link><a href={TICKET_VOICE.androidAppUrl} target="_blank" rel="noopener noreferrer">{TICKET_VOICE.androidAppCta}</a></nav>
+          <section className="ew-settings-section" aria-labelledby="ew-settings-sleep"><h3 id="ew-settings-sleep">Sleep timer{sleep.minutes && sleep.minutesLeft !== null ? ` · ${sleep.minutesLeft}m left` : ""}</h3><div className="ew-settings-choice is-sleep" role="group" aria-label="Sleep timer"><button type="button" aria-pressed={sleep.minutes === null} onClick={cancelSleep}>Off</button>{SLEEP_CHOICES.map((minutes) => <button key={minutes} type="button" aria-pressed={sleep.minutes === minutes} disabled={!isPlaying} onClick={() => startSleep(minutes)}>{minutes} min</button>)}</div></section>
+          <nav className="ew-settings-links" aria-label="More"><Link to="/about" onClick={onClose}>How it works <span aria-hidden="true">→︎</span></Link>{station ? <button type="button" className="ew-send-moment" data-sent={ticketLaunched ? "true" : undefined} onClick={() => { launchTicket(); window.setTimeout(() => { onClose(); void shareStation(station, clock); }, 260); }}>Send a friend a ticket <PaperPlaneGlyph size={16} /></button> : null}<Link to="/" onClick={() => { try { window.sessionStorage.setItem("elsewhere-start-tour", "1"); } catch { /* tour remains available from the home */ } onClose(); window.dispatchEvent(new Event("elsewhere:show-tour")); }}>Show me around <span aria-hidden="true">→︎</span></Link><a href={TICKET_VOICE.androidAppUrl} target="_blank" rel="noopener noreferrer">{TICKET_VOICE.androidAppCta}</a></nav>
         </div>
       </section>
     </div> : null}

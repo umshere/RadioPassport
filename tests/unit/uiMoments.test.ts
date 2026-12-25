@@ -6,6 +6,7 @@ import { describe, expect, it } from "vitest";
 import { CopyMomentButton } from "~/components/ui/CopyMomentButton";
 import { LikeBurstGlyph } from "~/components/ui/LikeBurstGlyph";
 import { LiveLevelBars } from "~/components/ui/LiveLevelBars";
+import { PaperPlaneGlyph } from "~/components/ui/PaperPlaneGlyph";
 import { SignalTableIcon } from "~/components/share/RoomIcons";
 import { usePlayerStore } from "~/state/playerStore";
 import type { Station } from "~/types/radio";
@@ -56,11 +57,25 @@ describe("Elsewhere web UI moments CSS", () => {
     // 4. Flip coin
     expect(css).toContain(".ew-theme-coin");
     expect(css).toContain("rotateY(180deg)");
-    // 5. Gliding hour rail & anchor-positioned genre tabs
+    // 5. Gliding hour rail & anchor-positioned red-to-gold tabs across the app
+    expect(css).toContain("--ew-glide-border:");
+    expect(css).toContain("--ew-glide-fill:");
     expect(css).toContain(".ew-gates .ew-hours::before");
     expect(css).toContain("top: 2px;");
     expect(css).toContain("bottom: 2px;");
-    expect(css).toContain("anchor-name: --ew-genre-active");
+    for (const anchorName of [
+      "--ew-genre-active",
+      "--ew-anchor-settings-theme",
+      "--ew-anchor-settings-sleep",
+      "--ew-anchor-ticket-shape",
+      "--ew-anchor-yours",
+      "--ew-anchor-dock-sleep",
+      "--ew-anchor-atlas-region",
+      "--ew-anchor-lang",
+      "--ew-anchor-nav-rail",
+    ]) {
+      expect(css, anchorName).toContain(`anchor-name: ${anchorName}`);
+    }
     // Bright hour-signal gradient tokens
     expect(css).toContain("--ew-signal-dawn-a:");
     expect(css).toContain("--ew-signal-midday-a:");
@@ -100,6 +115,7 @@ describe("Elsewhere web UI moments CSS", () => {
       "app/components/ui/CopyMomentButton.tsx",
       "app/components/ui/LiveLevelBars.tsx",
       "app/components/ui/LikeBurstGlyph.tsx",
+      "app/components/ui/PaperPlaneGlyph.tsx",
     ]) {
       const src = readFileSync(resolve(root, file), "utf8");
       expect(src, file).not.toMatch(/\b(discover|seamless|AI-powered|widget|playlist|unlock|explore)\b/i);
@@ -145,11 +161,24 @@ describe("Elsewhere web UI moment components", () => {
     expect(live).toContain("ew-signal-breath");
   });
 
-  it("keeps the 3D flip coin wired inside SettingsSheet", () => {
+  it("keeps the 3D flip coin and paper plane send wired consistently", () => {
+    const plane = renderToStaticMarkup(createElement(PaperPlaneGlyph, { size: 16 }));
+    expect(plane).toContain("ew-plane-stage");
+    expect(plane).toContain("ew-plane-svg");
     const settings = readFileSync(resolve(root, "app/components/settings/SettingsSheet.tsx"), "utf8");
     expect(settings).toContain("ew-theme-coin");
     expect(settings).toContain("data-face={atmosphere}");
     expect(settings).toContain('setAtmosphere(atmosphere === "day" ? "night" : "day")');
+    for (const file of [
+      "app/components/settings/SettingsSheet.tsx",
+      "app/components/SiteBar.tsx",
+      "app/components/share/TicketSheet.tsx",
+      "app/components/share/ShareButton.tsx",
+      "app/components/PlayerDock.tsx",
+      "app/components/keeper/KeeperCounter.tsx",
+    ]) {
+      expect(readFileSync(resolve(root, file), "utf8"), file).toContain("PaperPlaneGlyph");
+    }
   });
 });
 

@@ -8,10 +8,11 @@ import { VOICE } from "~/components/keeper/keeperVoice";
 import { copyTicketAndLink, copyTicketLink, sendTicket, shareCopy, tuneLink, type ShareableStation } from "./shareStation";
 import { ticketImagePath, ticketPlace, type TicketFormat } from "./ticketModel";
 import { TicketQr } from "./TicketQr";
-import { InvitePassIcon, QrStampIcon, SignalTableIcon } from "./RoomIcons";
+import { QrStampIcon, SignalTableIcon } from "./RoomIcons";
 import { TICKET_VOICE } from "./ticketVoice";
 import { useListenRoomStore } from "~/state/listenRoomStore";
 import { CopyMomentButton } from "~/components/ui/CopyMomentButton";
+import { PaperPlaneGlyph, useSendPulse } from "~/components/ui/PaperPlaneGlyph";
 
 type SheetMode = TicketSheetMode;
 type Printed = { format: TicketFormat; file: File | null; failed: boolean };
@@ -85,6 +86,7 @@ function TicketDialog({
   const [roomBusy, setRoomBusy] = useState(false);
   const [copiedKey, setCopiedKey] = useState<"link" | "both" | "room" | null>(null);
   const copyTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const { launched: sendLaunched, trigger: launchSend } = useSendPulse(740);
 
   useEffect(() => {
     return () => {
@@ -162,6 +164,7 @@ function TicketDialog({
   const file = (mode === "card" || mode === "story") && printed?.format === activeFormat ? printed.file : null;
 
   const onSend = async () => {
+    launchSend();
     setBusy(true);
     const result = await sendTicket(station, clock, file);
     setBusy(false);
@@ -229,6 +232,7 @@ function TicketDialog({
 
   const onShareRoom = async () => {
     if (!roomUrl) return;
+    launchSend();
     if (typeof navigator !== "undefined" && typeof navigator.share === "function") {
       try {
         await navigator.share({
@@ -369,8 +373,14 @@ function TicketDialog({
           <div className="ew-ticket-actions">
             {roomActive && roomUrl ? (
               <>
-                <button ref={sendRef} type="button" className="ew-ticket-send" onClick={() => void onShareRoom()}>
-                  <InvitePassIcon size={15} />
+                <button
+                  ref={sendRef}
+                  type="button"
+                  className="ew-ticket-send ew-send-moment"
+                  data-sent={sendLaunched ? "true" : undefined}
+                  onClick={() => void onShareRoom()}
+                >
+                  <PaperPlaneGlyph size={15} />
                   <span>{TICKET_VOICE.roomShareCta}</span>
                 </button>
                 <div className="ew-ticket-row">
@@ -402,8 +412,16 @@ function TicketDialog({
               <span>{text}</span> <span className="ew-ticket-link">{link}</span>
             </p>
             <div className="ew-ticket-actions">
-              <button ref={sendRef} type="button" className="ew-ticket-send" onClick={() => void onSend()} disabled={busy}>
-                {TICKET_VOICE.send}
+              <button
+                ref={sendRef}
+                type="button"
+                className="ew-ticket-send ew-send-moment"
+                data-sent={sendLaunched ? "true" : undefined}
+                onClick={() => void onSend()}
+                disabled={busy}
+              >
+                <PaperPlaneGlyph size={15} />
+                <span>{TICKET_VOICE.send}</span>
               </button>
               <div className="ew-ticket-row">
                 <CopyMomentButton
