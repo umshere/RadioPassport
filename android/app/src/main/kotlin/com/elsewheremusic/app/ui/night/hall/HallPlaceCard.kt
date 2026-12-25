@@ -1,5 +1,8 @@
 package com.elsewheremusic.app.ui.night.hall
 
+import android.graphics.RenderEffect
+import android.graphics.Shader
+import android.os.Build
 import androidx.compose.animation.core.snap
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
@@ -10,6 +13,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -40,13 +44,17 @@ import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.PathOperation
+import androidx.compose.ui.graphics.TransformOrigin
+import androidx.compose.ui.graphics.asComposeRenderEffect
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.clipPath
 import androidx.compose.ui.graphics.drawscope.clipRect
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
@@ -72,6 +80,7 @@ import com.elsewheremusic.app.ui.night.SettleEasing
 import com.elsewheremusic.app.ui.night.StationPlate
 import com.elsewheremusic.app.ui.night.foilText
 import com.elsewheremusic.app.ui.night.hourColor
+import com.elsewheremusic.app.ui.night.warpCardTransform
 import com.elsewheremusic.app.ui.theme.LocalElsewhereColors
 import java.time.Instant
 import java.time.ZoneOffset
@@ -110,35 +119,198 @@ internal fun HallPlacePager(
   DisposableEffect(focus) { onDispose { focus?.report(null) } }
   ReportRoomGesture(pager.isScrollInProgress)
 
-  Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp).padding(top = 6.dp)) {
+  val colors = LocalElsewhereColors.current
+  val glowColor = pageHour?.let { colors.hourColor(it) } ?: colors.foil
+
+  Column(Modifier.fillMaxWidth().padding(top = 6.dp)) {
+    // Top atmospheric glow bloom that illuminates warmly when a city locks centered.
+    Canvas(Modifier.fillMaxWidth().height(16.dp).padding(horizontal = 24.dp)) {
+      val glowAlpha = if (reducedMotion) 0.42f else warpCardTransform(pager.currentPageOffsetFraction).glowAlpha
+      if (glowAlpha > 0.02f) {
+        val midY = size.height * 0.55f
+        drawRect(
+          brush = Brush.horizontalGradient(
+            0f to Color.Transparent,
+            0.25f to colors.ether.copy(alpha = glowAlpha * 0.24f),
+            0.5f to glowColor.copy(alpha = glowAlpha * 0.62f),
+            0.75f to colors.ether.copy(alpha = glowAlpha * 0.24f),
+            1f to Color.Transparent,
+          ),
+          topLeft = Offset(0f, midY - 4.dp.toPx()),
+          size = Size(size.width, 8.dp.toPx()),
+          blendMode = BlendMode.Plus,
+        )
+        drawRect(
+          brush = Brush.horizontalGradient(
+            0f to Color.Transparent,
+            0.5f to colors.onLacquer.copy(alpha = glowAlpha * 0.36f),
+            1f to Color.Transparent,
+          ),
+          topLeft = Offset(size.width * 0.16f, midY - 1.dp.toPx()),
+          size = Size(size.width * 0.68f, 2.dp.toPx()),
+          blendMode = BlendMode.Plus,
+        )
+      }
+    }
     HorizontalPager(
       state = pager,
       key = { places[it].uuid },
+      contentPadding = PaddingValues(horizontal = 44.dp),
+      pageSpacing = 8.dp,
+      beyondViewportPageCount = 2,
       flingBehavior = PagerDefaults.flingBehavior(state = pager, snapAnimationSpec = settle),
       modifier = Modifier.fillMaxWidth(),
     ) { index ->
       val station = places[index]
       val signal = room.signal.takeIf { room.station?.uuid == station.uuid } ?: SignalState.IDLE
-      PlaceCard(
-        station = station,
-        now = now,
-        indexLabel = "${index + 1} / ${places.size}",
-        signal = signal,
-        stampProgress = if (signal == SignalState.LIVE && station.uuid !in stampedIds) room.stampProgress else 0f,
-        roomHasStation = room.station != null,
-        onPeek = { onPeek(station) },
-        onPlay = {
-          when (signal) {
-            SignalState.LIVE, SignalState.PAUSED -> actions.onTogglePlayPause()
-            SignalState.BUFFERING -> Unit
-            SignalState.ERROR -> actions.onRetryPlayback()
-            SignalState.IDLE -> actions.onTuneStation(station)
-          }
-        },
-      )
+      val cardHourColor = remember(station, now, colors) {
+        station.solarSky(now)?.bucket?.let { colors.hourColor(it) } ?: colors.foil
+      }
+      Box(
+        Modifier
+          .fillMaxWidth()
+          .graphicsLayer {
+            if (!reducedMotion) {
+              val pageOffset = (pager.currentPage - index) + pager.currentPageOffsetFraction
+              val warp = warpCardTransform(pageOffset, maxRotationDeg = 60f)
+              cameraDistance = 8.5f * density
+              transformOrigin = TransformOrigin(warp.pivotX, 0.5f)
+              rotationY = warp.rotationDeg
+              scaleX = warp.scaleX
+              scaleY = warp.scaleY
+              translationX = warp.translationXFraction * size.width
+              alpha = warp.alpha
+              if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                val blurPx = warp.blurRadiusDp.dp.toPx()
+                renderEffect = if (blurPx > 0.5f) {
+                  RenderEffect.createBlurEffect(blurPx, blurPx * 0.25f, Shader.TileMode.CLAMP)
+                    .asComposeRenderEffect()
+                } else null
+              }
+            }
+          },
+      ) {
+        PlaceCard(
+          station = station,
+          now = now,
+          indexLabel = "${index + 1} / ${places.size}",
+          signal = signal,
+          stampProgress = if (signal == SignalState.LIVE && station.uuid !in stampedIds) room.stampProgress else 0f,
+          roomHasStation = room.station != null,
+          onPeek = {
+            if (index != pager.currentPage) show(index) else onPeek(station)
+          },
+          onPlay = {
+            if (index != pager.currentPage) {
+              show(index)
+              return@PlaceCard
+            }
+            when (signal) {
+              SignalState.LIVE, SignalState.PAUSED -> actions.onTogglePlayPause()
+              SignalState.BUFFERING -> Unit
+              SignalState.ERROR -> actions.onRetryPlayback()
+              SignalState.IDLE -> actions.onTuneStation(station)
+            }
+          },
+        )
+        // Curved frosted-glass veil + stretched prism streaks (API 26–36, draw-phase only).
+        Canvas(Modifier.matchParentSize()) {
+          if (reducedMotion) return@Canvas
+          val pageOffset = (pager.currentPage - index) + pager.currentPageOffsetFraction
+          val warp = warpCardTransform(pageOffset, maxRotationDeg = 60f)
+          val veil = warp.glassVeilAlpha
+          if (veil <= 0.02f) return@Canvas
+          val isRightFlank = pageOffset < 0f
+          val startEdge = if (isRightFlank) size.width else 0f
+          val endEdge = if (isRightFlank) 0f else size.width
+
+          // 1. Frosted curved-glass wash from outer edge inward.
+          drawRect(
+            brush = Brush.horizontalGradient(
+              0f to cardHourColor.copy(alpha = veil * 0.42f),
+              0.38f to colors.ether.copy(alpha = veil * 0.28f),
+              0.78f to colors.ink.copy(alpha = veil * 0.24f),
+              1f to colors.ink.copy(alpha = veil * 0.08f),
+              startX = startEdge,
+              endX = endEdge,
+            ),
+          )
+          // 2. Stretched horizontal luminous prism smear simulating wide-angle glass optics.
+          drawRect(
+            brush = Brush.horizontalGradient(
+              0f to colors.onLacquer.copy(alpha = veil * 0.30f),
+              0.24f to colors.foil.copy(alpha = veil * 0.42f),
+              0.55f to cardHourColor.copy(alpha = veil * 0.32f),
+              0.86f to colors.ether.copy(alpha = veil * 0.22f),
+              1f to Color.Transparent,
+              startX = startEdge,
+              endX = endEdge,
+            ),
+            topLeft = Offset(0f, size.height * 0.08f),
+            size = Size(size.width, size.height * 0.24f),
+            blendMode = BlendMode.Plus,
+          )
+          drawRect(
+            brush = Brush.horizontalGradient(
+              0f to colors.ether.copy(alpha = veil * 0.38f),
+              0.42f to cardHourColor.copy(alpha = veil * 0.28f),
+              0.85f to colors.foil.copy(alpha = veil * 0.16f),
+              1f to Color.Transparent,
+              startX = startEdge,
+              endX = endEdge,
+            ),
+            topLeft = Offset(0f, size.height * 0.62f),
+            size = Size(size.width, size.height * 0.26f),
+            blendMode = BlendMode.Plus,
+          )
+          // 3. Crisp glowing specular rim along the inner edge facing center.
+          val rimX = if (isRightFlank) 0.75.dp.toPx() else size.width - 0.75.dp.toPx()
+          drawLine(
+            brush = Brush.verticalGradient(
+              0f to Color.Transparent,
+              0.25f to colors.ether.copy(alpha = veil * 0.85f),
+              0.52f to colors.bone.copy(alpha = veil * 0.90f),
+              0.78f to colors.foil.copy(alpha = veil * 0.72f),
+              1f to Color.Transparent,
+            ),
+            start = Offset(rimX, 0f),
+            end = Offset(rimX, size.height),
+            strokeWidth = 1.5.dp.toPx(),
+          )
+        }
+      }
+    }
+    // Bottom atmospheric glow bloom.
+    Canvas(Modifier.fillMaxWidth().height(16.dp).padding(horizontal = 24.dp)) {
+      val glowAlpha = if (reducedMotion) 0.30f else warpCardTransform(pager.currentPageOffsetFraction).glowAlpha
+      if (glowAlpha > 0.02f) {
+        val midY = size.height * 0.45f
+        drawRect(
+          brush = Brush.horizontalGradient(
+            0f to Color.Transparent,
+            0.25f to colors.ether.copy(alpha = glowAlpha * 0.20f),
+            0.5f to glowColor.copy(alpha = glowAlpha * 0.50f),
+            0.75f to colors.ether.copy(alpha = glowAlpha * 0.20f),
+            1f to Color.Transparent,
+          ),
+          topLeft = Offset(0f, midY - 4.dp.toPx()),
+          size = Size(size.width, 8.dp.toPx()),
+          blendMode = BlendMode.Plus,
+        )
+        drawRect(
+          brush = Brush.horizontalGradient(
+            0f to Color.Transparent,
+            0.5f to colors.onLacquer.copy(alpha = glowAlpha * 0.28f),
+            1f to Color.Transparent,
+          ),
+          topLeft = Offset(size.width * 0.20f, midY - 1.dp.toPx()),
+          size = Size(size.width * 0.60f, 2.dp.toPx()),
+          blendMode = BlendMode.Plus,
+        )
+      }
     }
     if (places.size > 1) {
-      Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+      Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically) {
         HallArrow("Previous place", forward = false, enabled = pager.currentPage > 0) {
           show(pager.currentPage - 1)
         }

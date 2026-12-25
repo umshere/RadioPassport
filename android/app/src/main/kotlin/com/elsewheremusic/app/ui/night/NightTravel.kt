@@ -18,6 +18,7 @@ import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.systemGestures
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableFloatStateOf
@@ -25,11 +26,14 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.input.pointer.positionChange
+import androidx.compose.ui.input.pointer.util.VelocityTracker
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.semantics.hideFromAccessibility
@@ -39,7 +43,9 @@ import androidx.compose.ui.zIndex
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 
-internal enum class TravelStyle { PUSH, POP, PAGER }
+internal val LocalMorphOriginReporter = compositionLocalOf<((MorphOrigin) -> Unit)?> { null }
+
+internal enum class TravelStyle { PUSH, POP, PAGER, MORPH_OPEN, MORPH_CLOSE }
 
 internal data class TravelMove<T>(
   val destination: T,
@@ -52,12 +58,33 @@ internal class TravelFrame<T>(val from: T, val move: TravelMove<T>)
 
 private const val TravelDuration = 360
 private const val FadeDuration = 140
-private const val SwipeThreshold = 0.28f
+private const val SwipeThreshold = 0.20f
+private const val SwipeVelocityThresholdPxPerSec = 520f
 private const val UnderPageTravel = 0.13f
 private val GestureSettle = spring<Float>(
   dampingRatio = Spring.DampingRatioNoBouncy,
-  stiffness = Spring.StiffnessMediumLow,
+  stiffness = 620f,
 )
+private val MorphOpenSpring = spring<Float>(
+  dampingRatio = 0.86f,
+  stiffness = 420f,
+)
+private val MorphCloseSpring = spring<Float>(
+  dampingRatio = 0.90f,
+  stiffness = 560f,
+)
+
+internal fun shouldCommitBackSwipe(
+  distancePx: Float,
+  widthPx: Int,
+  direction: Int,
+  velocityPxPerSec: Float,
+): Boolean {
+  val signedDist = distancePx * direction
+  val byDistance = widthPx > 0 && signedDist >= widthPx * SwipeThreshold
+  val byVelocity = signedDist > 0f && velocityPxPerSec * direction >= SwipeVelocityThresholdPxPerSec
+  return byDistance || byVelocity
+}
 
 /** A scene pair changes at the start or end of travel. Only its layers read frame progress. */
 internal class NightTravel<T>(initial: T) {
@@ -93,9 +120,15 @@ internal class NightTravel<T>(initial: T) {
     val spec = when {
       reduced -> tween(FadeDuration, easing = LinearEasing)
       preview != null -> GestureSettle
+      move.style == TravelStyle.MORPH_OPEN -> MorphOpenSpring
+      move.style == TravelStyle.MORPH_CLOSE -> MorphCloseSpring
       else -> tween(TravelDuration, easing = SettleEasing)
     }
     current = move.destination
+    if (!reduced && preview == null && move.style == TravelStyle.MORPH_OPEN) {
+      // Let the incoming page compose and lay out its first frame before the spring clock starts.
+      withFrameNanos { }
+    }
     try {
       animate(progress, 1f, animationSpec = spec) { value, _ ->
         seek(transition, value)
@@ -122,6 +155,7 @@ internal fun <T> NightTravelContent(
   reduced: Boolean,
   moveTo: (T) -> TravelMove<T>,
   modifier: Modifier = Modifier,
+  morphOrigin: MorphOrigin = MorphOrigin(),
   content: @Composable (T) -> Unit,
 ) {
   LaunchedEffect(destination) { travel.show(moveTo(destination), reduced) }
@@ -135,23 +169,60 @@ internal fun <T> NightTravelContent(
         val incoming = index == 1
         val obscured = scene != destination
         val layer = if (frame == null) Modifier else {
+          val outgoingOnTop = frame.move.style == TravelStyle.POP || frame.move.style == TravelStyle.MORPH_CLOSE
           Modifier
-            .zIndex(if (incoming == (reduced || frame.move.style != TravelStyle.POP)) 1f else 0f)
+            .zIndex(if (incoming == (reduced || !outgoingOnTop)) 1f else 0f)
             .graphicsLayer {
               val p = travel.progress
               val direction = frame.move.direction
               if (reduced) {
                 alpha = if (incoming) p else 1f - p
               } else {
-                translationX = direction * size.width * when (frame.move.style) {
-                  TravelStyle.PUSH -> if (incoming) p - 1f else UnderPageTravel * p
-                  TravelStyle.POP -> if (incoming) -UnderPageTravel * (1f - p) else p
-                  TravelStyle.PAGER -> if (incoming) p - 1f else p
-                }
-                alpha = when (frame.move.style) {
-                  TravelStyle.PUSH -> if (incoming) 0.55f + 0.45f * p else 1f - p
-                  TravelStyle.POP -> if (incoming) (3f * p).coerceAtMost(1f) else 1f - 0.25f * p
-                  TravelStyle.PAGER -> 1f
+                when (frame.move.style) {
+                  TravelStyle.MORPH_OPEN -> {
+                    if (incoming) {
+                      transformOrigin = TransformOrigin(morphOrigin.pivotX, morphOrigin.pivotY)
+                      val s = 0.72f + 0.28f * p
+                      scaleX = s
+                      scaleY = s
+                      translationY = (1f - p) * 18.dp.toPx()
+                      alpha = (p * 1.25f).coerceIn(0f, 1f)
+                    } else {
+                      transformOrigin = TransformOrigin.Center
+                      val s = 1f - 0.05f * p
+                      scaleX = s
+                      scaleY = s
+                      alpha = 1f - 0.55f * p
+                    }
+                  }
+                  TravelStyle.MORPH_CLOSE -> {
+                    if (!incoming) {
+                      transformOrigin = TransformOrigin(morphOrigin.pivotX, morphOrigin.pivotY)
+                      val s = 1f - 0.38f * p
+                      scaleX = s
+                      scaleY = s
+                      translationY = p * 20.dp.toPx()
+                      alpha = (1f - p * 1.35f).coerceIn(0f, 1f)
+                    } else {
+                      transformOrigin = TransformOrigin.Center
+                      val s = 0.94f + 0.06f * p
+                      scaleX = s
+                      scaleY = s
+                      alpha = 0.38f + 0.62f * p
+                    }
+                  }
+                  TravelStyle.PUSH -> {
+                    translationX = direction * size.width * if (incoming) p - 1f else UnderPageTravel * p
+                    alpha = if (incoming) 0.55f + 0.45f * p else 1f - p
+                  }
+                  TravelStyle.POP -> {
+                    translationX = direction * size.width * if (incoming) -UnderPageTravel * (1f - p) else p
+                    alpha = if (incoming) (3f * p).coerceAtMost(1f) else 1f - 0.25f * p
+                  }
+                  TravelStyle.PAGER -> {
+                    translationX = direction * size.width * if (incoming) p - 1f else p
+                    alpha = 1f
+                  }
                 }
               }
             }
@@ -163,8 +234,8 @@ internal fun <T> NightTravelContent(
         }
       }
     }
-    // The initiating pointer already has a hit path. Block new touches until both scenes settle.
-    if (frame != null) {
+    // The initiating pointer already has a hit path. Block new touches until both scenes settle visually.
+    if (frame != null && travel.progress < 0.88f) {
       Box(Modifier.matchParentSize().zIndex(2f).pointerInput(Unit) {
         awaitPointerEventScope {
           while (true) awaitPointerEvent().changes.forEach { it.consume() }
@@ -182,12 +253,14 @@ internal fun <T> PredictiveNightBack(
   destination: T,
   previous: T,
   gestures: RoomGestures,
+  backStyle: TravelStyle = TravelStyle.POP,
   onCommit: () -> Unit,
 ) {
   val scope = rememberCoroutineScope()
   val enabledNow by rememberUpdatedState(enabled)
   val destinationNow by rememberUpdatedState(destination)
   val previousNow by rememberUpdatedState(previous)
+  val backStyleNow by rememberUpdatedState(backStyle)
   val commit by rememberUpdatedState(onCommit)
   PredictiveBackHandler(enabled) { events ->
     if (!enabledNow) return@PredictiveBackHandler
@@ -200,7 +273,7 @@ internal fun <T> PredictiveNightBack(
       events.collect { event ->
         if (!reduced && isCurrent() && travel.current == source) {
           val direction = if (event.swipeEdge == BackEventCompat.EDGE_RIGHT) -1 else 1
-          val frame = active ?: travel.begin(TravelMove(target, direction, TravelStyle.POP)).also { active = it }
+          val frame = active ?: travel.begin(TravelMove(target, direction, backStyleNow)).also { active = it }
           travel.seek(frame, event.progress)
         }
       }
@@ -234,7 +307,7 @@ internal fun nightSwipeEdges(): SwipeEdges {
   return SwipeEdges(
     leftInset = (system.getLeft(density, layout) - applied.getLeft(density, layout)).coerceAtLeast(0).toFloat(),
     rightInset = (system.getRight(density, layout) - applied.getRight(density, layout)).coerceAtLeast(0).toFloat(),
-    width = with(density) { 32.dp.toPx() },
+    width = with(density) { 44.dp.toPx() },
   )
 }
 
@@ -254,6 +327,7 @@ internal fun <T> Modifier.nightSwipe(
   val commit by rememberUpdatedState(onCommit)
   if (!enabled) return this
   return pointerInput(travel, reduced) {
+    val velocityTracker = VelocityTracker()
     awaitEachGesture {
       val down = awaitFirstDown(requireUnconsumed = false)
       val source = travel.current
@@ -268,6 +342,8 @@ internal fun <T> Modifier.nightSwipe(
             findMove(down.position.x, size.width, direction)
           } else null
           if (next != null && size.width > 0) {
+            velocityTracker.resetTracking()
+            velocityTracker.addPosition(change.uptimeMillis, change.position)
             move = next
             if (!reduced) active = travel.begin(next)
             gestures.begin()
@@ -280,6 +356,7 @@ internal fun <T> Modifier.nightSwipe(
           val direction = next.direction
           active?.let { travel.seek(it, distance * direction / size.width) }
           released = horizontalDrag(drag.id) { change ->
+            velocityTracker.addPosition(change.uptimeMillis, change.position)
             distance += change.positionChange().x
             active?.let { travel.seek(it, distance * direction / size.width) }
             change.consume()
@@ -288,8 +365,9 @@ internal fun <T> Modifier.nightSwipe(
       } finally {
         move?.let { next ->
           gestures.end()
+          val velocityX = velocityTracker.calculateVelocity().x
           val accepted = released && enabledNow && travel.current == source && travel.frame === active &&
-            distance * next.direction >= size.width * SwipeThreshold
+            shouldCommitBackSwipe(distance, size.width, next.direction, velocityX)
           if (accepted) {
             commit(next)
           } else {

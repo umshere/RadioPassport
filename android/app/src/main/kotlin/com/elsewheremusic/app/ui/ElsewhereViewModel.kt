@@ -621,7 +621,7 @@ class ElsewhereViewModel(application: Application) : AndroidViewModel(applicatio
     val uuid = extractTicketUuid(uriString)
     if (artistId == null && genreSlug == null && uuid == null) return
     if (artistId != null) {
-      openArtist(artistId, autoPlay = true)
+      openArtist(artistId, autoPlay = false)
       return
     }
     if (genreSlug != null) {
@@ -642,7 +642,7 @@ class ElsewhereViewModel(application: Application) : AndroidViewModel(applicatio
     }
   }
 
-  fun openArtist(artistId: String, autoPlay: Boolean = true) {
+  fun openArtist(artistId: String, autoPlay: Boolean = false) {
     val seed = ARTIST_CHIPS.firstOrNull { it.id == artistId }
     if (autoPlay && seed != null && roomState.value.station?.uuid != seed.station.uuid) {
       tune(seed.station)

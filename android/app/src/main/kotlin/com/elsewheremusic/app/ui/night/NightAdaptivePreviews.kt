@@ -292,3 +292,67 @@ private fun PreviewGenrePage() {
     }
   }
 }
+
+@Preview(name = "Passport Gradient 360x800", widthDp = 360, heightDp = 800)
+@Composable
+private fun PreviewPassportGradient() {
+  ElsewhereTheme(darkTheme = true) {
+    Box(Modifier.fillMaxSize().background(LocalElsewhereColors.current.ink)) {
+      PassportScreen(
+        uiState = previewState(ActiveOverlay.PASSPORT),
+        roomState = PreviewRoom,
+        actions = previewActions(),
+        onPeek = {},
+        modifier = Modifier.fillMaxSize(),
+        layout = PassportLayout.Compact,
+      )
+    }
+  }
+}
+
+@Preview(name = "Passport Stack Deck 360x800", widthDp = 360, heightDp = 800)
+@Composable
+private fun PreviewPassportStack() {
+  ElsewhereTheme(darkTheme = true) {
+    Box(Modifier.fillMaxSize().background(LocalElsewhereColors.current.ink)) {
+      PassportScreen(
+        uiState = previewState(ActiveOverlay.PASSPORT),
+        roomState = PreviewRoom,
+        actions = previewActions(),
+        onPeek = {},
+        modifier = Modifier.fillMaxSize(),
+        layout = PassportLayout.Compact,
+        initialStampMode = MorphViewMode.STACK,
+      )
+    }
+  }
+}
+
+@Preview(name = "Hall Morph Tabs & Warp 360x800", widthDp = 360, heightDp = 800)
+@Composable
+private fun PreviewMorphTabs() {
+  ElsewhereTheme(darkTheme = true) {
+    NightRoot(
+      uiState = previewState(overlay = ActiveOverlay.NONE),
+      roomState = PreviewRoom,
+      actions = previewActions(),
+      windowLayout = NightWindowLayout(
+        widthTier = NightWidthTier.Compact,
+        isShortHeight = false,
+        posture = NightPosture.Standard,
+      ),
+    )
+  }
+}
+
+@Preview(name = "Launch Shader Emblem 360x800", widthDp = 360, heightDp = 800)
+@Composable
+private fun PreviewLaunchShader() {
+  ElsewhereTheme(darkTheme = true) {
+    LaunchShaderFrame(
+      progress = 0.48f,
+      reducedMotion = false,
+      modifier = Modifier.fillMaxSize(),
+    )
+  }
+}

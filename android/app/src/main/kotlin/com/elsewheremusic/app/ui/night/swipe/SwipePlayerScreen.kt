@@ -56,6 +56,8 @@ import androidx.compose.ui.unit.sp
 import com.elsewheremusic.app.ui.night.SettleEasing
 import com.elsewheremusic.app.ui.night.SwipePlayerLayout
 import com.elsewheremusic.app.ui.night.TabletopSplitPane
+import com.elsewheremusic.app.ui.night.warpCardTransform
+import kotlin.math.abs
 import com.elsewheremusic.app.audio.RoomState
 import com.elsewheremusic.app.data.HourBucket
 import com.elsewheremusic.app.data.Station
@@ -151,7 +153,24 @@ internal fun SwipePlayerScreen(
         if (isOurs) actions.onTogglePlayPause() else actions.onTuneStation(station)
       }
 
-      Box(Modifier.fillMaxSize().background(colors.ink)) {
+      Box(
+        Modifier
+          .fillMaxSize()
+          .background(colors.ink)
+          .graphicsLayer {
+            if (!reducedMotion) {
+              val pageOffset = (pager.currentPage - index) + pager.currentPageOffsetFraction
+              val absOff = abs(pageOffset).coerceIn(0f, 1.5f)
+              val warp = warpCardTransform(pageOffset, maxRotationDeg = 22f)
+              cameraDistance = 14f * density
+              rotationX = -warp.rotationDeg
+              val s = (1f - 0.08f * absOff).coerceIn(0.86f, 1f)
+              scaleX = s
+              scaleY = s
+              alpha = (1f - 0.30f * absOff).coerceIn(0.45f, 1f)
+            }
+          },
+      ) {
         AuroraBackdrop(bucket, roomState.signal.name == "LIVE", reducedMotion, Modifier.fillMaxSize())
         Box(Modifier.fillMaxSize().background(Brush.verticalGradient(
           0f to colors.ink.copy(alpha = 0.55f),
@@ -283,7 +302,16 @@ internal fun SwipePlayerScreen(
           SwipePlayerLayout.Compact -> {
             Column(Modifier.fillMaxSize()) {
               Box(
-                modifier = Modifier.weight(1f).fillMaxWidth().padding(top = 56.dp, start = 24.dp, end = 24.dp),
+                modifier = Modifier
+                  .weight(1f)
+                  .fillMaxWidth()
+                  .padding(top = 56.dp, start = 24.dp, end = 24.dp)
+                  .graphicsLayer {
+                    if (!reducedMotion) {
+                      val pageOffset = (pager.currentPage - index) + pager.currentPageOffsetFraction
+                      translationY = pageOffset * 44.dp.toPx()
+                    }
+                  },
                 contentAlignment = Alignment.Center,
               ) {
                 SwipeStationVisual(

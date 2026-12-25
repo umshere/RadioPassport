@@ -78,6 +78,13 @@ class StampStore(context: Context) {
     prefs.edit().putBoolean(KEY_HAS_SEEN_TOUR, seen).apply()
   }
 
+  fun loadHasSeenLaunchShader(): Boolean =
+    prefs.getBoolean(KEY_HAS_SEEN_LAUNCH_SHADER, false)
+
+  fun saveHasSeenLaunchShader(seen: Boolean) {
+    prefs.edit().putBoolean(KEY_HAS_SEEN_LAUNCH_SHADER, seen).apply()
+  }
+
   fun loadKeeperHushed(): Boolean =
     prefs.getBoolean(KEY_KEEPER_HUSHED, false)
 
@@ -107,6 +114,7 @@ class StampStore(context: Context) {
     private const val KEY_DARK_ATMOSPHERE = "dark_atmosphere"
     private const val KEY_THEME_PREFERENCE = "theme_preference"
     private const val KEY_HAS_SEEN_TOUR = "has_seen_tour"
+    private const val KEY_HAS_SEEN_LAUNCH_SHADER = "has_seen_launch_shader"
     private const val KEY_KEEPER_HUSHED = "keeper_hushed"
   }
 }

@@ -18,6 +18,9 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.layout.boundsInRoot
+import androidx.compose.ui.layout.findRootCoordinates
+import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
@@ -29,6 +32,9 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.elsewheremusic.app.data.GenreTile
 import com.elsewheremusic.app.data.genreSleeveKind
+import com.elsewheremusic.app.ui.night.LocalMorphOriginReporter
+import com.elsewheremusic.app.ui.night.MorphOrigin
+import com.elsewheremusic.app.ui.night.normalizedMorphPivot
 import com.elsewheremusic.app.ui.screens.GenreSleeveArtwork
 import com.elsewheremusic.app.ui.theme.AzeretMonoFamily
 import com.elsewheremusic.app.ui.theme.LocalElsewhereColors
@@ -85,20 +91,39 @@ private fun ListeningFile(genre: GenreTile, onOpen: () -> Unit) {
   val count = stationCountLabel(genre.count)
   val interaction = remember { MutableInteractionSource() }
   val scale = rememberPressScale(interaction)
+  val reportMorphOrigin = LocalMorphOriginReporter.current
+  val originHolder = remember { object { var origin = MorphOrigin() } }
   Column(
     modifier = Modifier
       .fillMaxWidth()
+      .onGloballyPositioned { coords ->
+        val rootSize = coords.findRootCoordinates().size
+        val bounds = coords.boundsInRoot()
+        originHolder.origin = normalizedMorphPivot(
+          bounds.center.x,
+          bounds.center.y,
+          rootSize.width.toFloat(),
+          rootSize.height.toFloat(),
+        )
+      }
       .pressScale(scale)
       .clickable(
         interactionSource = interaction,
         indication = null,
         role = Role.Button,
-        onClick = onOpen,
+        onClick = {
+          reportMorphOrigin?.invoke(originHolder.origin)
+          onOpen()
+        },
       )
       .clearAndSetSemantics {
         role = Role.Button
         contentDescription = "${genre.name}, $count"
-        onClick { onOpen(); true }
+        onClick {
+          reportMorphOrigin?.invoke(originHolder.origin)
+          onOpen()
+          true
+        }
       },
     verticalArrangement = Arrangement.spacedBy(6.dp),
   ) {

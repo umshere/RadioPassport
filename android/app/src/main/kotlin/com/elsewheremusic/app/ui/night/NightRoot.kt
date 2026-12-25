@@ -4,10 +4,13 @@ import androidx.activity.BackEventCompat
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.PredictiveBackHandler
 import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.EnterTransition
 import androidx.compose.animation.ExitTransition
 import androidx.compose.animation.ExperimentalSharedTransitionApi
 import androidx.compose.animation.SharedTransitionLayout
+import androidx.compose.animation.animateContentSize
+import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.SeekableTransitionState
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.rememberTransition
@@ -219,6 +222,14 @@ fun NightRoot(
   }
   var swipePlayerOpen by rememberSaveable { mutableStateOf(false) }
   var swipeBackProgress by remember { mutableStateOf(0f) }
+  val swipeReelReveal = remember { Animatable(if (swipePlayerOpen) 1f else 0f) }
+  var swipeReelPreviewing by remember { mutableStateOf(false) }
+  LaunchedEffect(swipePlayerOpen, reducedMotion, swipeReelPreviewing) {
+    if (swipeReelPreviewing) return@LaunchedEffect
+    val target = if (swipePlayerOpen) 1f else 0f
+    if (reducedMotion) swipeReelReveal.snapTo(target)
+    else swipeReelReveal.animateTo(target, spring(dampingRatio = 0.82f, stiffness = 360f))
+  }
   val tab = selectedTab ?: lastTab
   val hasLegacyOverlay = overlay == ActiveOverlay.ABOUT || overlay == ActiveOverlay.KEEPER_SHEET
   val routeOverlay = overlay == ActiveOverlay.ARTIST || overlay == ActiveOverlay.GENRE
@@ -392,6 +403,7 @@ fun NightRoot(
     destination = fullScreenDetailPage,
     previous = pages.previous,
     gestures = gestures,
+    backStyle = TravelStyle.MORPH_CLOSE,
     onCommit = ::closePage,
   )
   BackHandler(enabled = backLayer == BackLayer.DETAIL && inlineAtlasDetail) {
@@ -481,6 +493,7 @@ fun NightRoot(
   val skyHour = uiState.selectedHour ?: skyStation?.solarSky(clock)?.bucket
   val tabState = rememberSaveableStateHolder()
   var previousPageDepth by remember { mutableStateOf(pages.entries.size) }
+  var detailMorphOrigin by remember { mutableStateOf(MorphOrigin()) }
   val headerBarState = rememberEnterAlwaysBarState(barHeight = 48.dp, enabled = !reducedMotion)
   val dragScope = rememberCoroutineScope()
   LaunchedEffect(tab) { headerBarState.reset() }
@@ -490,12 +503,17 @@ fun NightRoot(
     LocalNightClock provides clock,
     LocalHallFocusHour provides hallFocus,
     LocalRoomGestures provides gestures,
+    LocalMorphOriginReporter provides { detailMorphOrigin = it },
     LocalContentColor provides colors.bone,
   ) {
     Box(Modifier.fillMaxSize()) {
+      val rootTransitioning = detailTravel.frame?.let { it.from == null || it.move.destination == null } == true
+      val showTopStage = overlay == ActiveOverlay.NONE || overlay == ActiveOverlay.ATLAS ||
+        (rootTransitioning && (lastTab == NightTab.HALL || lastTab == NightTab.ATLAS))
+      val showAtlasBand = overlay == ActiveOverlay.ATLAS || (rootTransitioning && lastTab == NightTab.ATLAS)
       RoomBand(
-        topStage = overlay == ActiveOverlay.NONE || overlay == ActiveOverlay.ATLAS,
-        atlas = overlay == ActiveOverlay.ATLAS,
+        topStage = showTopStage,
+        atlas = showAtlasBand,
         fallbackHour = skyHour,
         isPlaying = roomState.signal == SignalState.LIVE,
         reducedMotion = reducedMotion,
@@ -503,7 +521,7 @@ fun NightRoot(
       // Dust on the brightest midday wash stays above 4.5:1 at these scrims
       // (about 4.6:1 in the dark at the landing bloom, about 4.6:1 in the day).
       val inkScrim = if (colors.isDark) 0.55f else 0.88f
-      if (overlay == ActiveOverlay.NONE || overlay == ActiveOverlay.ATLAS) {
+      if (showTopStage) {
         // The Hall and the Atlas lets the band show: clear in the top half, closing to ink toward the list.
         Box(
           Modifier.matchParentSize().background(
@@ -530,11 +548,12 @@ fun NightRoot(
           travel = detailTravel,
           destination = fullScreenDetailPage,
           reduced = reducedMotion,
+          morphOrigin = detailMorphOrigin,
           moveTo = { next ->
             val popping = pages.entries.size < previousPageDepth
             previousPageDepth = pages.entries.size
-            if (popping) TravelMove(next, 1, TravelStyle.POP)
-            else TravelMove(next, -1, TravelStyle.PUSH)
+            if (popping) TravelMove(next, 1, TravelStyle.MORPH_CLOSE)
+            else TravelMove(next, -1, TravelStyle.MORPH_OPEN)
           },
           modifier = underlyingModifier.fillMaxSize().nightSwipe(
             travel = detailTravel,
@@ -542,7 +561,7 @@ fun NightRoot(
             reduced = reducedMotion,
             destination = { x, width, direction ->
               val inward = if (direction > 0) swipeEdges.left(x) else swipeEdges.right(x, width)
-              if (inward) TravelMove(pages.previous, direction, TravelStyle.POP) else null
+              if (inward) TravelMove(pages.previous, direction, TravelStyle.MORPH_CLOSE) else null
             },
             onCommit = { closePage() },
           ),
@@ -590,6 +609,35 @@ fun NightRoot(
                       onOpen = { navigate(ActiveOverlay.DESK) },
                       onOpenSwipe = ::openSwipePlayer,
                       modifier = Modifier.fillMaxWidth(),
+                      rightSwipeEnabled = true,
+                      onRightSwipeStart = {
+                        swipeReelPreviewing = true
+                        gestures.begin()
+                      },
+                      onRightSwipeProgress = { p ->
+                        dragScope.launch { swipeReelReveal.snapTo(p) }
+                      },
+                      onRightSwipeEnd = { commit ->
+                        dragScope.launch {
+                          try {
+                            if (commit) {
+                              swipePlayerOpen = true
+                              swipeReelReveal.animateTo(
+                                1f,
+                                if (reducedMotion) snap() else spring(dampingRatio = 0.82f, stiffness = 360f),
+                              )
+                            } else {
+                              swipeReelReveal.animateTo(
+                                0f,
+                                if (reducedMotion) snap() else tween(220, easing = SettleEasing),
+                              )
+                            }
+                          } finally {
+                            swipeReelPreviewing = false
+                            gestures.end()
+                          }
+                        }
+                      },
                     )
                   }
                 }
@@ -833,6 +881,35 @@ fun NightRoot(
                                 }
                               }
                             },
+                            rightSwipeEnabled = true,
+                            onRightSwipeStart = {
+                              swipeReelPreviewing = true
+                              gestures.begin()
+                            },
+                            onRightSwipeProgress = { p ->
+                              dragScope.launch { swipeReelReveal.snapTo(p) }
+                            },
+                            onRightSwipeEnd = { commit ->
+                              dragScope.launch {
+                                try {
+                                  if (commit) {
+                                    swipePlayerOpen = true
+                                    swipeReelReveal.animateTo(
+                                      1f,
+                                      if (reducedMotion) snap() else spring(dampingRatio = 0.82f, stiffness = 360f),
+                                    )
+                                  } else {
+                                    swipeReelReveal.animateTo(
+                                      0f,
+                                      if (reducedMotion) snap() else tween(220, easing = SettleEasing),
+                                    )
+                                  }
+                                } finally {
+                                  swipeReelPreviewing = false
+                                  gestures.end()
+                                }
+                              }
+                            },
                           )
                         }
                         if (!windowLayout.useNavRail) {
@@ -1026,18 +1103,34 @@ fun NightRoot(
             }
           }
         }
-        if (swipePlayerOpen) {
-          SwipePlayerScreen(
-            stations = uiState.playQueue,
-            roomState = roomState,
-            actions = swipeActions,
-            reducedMotion = reducedMotion,
-            keptIds = uiState.keptIds,
-            onClose = { swipePlayerOpen = false },
-            backProgress = swipeBackProgress,
-            layout = windowLayout.swipePlayerLayout,
-            hingeBounds = windowLayout.hingeBounds,
-          )
+        if (swipePlayerOpen || swipeReelPreviewing || swipeReelReveal.value > 0.01f) {
+          Box(
+            Modifier
+              .fillMaxSize()
+              .graphicsLayer {
+                if (!reducedMotion) {
+                  val p = swipeReelReveal.value.coerceIn(0f, 1f)
+                  translationX = -(1f - p) * size.width * 0.28f
+                  translationY = (1f - p) * 44.dp.toPx()
+                  val s = 0.90f + 0.10f * p
+                  scaleX = s
+                  scaleY = s
+                  alpha = (p * 1.45f).coerceIn(0f, 1f)
+                }
+              },
+          ) {
+            SwipePlayerScreen(
+              stations = uiState.playQueue,
+              roomState = roomState,
+              actions = swipeActions,
+              reducedMotion = reducedMotion,
+              keptIds = uiState.keptIds,
+              onClose = { swipePlayerOpen = false },
+              backProgress = swipeBackProgress,
+              layout = windowLayout.swipePlayerLayout,
+              hingeBounds = windowLayout.hingeBounds,
+            )
+          }
         }
       }
     }
@@ -1204,40 +1297,69 @@ private fun NightNavRail(selected: NightTab, onSearch: () -> Unit, onSelect: (Ni
 @Composable
 private fun NightTabs(selected: NightTab, onSearch: () -> Unit, onSelect: (NightTab) -> Unit) {
   val colors = LocalElsewhereColors.current
+  val reduced = LocalReducedMotion.current
+  val sizeSpec = if (reduced) snap() else spring<androidx.compose.ui.unit.IntSize>(
+    dampingRatio = 0.78f,
+    stiffness = 420f,
+  )
   Column(Modifier.fillMaxWidth().background(colors.ink)) {
     HorizontalDivider(color = colors.rule)
-    Row(Modifier.fillMaxWidth().selectableGroup()) {
+    Row(
+      Modifier
+        .fillMaxWidth()
+        .padding(horizontal = 10.dp, vertical = 6.dp)
+        .selectableGroup(),
+      horizontalArrangement = Arrangement.SpaceBetween,
+      verticalAlignment = Alignment.CenterVertically,
+    ) {
       NightTab.entries.forEach { tab ->
         val current = selected == tab
         val tint = if (current) colors.foilText else colors.dust
-        Box(
-          Modifier.weight(1f).heightIn(min = 52.dp)
-            .selectable(selected = current, role = Role.Tab, onClick = { onSelect(tab) }),
-          contentAlignment = Alignment.Center,
+        Row(
+          modifier = Modifier
+            .heightIn(min = 44.dp)
+            .animateContentSize(sizeSpec)
+            .background(if (current) colors.foilWash else Color.Transparent)
+            .then(if (current) Modifier.border(1.dp, colors.foilLine) else Modifier)
+            .selectable(selected = current, role = Role.Tab, onClick = { onSelect(tab) })
+            .semantics { contentDescription = tab.label }
+            .padding(horizontal = if (current) 14.dp else 12.dp, vertical = 10.dp),
+          horizontalArrangement = Arrangement.spacedBy(8.dp),
+          verticalAlignment = Alignment.CenterVertically,
         ) {
-          if (current) {
-            Box(Modifier.align(Alignment.TopCenter).width(32.dp).height(2.dp).background(colors.foil))
-          }
-          Column(
-            modifier = Modifier.padding(vertical = 12.dp),
-            horizontalAlignment = Alignment.CenterHorizontally,
+          Icon(
+            tab.icon,
+            contentDescription = null,
+            modifier = Modifier.size(if (current) 20.dp else 22.dp),
+            tint = tint,
+          )
+          AnimatedVisibility(
+            visible = current,
+            enter = if (reduced) fadeIn(snap()) else fadeIn(spring(stiffness = 420f)),
+            exit = if (reduced) fadeOut(snap()) else fadeOut(spring(stiffness = 420f)),
           ) {
-            Icon(tab.icon, contentDescription = tab.label, modifier = Modifier.size(24.dp), tint = tint)
+            Text(
+              text = tab.label.uppercase(),
+              color = tint,
+              style = MaterialTheme.typography.labelSmall.copy(
+                fontFamily = com.elsewheremusic.app.ui.theme.AzeretMonoFamily,
+                fontSize = 11.sp,
+                letterSpacing = 1.1.sp,
+              ),
+              maxLines = 1,
+              overflow = TextOverflow.Clip,
+            )
           }
         }
       }
       // Search lives in the bar: thumb reach, and it costs no extra row of screen.
       Box(
-        Modifier.weight(1f).heightIn(min = 52.dp)
+        Modifier
+          .size(44.dp)
           .clickable(role = Role.Button, onClickLabel = "Search stations", onClick = onSearch),
         contentAlignment = Alignment.Center,
       ) {
-        Column(
-          modifier = Modifier.padding(vertical = 12.dp),
-          horizontalAlignment = Alignment.CenterHorizontally,
-        ) {
-          Icon(Icons.Filled.Search, contentDescription = "Search", modifier = Modifier.size(24.dp), tint = colors.dust)
-        }
+        Icon(Icons.Filled.Search, contentDescription = "Search", modifier = Modifier.size(22.dp), tint = colors.dust)
       }
     }
   }

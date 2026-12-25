@@ -55,6 +55,7 @@ import com.elsewheremusic.app.data.StampedStationRecord
 import com.elsewheremusic.app.ui.night.LocalReducedMotion
 import com.elsewheremusic.app.ui.night.SectionLabel
 import com.elsewheremusic.app.ui.night.SettleEasing
+import com.elsewheremusic.app.ui.night.foilText
 import com.elsewheremusic.app.ui.theme.ElsewherePalette
 import com.elsewheremusic.app.ui.theme.LocalElsewhereColors
 import com.elsewheremusic.app.ui.theme.NewsreaderFamily
@@ -104,10 +105,18 @@ private fun faceFor(index: Int, count: Int, colors: ElsewherePalette): Triple<St
     1 -> StampShape.Rect
     else -> StampShape.Oval
   }
-  val ink = when (age % 3) {
-    0 -> colors.passportInk0
-    1 -> colors.passportInk2
-    else -> colors.passportInk1
+  val ink = if (colors.isDark) {
+    when (age % 3) {
+      0 -> colors.foil
+      1 -> colors.lacquerText
+      else -> colors.ether
+    }
+  } else {
+    when (age % 3) {
+      0 -> colors.passportInk0
+      1 -> colors.passportInk2
+      else -> colors.passportInk1
+    }
   }
   return Triple(shape, stampRotations[age % stampRotations.size], ink)
 }
@@ -126,6 +135,8 @@ internal fun StampCell(
   modifier: Modifier = Modifier,
 ) {
   val colors = LocalElsewhereColors.current
+  val labelInk = if (colors.isDark) colors.foilText else colors.passportInk2
+  val bodyInk = if (colors.isDark) colors.dust else colors.passportInk1
   val reduced = LocalReducedMotion.current
   val station = record.station
   val city = station.primaryCity.ifBlank { "Elsewhere" }
@@ -249,13 +260,13 @@ internal fun StampCell(
           SectionLabel(
             listeningLabel,
             modifier = Modifier.weight(1f).clearAndSetSemantics {},
-            color = colors.passportInk2,
+            color = labelInk,
           )
         } else {
           Box(Modifier.weight(1f))
         }
         if (fresh) {
-          SectionLabel("New", modifier = Modifier.clearAndSetSemantics {}, color = colors.passportInk2)
+          SectionLabel("New", modifier = Modifier.clearAndSetSemantics {}, color = labelInk)
         }
       }
     }
@@ -282,7 +293,7 @@ internal fun StampCell(
     }
     if (fact != null) {
       Column(Modifier.fillMaxWidth().padding(top = 6.dp, start = 4.dp, end = 4.dp)) {
-        SectionLabel("Notebook", modifier = Modifier.clearAndSetSemantics {}, color = colors.passportInk2)
+        SectionLabel("Notebook", modifier = Modifier.clearAndSetSemantics {}, color = labelInk)
         Text(
           text = fact,
           modifier = Modifier.clearAndSetSemantics {},
@@ -292,7 +303,7 @@ internal fun StampCell(
             fontSize = 13.sp,
             lineHeight = 17.sp,
           ),
-          color = colors.passportInk1,
+          color = bodyInk,
           maxLines = 2,
           overflow = TextOverflow.Ellipsis,
         )

@@ -19,6 +19,7 @@ import com.elsewheremusic.app.data.ElsewhereApi
 import com.elsewheremusic.app.data.Station
 import com.google.common.util.concurrent.ListenableFuture
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -27,6 +28,16 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
+import kotlin.math.PI
+import kotlin.math.cos
+
+/** Smooth cosine-eased volume ramp in [0f, 1f] for swift station switch-overs. */
+internal fun audioSwitchVolumeCurve(step: Int, totalSteps: Int, fadeIn: Boolean): Float {
+  if (totalSteps <= 0) return if (fadeIn) 1f else 0f
+  val t = (step.toFloat() / totalSteps.toFloat()).coerceIn(0f, 1f)
+  val eased = 0.5f - 0.5f * cos(t * PI).toFloat()
+  return if (fadeIn) eased else 1f - eased
+}
 
 private const val KEEPER_ATTEMPT = "com.elsewheremusic.app.keeperAttempt"
 
@@ -93,6 +104,8 @@ class RadioPlayerController(
   private var stampTickerJob: Job? = null
   private var reconnectJob: Job? = null
   private var sleepWatchJob: Job? = null
+  private var audioTransitionJob: Job? = null
+  private var awaitingFadeInForStationId: String? = null
   private var autoStampedStationId: String? = null
   private var recordedLiveForCurrentTune = false
   private val journeyClock = JourneyListenClock()
@@ -208,11 +221,13 @@ class RadioPlayerController(
           )
         }
         reconnectJob?.cancel()
+        audioTransitionJob?.cancel()
+        awaitingFadeInForStationId = null
         reconnectJob = scope.launch {
           delay(reconnectDelayMs(nextAttempt))
           val latest = _roomState.value
           if (latest.station?.uuid == activeStation.uuid && latest.isReconnecting && activeController.playWhenReady) {
-            playOnController(activeController, activeStation, recordAttemptStart = false)
+            playOnController(activeController, activeStation, recordAttemptStart = false, initialVolume = 1f)
           }
         }
       } else {
@@ -349,9 +364,25 @@ class RadioPlayerController(
     )
 
     val activeController = controller
+    audioTransitionJob?.cancel()
+    awaitingFadeInForStationId = null
     if (activeController != null) {
-      activeController.volume = 1f
-      playOnController(activeController, station, recordAttemptStart = false)
+      if (!isSameStation && activeController.isPlaying && current.castStatus != CastStatus.CONNECTED) {
+        audioTransitionJob = scope.launch(Dispatchers.Main.immediate) {
+          val startVol = activeController.volume.coerceIn(0f, 1f)
+          val fadeOutSteps = 8
+          for (step in 1..fadeOutSteps) {
+            delay(20L)
+            if (_roomState.value.station?.uuid != station.uuid) return@launch
+            activeController.volume = startVol * audioSwitchVolumeCurve(step, fadeOutSteps, fadeIn = false)
+          }
+          if (_roomState.value.station?.uuid != station.uuid) return@launch
+          awaitingFadeInForStationId = station.uuid
+          playOnController(activeController, station, recordAttemptStart = false, initialVolume = 0f)
+        }
+      } else {
+        playOnController(activeController, station, recordAttemptStart = false, initialVolume = 1f)
+      }
     } else {
       pendingStation = station
     }
@@ -361,6 +392,8 @@ class RadioPlayerController(
 
   fun tuneForCast(station: Station, playbackGeneration: Long = 0) {
     reconnectJob?.cancel()
+    audioTransitionJob?.cancel()
+    awaitingFadeInForStationId = null
     pendingStation = null
     controller?.pause()
     if (BuildConfig.KEEPER_JOURNEY) journeyClock.reset()
@@ -472,6 +505,7 @@ class RadioPlayerController(
     mediaController: MediaController,
     station: Station,
     recordAttemptStart: Boolean = true,
+    initialVolume: Float = 1f,
   ) {
     val streamUrl = station.playableUrl ?: return
     if (recordAttemptStart) {
@@ -498,7 +532,7 @@ class RadioPlayerController(
       )
       .build()
 
-    mediaController.volume = 1f
+    mediaController.volume = initialVolume.coerceIn(0f, 1f)
     mediaController.setMediaItem(item)
     mediaController.prepare()
     mediaController.play()
@@ -507,6 +541,8 @@ class RadioPlayerController(
   fun togglePlayPause() {
     val current = _roomState.value.station ?: return
     val activeController = controller ?: return
+    audioTransitionJob?.cancel()
+    awaitingFadeInForStationId = null
     if (activeController.isPlaying) {
       reconnectJob?.cancel()
       activeController.pause()
@@ -528,12 +564,16 @@ class RadioPlayerController(
   }
 
   fun startSleepTimer(minutes: Int) {
+    audioTransitionJob?.cancel()
+    awaitingFadeInForStationId = null
     controller?.volume = 1f
     SleepTimer.start(minutes)
     showSleep(SleepTimer.setting.value)
   }
 
   fun cancelSleepTimer() {
+    audioTransitionJob?.cancel()
+    awaitingFadeInForStationId = null
     controller?.volume = 1f
     SleepTimer.cancel()
     showSleep(null)
@@ -574,6 +614,8 @@ class RadioPlayerController(
     SleepTimer.cancel()
     nowPlayingPollJob?.cancel()
     reconnectJob?.cancel()
+    audioTransitionJob?.cancel()
+    awaitingFadeInForStationId = null
     pendingStation = null
     controller?.let {
       it.volume = 1f
@@ -594,6 +636,8 @@ class RadioPlayerController(
     stampTickerJob?.cancel()
     reconnectJob?.cancel()
     sleepWatchJob?.cancel()
+    audioTransitionJob?.cancel()
+    awaitingFadeInForStationId = null
     if (networkCallbackRegistered) {
       runCatching { connectivityManager?.unregisterNetworkCallback(networkCallback) }
       networkCallbackRegistered = false
@@ -666,6 +710,21 @@ class RadioPlayerController(
     val continuous = if (BuildConfig.KEEPER_JOURNEY) journeyClock.signal(nextSignal, SystemClock.elapsedRealtime()) else 0
     if (nextSignal == SignalState.LIVE && !recordedLiveForCurrentTune) {
       markLive(active)
+    }
+    if (nextSignal == SignalState.LIVE && awaitingFadeInForStationId == active.uuid) {
+      awaitingFadeInForStationId = null
+      audioTransitionJob?.cancel()
+      audioTransitionJob = scope.launch(Dispatchers.Main.immediate) {
+        val fadeInSteps = 14
+        for (step in 1..fadeInSteps) {
+          delay(20L)
+          if (_roomState.value.station?.uuid != active.uuid || !activeController.isPlaying) break
+          activeController.volume = audioSwitchVolumeCurve(step, fadeInSteps, fadeIn = true)
+        }
+        if (_roomState.value.station?.uuid == active.uuid && activeController.isPlaying) {
+          activeController.volume = 1f
+        }
+      }
     }
     _roomState.update {
       if (it.station?.uuid == active.uuid) {

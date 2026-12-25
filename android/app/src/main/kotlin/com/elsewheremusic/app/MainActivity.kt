@@ -13,20 +13,27 @@ import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.viewModels
 import androidx.appcompat.app.AppCompatActivity
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.elsewheremusic.app.data.StampStore
 import com.elsewheremusic.app.data.Station
 import com.elsewheremusic.app.data.listenRoomShareText
 import com.elsewheremusic.app.ui.ElsewhereViewModel
 import com.elsewheremusic.app.ui.night.KeeperJourneyActions
+import com.elsewheremusic.app.ui.night.LaunchShaderOverlay
+import com.elsewheremusic.app.ui.night.shouldShowFirstLaunchShader
 import com.elsewheremusic.app.ui.screens.ElsewhereApp
 import com.elsewheremusic.app.ui.theme.ElsewhereTheme
 import com.elsewheremusic.app.update.InAppUpdateController
@@ -34,6 +41,7 @@ import com.elsewheremusic.app.update.InAppUpdateController
 class MainActivity : AppCompatActivity() {
   private val viewModel: ElsewhereViewModel by viewModels()
   private lateinit var inAppUpdateController: InAppUpdateController
+  private var notificationPromptAttempted = false
 
   private val requestNotificationsPermission = registerForActivityResult(
     ActivityResultContracts.RequestPermission(),
@@ -50,27 +58,37 @@ class MainActivity : AppCompatActivity() {
     inAppUpdateController.register()
     inAppUpdateController.checkAndPrompt(appUpdateLauncher)
 
-    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-      val granted = ContextCompat.checkSelfPermission(
-        this,
-        Manifest.permission.POST_NOTIFICATIONS,
-      ) == PackageManager.PERMISSION_GRANTED
-      if (!granted) {
-        requestNotificationsPermission.launch(Manifest.permission.POST_NOTIFICATIONS)
-      }
-    }
-
-    dispatchLaunchIntent(intent, restoredInstance = savedInstanceState != null)
+    val handledExternalTarget = dispatchLaunchIntent(intent, restoredInstance = savedInstanceState != null)
+    val stampStore = StampStore(this)
+    val showLaunchShaderInitially = shouldShowFirstLaunchShader(
+      hasSeenLaunchShader = stampStore.loadHasSeenLaunchShader(),
+      isRestoredInstance = savedInstanceState != null,
+      hasShortcutOrDeepLink = handledExternalTarget,
+    )
 
     setContent {
       val uiState by viewModel.uiState.collectAsStateWithLifecycle()
       val roomState by viewModel.roomState.collectAsStateWithLifecycle()
       val updateReadyToInstall by inAppUpdateController.updateReadyToInstall.collectAsStateWithLifecycle()
       val systemIsDark = isSystemInDarkTheme()
+      var showLaunchShader by rememberSaveable { mutableStateOf(showLaunchShaderInitially) }
       SideEffect { viewModel.onSystemThemeChanged(systemIsDark) }
 
-      LaunchedEffect(uiState.isDarkAtmosphere) {
-        if (uiState.isDarkAtmosphere) {
+      LaunchedEffect(showLaunchShader) {
+        if (!showLaunchShader && !notificationPromptAttempted && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+          notificationPromptAttempted = true
+          val granted = ContextCompat.checkSelfPermission(
+            this@MainActivity,
+            Manifest.permission.POST_NOTIFICATIONS,
+          ) == PackageManager.PERMISSION_GRANTED
+          if (!granted) {
+            requestNotificationsPermission.launch(Manifest.permission.POST_NOTIFICATIONS)
+          }
+        }
+      }
+
+      LaunchedEffect(uiState.isDarkAtmosphere, showLaunchShader) {
+        if (uiState.isDarkAtmosphere || showLaunchShader) {
           enableEdgeToEdge(
             statusBarStyle = SystemBarStyle.dark(android.graphics.Color.TRANSPARENT),
             navigationBarStyle = SystemBarStyle.dark(android.graphics.Color.TRANSPARENT),
@@ -94,7 +112,8 @@ class MainActivity : AppCompatActivity() {
           modifier = Modifier.fillMaxSize(),
           color = MaterialTheme.colorScheme.background,
         ) {
-          ElsewhereApp(
+          Box(Modifier.fillMaxSize()) {
+            ElsewhereApp(
             uiState = uiState,
             roomState = roomState,
             onSearchQueryChange = viewModel::onSearchQueryChange,
@@ -131,7 +150,7 @@ class MainActivity : AppCompatActivity() {
             onDismissStampToast = viewModel::dismissStampToast,
             onAcceptIncomingTicket = viewModel::acceptIncomingTicket,
             onDismissIncomingTicket = viewModel::dismissIncomingTicket,
-            onOpenArtist = { id -> viewModel.openArtist(id, autoPlay = true) },
+            onOpenArtist = { id -> viewModel.openArtist(id, autoPlay = false) },
             onOpenGenre = viewModel::openGenre,
             onStartTour = viewModel::startTour,
             onNextTourStep = viewModel::nextTourStep,
@@ -161,6 +180,15 @@ class MainActivity : AppCompatActivity() {
               onRetry = viewModel::onRetry,
             ),
           )
+            if (showLaunchShader) {
+              LaunchShaderOverlay(
+                onFinished = {
+                  stampStore.saveHasSeenLaunchShader(true)
+                  showLaunchShader = false
+                },
+              )
+            }
+          }
         }
       }
     }
@@ -192,20 +220,22 @@ class MainActivity : AppCompatActivity() {
    * Shortcuts arrive only through [LauncherShortcutHandoff], never from this activity's own intent:
    * MainActivity is exported, so shortcut-looking data or extras here are ignored.
    */
-  private fun dispatchLaunchIntent(intent: Intent?, restoredInstance: Boolean) {
+  private fun dispatchLaunchIntent(intent: Intent?, restoredInstance: Boolean): Boolean {
     val shortcut = LauncherShortcutHandoff.take()
     if (shortcut != null) {
       viewModel.handleLauncherShortcut(shortcut)
-      return
+      return true
     }
     val launchedFromHistory = (intent?.flags ?: 0) and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY != 0
-    if (!shouldHandleWebDeepLink(restoredInstance, launchedFromHistory)) return
+    if (!shouldHandleWebDeepLink(restoredInstance, launchedFromHistory)) return false
     // The platform's "play this on that app" request, which assistants send to a media app.
     if (intent?.action == MediaStore.INTENT_ACTION_MEDIA_PLAY_FROM_SEARCH) {
       viewModel.playFromVoice(intent.getStringExtra(SearchManager.QUERY).orEmpty())
-      return
+      return true
     }
-    viewModel.handleDeepLinkUri(intent?.dataString)
+    val uriString = intent?.dataString
+    viewModel.handleDeepLinkUri(uriString)
+    return !uriString.isNullOrBlank()
   }
 
   private fun shareStationTicket(station: Station) {

@@ -1,5 +1,7 @@
 package com.elsewheremusic.app.ui.night.pages
 
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.spring
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
@@ -28,6 +30,7 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.text.font.FontWeight
@@ -87,6 +90,14 @@ fun ArtistPage(
   onSelectArtist: (String) -> Unit,
 ) {
   val colors = LocalElsewhereColors.current
+  val reduced = LocalReducedMotion.current
+  val bodyArrival = remember(artistId, reduced) { Animatable(if (reduced) 1f else 0f) }
+  LaunchedEffect(artistId, reduced) {
+    if (!reduced) {
+      bodyArrival.snapTo(0f)
+      bodyArrival.animateTo(1f, spring(dampingRatio = 0.86f, stiffness = 320f))
+    }
+  }
   val seed = remember(artistId) { ARTIST_CHIPS.firstOrNull { it.id == artistId } }
   val label = artistPage?.route?.label?.takeIf(String::isNotBlank) ?: seed?.label ?: artistId
   val groupName = artistGroupLabel(artistPage?.route?.group?.takeIf(String::isNotBlank) ?: seed?.group.orEmpty())
@@ -132,7 +143,15 @@ fun ArtistPage(
         },
       )
       Column(
-        Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState())
+        Modifier
+          .weight(1f)
+          .fillMaxWidth()
+          .graphicsLayer {
+            val a = bodyArrival.value
+            alpha = 0.70f + 0.30f * a
+            translationY = (1f - a) * 14.dp.toPx()
+          }
+          .verticalScroll(rememberScrollState())
           .padding(horizontal = 16.dp, vertical = 14.dp),
         verticalArrangement = Arrangement.spacedBy(18.dp),
       ) {

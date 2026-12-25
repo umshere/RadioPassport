@@ -1,6 +1,8 @@
 package com.elsewheremusic.app.ui.night.pages
 
+import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.ExperimentalFoundationApi
@@ -37,6 +39,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -63,6 +66,7 @@ import com.elsewheremusic.app.data.Station
 import com.elsewheremusic.app.data.clockMinutes
 import com.elsewheremusic.app.data.genreSleeveKind
 import com.elsewheremusic.app.ui.night.LocalNightClock
+import com.elsewheremusic.app.ui.night.LocalReducedMotion
 import com.elsewheremusic.app.ui.night.SectionLabel
 import com.elsewheremusic.app.ui.night.StationPlate
 import com.elsewheremusic.app.ui.night.foilText
@@ -88,7 +92,15 @@ fun GenrePage(
   onPeek: (Station) -> Unit = {},
 ) {
   val colors = LocalElsewhereColors.current
+  val reduced = LocalReducedMotion.current
   val haptic = LocalHapticFeedback.current
+  val bodyArrival = remember(slug, reduced) { Animatable(if (reduced) 1f else 0f) }
+  LaunchedEffect(slug, reduced) {
+    if (!reduced) {
+      bodyArrival.snapTo(0f)
+      bodyArrival.animateTo(1f, spring(dampingRatio = 0.86f, stiffness = 320f))
+    }
+  }
   var showHours by rememberSaveable(slug) { mutableStateOf(false) }
   var selectedHour by rememberSaveable(slug) { mutableStateOf<HourBucket?>(null) }
   var selectedSubgenre by rememberSaveable(slug) { mutableStateOf<String?>(null) }
@@ -142,7 +154,14 @@ fun GenrePage(
         },
       )
       LazyColumn(
-        Modifier.weight(1f).fillMaxWidth(),
+        Modifier
+          .weight(1f)
+          .fillMaxWidth()
+          .graphicsLayer {
+            val a = bodyArrival.value
+            alpha = 0.70f + 0.30f * a
+            translationY = (1f - a) * 14.dp.toPx()
+          },
         contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 28.dp),
       ) {
     if (genrePage == null) {

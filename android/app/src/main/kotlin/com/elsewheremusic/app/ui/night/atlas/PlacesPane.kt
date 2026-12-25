@@ -34,6 +34,9 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.layout.boundsInRoot
+import androidx.compose.ui.layout.findRootCoordinates
+import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
@@ -47,8 +50,11 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.elsewheremusic.app.data.CountryItem
 import com.elsewheremusic.app.ui.night.CountryFlag
+import com.elsewheremusic.app.ui.night.LocalMorphOriginReporter
 import com.elsewheremusic.app.ui.night.LocalNightClock
+import com.elsewheremusic.app.ui.night.MorphOrigin
 import com.elsewheremusic.app.ui.night.SectionLabel
+import com.elsewheremusic.app.ui.night.normalizedMorphPivot
 import com.elsewheremusic.app.ui.theme.AzeretMonoFamily
 import com.elsewheremusic.app.ui.theme.LocalElsewhereColors
 import java.time.Instant
@@ -226,18 +232,33 @@ private fun CountryRegisterRow(country: CountryItem, onOpen: () -> Unit) {
   val count = stationCountLabel(country.stationcount)
   val interaction = remember { MutableInteractionSource() }
   val scale = rememberPressScaleState(interaction)
+  val reportMorphOrigin = LocalMorphOriginReporter.current
+  val originHolder = remember { object { var origin = MorphOrigin() } }
   Column(Modifier.fillMaxWidth()) {
     Row(
       modifier = Modifier
         .fillMaxWidth()
         .heightIn(min = 56.dp)
+        .onGloballyPositioned { coords ->
+          val rootSize = coords.findRootCoordinates().size
+          val bounds = coords.boundsInRoot()
+          originHolder.origin = normalizedMorphPivot(
+            bounds.center.x,
+            bounds.center.y,
+            rootSize.width.toFloat(),
+            rootSize.height.toFloat(),
+          )
+        }
         .pressScale(scale)
         .clickable(
           interactionSource = interaction,
           indication = null,
           role = Role.Button,
           onClickLabel = "Show stations",
-          onClick = onOpen,
+          onClick = {
+            reportMorphOrigin?.invoke(originHolder.origin)
+            onOpen()
+          },
         )
         .clearAndSetSemantics {
           role = Role.Button
@@ -251,7 +272,11 @@ private fun CountryRegisterRow(country: CountryItem, onOpen: () -> Unit) {
               if (!cue.wholeCountry) append(" in part of the country")
             }
           }
-          onClick(label = "Show stations") { onOpen(); true }
+          onClick(label = "Show stations") {
+            reportMorphOrigin?.invoke(originHolder.origin)
+            onOpen()
+            true
+          }
         }
         .padding(start = 16.dp, end = 4.dp, top = 8.dp, bottom = 8.dp),
       verticalAlignment = Alignment.CenterVertically,

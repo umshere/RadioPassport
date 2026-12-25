@@ -24,6 +24,9 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.ColorMatrix
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.layout.boundsInRoot
+import androidx.compose.ui.layout.findRootCoordinates
+import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
@@ -36,7 +39,10 @@ import androidx.compose.ui.unit.sp
 import coil.compose.AsyncImage
 import com.elsewheremusic.app.data.ARTIST_CHIPS
 import com.elsewheremusic.app.data.ArtistChipSeed
+import com.elsewheremusic.app.ui.night.LocalMorphOriginReporter
+import com.elsewheremusic.app.ui.night.MorphOrigin
 import com.elsewheremusic.app.ui.night.foilText
+import com.elsewheremusic.app.ui.night.normalizedMorphPivot
 import com.elsewheremusic.app.ui.theme.LocalElsewhereColors
 
 private const val PortraitHost = "https://elsewheremusic.com"
@@ -81,6 +87,8 @@ private fun ArtistTile(artist: ArtistChipSeed, playing: Boolean, onOpen: () -> U
   val initials = remember(artist.label) { artistInitials(artist.label) }
   val interaction = remember { MutableInteractionSource() }
   val scale = rememberPressScale(interaction)
+  val reportMorphOrigin = LocalMorphOriginReporter.current
+  val originHolder = remember { object { var origin = MorphOrigin() } }
   val description = buildString {
     append("Open ")
     append(artist.label)
@@ -93,17 +101,34 @@ private fun ArtistTile(artist: ArtistChipSeed, playing: Boolean, onOpen: () -> U
   Column(
     modifier = Modifier
       .fillMaxWidth()
+      .onGloballyPositioned { coords ->
+        val rootSize = coords.findRootCoordinates().size
+        val bounds = coords.boundsInRoot()
+        originHolder.origin = normalizedMorphPivot(
+          bounds.center.x,
+          bounds.center.y,
+          rootSize.width.toFloat(),
+          rootSize.height.toFloat(),
+        )
+      }
       .pressScale(scale)
       .clickable(
         interactionSource = interaction,
         indication = null,
         role = Role.Button,
-        onClick = onOpen,
+        onClick = {
+          reportMorphOrigin?.invoke(originHolder.origin)
+          onOpen()
+        },
       )
       .clearAndSetSemantics {
         role = Role.Button
         contentDescription = description
-        onClick { onOpen(); true }
+        onClick {
+          reportMorphOrigin?.invoke(originHolder.origin)
+          onOpen()
+          true
+        }
       },
     verticalArrangement = Arrangement.spacedBy(6.dp),
   ) {

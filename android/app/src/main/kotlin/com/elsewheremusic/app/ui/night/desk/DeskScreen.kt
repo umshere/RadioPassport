@@ -1,13 +1,29 @@
 package com.elsewheremusic.app.ui.night.desk
 
+import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.EnterExitState
+import androidx.compose.animation.EnterTransition
+import androidx.compose.animation.ExitTransition
+import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.snap
+import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.scaleOut
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideOutHorizontally
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.gestures.awaitTouchSlopOrCancellation
 import androidx.compose.foundation.gestures.detectVerticalDragGestures
+import androidx.compose.foundation.gestures.drag
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -44,8 +60,10 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
@@ -61,10 +79,13 @@ import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
 import androidx.compose.ui.input.nestedscroll.NestedScrollSource
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.input.pointer.positionChange
 import androidx.compose.ui.input.pointer.util.VelocityTracker
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.layout.boundsInWindow
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.liveRegion
@@ -93,6 +114,7 @@ import com.elsewheremusic.app.ui.night.DeskLayout
 import com.elsewheremusic.app.ui.night.LocalAnimatedVisibilityScope
 import com.elsewheremusic.app.ui.night.LocalNightClock
 import com.elsewheremusic.app.ui.night.LocalReducedMotion
+import com.elsewheremusic.app.ui.night.MorphFloatSpring
 import com.elsewheremusic.app.ui.night.NightActions
 import com.elsewheremusic.app.ui.night.ReportRoomGesture
 import com.elsewheremusic.app.ui.night.SectionLabel
@@ -102,9 +124,13 @@ import com.elsewheremusic.app.ui.night.TabletopSplitPane
 import com.elsewheremusic.app.ui.night.foilText
 import com.elsewheremusic.app.ui.night.hourColor
 import com.elsewheremusic.app.ui.night.shouldCommitDragClose
+import com.elsewheremusic.app.ui.night.shouldCommitStationSwipe
+import com.elsewheremusic.app.ui.theme.AzeretMonoFamily
 import com.elsewheremusic.app.ui.theme.LocalElsewhereColors
 import java.time.Instant
 import java.util.Locale
+import kotlin.math.abs
+import kotlinx.coroutines.launch
 
 @Composable
 fun DeskScreen(
@@ -120,6 +146,15 @@ fun DeskScreen(
   val station = roomState.station ?: return
   val colors = LocalElsewhereColors.current
   val reduced = LocalReducedMotion.current
+  var hopDirection by remember { mutableIntStateOf(1) }
+  val deskActions = remember(actions) {
+    actions.copy(
+      onHopStation = { delta ->
+        hopDirection = if (delta >= 0) 1 else -1
+        actions.onHopStation(delta)
+      },
+    )
+  }
   val journey = uiState.keeperJourney
   val offerFocus = remember { FocusRequester() }
   val languageFocus = remember { FocusRequester() }
@@ -282,13 +317,26 @@ fun DeskScreen(
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.spacedBy(10.dp),
               ) {
-                DeskPlaceHeader(station, time)
-                DeskPlate(station, 168.dp)
-                DeskStationIdentity(station)
-                DeskNowPlayingBlock(roomState, actions.onOpenSwipePlayer)
-                DeskTransport(roomState, stamped, actions)
+                SwipeableDeskStage(
+                  station = station,
+                  hopDirection = hopDirection,
+                  reduced = reduced,
+                  onHop = deskActions.onHopStation,
+                ) { target ->
+                  Column(
+                    Modifier.fillMaxWidth(),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(10.dp),
+                  ) {
+                    DeskPlaceHeader(target, target.localHourAndClock(LocalNightClock.current ?: Instant.now()))
+                    DeskPlate(target, 168.dp)
+                    DeskStationIdentity(target)
+                    DeskNowPlayingBlock(roomState, deskActions.onOpenSwipePlayer)
+                  }
+                }
+                DeskTransport(roomState, stamped, deskActions)
                 DeskStampLine(station, roomState, stamped)
-                DeskQuickActions(station, uiState, actions)
+                DeskQuickActions(station, uiState, deskActions)
               }
             },
             trailing = {
@@ -330,25 +378,33 @@ fun DeskScreen(
               horizontalAlignment = Alignment.CenterHorizontally,
             ) {
               DeskHeader(roomState, onClose, { onPeek(station) }, headerGestureModifier)
-              Column(
-                Modifier.weight(1f).widthIn(max = 640.dp).fillMaxWidth().padding(horizontal = 16.dp),
-                horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterVertically),
-              ) {
-                DeskPlaceHeader(station, time)
-                Row(
-                  modifier = Modifier.fillMaxWidth(),
-                  horizontalArrangement = Arrangement.spacedBy(16.dp, Alignment.CenterHorizontally),
-                  verticalAlignment = Alignment.CenterVertically,
+              SwipeableDeskStage(
+                station = station,
+                hopDirection = hopDirection,
+                reduced = reduced,
+                onHop = deskActions.onHopStation,
+                modifier = Modifier.weight(1f).widthIn(max = 640.dp).fillMaxWidth().padding(horizontal = 16.dp),
+              ) { target ->
+                Column(
+                  Modifier.fillMaxSize(),
+                  horizontalAlignment = Alignment.CenterHorizontally,
+                  verticalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterVertically),
                 ) {
-                  DeskPlate(station, 112.dp)
-                  Column(
-                    modifier = Modifier.weight(1f),
-                    horizontalAlignment = Alignment.Start,
-                    verticalArrangement = Arrangement.spacedBy(4.dp),
+                  DeskPlaceHeader(target, target.localHourAndClock(LocalNightClock.current ?: Instant.now()))
+                  Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(16.dp, Alignment.CenterHorizontally),
+                    verticalAlignment = Alignment.CenterVertically,
                   ) {
-                    DeskStationIdentity(station, alignStart = true)
-                    DeskNowPlayingBlock(roomState, actions.onOpenSwipePlayer, alignStart = true)
+                    DeskPlate(target, 112.dp)
+                    Column(
+                      modifier = Modifier.weight(1f),
+                      horizontalAlignment = Alignment.Start,
+                      verticalArrangement = Arrangement.spacedBy(4.dp),
+                    ) {
+                      DeskStationIdentity(target, alignStart = true)
+                      DeskNowPlayingBlock(roomState, deskActions.onOpenSwipePlayer, alignStart = true)
+                    }
                   }
                 }
               }
@@ -362,9 +418,9 @@ fun DeskScreen(
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.spacedBy(10.dp),
               ) {
-                DeskTransport(roomState, stamped, actions)
+                DeskTransport(roomState, stamped, deskActions)
                 DeskStampLine(station, roomState, stamped)
-                DeskQuickActions(station, uiState, actions)
+                DeskQuickActions(station, uiState, deskActions)
                 DeskEditorialContent(
                   station = station,
                   uiState = uiState,
@@ -399,11 +455,11 @@ fun DeskScreen(
                 verticalAlignment = Alignment.CenterVertically,
               ) {
                 Text(station.name, Modifier.weight(1f), color = colors.bone, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                IconButton({ actions.onHopStation(-1) }, Modifier.size(48.dp)) {
+                IconButton({ deskActions.onHopStation(-1) }, Modifier.size(48.dp)) {
                   Icon(Icons.Default.SkipPrevious, "Previous station", tint = colors.bone)
                 }
-                PlaySeal(roomState, stamped, actions)
-                IconButton({ actions.onHopStation(1) }, Modifier.size(48.dp)) {
+                PlaySeal(roomState, stamped, deskActions)
+                IconButton({ deskActions.onHopStation(1) }, Modifier.size(48.dp)) {
                   Icon(Icons.Default.SkipNext, "Next station", tint = colors.bone)
                 }
               }
@@ -416,13 +472,26 @@ fun DeskScreen(
               horizontalAlignment = Alignment.CenterHorizontally,
               verticalArrangement = Arrangement.spacedBy(10.dp),
             ) {
-              DeskPlaceHeader(station, time)
-              if (showPlate) DeskPlate(station, 168.dp)
-              DeskStationIdentity(station)
-              DeskNowPlayingBlock(roomState, actions.onOpenSwipePlayer)
-              if (!compactTransport) DeskTransport(roomState, stamped, actions)
+              SwipeableDeskStage(
+                station = station,
+                hopDirection = hopDirection,
+                reduced = reduced,
+                onHop = deskActions.onHopStation,
+              ) { target ->
+                Column(
+                  Modifier.fillMaxWidth(),
+                  horizontalAlignment = Alignment.CenterHorizontally,
+                  verticalArrangement = Arrangement.spacedBy(10.dp),
+                ) {
+                  DeskPlaceHeader(target, target.localHourAndClock(LocalNightClock.current ?: Instant.now()))
+                  if (showPlate) DeskPlate(target, 168.dp)
+                  DeskStationIdentity(target)
+                  DeskNowPlayingBlock(roomState, deskActions.onOpenSwipePlayer)
+                }
+              }
+              if (!compactTransport) DeskTransport(roomState, stamped, deskActions)
               DeskStampLine(station, roomState, stamped)
-              DeskQuickActions(station, uiState, actions)
+              DeskQuickActions(station, uiState, deskActions)
               DeskEditorialContent(
                 station = station,
                 uiState = uiState,
@@ -797,6 +866,138 @@ private fun NearbyStations(station: Station, nearby: List<Station>, actions: Nig
           )
         }
         DeskButton("Hop", { actions.onTuneStation(candidate) })
+      }
+    }
+  }
+}
+
+/**
+ * Spotify-style horizontal station switcher on the Desk hero block.
+ * Strictly locks to horizontal drags so vertical scroll and pull-down dismiss stay untouched.
+ */
+@Composable
+private fun SwipeableDeskStage(
+  station: Station,
+  hopDirection: Int,
+  reduced: Boolean,
+  onHop: (Int) -> Unit,
+  modifier: Modifier = Modifier,
+  content: @Composable (Station) -> Unit,
+) {
+  val colors = LocalElsewhereColors.current
+  val haptic = LocalHapticFeedback.current
+  val scope = rememberCoroutineScope()
+  val dragX = remember { Animatable(0f) }
+  val velocityTracker = remember { VelocityTracker() }
+  val latestOnHop by rememberUpdatedState(onHop)
+  val latestDirection by rememberUpdatedState(hopDirection)
+
+  Box(
+    modifier = modifier
+      .fillMaxWidth()
+      .pointerInput(station.uuid, reduced) {
+        val thresholdPx = 72.dp.toPx()
+        awaitEachGesture {
+          val down = awaitFirstDown(requireUnconsumed = false)
+          var horizontalLocked = false
+          var totalDx = 0f
+          velocityTracker.resetTracking()
+          val dragPointer = awaitTouchSlopOrCancellation(down.id) { change, overSlop ->
+            if (abs(overSlop.x) > abs(overSlop.y)) {
+              horizontalLocked = true
+              totalDx = overSlop.x
+              change.consume()
+            }
+          }
+          if (dragPointer == null || !horizontalLocked) return@awaitEachGesture
+
+          scope.launch { dragX.snapTo(totalDx) }
+          val released = drag(dragPointer.id) { change ->
+            totalDx += change.positionChange().x
+            velocityTracker.addPosition(change.uptimeMillis, change.position)
+            scope.launch { dragX.snapTo(totalDx) }
+            change.consume()
+          }
+          val velX = velocityTracker.calculateVelocity().x
+          val hop = if (released) shouldCommitStationSwipe(totalDx, thresholdPx, velX) else 0
+          if (hop != 0) {
+            haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+            latestOnHop(hop)
+            scope.launch { dragX.snapTo(0f) }
+          } else {
+            scope.launch { dragX.animateTo(0f, if (reduced) snap() else MorphFloatSpring) }
+          }
+        }
+      },
+  ) {
+    // Subtle edge cues revealed during a horizontal station drag.
+    Text(
+      text = "← PREV",
+      style = MaterialTheme.typography.labelSmall.copy(
+        fontFamily = AzeretMonoFamily,
+        fontSize = 11.sp,
+        letterSpacing = 1.4.sp,
+      ),
+      color = colors.foilText,
+      modifier = Modifier
+        .align(Alignment.CenterStart)
+        .padding(start = 4.dp)
+        .graphicsLayer {
+          alpha = (dragX.value / 110.dp.toPx()).coerceIn(0f, 1f)
+        },
+    )
+    Text(
+      text = "NEXT →",
+      style = MaterialTheme.typography.labelSmall.copy(
+        fontFamily = AzeretMonoFamily,
+        fontSize = 11.sp,
+        letterSpacing = 1.4.sp,
+      ),
+      color = colors.foilText,
+      modifier = Modifier
+        .align(Alignment.CenterEnd)
+        .padding(end = 4.dp)
+        .graphicsLayer {
+          alpha = (-dragX.value / 110.dp.toPx()).coerceIn(0f, 1f)
+        },
+    )
+    Box(
+      Modifier
+        .fillMaxWidth()
+        .graphicsLayer {
+          val raw = dragX.value
+          if (raw != 0f) {
+            val frac = (abs(raw) / 220.dp.toPx()).coerceIn(0f, 1f)
+            translationX = raw
+            cameraDistance = 12f * density
+            rotationY = if (reduced) 0f else (raw / 22f).coerceIn(-16f, 16f)
+            val s = 1f - 0.04f * frac
+            scaleX = s
+            scaleY = s
+            alpha = 1f - 0.18f * frac
+          }
+        },
+    ) {
+      AnimatedContent(
+        targetState = station,
+        contentKey = { it.uuid },
+        transitionSpec = {
+          if (reduced) {
+            EnterTransition.None togetherWith ExitTransition.None
+          } else {
+            val sign = if (latestDirection >= 0) 1 else -1
+            val enter = slideInHorizontally(spring(dampingRatio = 0.86f, stiffness = 360f)) { w -> (w * 0.28f * sign).toInt() } +
+              scaleIn(initialScale = 0.94f, animationSpec = spring(dampingRatio = 0.86f, stiffness = 360f)) +
+              fadeIn(tween(220, easing = SettleEasing))
+            val exit = slideOutHorizontally(tween(200, easing = SettleEasing)) { w -> (-w * 0.28f * sign).toInt() } +
+              scaleOut(targetScale = 0.94f, animationSpec = tween(200, easing = SettleEasing)) +
+              fadeOut(tween(180, easing = SettleEasing))
+            enter togetherWith exit
+          }
+        },
+        label = "deskStationHop",
+      ) { target ->
+        content(target)
       }
     }
   }
