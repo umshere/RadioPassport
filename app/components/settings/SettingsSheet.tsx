@@ -58,7 +58,37 @@ export function SettingsSheet({ open, onClose }: { open: boolean; onClose: () =>
       <section ref={panel} className="ew-settings-sheet" role="dialog" aria-modal="true" aria-labelledby="ew-settings-title" aria-describedby="ew-settings-description">
         <header className="ew-settings-head"><div><h2 id="ew-settings-title">Settings</h2><p id="ew-settings-description">For this browser.</p></div><button ref={closeRef} type="button" className="ew-settings-close" aria-label="Close settings" onClick={onClose}>×</button></header>
         <div className="ew-settings-content">
-          <section className="ew-settings-section" aria-labelledby="ew-settings-theme"><h3 id="ew-settings-theme">Theme</h3><div className="ew-settings-choice" role="group" aria-label="Theme"><button type="button" aria-pressed={atmosphere === "day"} onClick={() => setAtmosphere("day")}>Day</button><button type="button" aria-pressed={atmosphere === "night"} onClick={() => setAtmosphere("night")}>Night</button></div></section>
+          <section className="ew-settings-section" aria-labelledby="ew-settings-theme">
+            <h3 id="ew-settings-theme">Theme</h3>
+            <div className="ew-settings-theme-row">
+              <div className="ew-settings-choice" role="group" aria-label="Theme">
+                <button type="button" aria-pressed={atmosphere === "day"} onClick={() => setAtmosphere("day")}>Day</button>
+                <button type="button" aria-pressed={atmosphere === "night"} onClick={() => setAtmosphere("night")}>Night</button>
+              </div>
+              <button
+                type="button"
+                className="ew-theme-coin"
+                data-face={atmosphere}
+                aria-label={atmosphere === "day" ? "Switch to Night theme" : "Switch to Day theme"}
+                title={atmosphere === "day" ? "Switch to Night" : "Switch to Day"}
+                onClick={() => setAtmosphere(atmosphere === "day" ? "night" : "day")}
+              >
+                <span className="ew-theme-coin-body" aria-hidden="true">
+                  <span className="ew-theme-coin-face is-night">
+                    <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                      <path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z" />
+                    </svg>
+                  </span>
+                  <span className="ew-theme-coin-face is-day">
+                    <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" aria-hidden="true">
+                      <circle cx="12" cy="12" r="4" />
+                      <path d="M12 2.5v2.2M12 19.3v2.2M2.5 12h2.2M19.3 12h2.2M5.3 5.3l1.6 1.6M17.1 17.1l1.6 1.6M18.7 5.3l-1.6 1.6M6.9 17.1l-1.6 1.6" />
+                    </svg>
+                  </span>
+                </span>
+              </button>
+            </div>
+          </section>
           <div className="ew-settings-row"><span>Quiet Keeper</span><SettingsSwitch label="Quiet Keeper" checked={hushed} onChange={setHushed} /></div>
           <div className="ew-settings-row"><span>Reduced motion</span><SettingsSwitch label="Reduced motion" checked={reduced} onChange={setReduced} /></div>
           <section className="ew-settings-section" aria-labelledby="ew-settings-sleep"><h3 id="ew-settings-sleep">Sleep timer{sleep.minutes && sleep.minutesLeft !== null ? ` · ${sleep.minutesLeft}m left` : ""}</h3><div className="ew-settings-choice" role="group" aria-label="Sleep timer"><button type="button" aria-pressed={sleep.minutes === null} onClick={cancelSleep}>Off</button>{SLEEP_CHOICES.map((minutes) => <button key={minutes} type="button" aria-pressed={sleep.minutes === minutes} disabled={!isPlaying} onClick={() => startSleep(minutes)}>{minutes} min</button>)}</div></section>

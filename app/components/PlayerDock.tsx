@@ -29,6 +29,8 @@ import { InvitePassIcon, QrStampIcon, SignalTableIcon } from "~/components/share
 import { useListenRoomStore } from "~/state/listenRoomStore";
 import { useTicketStore } from "~/state/ticketStore";
 import { formatClock, localDateAtLongitude } from "~/utils/localTime";
+import { LikeBurstGlyph } from "~/components/ui/LikeBurstGlyph";
+import { useBurstTrigger } from "~/hooks/useBurstTrigger";
 
 const DOCK_ART_FALLBACK = "/elsewhere-mark.webp";
 
@@ -44,6 +46,7 @@ export default function PlayerDock() {
   const mounted = useHydrated();
   const nowPlaying = usePlayerStore((state) => state.nowPlaying);
   const isPlaying = usePlayerStore((state) => state.isPlaying);
+  const isBuffering = usePlayerStore((state) => state.isBuffering);
   const queue = usePlayerStore((state) => state.queue);
   const index = usePlayerStore((state) => state.currentStationIndex);
   const startStation = usePlayerStore((state) => state.startStation);
@@ -152,6 +155,8 @@ export default function PlayerDock() {
     return () => window.clearTimeout(timer);
   }, [stamps, city, nowPlaying?.country]);
   const fresh = freshCity !== null && freshCity === city;
+  const keptNow = nowPlaying ? favorites.includes(nowPlaying.uuid) : false;
+  const keepBurst = useBurstTrigger(keptNow, nowPlaying?.uuid ?? null);
 
   useEffect(() => {
     if (!deckOpen) return;
@@ -172,7 +177,8 @@ export default function PlayerDock() {
 
   const track = room.signal.track;
   const trackLine = cleanTrackLine(track);
-  const kept = favorites.includes(nowPlaying.uuid);
+  const kept = keptNow;
+  const buffering = isPlaying && isBuffering && !castDevice;
   const secondsLeft =
     ink === null ? null : Math.max(0, Math.ceil((1 - ink) * 60));
   const stampTitle = fresh
@@ -218,8 +224,18 @@ export default function PlayerDock() {
   return (
     <aside
       className={`rp-dock${deckOpen ? " is-open" : ""}`}
+      data-buffering={buffering ? "true" : undefined}
       aria-label="Now playing"
     >
+      <div className="ew-signal-return" data-active={buffering ? "true" : undefined} aria-hidden="true">
+        <svg viewBox="0 0 240 6" preserveAspectRatio="none">
+          <path className="ew-signal-return-track" d="M0 3H240" />
+          <path className="ew-signal-return-pulse" d="M0 3H92L98 1L104 5L110 2L115 3H240" pathLength={1} />
+        </svg>
+      </div>
+      <span className="sr-only" role="status" aria-live="polite">
+        {buffering ? "Tuning station" : ""}
+      </span>
       <div ref={deckRef} className="rp-dock-deck" aria-hidden={!deckOpen}>
         <div className="rp-dock-deck-clip">
           <div className="rp-dock-deck-row" role="group" aria-label="Room controls">
@@ -249,17 +265,7 @@ export default function PlayerDock() {
                 aria-label={kept ? "Kept — this signal is in your passport" : "Keep this signal"}
                 tabIndex={deckOpen ? undefined : -1}
               >
-                <svg
-                  width="22"
-                  height="22"
-                  viewBox="0 0 24 24"
-                  fill={kept ? "currentColor" : "none"}
-                  stroke="currentColor"
-                  strokeWidth="1.3"
-                  aria-hidden="true"
-                >
-                  <path d="M12 20s-7.5-4.7-7.5-9.6A4.4 4.4 0 0 1 12 7.5a4.4 4.4 0 0 1 7.5 2.9C19.5 15.3 12 20 12 20Z" />
-                </svg>
+                <LikeBurstGlyph on={kept} bursting={keepBurst} size={20} />
               </button>
               <span className="rp-dock-clabel" aria-hidden="true">{deckCopy.keep}</span>
             </span>
@@ -428,6 +434,7 @@ export default function PlayerDock() {
       >
         <strong className="block truncate">{nowPlaying.name}</strong>
         <span className="ew-dock-sub rp-telemetry mt-0.5 block truncate">
+          {isPlaying && !buffering ? <i className="ew-dock-breath" aria-hidden="true" /> : null}
           {dockSubLine(city, castDevice, isPlaying)}
           {sleep.minutes && sleep.minutesLeft !== null ? ` · SLEEP ${sleep.minutesLeft}M` : ""}
           {muted ? " · MUTED" : ""}
@@ -449,7 +456,7 @@ export default function PlayerDock() {
           }`}
         aria-label="Toggle favorite"
       >
-        {favorites.includes(nowPlaying.uuid) ? "\u2665\uFE0E" : "\u2661"}
+        <LikeBurstGlyph on={kept} bursting={keepBurst} size={20} />
       </button>
       <CastButton />
       {/* AirPlay: only when Safari sees a speaker on the network. Sits with

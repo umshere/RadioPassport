@@ -1,4 +1,7 @@
 import { PlayGlyph } from "~/components/PlayGlyph";
+import { LikeBurstGlyph } from "~/components/ui/LikeBurstGlyph";
+import { LiveLevelBars } from "~/components/ui/LiveLevelBars";
+import { useBurstTrigger } from "~/hooks/useBurstTrigger";
 import { useEffect, useRef, useState } from "react";
 import { Link, useLoaderData } from "@remix-run/react";
 import type { loader } from "~/routes/artist.$id";
@@ -98,6 +101,7 @@ export function ArtistPoster() {
   const recordPlayed = useJourneyStore((s) => s.recordPlayed);
   const toggleFavorite = useJourneyStore((s) => s.toggleFavorite);
   const kept = useJourneyStore((s) => s.favoriteStationIds.includes(station.uuid));
+  const keepBurst = useBurstTrigger(hydrated && kept, station.uuid);
   const room = useRoomStore((s) => s.room);
 
   const ours = stations.some((s) => s.uuid === nowPlaying?.uuid);
@@ -179,6 +183,7 @@ export function ArtistPoster() {
               aria-pressed={hydrated && kept}
               onClick={() => toggleFavorite(station.uuid, station)}
             >
+              <LikeBurstGlyph on={hydrated && kept} bursting={keepBurst} size={16} />
               {hydrated && kept ? VOICE.artistPageKept : VOICE.artistPageKeep}
             </button>
           </div>
@@ -233,7 +238,9 @@ export function ArtistPoster() {
                           aria-pressed={active}
                           onClick={() => playRelated(item)}
                         >
-                          <span className="ew-artist-station-play" aria-hidden="true"><PlayGlyph paused={active} /></span>
+                          <span className="ew-artist-station-play" aria-hidden="true">
+                            {active ? <LiveLevelBars /> : <PlayGlyph paused={active} />}
+                          </span>
                           <StationMark station={item} name={name} />
                           <span className="ew-artist-station-name">{name}</span>
                           {item.country ? <span className="ew-artist-station-place">{shortCountry(item.country)}</span> : null}

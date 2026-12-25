@@ -8,6 +8,9 @@ import type {
 import { tidyStationName } from "~/components/keeper/keeperFacts";
 import { VOICE } from "~/components/keeper/keeperVoice";
 import { postmarkDate } from "~/components/desk/deskModel";
+import { LikeBurstGlyph } from "~/components/ui/LikeBurstGlyph";
+import { LiveLevelBars } from "~/components/ui/LiveLevelBars";
+import { useBurstTrigger } from "~/hooks/useBurstTrigger";
 import type { PassportStamp } from "~/state/journeyStore";
 import type { Station } from "~/types/radio";
 import { flapLine, type HomeDeparture, type HomePhase } from "./homeModel";
@@ -41,12 +44,9 @@ export function StationMark({ station, name }: { station: Station; name: string 
   );
 }
 
-export function Heart({ on }: { on: boolean }) {
-  return (
-    <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" fill={on ? "currentColor" : "none"} stroke="currentColor" strokeWidth="1.5" strokeLinejoin="miter">
-      <path d="M12 20 4.2 12.2a4.6 4.6 0 0 1 6.5-6.5L12 7l1.3-1.3a4.6 4.6 0 0 1 6.5 6.5z" />
-    </svg>
-  );
+export function Heart({ on, stationKey }: { on: boolean; stationKey?: string }) {
+  const bursting = useBurstTrigger(on, stationKey ?? null);
+  return <LikeBurstGlyph on={on} bursting={bursting} size={18} />;
 }
 
 /**
@@ -224,7 +224,14 @@ export function HomeDepartures({
                       <small>{place}</small>
                     </span>
                     <span className="ew-board-go" aria-hidden="true">
-                      {live ? VOICE.deskLive : `${VOICE.board} →`}
+                      {live ? (
+                        <>
+                          <LiveLevelBars />
+                          {VOICE.deskLive}
+                        </>
+                      ) : (
+                        `${VOICE.board} →`
+                      )}
                     </span>
                   </button>
                   <button
@@ -234,7 +241,7 @@ export function HomeDepartures({
                     aria-label={kept ? `Let go of ${name}` : `Keep ${name}`}
                     onClick={() => onFavorite(station)}
                   >
-                    <Heart on={kept} />
+                    <Heart on={kept} stationKey={station.uuid} />
                   </button>
                   {onTrip ? (
                     <button

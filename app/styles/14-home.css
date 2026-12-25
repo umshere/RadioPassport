@@ -105,6 +105,11 @@
    boxes, no glow. The listener's own hour keeps its dotted underline. */
 .ew-gates .ew-hours { display: flex; position: relative; flex: 1 1 auto; min-width: 0; max-width: none; min-height: 48px; padding: 0; border: 0; border-radius: 0; background: none; }
 .ew-gates .ew-hours::after { content: ""; position: absolute; top: 13px; right: 12.5%; bottom: auto; left: 12.5%; display: block; height: 1px; background: var(--ew-foil-line); opacity: 1; pointer-events: none; }
+.ew-gates .ew-hours::before { content: ""; position: absolute; bottom: 0; left: 0; width: 25%; height: 2px; background: var(--hour-hue, var(--ew-foil)); opacity: 0; pointer-events: none; transform: translateX(0%); }
+.ew-gates .ew-hours[data-active="0"]::before { opacity: 1; transform: translateX(0%); }
+.ew-gates .ew-hours[data-active="1"]::before { opacity: 1; transform: translateX(100%); }
+.ew-gates .ew-hours[data-active="2"]::before { opacity: 1; transform: translateX(200%); }
+.ew-gates .ew-hours[data-active="3"]::before { opacity: 1; transform: translateX(300%); }
 .ew-gates .ew-hours-cursor, .ew-gates .ew-hour-icon, .ew-gates .ew-hour-dot { display: none; }
 .ew-gates .ew-hour { --stop-hue: var(--ew-dust); position: relative; z-index: 1; flex: 1 1 0%; flex-direction: column; align-items: center; justify-content: flex-start; gap: 8px; min-width: 0; min-height: 48px; padding: 10px 2px 0; border: 0; background: none; font-size: 10px; letter-spacing: .14em; }
 .ew-gates .ew-hour[data-hour="dawn"] { --stop-hue: var(--ew-hour-dawn); }
@@ -128,7 +133,8 @@
 .ew-home-board-head { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; min-height: 44px; margin-bottom: 8px; }
 .ew-home-board-title { display: flex; flex: 1 1 100%; align-items: center; gap: 10px; min-width: 0; margin: 0; }
 .ew-flap-line.is-heading .ew-flap { width: .72em; height: 1.35em; font-size: 15px; color: var(--ew-foil); }
-.ew-home-live { flex: none; width: 7px; height: 7px; background: var(--ew-ether); }
+.ew-home-live { position: relative; flex: none; width: 7px; height: 7px; background: var(--ew-ether); }
+.ew-home-live::after { content: ""; position: absolute; inset: 0; border: 1px solid var(--ew-ether); border-radius: 0; opacity: 0; pointer-events: none; }
 .ew-home-board-count { flex: 1 1 auto; min-width: 0; font: 500 10px/1.3 "Azeret Mono", ui-monospace, monospace; letter-spacing: .14em; text-transform: uppercase; color: var(--ew-dust); overflow-wrap: anywhere; }
 .ew-home-fresh { display: inline-flex; flex: none; align-items: center; gap: 8px; min-height: 44px; padding: 0 12px; border: 1px solid var(--ew-rule); background: none; color: var(--ew-dust); font: 500 10px/1 "Azeret Mono", ui-monospace, monospace; letter-spacing: .12em; text-transform: uppercase; cursor: pointer; }
 .ew-home-fresh:hover { border-color: var(--ew-foil-line); color: var(--ew-foil); }
@@ -144,6 +150,7 @@
 .ew-board-mark[data-logo] { background: color-mix(in srgb, var(--ew-bone) 84%, var(--ew-ink)); }
 .ew-board-mark img { display: block; width: 100%; height: 100%; padding: 3px; object-fit: contain; }
 .ew-home-dep[data-live] { background: color-mix(in srgb, var(--ew-ether) 8%, transparent); }
+.ew-home-dep[data-live] .ew-board-go { display: inline-flex; align-items: center; gap: 6px; }
 .ew-home-dep[data-live] .ew-board-dest b, .ew-home-dep[data-live] .ew-board-go { color: var(--ew-ether); }
 .ew-home-dep .ew-board-row.is-pending, .ew-home-dep .ew-board-row.is-empty { cursor: default; }
 .ew-home-dep .ew-board-row:focus-visible, .ew-home-heart:focus-visible { outline: 1px solid var(--ew-foil); outline-offset: -1px; }
@@ -232,7 +239,7 @@
 .ew-card-name { font: 500 15px/1.25 "Schibsted Grotesk", sans-serif; color: var(--ew-bone); overflow-wrap: anywhere; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
 .ew-card-place { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font: 400 12px/1.3 "Schibsted Grotesk", sans-serif; color: var(--ew-dust); }
 .ew-card-label { min-height: 12px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font: 500 10px/1.2 "Azeret Mono", ui-monospace, monospace; letter-spacing: .08em; text-transform: uppercase; color: var(--ew-ether); }
-.ew-card-go { position: absolute; bottom: 16px; left: 12px; font: 500 10px/1 "Azeret Mono", ui-monospace, monospace; letter-spacing: .12em; text-transform: uppercase; color: var(--ew-foil); }
+.ew-card-go { position: absolute; bottom: 16px; left: 12px; display: inline-flex; align-items: center; gap: 6px; font: 500 10px/1 "Azeret Mono", ui-monospace, monospace; letter-spacing: .12em; text-transform: uppercase; color: var(--ew-foil); }
 .ew-card[data-live] .ew-card-go { color: var(--ew-ether); }
 .ew-card-tools { position: absolute; right: 0; bottom: 0; display: flex; }
 .ew-card-tool { display: grid; place-items: center; width: 44px; height: 44px; padding: 0; border: 0; background: none; color: var(--ew-dust); cursor: pointer; }
@@ -344,11 +351,16 @@
 @media (prefers-reduced-motion: no-preference) {
   @keyframes ew-home-spin { to { transform: rotate(360deg); } }
   @keyframes ew-home-drop { from { clip-path: inset(0 0 100% 0); } to { clip-path: inset(0); } }
-  @keyframes ew-home-blink { 0%, 60% { opacity: 1; } 61%, 100% { opacity: .25; } }
+  @keyframes ew-home-breath { 0%, 100% { opacity: 1; transform: scale(1); } 50% { opacity: .68; transform: scale(.88); } }
+  @keyframes ew-home-breath-ring { 0% { opacity: .65; transform: scale(1); } 72%, 100% { opacity: 0; transform: scale(2.8); } }
   .ew-home { scroll-behavior: smooth; }
   .ew-home-fresh-icon { animation: ew-home-spin .48s steps(8, end); }
-  .ew-home-live { animation: ew-home-blink 1.6s steps(1, end) infinite; }
+  .ew-home-live { animation: ew-home-breath 4s steps(8, end) infinite; }
+  .ew-home-live::after { animation: ew-home-breath-ring 4s steps(8, end) infinite; }
   .ew-home-say { animation: ew-home-drop .24s steps(3, end) both; }
+  .ew-gates .ew-hours::before { transition: transform 400ms var(--ew-spring), opacity 220ms ease, background-color 240ms ease; }
+  .ew-gates .ew-hour::before { transition: transform 280ms var(--ew-spring), background-color 200ms ease; }
+  .ew-gates .ew-hour.on::before { transform: scale(1.12); }
   @keyframes ew-home-pick { 0%, 60% { outline-color: var(--ew-lacquer); } 61%, 100% { outline-color: transparent; } }
   .ew-card[data-pick] { animation: ew-home-pick 1.2s steps(1, end) 3; }
 }

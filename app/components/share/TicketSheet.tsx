@@ -11,6 +11,7 @@ import { TicketQr } from "./TicketQr";
 import { InvitePassIcon, QrStampIcon, SignalTableIcon } from "./RoomIcons";
 import { TICKET_VOICE } from "./ticketVoice";
 import { useListenRoomStore } from "~/state/listenRoomStore";
+import { CopyMomentButton } from "~/components/ui/CopyMomentButton";
 
 type SheetMode = TicketSheetMode;
 type Printed = { format: TicketFormat; file: File | null; failed: boolean };
@@ -82,6 +83,23 @@ function TicketDialog({
   const [status, setStatus] = useState("");
   const [busy, setBusy] = useState(false);
   const [roomBusy, setRoomBusy] = useState(false);
+  const [copiedKey, setCopiedKey] = useState<"link" | "both" | "room" | null>(null);
+  const copyTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  useEffect(() => {
+    return () => {
+      if (copyTimerRef.current !== null) clearTimeout(copyTimerRef.current);
+    };
+  }, []);
+
+  const flashCopied = useCallback((key: "link" | "both" | "room") => {
+    setCopiedKey(key);
+    if (copyTimerRef.current !== null) clearTimeout(copyTimerRef.current);
+    copyTimerRef.current = setTimeout(() => {
+      setCopiedKey(null);
+      copyTimerRef.current = null;
+    }, 2000);
+  }, []);
 
   const roomCode = useListenRoomStore((state) => state.code);
   const roomStatus = useListenRoomStore((state) => state.status);
@@ -154,11 +172,13 @@ function TicketDialog({
 
   const onCopy = async () => {
     const result = await copyTicketLink(station, clock);
+    if (result === "copied") flashCopied("link");
     setStatus(result === "copied" ? TICKET_VOICE.copied : TICKET_VOICE.copyFailed);
   };
 
   const onCopyBoth = async () => {
     const result = await copyTicketAndLink(station, clock, file);
+    if (result === "copied") flashCopied("both");
     setStatus(result === "copied" ? TICKET_VOICE.copiedBoth : TICKET_VOICE.copyFailed);
   };
 
@@ -234,6 +254,7 @@ function TicketDialog({
     if (!roomUrl) return;
     try {
       await navigator.clipboard?.writeText(roomUrl);
+      flashCopied("room");
       setStatus(TICKET_VOICE.copied);
     } catch {
       setStatus(TICKET_VOICE.copyFailed);
@@ -353,9 +374,13 @@ function TicketDialog({
                   <span>{TICKET_VOICE.roomShareCta}</span>
                 </button>
                 <div className="ew-ticket-row">
-                  <button type="button" className="ew-ticket-act" onClick={() => void onCopyRoomLink()}>
-                    {TICKET_VOICE.copy}
-                  </button>
+                  <CopyMomentButton
+                    className="ew-ticket-act"
+                    copied={copiedKey === "room"}
+                    label={TICKET_VOICE.copy}
+                    copiedLabel="Copied"
+                    onClick={() => void onCopyRoomLink()}
+                  />
                 </div>
               </>
             ) : (
@@ -381,12 +406,20 @@ function TicketDialog({
                 {TICKET_VOICE.send}
               </button>
               <div className="ew-ticket-row">
-                <button type="button" className="ew-ticket-act" onClick={() => void onCopyBoth()}>
-                  {TICKET_VOICE.copyBoth}
-                </button>
-                <button type="button" className="ew-ticket-act" onClick={() => void onCopy()}>
-                  {TICKET_VOICE.copy}
-                </button>
+                <CopyMomentButton
+                  className="ew-ticket-act"
+                  copied={copiedKey === "both"}
+                  label={TICKET_VOICE.copyBoth}
+                  copiedLabel="Copied"
+                  onClick={() => void onCopyBoth()}
+                />
+                <CopyMomentButton
+                  className="ew-ticket-act"
+                  copied={copiedKey === "link"}
+                  label={TICKET_VOICE.copy}
+                  copiedLabel="Copied"
+                  onClick={() => void onCopy()}
+                />
                 <button type="button" className="ew-ticket-act" onClick={() => void onSave()}>
                   {TICKET_VOICE.save}
                 </button>

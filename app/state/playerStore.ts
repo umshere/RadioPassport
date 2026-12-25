@@ -79,6 +79,7 @@ type PlayerState = {
   tuneCause: TuneCause;
   crossfadeMs: number;
   isPlaying: boolean;
+  isBuffering: boolean;
   audioLevel: number;
   shuffleMode: boolean;
   currentStationIndex: number;
@@ -92,6 +93,7 @@ type PlayerState = {
   setShuffleMode: (value: boolean | ((prev: boolean) => boolean)) => void;
   setCurrentStationIndex: (index: number) => void;
   setIsPlaying: (value: boolean) => void;
+  setIsBuffering: (value: boolean) => void;
   setNowPlaying: (station: Station | null) => void;
   setQueue: (
     stations: Station[],
@@ -193,6 +195,7 @@ export const usePlayerStore = create<PlayerState>(
       tuneCause: "direct",
       crossfadeMs: 0,
       isPlaying: false,
+      isBuffering: false,
       audioLevel: 0,
       shuffleMode: false,
       currentStationIndex: 0,
@@ -214,6 +217,10 @@ export const usePlayerStore = create<PlayerState>(
       setCurrentStationIndex: (index: number) =>
         set({ currentStationIndex: index }),
       setIsPlaying: (value: boolean) => set({ isPlaying: value }),
+      setIsBuffering: (value: boolean) => {
+        if (get().isBuffering === value) return;
+        set({ isBuffering: value });
+      },
       setNowPlaying: (station: Station | null) => {
         const previous = get().nowPlaying?.uuid ?? null;
         const next = station?.uuid ?? null;
@@ -234,7 +241,7 @@ export const usePlayerStore = create<PlayerState>(
             audio.removeAttribute("src");
             audio.load();
           }
-          set({ isPlaying: false });
+          set({ isPlaying: false, isBuffering: false });
         }
       },
       setQueue: (stations: Station[], metadata) => {
@@ -422,6 +429,7 @@ export const usePlayerStore = create<PlayerState>(
           };
         }
 
+        const switchingStation = get().nowPlaying?.uuid !== station.uuid;
         set({
           nowPlaying: station,
           queue: nextQueue,
@@ -431,6 +439,7 @@ export const usePlayerStore = create<PlayerState>(
           queueSourceLabel,
           queueSourceContext,
           isPlaying: shouldAutoplay && hasStream,
+          isBuffering: shouldAutoplay && hasStream && switchingStation,
           playbackGeneration: get().playbackGeneration + 1,
           tuneCause,
         });
@@ -467,7 +476,7 @@ export const usePlayerStore = create<PlayerState>(
             .catch(() => set({ isPlaying: false }));
         } else {
           audio.pause();
-          set({ isPlaying: false });
+          set({ isPlaying: false, isBuffering: false });
         }
       },
       playPause: () => {
@@ -490,7 +499,7 @@ export const usePlayerStore = create<PlayerState>(
             .catch(() => set({ isPlaying: false }));
         } else {
           audio.pause();
-          set({ isPlaying: false });
+          set({ isPlaying: false, isBuffering: false });
         }
       },
       stop: () => {
@@ -501,7 +510,7 @@ export const usePlayerStore = create<PlayerState>(
           audio.removeAttribute("src");
           audio.load();
         }
-        set({ nowPlaying: null, isPlaying: false });
+        set({ nowPlaying: null, isPlaying: false, isBuffering: false });
       },
     }),
     {

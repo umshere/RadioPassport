@@ -7,6 +7,7 @@ import { tripHas, useTripsStore } from "~/state/tripsStore";
 import type { Station } from "~/types/radio";
 import { Heart, StationMark } from "./HomeDepartures";
 import { cardPlace, type ShelfCard } from "./homeShelves";
+import { LiveLevelBars } from "~/components/ui/LiveLevelBars";
 
 export type CardActions = {
   playingUuid: string | null;
@@ -50,7 +51,7 @@ export function KeepButtons({
         aria-label={kept ? `Let go of ${name}` : `Keep ${name}`}
         onClick={() => onFavorite(station)}
       >
-        <Heart on={kept} />
+        <Heart on={kept} stationKey={station.uuid} />
       </button>
       <button
         type="button"
@@ -113,7 +114,14 @@ export function StationCard({
         <small className="ew-card-place">{place}</small>
         {label ? <span className="ew-card-label">{label}</span> : <span className="ew-card-label is-blank" aria-hidden="true" />}
         <span className="ew-card-go" aria-hidden="true">
-          {live ? VOICE.deskLive : `${VOICE.board} →`}
+          {live ? (
+            <>
+              <LiveLevelBars />
+              {VOICE.deskLive}
+            </>
+          ) : (
+            `${VOICE.board} →`
+          )}
         </span>
       </button>
       <div className="ew-card-tools">

@@ -1,4 +1,5 @@
 import { PlayGlyph } from "~/components/PlayGlyph";
+import { LiveLevelBars } from "~/components/ui/LiveLevelBars";
 import { useEffect, useMemo, useState, type CSSProperties } from "react";
 import { Link, useLoaderData } from "@remix-run/react";
 import type { loader } from "~/routes/genre.$slug";
@@ -281,7 +282,9 @@ function GenreSkyView({ data }: { data: ReturnType<typeof useLoaderData<typeof l
                       aria-pressed={playingUuid === row.station.uuid}
                       onClick={() => play(row.station, pool)}
                     >
-                      <span className="ew-genre-row-play" aria-hidden="true"><PlayGlyph /></span>
+                      <span className="ew-genre-row-play" aria-hidden="true">
+                        {playingUuid === row.station.uuid ? <LiveLevelBars /> : <PlayGlyph />}
+                      </span>
                       <span className="ew-genre-clock">
                         {row.solar ? <HourIcon hour={row.solar} /> : null}
                         {row.clock ?? "··:··"}

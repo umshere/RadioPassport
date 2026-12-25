@@ -63,13 +63,16 @@
 .ew-ticket-page-android { font: 500 11px/1.4 "Azeret Mono", ui-monospace, monospace; letter-spacing: .12em; text-transform: uppercase; color: var(--ew-dust); text-decoration: none; }
 .ew-ticket-page-android:hover, .ew-ticket-page-android:focus-visible { color: var(--ew-foil); }
 
-/* ---- Bespoke broadcast signal icon (stepped pulse only when motion allowed). */
-.ew-signal-icon { flex: none; display: inline-block; color: var(--ew-foil); }
+/* ---- Bespoke broadcast signal icon (calm 4s breath only when motion allowed). */
+.ew-signal-icon { flex: none; display: inline-block; color: var(--ew-foil); overflow: visible; }
 .ew-signal-icon[data-live="true"] { color: var(--ew-lacquer-text, var(--ew-lacquer)); }
+.ew-signal-breath { opacity: 0; transform-box: fill-box; transform-origin: center; }
 @media (prefers-reduced-motion: no-preference) {
-  .ew-signal-icon[data-live="true"] { animation: ew-signal-pulse 2.4s steps(4, end) infinite; }
+  .ew-signal-icon[data-live="true"] { animation: ew-signal-core 4s ease-in-out infinite; }
+  .ew-signal-icon[data-live="true"] .ew-signal-breath { animation: ew-signal-breath 4s ease-in-out infinite; }
 }
-@keyframes ew-signal-pulse { 0%, 100% { opacity: 1; } 50% { opacity: .62; } }
+@keyframes ew-signal-core { 0%, 100% { opacity: 1; } 50% { opacity: .72; } }
+@keyframes ew-signal-breath { 0% { opacity: .65; transform: scale(1); } 75%, 100% { opacity: 0; transform: scale(3.4); } }
 
 /* ---- QR & Live room modes in the ticket sheet (square, flex only, token colors). */
 .ew-ticket-figure[data-format="qr"], .ew-ticket-figure[data-format="room"] { flex-direction: column; gap: 10px; aspect-ratio: auto; padding: 20px 16px; background: var(--ew-ink); border-color: var(--ew-foil-line); }
@@ -112,3 +115,32 @@
 .ew-room-qr-url:hover, .ew-room-qr-url:focus-visible { border-color: var(--ew-foil-line); color: var(--ew-foil); outline: none; }
 .ew-room-qr-send { display: inline-flex; align-items: center; justify-content: center; gap: 8px; width: 100%; min-height: 46px; padding: 0 16px; border: 1px solid var(--ew-lacquer); border-radius: 0; background: var(--ew-lacquer); color: var(--ew-on-lacquer); font: 500 11px/1 "Azeret Mono", ui-monospace, monospace; letter-spacing: .16em; text-transform: uppercase; cursor: pointer; }
 .ew-room-qr-send:hover, .ew-room-qr-send:focus-visible { filter: brightness(1.08); outline: none; }
+
+/* ---- Copy moment: icon morphs to a drawn check while label rolls to "Copied". */
+.ew-copy-btn { display: inline-flex; align-items: center; justify-content: center; gap: 7px; transition: border-color 180ms ease, color 180ms ease; }
+.ew-copy-icon { position: relative; display: inline-flex; align-items: center; justify-content: center; flex: none; width: 14px; height: 14px; }
+.ew-copy-glyph, .ew-copy-check { position: absolute; inset: 0; display: inline-flex; align-items: center; justify-content: center; width: 100%; height: 100%; }
+.ew-copy-glyph svg, .ew-copy-check svg { width: 14px; height: 14px; }
+.ew-copy-check { opacity: 0; transform: scale(.7); }
+.ew-copy-check path { stroke-dasharray: 1; stroke-dashoffset: 1; }
+.ew-copy-btn[data-copied="true"] { border-color: var(--ew-foil); color: var(--ew-foil); }
+.ew-room-qr-send.ew-copy-btn[data-copied="true"] { border-color: var(--ew-lacquer); color: var(--ew-on-lacquer); }
+.ew-copy-btn[data-copied="true"] .ew-copy-glyph { opacity: 0; transform: scale(.7); }
+.ew-copy-btn[data-copied="true"] .ew-copy-check { opacity: 1; transform: scale(1); }
+.ew-copy-btn[data-copied="true"] .ew-copy-check path { stroke-dashoffset: 0; }
+.ew-copy-reel { position: relative; display: inline-flex; align-items: center; overflow: hidden; min-width: 0; height: 1.3em; }
+.ew-copy-idle { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ew-copy-done { position: absolute; inset-inline: 0; top: 0; display: block; text-align: center; white-space: nowrap; opacity: 0; transform: translateY(105%); }
+.ew-copy-btn[data-copied="true"] .ew-copy-idle { opacity: 0; transform: translateY(-105%); }
+.ew-copy-btn[data-copied="true"] .ew-copy-done { opacity: 1; transform: translateY(0); }
+@media (prefers-reduced-motion: no-preference) {
+  .ew-copy-glyph, .ew-copy-check { transition: opacity 220ms ease, transform 320ms var(--ew-spring); }
+  .ew-copy-check path { transition: stroke-dashoffset 280ms var(--ew-settle) 60ms; }
+  .ew-copy-idle, .ew-copy-done { transition: opacity 220ms ease, transform 320ms var(--ew-spring); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .ew-copy-glyph, .ew-copy-check, .ew-copy-idle, .ew-copy-done { transform: none !important; transition: opacity 120ms ease; }
+  .ew-copy-btn[data-copied="true"] .ew-copy-idle,
+  .ew-copy-btn[data-copied="true"] .ew-copy-done { transform: none !important; }
+  .ew-copy-check path { stroke-dashoffset: 0; transition: none; }
+}

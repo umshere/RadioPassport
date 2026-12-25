@@ -22,6 +22,17 @@ export function SignalTableIcon({
       aria-hidden="true"
     >
       <circle cx="12" cy="12" r="2.2" fill="currentColor" stroke="none" />
+      {live ? (
+        <circle
+          className="ew-signal-breath"
+          cx="12"
+          cy="12"
+          r="2.2"
+          fill="none"
+          stroke="currentColor"
+          strokeWidth="1.2"
+        />
+      ) : null}
       <path d="M8.1 8.1a5.5 5.5 0 0 0 0 7.8M15.9 8.1a5.5 5.5 0 0 1 0 7.8" />
       <path d="M5.2 5.2a9.6 9.6 0 0 0 0 13.6M18.8 5.2a9.6 9.6 0 0 1 0 13.6" />
     </svg>

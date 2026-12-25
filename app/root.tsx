@@ -501,6 +501,7 @@ function GlobalAudioBridge() {
   const roomTrack = useRoomStore((state) => state.room.signal.track);
   const roomCover = useRoomStore((state) => state.room.plate);
   const setIsPlaying = usePlayerStore((state) => state.setIsPlaying);
+  const setIsBuffering = usePlayerStore((state) => state.setIsBuffering);
   const setAudioLevel = usePlayerStore((state) => state.setAudioLevel);
   const isPlaying = usePlayerStore((state) => state.isPlaying);
   const nowPlaying = usePlayerStore((state) => state.nowPlaying);
@@ -770,7 +771,16 @@ function GlobalAudioBridge() {
     const audio = audioRef.current;
     if (!audio) return;
 
-    const handleEnded = () => setIsPlaying(false);
+    const handleEnded = () => {
+      setIsBuffering(false);
+      setIsPlaying(false);
+    };
+    const handleWaiting = () => {
+      if (usePlayerStore.getState().isPlaying) setIsBuffering(true);
+    };
+    const handleLoadStart = () => {
+      if (usePlayerStore.getState().isPlaying) setIsBuffering(true);
+    };
     const handleProgress = () => {
       lastProgressAtRef.current = Date.now();
     };
@@ -828,6 +838,7 @@ function GlobalAudioBridge() {
       // The detour listener already recorded this and, on a failed return,
       // put the destination back. Skipping or clearing intent would undo that.
       if (failing && claimDetourFailure(failing.uuid)) return;
+      setIsBuffering(false);
       setIsPlaying(false);
       const current = nowPlayingRef.current;
       if (!current) return;
@@ -850,6 +861,7 @@ function GlobalAudioBridge() {
       autoSkipToNext(current, reason);
     };
     const handlePlaying = () => {
+      setIsBuffering(false);
       expectedSourceChangeRef.current = false;
       playedCurrentSourceRef.current = true;
       lastProgressAtRef.current = Date.now();
@@ -920,6 +932,7 @@ function GlobalAudioBridge() {
           if (document.hidden && !isIosDevice()) {
             parkedStationRef.current = stationAtPause;
           }
+          setIsBuffering(false);
           setIsPlaying(false);
         }
       }, 300);
@@ -1058,6 +1071,8 @@ function GlobalAudioBridge() {
 
     audio.addEventListener("ended", handleEnded);
     audio.addEventListener("error", handleError);
+    audio.addEventListener("waiting", handleWaiting);
+    audio.addEventListener("loadstart", handleLoadStart);
     audio.addEventListener("playing", handlePlaying);
     audio.addEventListener("playing", handleResumed);
     audio.addEventListener("pause", handlePause);
@@ -1073,6 +1088,8 @@ function GlobalAudioBridge() {
     return () => {
       audio.removeEventListener("ended", handleEnded);
       audio.removeEventListener("error", handleError);
+      audio.removeEventListener("waiting", handleWaiting);
+      audio.removeEventListener("loadstart", handleLoadStart);
       audio.removeEventListener("playing", handlePlaying);
       audio.removeEventListener("playing", handleResumed);
       audio.removeEventListener("pause", handlePause);
@@ -1099,6 +1116,7 @@ function GlobalAudioBridge() {
     restartSource,
     setNotice,
     setIsPlaying,
+    setIsBuffering,
     tryPlaybackRecovery,
   ]);
 
@@ -1445,6 +1463,7 @@ function GlobalAudioBridge() {
     noteHttpOnlyStream,
     nowPlaying,
     setIsPlaying,
+    setIsBuffering,
     tryPlaybackRecovery,
   ]);
 

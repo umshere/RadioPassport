@@ -92,7 +92,7 @@
     background: linear-gradient(90deg, transparent, var(--hour-hue), transparent);
     box-shadow: 0 0 8px var(--hour-hue);
     opacity: 0;
-    transition: left .35s ease, opacity .3s;
+    transition: left .42s var(--ew-spring), opacity .28s ease;
     pointer-events: none;
   }
   .ew-hours-cursor::before {

@@ -194,3 +194,62 @@
   .rp-dock::before { transition: none; }
   .rp-dock:has(.rp-dock-cast.is-connecting)::before { animation: none; }
 }
+
+/* ---- Signal return loader: slim SVG trace along the dock top while buffering. */
+.ew-signal-return {
+  position: absolute;
+  top: -1px;
+  right: 0;
+  left: 0;
+  height: 6px;
+  pointer-events: none;
+  opacity: 0;
+  overflow: hidden;
+  transition: opacity 220ms ease;
+}
+.ew-signal-return[data-active="true"] { opacity: 1; }
+.ew-signal-return svg { display: block; width: 100%; height: 100%; }
+.ew-signal-return-track { fill: none; stroke: var(--ew-foil-line); stroke-width: 1; opacity: .4; }
+.ew-signal-return-pulse { fill: none; stroke: var(--ew-ether); stroke-width: 1.6; stroke-dasharray: 0.28 0.72; stroke-dashoffset: 1; }
+@media (prefers-reduced-motion: no-preference) {
+  @keyframes ew-signal-sweep {
+    0% { stroke-dashoffset: 1.28; }
+    50% { stroke-dashoffset: 0; }
+    100% { stroke-dashoffset: -1.28; }
+  }
+  .ew-signal-return[data-active="true"] .ew-signal-return-pulse { animation: ew-signal-sweep 1.8s ease-in-out infinite; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .ew-signal-return-pulse { stroke-dasharray: none; stroke-dashoffset: 0; opacity: .85; animation: none; }
+}
+
+/* ---- Live on-air breath orb inside the dock subline. */
+.ew-dock-breath {
+  position: relative;
+  display: inline-block;
+  width: 6px;
+  height: 6px;
+  margin-right: 7px;
+  vertical-align: 1px;
+  background: var(--ew-ether);
+}
+.ew-dock-breath::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border: 1px solid var(--ew-ether);
+  opacity: 0;
+  pointer-events: none;
+}
+@media (prefers-reduced-motion: no-preference) {
+  @keyframes ew-dock-breath-core {
+    0%, 100% { opacity: 1; transform: scale(1); }
+    50% { opacity: .68; transform: scale(.88); }
+  }
+  @keyframes ew-dock-breath-ring {
+    0% { opacity: .65; transform: scale(1); }
+    72%, 100% { opacity: 0; transform: scale(2.8); }
+  }
+  .ew-dock-breath { animation: ew-dock-breath-core 4s ease-in-out infinite; }
+  .ew-dock-breath::after { animation: ew-dock-breath-ring 4s ease-in-out infinite; }
+}

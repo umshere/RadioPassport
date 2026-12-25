@@ -1,0 +1,168 @@
+import { createElement } from "react";
+import { renderToStaticMarkup } from "react-dom/server";
+import { readFileSync } from "node:fs";
+import { resolve } from "node:path";
+import { describe, expect, it } from "vitest";
+import { CopyMomentButton } from "~/components/ui/CopyMomentButton";
+import { LikeBurstGlyph } from "~/components/ui/LikeBurstGlyph";
+import { LiveLevelBars } from "~/components/ui/LiveLevelBars";
+import { SignalTableIcon } from "~/components/share/RoomIcons";
+import { usePlayerStore } from "~/state/playerStore";
+import type { Station } from "~/types/radio";
+import { readAppCss } from "./appCss";
+
+const root = resolve(__dirname, "../..");
+
+function makeStation(uuid: string): Station {
+  return {
+    uuid,
+    name: `Station ${uuid}`,
+    url: `https://example.com/${uuid}.mp3`,
+    streamUrl: `https://example.com/${uuid}.mp3`,
+    favicon: "",
+    country: "Japan",
+    countryCode: "JP",
+    state: null,
+    language: "japanese",
+    tags: "ambient",
+    bitrate: 128,
+    codec: "mp3",
+  };
+}
+
+describe("Elsewhere web UI moments CSS", () => {
+  const css = readAppCss();
+
+  it("defines the shared spring token with linear() progressive enhancement", () => {
+    expect(css).toContain("--ew-spring: cubic-bezier(.34, 1.48, .64, 1);");
+    expect(css).toContain("@supports (transition-timing-function: linear(0, 1))");
+    expect(css).toContain("linear(0, 0.009");
+  });
+
+  it("includes all seven UI moments and reduced-motion guards", () => {
+    // 1. Copy button
+    expect(css).toContain(".ew-copy-btn");
+    expect(css).toContain(".ew-copy-reel");
+    expect(css).toContain(".ew-copy-check");
+    // 2. Like burst
+    expect(css).toContain(".ew-like-wrap");
+    expect(css).toContain("ew-like-pop");
+    expect(css).toContain("ew-like-ring");
+    // 3. Signal return & level bars
+    expect(css).toContain(".ew-signal-return");
+    expect(css).toContain("ew-signal-sweep");
+    expect(css).toContain(".ew-level-bars");
+    expect(css).toContain("ew-level-dance");
+    // 4. Flip coin
+    expect(css).toContain(".ew-theme-coin");
+    expect(css).toContain("rotateY(180deg)");
+    // 5. Gliding hour rail & anchor-positioned genre tabs
+    expect(css).toContain(".ew-gates .ew-hours::before");
+    expect(css).toContain("anchor-name: --ew-genre-active");
+    // 6. Paper plane send
+    expect(css).toContain(".ew-plane-svg");
+    expect(css).toContain("ew-plane-launch");
+    // 7. Breath orb
+    expect(css).toContain(".ew-signal-breath");
+    expect(css).toContain(".ew-dock-breath");
+    expect(css).toContain("4s ease-in-out infinite");
+  });
+
+  it("keeps new moment styles token-coloured with zero box-shadow or hardcoded hex in owned sheets", () => {
+    for (const file of [
+      "app/styles/10-keeper.css",
+      "app/styles/11-desk.css",
+      "app/styles/12-share.css",
+      "app/styles/14-home.css",
+      "app/styles/17-genre.css",
+      "app/styles/22-settings.css",
+    ]) {
+      const sheet = readFileSync(resolve(root, file), "utf8");
+      expect(sheet, file).not.toMatch(/box-shadow/);
+      expect(sheet, file).not.toMatch(/#[0-9a-fA-F]{3,6}\b/);
+    }
+  });
+
+  it("keeps banned words out of the new UI moment files", () => {
+    for (const file of [
+      "app/hooks/useBurstTrigger.ts",
+      "app/components/ui/CopyMomentButton.tsx",
+      "app/components/ui/LiveLevelBars.tsx",
+      "app/components/ui/LikeBurstGlyph.tsx",
+    ]) {
+      const src = readFileSync(resolve(root, file), "utf8");
+      expect(src, file).not.toMatch(/\b(discover|seamless|AI-powered|widget|playlist|unlock|explore)\b/i);
+    }
+  });
+});
+
+describe("Elsewhere web UI moment components", () => {
+  it("renders CopyMomentButton with type=button, never disabled, and data-copied state", () => {
+    const idle = renderToStaticMarkup(
+      createElement(CopyMomentButton, { copied: false, label: "Copy link" }),
+    );
+    expect(idle).toContain('type="button"');
+    expect(idle).not.toContain("disabled");
+    expect(idle).not.toContain('data-copied="true"');
+    expect(idle).toContain("Copy link");
+
+    const done = renderToStaticMarkup(
+      createElement(CopyMomentButton, { copied: true, label: "Copy link", copiedLabel: "Copied" }),
+    );
+    expect(done).toContain('data-copied="true"');
+    expect(done).toContain("Copied");
+    expect(done).not.toContain("disabled");
+  });
+
+  it("renders LikeBurstGlyph burst state and LiveLevelBars with four decorative bars", () => {
+    const heart = renderToStaticMarkup(
+      createElement(LikeBurstGlyph, { on: true, bursting: true }),
+    );
+    expect(heart).toContain('data-on="true"');
+    expect(heart).toContain('data-burst="true"');
+    expect(heart).toContain("ew-like-burst-ring");
+
+    const bars = renderToStaticMarkup(createElement(LiveLevelBars));
+    expect(bars).toContain('aria-hidden="true"');
+    expect(bars.match(/<i><\/i>/g)).toHaveLength(4);
+  });
+
+  it("adds the breath ring to SignalTableIcon only when live", () => {
+    const idle = renderToStaticMarkup(createElement(SignalTableIcon, { live: false }));
+    expect(idle).not.toContain("ew-signal-breath");
+    const live = renderToStaticMarkup(createElement(SignalTableIcon, { live: true }));
+    expect(live).toContain("ew-signal-breath");
+  });
+
+  it("keeps the 3D flip coin wired inside SettingsSheet", () => {
+    const settings = readFileSync(resolve(root, "app/components/settings/SettingsSheet.tsx"), "utf8");
+    expect(settings).toContain("ew-theme-coin");
+    expect(settings).toContain("data-face={atmosphere}");
+    expect(settings).toContain('setAtmosphere(atmosphere === "day" ? "night" : "day")');
+  });
+});
+
+describe("playerStore buffering lifecycle", () => {
+  it("tracks buffering on station start and clears on stop or setNowPlaying(null)", () => {
+    const store = usePlayerStore.getState();
+    store.stop();
+    expect(usePlayerStore.getState().isBuffering).toBe(false);
+
+    store.startStation(makeStation("ui-moments-a"), { autoPlay: true });
+    expect(usePlayerStore.getState().isBuffering).toBe(true);
+
+    store.setIsBuffering(false);
+    expect(usePlayerStore.getState().isBuffering).toBe(false);
+
+    store.setIsBuffering(true);
+    expect(usePlayerStore.getState().isBuffering).toBe(true);
+
+    store.setNowPlaying(null);
+    expect(usePlayerStore.getState().isBuffering).toBe(false);
+
+    store.startStation(makeStation("ui-moments-b"), { autoPlay: true });
+    expect(usePlayerStore.getState().isBuffering).toBe(true);
+    store.stop();
+    expect(usePlayerStore.getState().isBuffering).toBe(false);
+  });
+});

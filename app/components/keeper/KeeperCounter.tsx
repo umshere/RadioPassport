@@ -51,6 +51,26 @@ export function KeeperMoves({
   );
 }
 
+function PaperPlaneGlyph() {
+  return (
+    <svg
+      className="ew-plane-svg"
+      viewBox="0 0 20 20"
+      width="16"
+      height="16"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.6"
+      strokeLinecap="square"
+      strokeLinejoin="miter"
+      aria-hidden="true"
+    >
+      <path d="M3 9.5 17 3.5 11.5 17 9.2 11.2 3 9.5Z" />
+      <path d="M9.2 11.2 17 3.5" />
+    </svg>
+  );
+}
+
 /** "Ask me: where, when, who…" and Ask. One field for the sheet, the desk and the home. */
 export function KeeperAskField({
   draft,
@@ -76,13 +96,30 @@ export function KeeperAskField({
   /** A round send arrow in place of the word Ask (the sheet). */
   arrow?: boolean;
 }) {
+  const [justSent, setJustSent] = useState(false);
+  const sentTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  useEffect(() => {
+    return () => {
+      if (sentTimerRef.current !== null) clearTimeout(sentTimerRef.current);
+    };
+  }, []);
+
   return (
     <form
       className={className}
       onSubmit={(event) => {
         event.preventDefault();
         const question = draft.trim().slice(0, KEEPER_QUESTION_MAX);
-        if (question) onSubmit(question);
+        if (question) {
+          setJustSent(true);
+          if (sentTimerRef.current !== null) clearTimeout(sentTimerRef.current);
+          sentTimerRef.current = setTimeout(() => {
+            setJustSent(false);
+            sentTimerRef.current = null;
+          }, 780);
+          onSubmit(question);
+        }
       }}
     >
       <label htmlFor={inputId} className="sr-only">
@@ -106,16 +143,26 @@ export function KeeperAskField({
         <button
           type="submit"
           className="ew-counter-send"
+          data-sent={justSent ? "true" : undefined}
           aria-label={VOICE.askSendLabel}
           disabled={disabled || !draft.trim()}
         >
-          <svg viewBox="0 0 20 20" width="18" height="18" aria-hidden="true">
-            <path d="M10 15.5V4.5M5 9.5l5-5 5 5" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" />
-          </svg>
+          <span className="ew-plane-stage" aria-hidden="true">
+            <PaperPlaneGlyph />
+          </span>
         </button>
       ) : (
-        <Button type="submit" variant="mono" disabled={disabled || !draft.trim()}>
-          {VOICE.guideAskSend}
+        <Button
+          type="submit"
+          variant="mono"
+          className="ew-keeper-ask-btn"
+          data-sent={justSent ? "true" : undefined}
+          disabled={disabled || !draft.trim()}
+        >
+          <span className="ew-keeper-ask-label">{justSent ? "Sent" : VOICE.guideAskSend}</span>
+          <span className="ew-plane-stage" aria-hidden="true">
+            <PaperPlaneGlyph />
+          </span>
         </Button>
       )}
     </form>

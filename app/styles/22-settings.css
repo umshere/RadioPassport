@@ -47,8 +47,25 @@ body.ew-settings-open { overflow: hidden; }
 .ew-settings-section { padding: 17px 0 16px; border-bottom: 1px solid var(--ew-rule); }
 .ew-settings-section h3 { margin: 0 0 10px; color: var(--ew-dust); font: 10px/1.4 "Azeret Mono", monospace; letter-spacing: .08em; text-transform: uppercase; }
 .ew-settings-choice { display: flex; gap: 6px; }
+.ew-settings-theme-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.ew-theme-coin { display: inline-flex; align-items: center; justify-content: center; width: 44px; height: 44px; padding: 0; border: 0; background: transparent; cursor: pointer; perspective: 420px; flex: none; }
+.ew-theme-coin:focus-visible { outline: 1px solid var(--ew-foil); outline-offset: 2px; }
+.ew-theme-coin-body { position: relative; display: block; width: 38px; height: 38px; transform-style: preserve-3d; transform: rotateY(0deg); }
+.ew-theme-coin[data-face="day"] .ew-theme-coin-body { transform: rotateY(180deg); }
+.ew-theme-coin-face { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; border: 1.5px solid var(--ew-foil); border-radius: 50%; backface-visibility: hidden; -webkit-backface-visibility: hidden; }
+.ew-theme-coin-face.is-night { background: var(--ew-ink); color: var(--ew-hour-night); transform: rotateY(0deg) translateZ(1px); opacity: 1; z-index: 2; }
+.ew-theme-coin-face.is-day { background: var(--ew-ink); color: var(--ew-hour-dawn); transform: rotateY(180deg) translateZ(1px); opacity: 0; z-index: 1; }
+.ew-theme-coin[data-face="day"] .ew-theme-coin-face.is-night { opacity: 0; z-index: 1; }
+.ew-theme-coin[data-face="day"] .ew-theme-coin-face.is-day { opacity: 1; z-index: 2; }
+@media (prefers-reduced-motion: no-preference) {
+  .ew-theme-coin-body { transition: transform 620ms var(--ew-spring), scale 180ms var(--ew-spring); }
+  .ew-theme-coin-face { transition: opacity 180ms ease 140ms; }
+  .ew-theme-coin:hover .ew-theme-coin-body { scale: 1.06; }
+  .ew-theme-coin:active .ew-theme-coin-body { scale: .94; }
+}
+html[data-motion="reduced"] .ew-theme-coin-body { transition: none; }
 .ew-settings-choice button { min-height: 44px; min-width: 62px; padding: 0 13px; border: 1px solid var(--ew-rule); background: transparent; color: var(--ew-bone); font: 13px/1 "Schibsted Grotesk", sans-serif; cursor: pointer; }
-.ew-settings-choice button[aria-pressed="true"] { border-color: var(--ew-foil-line); color: var(--ew-foil); }
+.ew-settings-choice button[aria-pressed="true"] { border-color: var(--ew-foil); background: var(--ew-foil-wash-strong); color: var(--ew-bone); font-weight: 500; }
 .ew-settings-choice button:disabled { opacity: .4; cursor: not-allowed; }
 .ew-settings-row { display: flex; min-height: 58px; align-items: center; justify-content: space-between; gap: 16px; border-bottom: 1px solid var(--ew-rule); font: 14px/1.4 "Schibsted Grotesk", sans-serif; }
 .ew-settings-switch { position: relative; width: 64px; height: 44px; flex: none; border: 1px solid var(--ew-dust); background: transparent; cursor: pointer; }
@@ -65,4 +82,4 @@ html[data-motion="reduced"] .ew-settings-sheet { animation: none; }
   .ew-settings-backdrop { align-items: center; padding: 24px; }
   .ew-settings-sheet { width: min(100%, 480px); max-height: min(82dvh, 700px); padding: 24px 30px 26px; border: 1px solid var(--ew-rule); }
 }
-@media (prefers-reduced-motion: reduce) { .ew-settings-sheet { animation: none; } .ew-settings-switch span { transition: none; } }
+@media (prefers-reduced-motion: reduce) { .ew-settings-sheet { animation: none; } .ew-settings-switch span, .ew-theme-coin-body { transition: none; } }

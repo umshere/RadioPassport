@@ -15,6 +15,7 @@ import {
 } from "./RoomIcons";
 import { TicketQr } from "./TicketQr";
 import { TICKET_VOICE } from "./ticketVoice";
+import { CopyMomentContent } from "~/components/ui/CopyMomentButton";
 
 type RoomLookup = {
   code: string;
@@ -257,16 +258,26 @@ export function ListenRoomBar() {
 
           <button
             type="button"
-            className="ew-room-qr-url"
+            className="ew-room-qr-url ew-copy-btn"
+            data-copied={urlCopied ? "true" : undefined}
             onClick={() => handleCopy("url")}
             title="Copy room link"
           >
-            {urlCopied ? "Link copied" : shortUrl}
+            <CopyMomentContent copied={urlCopied} label={shortUrl} copiedLabel="Link copied" />
           </button>
 
-          <button type="button" className="ew-room-qr-send" onClick={handleShare}>
-            <InvitePassIcon size={15} />
-            <span>{copied ? "Copied" : TICKET_VOICE.roomShareCta}</span>
+          <button
+            type="button"
+            className="ew-room-qr-send ew-copy-btn"
+            data-copied={copied ? "true" : undefined}
+            onClick={handleShare}
+          >
+            <CopyMomentContent
+              copied={copied}
+              label={TICKET_VOICE.roomShareCta}
+              copiedLabel="Copied"
+              icon={<InvitePassIcon size={15} />}
+            />
           </button>
         </aside>
       ) : null}
@@ -285,9 +296,18 @@ export function ListenRoomBar() {
             </div>
           </div>
           <div className="ew-room-bar-actions">
-            <button type="button" className="ew-room-bar-btn is-primary" onClick={handleShare}>
-              <InvitePassIcon size={14} />
-              <span>{copied ? "Copied" : TICKET_VOICE.roomInviteCta}</span>
+            <button
+              type="button"
+              className="ew-room-bar-btn is-primary ew-copy-btn"
+              data-copied={copied ? "true" : undefined}
+              onClick={handleShare}
+            >
+              <CopyMomentContent
+                copied={copied}
+                label={TICKET_VOICE.roomInviteCta}
+                copiedLabel="Copied"
+                icon={<InvitePassIcon size={14} />}
+              />
             </button>
             <button
               type="button"
@@ -310,6 +330,9 @@ export function ListenRoomBar() {
           </div>
         </aside>
       ) : null}
+      <span className="sr-only" role="status" aria-live="polite">
+        {copied || urlCopied ? "Link copied" : ""}
+      </span>
     </>
   );
 }
