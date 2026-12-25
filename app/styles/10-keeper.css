@@ -353,3 +353,141 @@
 .ew-keeper-ask-btn { display: inline-flex; align-items: center; justify-content: center; gap: 7px; }
 .ew-counter-send[data-sent="true"], .ew-keeper-ask-btn[data-sent="true"] { opacity: 1; background: var(--ew-foil); border-color: var(--ew-foil); color: var(--ew-ink); }
 .ew-counter[data-surface="sheet"] .ew-counter-closed { margin: 0 16px 14px; padding: 12px 18px; border: 1px solid var(--ew-rule); border-radius: 26px; }
+
+/* ---- Keeper hushed state & minimal radial menu ----------------------------
+   Tap the Keeper (roaming or floating, active or quiet) to fan out compact
+   square brass-framed actions on a spring arc. Tokens only. */
+.ew-roam[data-radial] { z-index: 39; }
+.ew-keeper-float[data-radial] { z-index: 41; }
+.ew-keeper-float[data-side="right"][data-radial] { transform: translate(-26px, -38px); }
+.ew-keeper-float[data-side="left"][data-radial] { transform: translate(26px, -38px); }
+.ew-roam[data-hushed] .ew-roam-sprite,
+.ew-keeper-float[data-hushed] .ew-keeper-sprite { opacity: .76; filter: saturate(.65); }
+.ew-roam[data-hushed]:hover .ew-roam-sprite,
+.ew-roam[data-hushed][data-radial] .ew-roam-sprite,
+.ew-keeper-float[data-hushed]:hover .ew-keeper-sprite,
+.ew-keeper-float[data-hushed][data-radial] .ew-keeper-sprite { opacity: 1; filter: none; }
+.ew-keeper-hush-badge {
+  position: absolute;
+  top: 2px;
+  right: 2px;
+  display: inline-grid;
+  place-items: center;
+  width: 20px;
+  height: 20px;
+  border: 1px solid transparent;
+  border-image: var(--ew-glide-border) 1;
+  background: var(--ew-ink);
+  color: var(--ew-foil);
+  pointer-events: none;
+  z-index: 2;
+}
+.ew-roam-body { position: relative; }
+
+.ew-radial {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: 0;
+  height: 0;
+  pointer-events: none;
+  z-index: 5;
+}
+.ew-radial-ring {
+  position: absolute;
+  top: -39px;
+  left: -39px;
+  width: 78px;
+  height: 78px;
+  border: 1px solid var(--ew-foil-line);
+  opacity: 0;
+  transform: scale(.55) rotate(45deg);
+  pointer-events: none;
+}
+.ew-radial[data-open] .ew-radial-ring {
+  opacity: .42;
+  transform: scale(1) rotate(0deg);
+}
+.ew-radial-item {
+  position: absolute;
+  top: 0;
+  left: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  min-width: 44px;
+  min-height: 44px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--ew-bone);
+  cursor: pointer;
+  opacity: 0;
+  pointer-events: none;
+  transform: translate(-50%, -50%) translate(0px, 0px) scale(.42);
+}
+.ew-radial[data-open] .ew-radial-item {
+  opacity: 1;
+  pointer-events: auto;
+  transform: translate(-50%, -50%) translate(var(--rx, 0px), var(--ry, 0px)) scale(1);
+}
+.ew-radial-btn {
+  display: inline-grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  border: 1px solid var(--ew-foil-line);
+  background: var(--ew-dock);
+  color: var(--ew-bone);
+}
+.ew-radial-item[data-active] .ew-radial-btn {
+  border-color: transparent;
+  border-image: var(--ew-glide-border) 1;
+  background: var(--ew-ink);
+  color: var(--ew-foil);
+}
+.ew-radial-item:hover .ew-radial-btn,
+.ew-radial-item:focus-visible .ew-radial-btn {
+  border-color: transparent;
+  border-image: var(--ew-glide-border) 1;
+  color: var(--ew-foil);
+}
+.ew-radial-item:focus-visible { outline: none; }
+.ew-radial-item:focus-visible .ew-radial-btn { outline: 1px solid var(--ew-foil); outline-offset: 2px; }
+.ew-radial-label {
+  padding: 2px 4px;
+  border: 1px solid var(--ew-rule);
+  background: var(--ew-ink);
+  color: var(--ew-bone);
+  font: 500 8.5px/1 "Azeret Mono", ui-monospace, monospace;
+  letter-spacing: .07em;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+.ew-radial-item[data-active] .ew-radial-label {
+  border-color: var(--ew-foil-line);
+  color: var(--ew-foil);
+}
+@media (prefers-reduced-motion: no-preference) {
+  .ew-radial-ring { transition: transform 360ms var(--ew-spring), opacity 220ms ease; }
+  .ew-radial-item {
+    transition:
+      transform 380ms var(--ew-spring) calc(var(--ri, 0) * 38ms),
+      opacity 200ms ease calc(var(--ri, 0) * 28ms);
+  }
+  .ew-radial:not([data-open]) .ew-radial-item {
+    transition: transform 180ms var(--ew-settle), opacity 140ms ease;
+  }
+  .ew-radial-btn { transition: transform 180ms var(--ew-spring), border-color 160ms ease, color 160ms ease; }
+  .ew-radial-item:hover .ew-radial-btn { transform: scale(1.08); }
+  .ew-radial-item:active .ew-radial-btn { transform: scale(.93); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .ew-radial-ring,
+  .ew-radial-item,
+  .ew-radial-btn { transition: none; }
+}
+html[data-motion="reduced"] .ew-radial-ring,
+html[data-motion="reduced"] .ew-radial-item,
+html[data-motion="reduced"] .ew-radial-btn { transition: none; }

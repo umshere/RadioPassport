@@ -1,8 +1,13 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
-import { Link } from "@remix-run/react";
+import { Link, useLocation, useNavigate } from "@remix-run/react";
 import { useKeeperStore } from "~/state/keeperStore";
+import { usePlayerStore } from "~/state/playerStore";
+import { KeeperQuietGlyph } from "~/components/settings/SettingsIcons";
+import { shareStation } from "~/components/share/shareStation";
+import { formatClock, localDateAtLongitude } from "~/utils/localTime";
 import { Provenance } from "./KeeperAttachment";
+import { KeeperRadialMenu, type RadialDirection } from "./KeeperRadialMenu";
 import {
   anchorInView,
   KEEPER_ANCHOR_ATTR,
@@ -141,6 +146,7 @@ export function KeeperRoam({ view, askEnabled }: { view: KeeperView; askEnabled:
   const roam = useKeeperStore((state) => state.roam);
   const stops = useKeeperStore((state) => state.roamStops);
   const hushed = useKeeperStore((state) => state.hushed);
+  const setHushed = useKeeperStore((state) => state.setHushed);
   const murmur = useKeeperStore((state) => state.murmur);
   const setMurmur = useKeeperStore((state) => state.setMurmur);
   const openSheet = useKeeperStore((state) => state.openSheet);
@@ -148,6 +154,11 @@ export function KeeperRoam({ view, askEnabled }: { view: KeeperView; askEnabled:
   const roamQuiet = useKeeperStore((state) => state.roamQuiet);
   const roamWander = useKeeperStore((state) => state.roamWander);
   const setRoamShown = useKeeperStore((state) => state.setRoamShown);
+  const station = usePlayerStore((state) => state.nowPlaying);
+  const { pathname } = useLocation();
+  const navigate = useNavigate();
+  const [radialOpen, setRadialOpen] = useState(false);
+  const bodyRef = useRef<HTMLButtonElement>(null);
   const [spot, setSpot] = useState<RoamSpot | null>(null);
   const [facing, setFacing] = useState<1 | -1>(1);
   const spotRef = useRef<RoamSpot | null>(null);
@@ -273,10 +284,17 @@ export function KeeperRoam({ view, askEnabled }: { view: KeeperView; askEnabled:
   }, [setRoamShown, shown]);
   useEffect(() => () => setRoamShown(false), [setRoamShown]);
 
+  // Dismiss the radial menu whenever he walks, opens his sheet, hides, or changes route.
+  useEffect(() => {
+    if (!shown || view.sheetOpen || roam.phase === "walking") {
+      setRadialOpen(false);
+    }
+  }, [shown, view.sheetOpen, roam.phase, pathname]);
+
   // Wander when nothing is happening: not while the sheet is open, the tab
   // is hidden or he has been asked to keep quiet.
   useEffect(() => {
-    if (!shown || stops.length === 0 || hushed || view.sheetOpen) return;
+    if (!shown || stops.length === 0 || hushed || view.sheetOpen || radialOpen) return;
     const timer = window.setInterval(() => {
       if (document.hidden) return;
       const state = useKeeperStore.getState();
@@ -284,7 +302,7 @@ export function KeeperRoam({ view, askEnabled }: { view: KeeperView; askEnabled:
       roamWander(inViewNow);
     }, 1000);
     return () => window.clearInterval(timer);
-  }, [hushed, roamWander, shown, stops.length, view.sheetOpen]);
+  }, [hushed, radialOpen, roamWander, shown, stops.length, view.sheetOpen]);
 
   if (!shown || !spot) return null;
 
@@ -306,7 +324,8 @@ export function KeeperRoam({ view, askEnabled }: { view: KeeperView; askEnabled:
         }
       : null;
   // Hushed: he still walks and poses, but keeps his words to himself.
-  const bubble = walking || hushed ? null : (roam.bubble ?? murmurBubble);
+  const rawBubble = walking || hushed ? null : (roam.bubble ?? murmurBubble);
+  const bubble = radialOpen ? null : rawBubble;
   const announce = Boolean(bubble?.announce);
   const pose: RoamPose = walking ? "travel" : murmurBubble ? "speaking" : roam.pose;
 
@@ -322,6 +341,18 @@ export function KeeperRoam({ view, askEnabled }: { view: KeeperView; askEnabled:
     });
   };
 
+  const clock =
+    station && typeof station.longitude === "number"
+      ? formatClock(localDateAtLongitude(station.longitude))
+      : null;
+  const radialDirection: RadialDirection = spot.flip
+    ? spot.below || spot.bubbleBelow
+      ? "left-down"
+      : "left"
+    : spot.below || spot.bubbleBelow
+      ? "right-down"
+      : "right";
+
   return createPortal(
     <div
       className="ew-roam"
@@ -331,6 +362,8 @@ export function KeeperRoam({ view, askEnabled }: { view: KeeperView; askEnabled:
       data-below={spot.below || undefined}
       data-bubble-below={spot.bubbleBelow || undefined}
       data-away={view.sheetOpen || undefined}
+      data-hushed={hushed || undefined}
+      data-radial={radialOpen || undefined}
       data-pose={pose}
       style={{ transform: `translate(${spot.x}px, ${spot.y}px)` }}
     >
@@ -379,7 +412,15 @@ export function KeeperRoam({ view, askEnabled }: { view: KeeperView; askEnabled:
           </div>
         ) : null}
       </div>
-      <button type="button" className="ew-roam-body" aria-label={VOICE.roamPoke} onClick={onPoke}>
+      <button
+        ref={bodyRef}
+        type="button"
+        className="ew-roam-body"
+        aria-label={VOICE.roamPoke}
+        aria-haspopup="menu"
+        aria-expanded={radialOpen}
+        onClick={() => setRadialOpen((was) => !was)}
+      >
         <img
           key={pose}
           className="ew-roam-sprite"
@@ -390,7 +431,50 @@ export function KeeperRoam({ view, askEnabled }: { view: KeeperView; askEnabled:
           draggable={false}
           style={{ transform: `scaleX(${facing})` }}
         />
+        {hushed ? (
+          <span className="ew-keeper-hush-badge" aria-hidden="true">
+            <KeeperQuietGlyph hushed size={11} />
+          </span>
+        ) : null}
       </button>
+      <KeeperRadialMenu
+        open={radialOpen}
+        direction={radialDirection}
+        hushed={hushed}
+        canAsk={Boolean(view.facts)}
+        canTicket={Boolean(station)}
+        canDesk={pathname !== "/listen"}
+        canPoke
+        onToggleHush={() => {
+          if (hushed) {
+            setHushed(false);
+            setRadialOpen(false);
+            onPoke();
+          } else {
+            setHushed(true);
+            roamQuiet();
+            setRadialOpen(false);
+          }
+        }}
+        onAsk={() => {
+          setRadialOpen(false);
+          openSheet();
+        }}
+        onTicket={() => {
+          setRadialOpen(false);
+          if (station) void shareStation(station, clock);
+        }}
+        onDesk={() => {
+          setRadialOpen(false);
+          navigate("/listen");
+        }}
+        onPoke={() => {
+          setRadialOpen(false);
+          onPoke();
+        }}
+        onClose={() => setRadialOpen(false)}
+        triggerRef={bodyRef}
+      />
       <span className="ew-roam-shadow" aria-hidden="true" />
     </div>,
     document.body,

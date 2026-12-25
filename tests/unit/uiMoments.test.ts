@@ -1,8 +1,10 @@
-import { createElement } from "react";
+import { createElement, createRef } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { describe, expect, it } from "vitest";
+import { KeeperRadialMenu } from "~/components/keeper/KeeperRadialMenu";
+import { SettingsSwitch } from "~/components/settings/SettingsSheet";
 import { CopyMomentButton } from "~/components/ui/CopyMomentButton";
 import { LikeBurstGlyph } from "~/components/ui/LikeBurstGlyph";
 import { LiveLevelBars } from "~/components/ui/LiveLevelBars";
@@ -95,6 +97,11 @@ describe("Elsewhere web UI moments CSS", () => {
     expect(css).toContain(".ew-signal-breath");
     expect(css).toContain(".ew-dock-breath");
     expect(css).toContain("4s ease-in-out infinite");
+    // 8. Settings rocker switch & Keeper radial menu
+    expect(css).toContain(".ew-settings-switch-thumb");
+    expect(css).toContain(".ew-radial");
+    expect(css).toContain(".ew-radial-item");
+    expect(css).toContain(".ew-keeper-hush-badge");
   });
 
   it("keeps new moment styles token-coloured with zero box-shadow or hardcoded hex in owned sheets", () => {
@@ -119,6 +126,8 @@ describe("Elsewhere web UI moments CSS", () => {
       "app/components/ui/LiveLevelBars.tsx",
       "app/components/ui/LikeBurstGlyph.tsx",
       "app/components/ui/PaperPlaneGlyph.tsx",
+      "app/components/settings/SettingsIcons.tsx",
+      "app/components/keeper/KeeperRadialMenu.tsx",
     ]) {
       const src = readFileSync(resolve(root, file), "utf8");
       expect(src, file).not.toMatch(/\b(discover|seamless|AI-powered|widget|playlist|unlock|explore)\b/i);
@@ -182,6 +191,76 @@ describe("Elsewhere web UI moment components", () => {
     ]) {
       expect(readFileSync(resolve(root, file), "utf8"), file).toContain("PaperPlaneGlyph");
     }
+    for (const glyph of [
+      "SettingsDialGlyph",
+      "KeeperQuietGlyph",
+      "MotionGlyph",
+      "SleepClockGlyph",
+      "ManualBookGlyph",
+      "TicketStubGlyph",
+      "CompassRouteGlyph",
+      "AndroidPhoneGlyph",
+    ]) {
+      expect(settings, glyph).toContain(glyph);
+    }
+  });
+
+  it("renders SettingsSwitch thumb markup and KeeperRadialMenu Quiet / Speak up states", () => {
+    const sw = renderToStaticMarkup(
+      createElement(SettingsSwitch, { label: "Quiet Keeper", checked: true, onChange: () => undefined }),
+    );
+    expect(sw).toContain("ew-settings-switch-thumb");
+    expect(sw).toContain("ew-settings-switch-track");
+
+    const triggerRef = createRef<HTMLElement>();
+    const activeMenu = renderToStaticMarkup(
+      createElement(KeeperRadialMenu, {
+        open: true,
+        direction: "right",
+        hushed: false,
+        canAsk: true,
+        canTicket: true,
+        canDesk: true,
+        canPoke: true,
+        onToggleHush: () => undefined,
+        onAsk: () => undefined,
+        onTicket: () => undefined,
+        onDesk: () => undefined,
+        onPoke: () => undefined,
+        onClose: () => undefined,
+        triggerRef,
+      }),
+    );
+    expect(activeMenu).toContain('role="menu"');
+    expect(activeMenu).toContain('role="menuitem"');
+    expect(activeMenu).toContain('type="button"');
+    expect(activeMenu).toContain('data-open="true"');
+    expect(activeMenu).toContain("Quiet");
+    expect(activeMenu).toContain("Ask");
+    expect(activeMenu).toContain("Ticket");
+    expect(activeMenu).toContain("Desk");
+
+    const hushedMenu = renderToStaticMarkup(
+      createElement(KeeperRadialMenu, {
+        open: true,
+        direction: "float-right",
+        hushed: true,
+        canAsk: true,
+        canTicket: false,
+        canDesk: false,
+        canPoke: false,
+        onToggleHush: () => undefined,
+        onAsk: () => undefined,
+        onTicket: () => undefined,
+        onDesk: () => undefined,
+        onPoke: () => undefined,
+        onClose: () => undefined,
+        triggerRef,
+      }),
+    );
+    expect(hushedMenu).toContain("Speak up");
+    expect(hushedMenu).toContain('data-active="true"');
+    expect(hushedMenu).toContain('data-direction="float-right"');
   });
 });
 

@@ -1,10 +1,14 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { useLocation } from "@remix-run/react";
+import { useLocation, useNavigate } from "@remix-run/react";
 import { useKeeperStore } from "~/state/keeperStore";
 import { usePlayerStore } from "~/state/playerStore";
 import { Eyebrow } from "~/components/ui/Eyebrow";
+import { KeeperQuietGlyph } from "~/components/settings/SettingsIcons";
+import { shareStation } from "~/components/share/shareStation";
+import { formatClock, localDateAtLongitude } from "~/utils/localTime";
 import { FlapText } from "./FlapText";
 import { Keeper } from "./Keeper";
+import { KeeperRadialMenu } from "./KeeperRadialMenu";
 import {
   clampKeeperSpot,
   DEFAULT_KEEPER_SPOT,
@@ -84,30 +88,46 @@ function sameBounds(a: KeeperBounds, b: KeeperBounds) {
  */
 export function KeeperFloat({ view }: { view: KeeperView }) {
   const openSheet = useKeeperStore((state) => state.openSheet);
+  const hushed = useKeeperStore((state) => state.hushed);
+  const setHushed = useKeeperStore((state) => state.setHushed);
   // On the home the keeper stands on the page's own horizon (the sky); no
   // second figure. The desk has no sky: it is hosted by the roaming keeper on
   // wider screens and by this float on phones.
   const { pathname } = useLocation();
+  const navigate = useNavigate();
   const onDesk = pathname === "/";
   // On wider screens a page may set the keeper roaming (KeeperRoam): then
   // he walks the page and this edge figure steps aside.
   const roaming = useKeeperStore((state) => state.roamShown);
   const murmur = useKeeperStore((state) => state.murmur);
   const setMurmur = useKeeperStore((state) => state.setMurmur);
-  const stationId = usePlayerStore((state) => state.nowPlaying?.uuid ?? null);
+  const station = usePlayerStore((state) => state.nowPlaying);
+  const stationId = station?.uuid ?? null;
   const [spot, setSpot] = useState<KeeperSpot>(DEFAULT_KEEPER_SPOT);
   const [bounds, setBounds] = useState<KeeperBounds | null>(null);
   const [drag, setDrag] = useState<{ x: number; y: number } | null>(null);
   const [hovered, setHovered] = useState(false);
   const [focused, setFocused] = useState(false);
   const [hopping, setHopping] = useState(false);
+  const [radialOpen, setRadialOpen] = useState(false);
   const pointer = useRef<{ id: number; x: number; y: number; moved: boolean } | null>(null);
   const suppressClick = useRef(false);
   const floatRef = useRef<HTMLDivElement>(null);
+  const triggerRef = useRef<HTMLButtonElement | null>(null);
 
   useEffect(() => {
     setSpot(readSpot());
   }, []);
+
+  useEffect(() => {
+    triggerRef.current = floatRef.current?.querySelector<HTMLButtonElement>(".ew-keeper-button") ?? null;
+  }, [view.present, bounds, roaming, onDesk]);
+
+  useEffect(() => {
+    if (view.sheetOpen || drag || roaming || onDesk) {
+      setRadialOpen(false);
+    }
+  }, [view.sheetOpen, drag, roaming, onDesk, pathname]);
 
   // Dragging the keeper must never scroll the page under the finger (that is
   // the scrollbar that used to flash): CSS touch-action is not honoured by
@@ -167,9 +187,13 @@ export function KeeperFloat({ view }: { view: KeeperView }) {
   const resting = clampKeeperSpot(spot, bounds);
   const peek = keeperPeeks({
     state: view.state,
-    engaged: hovered || focused || Boolean(drag),
+    engaged: hovered || focused || Boolean(drag) || radialOpen,
     hopping: hopping || Boolean(murmur),
   });
+  const clock =
+    station && typeof station.longitude === "number"
+      ? formatClock(localDateAtLongitude(station.longitude))
+      : null;
   const style: React.CSSProperties = drag
     ? {
         left: drag.x - KEEPER_FLOAT_SIZE / 2,
@@ -189,6 +213,8 @@ export function KeeperFloat({ view }: { view: KeeperView }) {
       data-hop={hopping || undefined}
       data-dragging={drag ? true : undefined}
       data-away={view.sheetOpen || undefined}
+      data-hushed={hushed || undefined}
+      data-radial={radialOpen || undefined}
       style={style}
       onPointerEnter={(event) => event.pointerType === "mouse" && setHovered(true)}
       onPointerLeave={() => setHovered(false)}
@@ -259,10 +285,43 @@ export function KeeperFloat({ view }: { view: KeeperView }) {
             suppressClick.current = false;
             return;
           }
-          openSheet();
+          setRadialOpen((was) => !was);
         }}
       />
-      {murmur && !view.sheetOpen ? (
+      {hushed ? (
+        <span className="ew-keeper-hush-badge" aria-hidden="true">
+          <KeeperQuietGlyph hushed size={10} />
+        </span>
+      ) : null}
+      <KeeperRadialMenu
+        open={radialOpen}
+        direction={resting.side === "right" ? "float-right" : "float-left"}
+        hushed={hushed}
+        canAsk={Boolean(view.facts)}
+        canTicket={Boolean(station)}
+        canDesk={pathname !== "/listen"}
+        canPoke={false}
+        onToggleHush={() => {
+          setHushed(!hushed);
+          setRadialOpen(false);
+        }}
+        onAsk={() => {
+          setRadialOpen(false);
+          openSheet();
+        }}
+        onTicket={() => {
+          setRadialOpen(false);
+          if (station) void shareStation(station, clock);
+        }}
+        onDesk={() => {
+          setRadialOpen(false);
+          navigate("/listen");
+        }}
+        onPoke={() => setRadialOpen(false)}
+        onClose={() => setRadialOpen(false)}
+        triggerRef={triggerRef}
+      />
+      {murmur && !view.sheetOpen && !radialOpen ? (
         <div
           className="ew-keeper-murmur"
           data-side={resting.side}

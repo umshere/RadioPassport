@@ -419,6 +419,14 @@ export const VOICE = {
 
   /* ---- The roaming keeper (wider screens): walks the page, says a line. ---- */
   roamPoke: "Poke the keeper",
+  radialLabel: "Keeper actions",
+  radialQuiet: "Quiet",
+  radialSpeak: "Speak up",
+  radialAsk: "Ask",
+  radialTicket: "Ticket",
+  radialDesk: "Desk",
+  radialPoke: "Nudge",
+  hushedBadge: "Keeper is quiet",
   roamPokes: [
     "Careful. That’s my antenna.",
     "Still here. Still listening.",

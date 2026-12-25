@@ -11,11 +11,38 @@ import { TicketSheet } from "~/components/share/TicketSheet";
 import { TICKET_VOICE } from "~/components/share/ticketVoice";
 import { formatClock, localDateAtLongitude } from "~/utils/localTime";
 import { PaperPlaneGlyph, useSendPulse } from "~/components/ui/PaperPlaneGlyph";
+import {
+  AndroidPhoneGlyph,
+  CompassRouteGlyph,
+  KeeperQuietGlyph,
+  ManualBookGlyph,
+  MoonGlyph,
+  MotionGlyph,
+  SettingsDialGlyph,
+  SleepClockGlyph,
+  SunGlyph,
+  TicketStubGlyph,
+} from "./SettingsIcons";
 
 const FOCUSABLE = 'button:not([disabled]), a[href], [tabindex]:not([tabindex="-1"])';
 
 export function SettingsSwitch({ label, checked, onChange }: { label: string; checked: boolean; onChange: (checked: boolean) => void }) {
-  return <button type="button" className="ew-settings-switch" role="switch" aria-label={label} aria-checked={checked} onClick={() => onChange(!checked)}><span aria-hidden="true" /></button>;
+  return (
+    <button
+      type="button"
+      className="ew-settings-switch"
+      role="switch"
+      aria-label={label}
+      aria-checked={checked}
+      onClick={() => onChange(!checked)}
+    >
+      <span className="ew-settings-switch-track" aria-hidden="true">
+        <i className="ew-settings-switch-mark is-on">I</i>
+        <i className="ew-settings-switch-mark is-off">0</i>
+      </span>
+      <span className="ew-settings-switch-thumb" aria-hidden="true" />
+    </button>
+  );
 }
 
 export function SettingsSheet({ open, onClose }: { open: boolean; onClose: () => void }) {
@@ -54,18 +81,40 @@ export function SettingsSheet({ open, onClose }: { open: boolean; onClose: () =>
   }, [open, onClose]);
 
   const clock = station && typeof station.longitude === "number" ? formatClock(localDateAtLongitude(station.longitude)) : null;
+  const androidLabel = TICKET_VOICE.androidAppCta.replace(/\s*↗︎?$/, "");
+
   return <>
     <TicketSheet />
     {open ? <div className="ew-settings-backdrop" onMouseDown={(event) => { if (event.target === event.currentTarget) onClose(); }}>
       <section ref={panel} className="ew-settings-sheet" role="dialog" aria-modal="true" aria-labelledby="ew-settings-title" aria-describedby="ew-settings-description">
-        <header className="ew-settings-head"><div><h2 id="ew-settings-title">Settings</h2><p id="ew-settings-description">For this browser.</p></div><button ref={closeRef} type="button" className="ew-settings-close" aria-label="Close settings" onClick={onClose}>×</button></header>
+        <header className="ew-settings-head">
+          <div className="ew-settings-head-group">
+            <span className="ew-settings-badge" aria-hidden="true">
+              <SettingsDialGlyph size={18} />
+            </span>
+            <div>
+              <h2 id="ew-settings-title">Settings</h2>
+              <p id="ew-settings-description">For this browser.</p>
+            </div>
+          </div>
+          <button ref={closeRef} type="button" className="ew-settings-close" aria-label="Close settings" onClick={onClose}>×</button>
+        </header>
         <div className="ew-settings-content">
           <section className="ew-settings-section" aria-labelledby="ew-settings-theme">
-            <h3 id="ew-settings-theme">Theme</h3>
+            <h3 id="ew-settings-theme" className="ew-settings-sec-head">
+              {atmosphere === "day" ? <SunGlyph size={14} /> : <MoonGlyph size={14} />}
+              <span>Theme</span>
+            </h3>
             <div className="ew-settings-theme-row">
               <div className="ew-settings-choice is-theme" role="group" aria-label="Theme">
-                <button type="button" aria-pressed={atmosphere === "day"} onClick={() => setAtmosphere("day")}>Day</button>
-                <button type="button" aria-pressed={atmosphere === "night"} onClick={() => setAtmosphere("night")}>Night</button>
+                <button type="button" aria-pressed={atmosphere === "day"} onClick={() => setAtmosphere("day")}>
+                  <SunGlyph size={15} />
+                  <span>Day</span>
+                </button>
+                <button type="button" aria-pressed={atmosphere === "night"} onClick={() => setAtmosphere("night")}>
+                  <MoonGlyph size={15} />
+                  <span>Night</span>
+                </button>
               </div>
               <button
                 type="button"
@@ -77,24 +126,97 @@ export function SettingsSheet({ open, onClose }: { open: boolean; onClose: () =>
               >
                 <span className="ew-theme-coin-body" aria-hidden="true">
                   <span className="ew-theme-coin-face is-night">
-                    <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-                      <path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z" />
-                    </svg>
+                    <MoonGlyph size={17} />
                   </span>
                   <span className="ew-theme-coin-face is-day">
-                    <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" aria-hidden="true">
-                      <circle cx="12" cy="12" r="4" />
-                      <path d="M12 2.5v2.2M12 19.3v2.2M2.5 12h2.2M19.3 12h2.2M5.3 5.3l1.6 1.6M17.1 17.1l1.6 1.6M18.7 5.3l-1.6 1.6M6.9 17.1l-1.6 1.6" />
-                    </svg>
+                    <SunGlyph size={17} />
                   </span>
                 </span>
               </button>
             </div>
           </section>
-          <div className="ew-settings-row"><span>Quiet Keeper</span><SettingsSwitch label="Quiet Keeper" checked={hushed} onChange={setHushed} /></div>
-          <div className="ew-settings-row"><span>Reduced motion</span><SettingsSwitch label="Reduced motion" checked={reduced} onChange={setReduced} /></div>
-          <section className="ew-settings-section" aria-labelledby="ew-settings-sleep"><h3 id="ew-settings-sleep">Sleep timer{sleep.minutes && sleep.minutesLeft !== null ? ` · ${sleep.minutesLeft}m left` : ""}</h3><div className="ew-settings-choice is-sleep" role="group" aria-label="Sleep timer"><button type="button" aria-pressed={sleep.minutes === null} onClick={cancelSleep}>Off</button>{SLEEP_CHOICES.map((minutes) => <button key={minutes} type="button" aria-pressed={sleep.minutes === minutes} disabled={!isPlaying} onClick={() => startSleep(minutes)}>{minutes} min</button>)}</div></section>
-          <nav className="ew-settings-links" aria-label="More"><Link to="/about" onClick={onClose}>How it works <span aria-hidden="true">→︎</span></Link>{station ? <button type="button" className="ew-send-moment" data-sent={ticketLaunched ? "true" : undefined} onClick={() => { launchTicket(); window.setTimeout(() => { onClose(); void shareStation(station, clock); }, 260); }}>Send a friend a ticket <PaperPlaneGlyph size={16} /></button> : null}<Link to="/" onClick={() => { try { window.sessionStorage.setItem("elsewhere-start-tour", "1"); } catch { /* tour remains available from the home */ } onClose(); window.dispatchEvent(new Event("elsewhere:show-tour")); }}>Show me around <span aria-hidden="true">→︎</span></Link><a href={TICKET_VOICE.androidAppUrl} target="_blank" rel="noopener noreferrer">{TICKET_VOICE.androidAppCta}</a></nav>
+          <div className="ew-settings-row">
+            <div className="ew-settings-row-main">
+              <span className="ew-settings-icon" data-active={hushed || undefined} aria-hidden="true">
+                <KeeperQuietGlyph hushed={hushed} size={16} />
+              </span>
+              <div className="ew-settings-row-copy">
+                <span className="ew-settings-row-label">Quiet Keeper</span>
+                <small className="ew-settings-row-sub">
+                  {hushed ? "Hushed — tap the Keeper anytime to speak up" : "Speaks up as you tune and wander"}
+                </small>
+              </div>
+            </div>
+            <SettingsSwitch label="Quiet Keeper" checked={hushed} onChange={setHushed} />
+          </div>
+          <div className="ew-settings-row">
+            <div className="ew-settings-row-main">
+              <span className="ew-settings-icon" data-active={reduced || undefined} aria-hidden="true">
+                <MotionGlyph reduced={reduced} size={16} />
+              </span>
+              <div className="ew-settings-row-copy">
+                <span className="ew-settings-row-label">Reduced motion</span>
+                <small className="ew-settings-row-sub">
+                  {reduced ? "Steady layout, no bobbing or glides" : "Gentle springs, glides and ambient motion"}
+                </small>
+              </div>
+            </div>
+            <SettingsSwitch label="Reduced motion" checked={reduced} onChange={setReduced} />
+          </div>
+          <section className="ew-settings-section" aria-labelledby="ew-settings-sleep">
+            <h3 id="ew-settings-sleep" className="ew-settings-sec-head">
+              <SleepClockGlyph active={sleep.minutes !== null} size={14} />
+              <span>Sleep timer{sleep.minutes && sleep.minutesLeft !== null ? ` · ${sleep.minutesLeft}m left` : ""}</span>
+            </h3>
+            <div className="ew-settings-choice is-sleep" role="group" aria-label="Sleep timer">
+              <button type="button" aria-pressed={sleep.minutes === null} onClick={cancelSleep}>Off</button>
+              {SLEEP_CHOICES.map((minutes) => <button key={minutes} type="button" aria-pressed={sleep.minutes === minutes} disabled={!isPlaying} onClick={() => startSleep(minutes)}>{minutes} min</button>)}
+            </div>
+          </section>
+          <nav className="ew-settings-links" aria-label="More">
+            <Link to="/about" onClick={onClose}>
+              <span className="ew-settings-link-main">
+                <span className="ew-settings-icon" aria-hidden="true"><ManualBookGlyph size={16} /></span>
+                <span className="ew-settings-link-label">How it works</span>
+              </span>
+              <span className="ew-settings-link-tail is-arrow" aria-hidden="true">→</span>
+            </Link>
+            {station ? (
+              <button
+                type="button"
+                className="ew-send-moment"
+                data-sent={ticketLaunched ? "true" : undefined}
+                onClick={() => { launchTicket(); window.setTimeout(() => { onClose(); void shareStation(station, clock); }, 260); }}
+              >
+                <span className="ew-settings-link-main">
+                  <span className="ew-settings-icon" aria-hidden="true"><TicketStubGlyph size={16} /></span>
+                  <span className="ew-settings-link-label">Send a friend a ticket</span>
+                </span>
+                <span className="ew-settings-link-tail" aria-hidden="true"><PaperPlaneGlyph size={16} /></span>
+              </button>
+            ) : null}
+            <Link
+              to="/"
+              onClick={() => {
+                try { window.sessionStorage.setItem("elsewhere-start-tour", "1"); } catch { /* tour remains available from the home */ }
+                onClose();
+                window.dispatchEvent(new Event("elsewhere:show-tour"));
+              }}
+            >
+              <span className="ew-settings-link-main">
+                <span className="ew-settings-icon" aria-hidden="true"><CompassRouteGlyph size={16} /></span>
+                <span className="ew-settings-link-label">Show me around</span>
+              </span>
+              <span className="ew-settings-link-tail is-arrow" aria-hidden="true">→</span>
+            </Link>
+            <a href={TICKET_VOICE.androidAppUrl} target="_blank" rel="noopener noreferrer">
+              <span className="ew-settings-link-main">
+                <span className="ew-settings-icon" aria-hidden="true"><AndroidPhoneGlyph size={16} /></span>
+                <span className="ew-settings-link-label">{androidLabel}</span>
+              </span>
+              <span className="ew-settings-link-tail is-ext" aria-hidden="true">↗︎</span>
+            </a>
+          </nav>
         </div>
       </section>
     </div> : null}
