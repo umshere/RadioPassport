@@ -6,6 +6,7 @@ import { usePlayerStore } from "~/state/playerStore";
 import { KeeperQuietGlyph } from "~/components/settings/SettingsIcons";
 import { shareStation } from "~/components/share/shareStation";
 import { formatClock, localDateAtLongitude } from "~/utils/localTime";
+import { useSwipeDismiss } from "~/hooks/useSwipeDismiss";
 import { Provenance } from "./KeeperAttachment";
 import { KeeperRadialMenu, type RadialDirection } from "./KeeperRadialMenu";
 import {
@@ -131,6 +132,62 @@ export function useKeeperRoamStops(stops: RoamStop[] | null) {
       roamLeave();
     },
     [roamLeave, setRoamStops],
+  );
+}
+
+function RoamBubbleCard({
+  bubble,
+  pose,
+  onDismiss,
+}: {
+  bubble: RoamBubble;
+  pose: RoamPose;
+  onDismiss: () => void;
+}) {
+  const swipe = useSwipeDismiss({ onDismiss });
+  return (
+    <div className="ew-roam-bubble ew-swipe-card" {...swipe.props}>
+      <p className="ew-roam-doing">{VOICE.roamDoing[pose]}</p>
+      <p className="ew-roam-line">{bubble.line}</p>
+      {bubble.source ? <Provenance kind={bubble.source} /> : null}
+      {bubble.sub ? <p className="ew-roam-sub">{bubble.sub}</p> : null}
+      {bubble.actions.length > 0 ? (
+        <div className="ew-roam-actions" data-no-swipe="true">
+          {bubble.actions.map((action, index) =>
+            action.href ? (
+              <Link
+                key={action.label}
+                to={action.href}
+                className="ew-roam-act"
+                data-primary={index === 0 || undefined}
+                onClick={action.onSelect}
+              >
+                {action.label}
+              </Link>
+            ) : (
+              <button
+                key={action.label}
+                type="button"
+                className="ew-roam-act"
+                data-primary={index === 0 || undefined}
+                onClick={action.onSelect}
+              >
+                {action.label}
+              </button>
+            ),
+          )}
+        </div>
+      ) : null}
+      <button
+        type="button"
+        className="ew-roam-x"
+        aria-label={VOICE.roamDismiss}
+        data-no-swipe="true"
+        onClick={onDismiss}
+      >
+        ×
+      </button>
+    </div>
   );
 }
 
@@ -369,47 +426,12 @@ export function KeeperRoam({ view, askEnabled }: { view: KeeperView; askEnabled:
     >
       <div ref={attachBubble} className="ew-roam-say" role={announce ? "status" : undefined} aria-live={announce ? "polite" : "off"}>
         {bubble ? (
-          <div className="ew-roam-bubble" key={bubble.line}>
-            <p className="ew-roam-doing">{VOICE.roamDoing[pose]}</p>
-            <p className="ew-roam-line">{bubble.line}</p>
-            {bubble.source ? <Provenance kind={bubble.source} /> : null}
-            {bubble.sub ? <p className="ew-roam-sub">{bubble.sub}</p> : null}
-            {bubble.actions.length > 0 ? (
-              <div className="ew-roam-actions">
-                {bubble.actions.map((action, index) =>
-                  action.href ? (
-                    <Link
-                      key={action.label}
-                      to={action.href}
-                      className="ew-roam-act"
-                      data-primary={index === 0 || undefined}
-                      onClick={action.onSelect}
-                    >
-                      {action.label}
-                    </Link>
-                  ) : (
-                    <button
-                      key={action.label}
-                      type="button"
-                      className="ew-roam-act"
-                      data-primary={index === 0 || undefined}
-                      onClick={action.onSelect}
-                    >
-                      {action.label}
-                    </button>
-                  ),
-                )}
-              </div>
-            ) : null}
-            <button
-              type="button"
-              className="ew-roam-x"
-              aria-label={VOICE.roamDismiss}
-              onClick={() => (murmurBubble ? setMurmur(null) : roamQuiet())}
-            >
-              ×
-            </button>
-          </div>
+          <RoamBubbleCard
+            key={bubble.line}
+            bubble={bubble}
+            pose={pose}
+            onDismiss={() => (murmurBubble ? setMurmur(null) : roamQuiet())}
+          />
         ) : null}
       </div>
       <button

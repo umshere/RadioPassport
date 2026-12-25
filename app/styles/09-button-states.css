@@ -106,3 +106,34 @@ button:disabled, [aria-disabled="true"] { opacity: .45; cursor: not-allowed; }
   .ew-counter-send[data-sent="true"] .ew-plane-svg,
   .ew-keeper-ask-btn[data-sent="true"] .ew-plane-svg { animation: ew-plane-launch 740ms var(--ew-settle) both; }
 }
+
+/* ---- Swipe-to-dismiss surface: independent `translate` composes cleanly with
+   entrance animations and `transform` positioning across toasts and popovers. */
+.ew-swipe-card { touch-action: pan-y; }
+.ew-swipe-card[data-swiping="true"] {
+  translate: var(--swipe-x, 0px) 0;
+  opacity: var(--swipe-opacity, 1);
+  transition: none;
+  user-select: none;
+  -webkit-user-select: none;
+  cursor: grabbing;
+}
+.ew-swipe-card[data-dismissing="true"] {
+  translate: var(--swipe-x, 115%) 0;
+  opacity: 0;
+  pointer-events: none;
+}
+.ew-swipe-card[data-returning="true"] {
+  translate: 0 0;
+  opacity: 1;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .ew-swipe-card[data-dismissing="true"] { transition: translate 180ms var(--ew-settle), opacity 160ms ease; }
+  .ew-swipe-card[data-returning="true"] { transition: translate 320ms var(--ew-spring), opacity 200ms ease; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .ew-swipe-card[data-dismissing="true"],
+  .ew-swipe-card[data-returning="true"] { transition: none; }
+}
+html[data-motion="reduced"] .ew-swipe-card[data-dismissing="true"],
+html[data-motion="reduced"] .ew-swipe-card[data-returning="true"] { transition: none; }

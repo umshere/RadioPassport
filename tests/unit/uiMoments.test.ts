@@ -10,6 +10,7 @@ import { LikeBurstGlyph } from "~/components/ui/LikeBurstGlyph";
 import { LiveLevelBars } from "~/components/ui/LiveLevelBars";
 import { PaperPlaneGlyph } from "~/components/ui/PaperPlaneGlyph";
 import { SignalTableIcon } from "~/components/share/RoomIcons";
+import { evaluateSwipeDismiss } from "~/hooks/useSwipeDismiss";
 import { usePlayerStore } from "~/state/playerStore";
 import type { Station } from "~/types/radio";
 import { readAppCss } from "./appCss";
@@ -102,6 +103,11 @@ describe("Elsewhere web UI moments CSS", () => {
     expect(css).toContain(".ew-radial");
     expect(css).toContain(".ew-radial-item");
     expect(css).toContain(".ew-keeper-hush-badge");
+    // 9. Swipe-to-dismiss & close buttons on floating cards
+    expect(css).toContain(".ew-swipe-card");
+    expect(css).toContain(".rp-toast-close");
+    expect(css).toContain(".ew-tune-close");
+    expect(css).toContain(".ew-trail-whisper-close");
   });
 
   it("keeps new moment styles token-coloured with zero box-shadow or hardcoded hex in owned sheets", () => {
@@ -128,6 +134,7 @@ describe("Elsewhere web UI moments CSS", () => {
       "app/components/ui/PaperPlaneGlyph.tsx",
       "app/components/settings/SettingsIcons.tsx",
       "app/components/keeper/KeeperRadialMenu.tsx",
+      "app/hooks/useSwipeDismiss.ts",
     ]) {
       const src = readFileSync(resolve(root, file), "utf8");
       expect(src, file).not.toMatch(/\b(discover|seamless|AI-powered|widget|playlist|unlock|explore)\b/i);
@@ -261,6 +268,32 @@ describe("Elsewhere web UI moment components", () => {
     expect(hushedMenu).toContain("Speak up");
     expect(hushedMenu).toContain('data-active="true"');
     expect(hushedMenu).toContain('data-direction="float-right"');
+  });
+
+  it("evaluates swipe-to-dismiss distance and flick thresholds cleanly", () => {
+    expect(evaluateSwipeDismiss(5, 120, 280)).toEqual({ dismiss: false, direction: 1 });
+    expect(evaluateSwipeDismiss(32, 500, 280)).toEqual({ dismiss: false, direction: 1 });
+    expect(evaluateSwipeDismiss(80, 400, 280)).toEqual({ dismiss: true, direction: 1 });
+    expect(evaluateSwipeDismiss(-80, 400, 280)).toEqual({ dismiss: true, direction: -1 });
+    expect(evaluateSwipeDismiss(32, 50, 280)).toEqual({ dismiss: true, direction: 1 });
+    expect(evaluateSwipeDismiss(-30, 40, 280)).toEqual({ dismiss: true, direction: -1 });
+
+    for (const file of [
+      "app/components/radio-passport/ToastChannel.tsx",
+      "app/components/keeper/KeeperRoam.tsx",
+      "app/components/keeper/KeeperFloat.tsx",
+      "app/components/share/TuneBridge.tsx",
+      "app/components/share/ListenRoomBar.tsx",
+      "app/components/radio-passport/TrailWhisper.tsx",
+    ]) {
+      const src = readFileSync(resolve(root, file), "utf8");
+      expect(src, file).toContain("useSwipeDismiss");
+      expect(src, file).toContain("ew-swipe-card");
+    }
+    expect(readFileSync(resolve(root, "app/components/radio-passport/ToastChannel.tsx"), "utf8")).toContain("rp-toast-close");
+    expect(readFileSync(resolve(root, "app/components/share/TuneBridge.tsx"), "utf8")).toContain("ew-tune-close");
+    expect(readFileSync(resolve(root, "app/components/share/ListenRoomBar.tsx"), "utf8")).toContain("ew-tune-close");
+    expect(readFileSync(resolve(root, "app/components/radio-passport/TrailWhisper.tsx"), "utf8")).toContain("ew-trail-whisper-close");
   });
 });
 

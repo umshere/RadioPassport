@@ -16,6 +16,7 @@ import {
 import { TicketQr } from "./TicketQr";
 import { TICKET_VOICE } from "./ticketVoice";
 import { CopyMomentContent } from "~/components/ui/CopyMomentButton";
+import { useSwipeDismiss } from "~/hooks/useSwipeDismiss";
 
 type RoomLookup = {
   code: string;
@@ -168,13 +169,28 @@ export function ListenRoomBar() {
   const arrivalPlace = arrival ? placeLabel(arrival.station) : "";
   const roomPlace = placeLabel(roomStation);
   const showBar = Boolean(code && (status === "live" || status === "connecting"));
+  const dismissArrival = () => {
+    if (pendingLookup) pendingLookup.done = true;
+    setArrival(null);
+  };
+  const arrivalSwipe = useSwipeDismiss({ onDismiss: dismissArrival, disabled: !arrival });
+  const qrSwipe = useSwipeDismiss({ onDismiss: () => setQrOpen(false), disabled: !(showBar && qrOpen && shareUrl) });
 
   if (!arrival && !showBar) return null;
 
   return (
     <>
       {arrival ? (
-        <aside className="ew-tune" role="dialog" aria-label={TICKET_VOICE.roomTitle}>
+        <aside className="ew-tune ew-swipe-card" role="dialog" aria-label={TICKET_VOICE.roomTitle} {...arrivalSwipe.props}>
+          <button
+            type="button"
+            className="ew-tune-close"
+            aria-label="Close"
+            data-no-swipe="true"
+            onClick={dismissArrival}
+          >
+            ×
+          </button>
           <p className="rp-eyebrow text-foil">{TICKET_VOICE.roomGuestEyebrow}</p>
           <strong className="ew-tune-name" title={arrival.station.name}>
             {tidyStationName(arrival.station.name)}
@@ -188,7 +204,7 @@ export function ListenRoomBar() {
               .join(" · ")}
           </span>
           <p className="ew-ticket-room-sub">{TICKET_VOICE.roomGuestStory(arrivalPlace || "another city")}</p>
-          <div className="ew-tune-actions">
+          <div className="ew-tune-actions" data-no-swipe="true">
             <button
               type="button"
               className="rp-surprise ew-room-inline-btn"
@@ -206,10 +222,7 @@ export function ListenRoomBar() {
             <button
               type="button"
               className="rp-text-button"
-              onClick={() => {
-                if (pendingLookup) pendingLookup.done = true;
-                setArrival(null);
-              }}
+              onClick={dismissArrival}
             >
               Not now
             </button>
@@ -218,7 +231,7 @@ export function ListenRoomBar() {
       ) : null}
 
       {showBar && qrOpen && shareUrl ? (
-        <aside className="ew-room-qr-pop" role="dialog" aria-label="Room pass QR code">
+        <aside className="ew-room-qr-pop ew-swipe-card" role="dialog" aria-label="Room pass QR code" {...qrSwipe.props}>
           <div className="ew-room-qr-head">
             <span className="ew-room-qr-eyebrow">
               <SignalTableIcon size={14} live />
@@ -228,6 +241,7 @@ export function ListenRoomBar() {
               type="button"
               className="ew-room-qr-close"
               aria-label="Close room pass"
+              data-no-swipe="true"
               onClick={() => setQrOpen(false)}
             >
               <CloseCrossIcon size={15} />
@@ -260,6 +274,7 @@ export function ListenRoomBar() {
             type="button"
             className="ew-room-qr-url ew-copy-btn"
             data-copied={urlCopied ? "true" : undefined}
+            data-no-swipe="true"
             onClick={() => handleCopy("url")}
             title="Copy room link"
           >
@@ -270,6 +285,7 @@ export function ListenRoomBar() {
             type="button"
             className="ew-room-qr-send ew-copy-btn"
             data-copied={copied ? "true" : undefined}
+            data-no-swipe="true"
             onClick={handleShare}
           >
             <CopyMomentContent

@@ -1,24 +1,20 @@
 import { useLocation, useNavigate } from "@remix-run/react";
 import { Eyebrow } from "~/components/ui/Eyebrow";
-import { usePlayerNoticeStore } from "~/state/playerNoticeStore";
+import { useSwipeDismiss } from "~/hooks/useSwipeDismiss";
+import { usePlayerNoticeStore, type PlayerNotice } from "~/state/playerNoticeStore";
 import { homeWithPassportHref, openPassportNow } from "./productFlow";
 
-/**
- * The one toast surface. Reads the single-slot player notice channel and
- * files it above the dock: stamp INKEDs with their dispatch headline, and
- * stream warnings/errors from the audio engine. Errors assert; everything
- * else politely announces. Only passport-action notices are tappable.
- */
-export function ToastChannel() {
-  const location = useLocation();
-  const navigate = useNavigate();
-  const notice = usePlayerNoticeStore((state) => state.notice);
-  const clearNotice = usePlayerNoticeStore((state) => state.clearNotice);
-
-  if (!notice) return null;
-
-  const kindClass =
-    notice.kind === "info" ? "" : ` is-${notice.kind}`;
+function ToastCard({
+  notice,
+  onDismiss,
+  onOpenPassport,
+}: {
+  notice: PlayerNotice;
+  onDismiss: () => void;
+  onOpenPassport: () => void;
+}) {
+  const swipe = useSwipeDismiss({ onDismiss });
+  const kindClass = notice.kind === "info" ? "" : ` is-${notice.kind}`;
   const body = (
     <>
       {notice.title ? (
@@ -32,32 +28,56 @@ export function ToastChannel() {
     </>
   );
 
-  if (notice.action === "passport") {
-    return (
-      <button
-        type="button"
-        className={`rp-toast text-left${kindClass}`}
-        role="status"
-        aria-live="polite"
-        onClick={() => {
-          clearNotice(notice.id);
-          openPassportNow(location.pathname, () =>
-            navigate(homeWithPassportHref())
-          );
-        }}
-      >
-        {body}
-      </button>
-    );
-  }
-
   return (
     <div
-      className={`rp-toast${kindClass}`}
+      className={`rp-toast ew-swipe-card${kindClass}`}
       role={notice.kind === "error" ? "alert" : "status"}
       aria-live={notice.kind === "error" ? "assertive" : "polite"}
+      {...swipe.props}
     >
-      {body}
+      {notice.action === "passport" ? (
+        <button type="button" className="rp-toast-body is-action" onClick={onOpenPassport}>
+          {body}
+        </button>
+      ) : (
+        <div className="rp-toast-body">{body}</div>
+      )}
+      <button
+        type="button"
+        className="rp-toast-close"
+        aria-label="Dismiss"
+        data-no-swipe="true"
+        onClick={onDismiss}
+      >
+        ×
+      </button>
     </div>
+  );
+}
+
+/**
+ * The one toast surface. Reads the single-slot player notice channel and
+ * files it above the dock: stamp INKEDs with their dispatch headline, and
+ * stream warnings/errors from the audio engine. Every notice closes on a
+ * quick horizontal swipe or the top-right × button.
+ */
+export function ToastChannel() {
+  const location = useLocation();
+  const navigate = useNavigate();
+  const notice = usePlayerNoticeStore((state) => state.notice);
+  const clearNotice = usePlayerNoticeStore((state) => state.clearNotice);
+
+  if (!notice) return null;
+
+  return (
+    <ToastCard
+      key={notice.id}
+      notice={notice}
+      onDismiss={() => clearNotice(notice.id)}
+      onOpenPassport={() => {
+        clearNotice(notice.id);
+        openPassportNow(location.pathname, () => navigate(homeWithPassportHref()));
+      }}
+    />
   );
 }

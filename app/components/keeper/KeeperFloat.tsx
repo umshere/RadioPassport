@@ -6,6 +6,8 @@ import { Eyebrow } from "~/components/ui/Eyebrow";
 import { KeeperQuietGlyph } from "~/components/settings/SettingsIcons";
 import { shareStation } from "~/components/share/shareStation";
 import { formatClock, localDateAtLongitude } from "~/utils/localTime";
+import { useSwipeDismiss } from "~/hooks/useSwipeDismiss";
+import type { KeeperMurmur } from "~/state/keeperStore";
 import { FlapText } from "./FlapText";
 import { Keeper } from "./Keeper";
 import { KeeperRadialMenu } from "./KeeperRadialMenu";
@@ -77,6 +79,51 @@ function sameBounds(a: KeeperBounds, b: KeeperBounds) {
     a.viewportHeight === b.viewportHeight &&
     Math.round(a.floor) === Math.round(b.floor) &&
     Math.round(a.ceiling) === Math.round(b.ceiling)
+  );
+}
+
+function FloatMurmurCard({
+  murmur,
+  side,
+  onOpen,
+  onDismiss,
+}: {
+  murmur: KeeperMurmur;
+  side: KeeperSpot["side"];
+  onOpen: () => void;
+  onDismiss: () => void;
+}) {
+  const swipe = useSwipeDismiss({ onDismiss, stopPropagation: true });
+  return (
+    <div
+      className="ew-keeper-murmur ew-swipe-card"
+      data-side={side}
+      data-basis={murmur.basis ?? "station"}
+      role="status"
+      {...swipe.props}
+    >
+      <button
+        type="button"
+        className="ew-keeper-murmur-body"
+        aria-label={`The keeper, on ${murmur.topic}: ${murmur.text} Open the keeper for more.`}
+        onClick={onOpen}
+      >
+        <Eyebrow as="span" tone="foil">
+          {murmur.topic}
+          {(murmur.basis ?? "station") === "notebook" ? " · NOTEBOOK" : " · ON AIR"}
+        </Eyebrow>
+        <FlapText key={murmur.id} className="ew-keeper-murmur-text" text={murmur.text} />
+      </button>
+      <button
+        type="button"
+        className="ew-keeper-murmur-x"
+        aria-label="Dismiss"
+        data-no-swipe="true"
+        onClick={onDismiss}
+      >
+        ×
+      </button>
+    </div>
   );
 }
 
@@ -322,34 +369,13 @@ export function KeeperFloat({ view }: { view: KeeperView }) {
         triggerRef={triggerRef}
       />
       {murmur && !view.sheetOpen && !radialOpen ? (
-        <div
-          className="ew-keeper-murmur"
-          data-side={resting.side}
-          data-basis={murmur.basis ?? "station"}
-          role="status"
-          onPointerDown={(event) => event.stopPropagation()}
-        >
-          <button
-            type="button"
-            className="ew-keeper-murmur-body"
-            aria-label={`The keeper, on ${murmur.topic}: ${murmur.text} Open the keeper for more.`}
-            onClick={() => openSheet({ line: { topic: murmur.topic, text: murmur.text } })}
-          >
-            <Eyebrow as="span" tone="foil">
-              {murmur.topic}
-              {(murmur.basis ?? "station") === "notebook" ? " · NOTEBOOK" : " · ON AIR"}
-            </Eyebrow>
-            <FlapText key={murmur.id} className="ew-keeper-murmur-text" text={murmur.text} />
-          </button>
-          <button
-            type="button"
-            className="ew-keeper-murmur-x"
-            aria-label="Dismiss"
-            onClick={() => setMurmur(null)}
-          >
-            &times;
-          </button>
-        </div>
+        <FloatMurmurCard
+          key={murmur.id}
+          murmur={murmur}
+          side={resting.side}
+          onOpen={() => openSheet({ line: { topic: murmur.topic, text: murmur.text } })}
+          onDismiss={() => setMurmur(null)}
+        />
       ) : null}
       <span id="ew-keeper-move-hint" className="sr-only">
         Drag the keeper, or use the arrow keys, to move it.

@@ -9,6 +9,7 @@ import { stationLocation } from "~/components/radio-passport/StationRow";
 import { tidyStationName } from "~/components/keeper/keeperFacts";
 import { VOICE } from "~/components/keeper/keeperVoice";
 import { logUsage } from "~/utils/usage";
+import { useSwipeDismiss } from "~/hooks/useSwipeDismiss";
 import { TUNE_FROM_PARAM, TUNE_PARAM } from "./shareStation";
 import { TICKET_VOICE } from "./ticketVoice";
 
@@ -62,14 +63,30 @@ export function TuneBridge() {
     };
   }, [search, setFriendPending]);
 
+  const dismiss = () => {
+    if (lookup) lookup.done = true;
+    setStation(null);
+    setFriendPending(false);
+  };
+  const swipe = useSwipeDismiss({ onDismiss: dismiss, disabled: !station });
+
   if (!station) return null;
   const place = stationLocation(station);
   return (
-    <aside className="ew-tune" role="dialog" aria-label={VOICE.friendCard}>
+    <aside className="ew-tune ew-swipe-card" role="dialog" aria-label={VOICE.friendCard} {...swipe.props}>
+      <button
+        type="button"
+        className="ew-tune-close"
+        aria-label="Close"
+        data-no-swipe="true"
+        onClick={dismiss}
+      >
+        ×
+      </button>
       <Eyebrow tone="foil">{VOICE.friendCard}</Eyebrow>
       <strong className="ew-tune-name" title={station.name}>{tidyStationName(station.name)}</strong>
       <span className="ew-tune-place">{[place, station.country].filter(Boolean).join(" · ")}</span>
-      <div className="ew-tune-actions">
+      <div className="ew-tune-actions" data-no-swipe="true">
         <Button
           variant="mono"
           onClick={() => {
@@ -84,11 +101,7 @@ export function TuneBridge() {
         </Button>
         <Button
           variant="text"
-          onClick={() => {
-            if (lookup) lookup.done = true;
-            setStation(null);
-            setFriendPending(false);
-          }}
+          onClick={dismiss}
         >
           {VOICE.notNow}
         </Button>
@@ -98,6 +111,7 @@ export function TuneBridge() {
         href={TICKET_VOICE.androidAppUrl}
         target="_blank"
         rel="noreferrer"
+        data-no-swipe="true"
       >
         {TICKET_VOICE.androidAppCta}
       </a>

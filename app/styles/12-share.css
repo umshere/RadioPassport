@@ -1,5 +1,8 @@
 /* ---- shared links — the card a friend's link opens on. */
-.ew-tune { position: fixed; z-index: 45; top: calc(124px + env(safe-area-inset-top, 0px)); left: 16px; right: 16px; max-width: 420px; margin-inline: auto; display: grid; gap: 4px; padding: 14px 16px 12px; border: 1px solid var(--ew-foil-line); background: var(--ew-ink); animation: ew-tune-in .32s var(--ew-settle) both; }
+.ew-tune { position: fixed; z-index: 45; top: calc(124px + env(safe-area-inset-top, 0px)); left: 16px; right: 16px; max-width: 420px; margin-inline: auto; display: grid; gap: 4px; padding: 14px 42px 12px 16px; border: 1px solid var(--ew-foil-line); background: var(--ew-ink); animation: ew-tune-in .32s var(--ew-settle) both; }
+.ew-tune-close { position: absolute; top: 4px; right: 4px; display: inline-flex; align-items: center; justify-content: center; width: 38px; height: 38px; border: 0; background: transparent; color: var(--ew-dust); font: 300 22px/1 "Schibsted Grotesk", sans-serif; cursor: pointer; }
+.ew-tune-close:hover, .ew-tune-close:focus-visible { color: var(--ew-foil); }
+.ew-tune-close:focus-visible { outline: 1px solid var(--ew-foil); outline-offset: -2px; }
 .ew-tune-name { max-width: 100%; overflow-wrap: anywhere; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; font: italic 24px/1.15 "Newsreader", serif; color: var(--ew-bone); }
 .ew-tune-place { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font: 11px/1.4 "Azeret Mono", monospace; letter-spacing: .14em; text-transform: uppercase; color: var(--ew-dust); }
 .ew-tune-actions { display: flex; align-items: center; gap: 16px; margin-top: 10px; }

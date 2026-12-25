@@ -276,3 +276,43 @@
   .ew-dock-breath { animation: ew-dock-breath-core 4s ease-in-out infinite; }
   .ew-dock-breath::after { animation: ew-dock-breath-ring 4s ease-in-out infinite; }
 }
+
+/* ---- Toast close button & swipeable body (outside @layer). */
+.rp-toast {
+  padding: 0;
+  border-right: 1px solid var(--ew-rule);
+  border-bottom: 1px solid var(--ew-rule);
+  border-left: 1px solid var(--ew-rule);
+  cursor: grab;
+}
+.rp-toast-body {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  width: 100%;
+  padding: 14px 44px 14px 14px;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  text-align: left;
+  cursor: default;
+}
+.rp-toast-body.is-action { cursor: pointer; }
+.rp-toast-body.is-action:hover strong { color: var(--ew-foil); }
+.rp-toast-body.is-action:focus-visible { outline: 1px solid var(--ew-foil); outline-offset: -2px; }
+.rp-toast-close {
+  position: absolute;
+  top: 0;
+  right: 0;
+  display: inline-grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  border: 0;
+  background: transparent;
+  color: var(--ew-dust);
+  font: 300 22px/1 "Schibsted Grotesk", sans-serif;
+  cursor: pointer;
+}
+.rp-toast-close:hover, .rp-toast-close:focus-visible { color: var(--ew-foil); }
+.rp-toast-close:focus-visible { outline: 1px solid var(--ew-foil); outline-offset: -2px; }
