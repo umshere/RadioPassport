@@ -58,7 +58,18 @@ describe("Elsewhere web UI moments CSS", () => {
     expect(css).toContain("rotateY(180deg)");
     // 5. Gliding hour rail & anchor-positioned genre tabs
     expect(css).toContain(".ew-gates .ew-hours::before");
+    expect(css).toContain("top: 2px;");
+    expect(css).toContain("bottom: 2px;");
     expect(css).toContain("anchor-name: --ew-genre-active");
+    // Bright hour-signal gradient tokens
+    expect(css).toContain("--ew-signal-dawn-a:");
+    expect(css).toContain("--ew-signal-midday-a:");
+    expect(css).toContain("--ew-signal-dusk-a:");
+    expect(css).toContain("--ew-signal-night-a:");
+    const dockSource = readFileSync(resolve(root, "app/components/PlayerDock.tsx"), "utf8");
+    expect(dockSource).toContain("data-hour={dockHour ?? undefined}");
+    expect(dockSource).toContain("solarHourFromLocal(stationDate)");
+    expect(dockSource).toContain("ew-signal-grad");
     // 6. Paper plane send
     expect(css).toContain(".ew-plane-svg");
     expect(css).toContain("ew-plane-launch");

@@ -17,6 +17,7 @@ import { usePlayerStore } from "~/state/playerStore";
 import { useJourneyStore } from "~/state/journeyStore";
 import { useRoomStore } from "~/state/roomStore";
 import { createQueueSession } from "~/utils/playerQueue";
+import { solarHourFromLocal, stationLocalDate } from "~/utils/localTime";
 import { genreByFamily, genrePath, soundTickets } from "~/components/genre/genrePage";
 import { SoundTicketLink } from "~/components/genre/SoundTicketLink";
 import {
@@ -229,11 +230,16 @@ export function ArtistPoster() {
                   {related.map((item) => {
                     const name = tidyStationName(item.name) || item.name;
                     const active = hydrated && isPlaying && nowPlaying?.uuid === item.uuid;
+                    const rowDate = hydrated ? stationLocalDate(item) : null;
+                    const rowHour = rowDate
+                      ? solarHourFromLocal(rowDate).toLowerCase()
+                      : there?.solar?.toLowerCase();
                     return (
                       <li key={item.uuid}>
                         <button
                           type="button"
                           className="ew-artist-station-row"
+                          data-hour={rowHour ?? undefined}
                           aria-label={active ? `Pause ${name}` : `Play ${name}`}
                           aria-pressed={active}
                           onClick={() => playRelated(item)}

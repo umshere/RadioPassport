@@ -64,8 +64,8 @@ button:disabled, [aria-disabled="true"] { opacity: .45; cursor: not-allowed; }
 }
 
 /* ---- Live level bars: crisp 4-bar indicator on live playing rows. */
-.ew-level-bars { display: inline-flex; align-items: flex-end; gap: 2px; height: 11px; flex: none; vertical-align: middle; }
-.ew-level-bars i { display: block; width: 2px; height: 100%; background: currentColor; transform-origin: bottom; transform: scaleY(.45); }
+.ew-level-bars { display: inline-flex; align-items: flex-end; gap: 2px; height: 12px; flex: none; vertical-align: middle; }
+.ew-level-bars i { display: block; width: 2px; height: 100%; background: linear-gradient(to top, var(--ew-sig-a), var(--ew-sig-b)); transform-origin: bottom; transform: scaleY(.45); }
 .ew-level-bars i:nth-child(2) { transform: scaleY(.85); }
 .ew-level-bars i:nth-child(3) { transform: scaleY(.62); }
 .ew-level-bars i:nth-child(4) { transform: scaleY(.92); }

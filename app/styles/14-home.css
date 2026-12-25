@@ -105,7 +105,31 @@
    boxes, no glow. The listener's own hour keeps its dotted underline. */
 .ew-gates .ew-hours { display: flex; position: relative; flex: 1 1 auto; min-width: 0; max-width: none; min-height: 48px; padding: 0; border: 0; border-radius: 0; background: none; }
 .ew-gates .ew-hours::after { content: ""; position: absolute; top: 13px; right: 12.5%; bottom: auto; left: 12.5%; display: block; height: 1px; background: var(--ew-foil-line); opacity: 1; pointer-events: none; }
-.ew-gates .ew-hours::before { content: ""; position: absolute; bottom: 0; left: 0; width: 25%; height: 2px; background: var(--hour-hue, var(--ew-foil)); opacity: 0; pointer-events: none; transform: translateX(0%); }
+.ew-gates .ew-hours[data-active="0"] { --ew-sig-a: var(--ew-signal-dawn-a); --ew-sig-b: var(--ew-signal-dawn-b); }
+.ew-gates .ew-hours[data-active="1"] { --ew-sig-a: var(--ew-signal-midday-a); --ew-sig-b: var(--ew-signal-midday-b); }
+.ew-gates .ew-hours[data-active="2"] { --ew-sig-a: var(--ew-signal-dusk-a); --ew-sig-b: var(--ew-signal-dusk-b); }
+.ew-gates .ew-hours[data-active="3"] { --ew-sig-a: var(--ew-signal-night-a); --ew-sig-b: var(--ew-signal-night-b); }
+.ew-gates .ew-hours::before {
+  content: "";
+  position: absolute;
+  top: 2px;
+  bottom: 2px;
+  left: 0;
+  width: 25%;
+  box-sizing: border-box;
+  border-top: 2px solid var(--ew-sig-a);
+  border-right: 1px solid color-mix(in srgb, var(--ew-sig-a) 36%, transparent);
+  border-bottom: 1px solid color-mix(in srgb, var(--ew-sig-b) 44%, transparent);
+  border-left: 1px solid color-mix(in srgb, var(--ew-sig-a) 36%, transparent);
+  background: linear-gradient(
+    180deg,
+    color-mix(in srgb, var(--ew-sig-a) 24%, transparent),
+    color-mix(in srgb, var(--ew-sig-b) 10%, transparent)
+  );
+  opacity: 0;
+  pointer-events: none;
+  transform: translateX(0%);
+}
 .ew-gates .ew-hours[data-active="0"]::before { opacity: 1; transform: translateX(0%); }
 .ew-gates .ew-hours[data-active="1"]::before { opacity: 1; transform: translateX(100%); }
 .ew-gates .ew-hours[data-active="2"]::before { opacity: 1; transform: translateX(200%); }
@@ -133,8 +157,8 @@
 .ew-home-board-head { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; min-height: 44px; margin-bottom: 8px; }
 .ew-home-board-title { display: flex; flex: 1 1 100%; align-items: center; gap: 10px; min-width: 0; margin: 0; }
 .ew-flap-line.is-heading .ew-flap { width: .72em; height: 1.35em; font-size: 15px; color: var(--ew-foil); }
-.ew-home-live { position: relative; flex: none; width: 7px; height: 7px; background: var(--ew-ether); }
-.ew-home-live::after { content: ""; position: absolute; inset: 0; border: 1px solid var(--ew-ether); border-radius: 0; opacity: 0; pointer-events: none; }
+.ew-home-live { position: relative; flex: none; width: 7px; height: 7px; background: linear-gradient(135deg, var(--ew-sig-a), var(--ew-sig-b)); }
+.ew-home-live::after { content: ""; position: absolute; inset: 0; border: 1px solid var(--ew-sig-b); border-radius: 0; opacity: 0; pointer-events: none; }
 .ew-home-board-count { flex: 1 1 auto; min-width: 0; font: 500 10px/1.3 "Azeret Mono", ui-monospace, monospace; letter-spacing: .14em; text-transform: uppercase; color: var(--ew-dust); overflow-wrap: anywhere; }
 .ew-home-fresh { display: inline-flex; flex: none; align-items: center; gap: 8px; min-height: 44px; padding: 0 12px; border: 1px solid var(--ew-rule); background: none; color: var(--ew-dust); font: 500 10px/1 "Azeret Mono", ui-monospace, monospace; letter-spacing: .12em; text-transform: uppercase; cursor: pointer; }
 .ew-home-fresh:hover { border-color: var(--ew-foil-line); color: var(--ew-foil); }
@@ -358,7 +382,7 @@
   .ew-home-live { animation: ew-home-breath 4s steps(8, end) infinite; }
   .ew-home-live::after { animation: ew-home-breath-ring 4s steps(8, end) infinite; }
   .ew-home-say { animation: ew-home-drop .24s steps(3, end) both; }
-  .ew-gates .ew-hours::before { transition: transform 400ms var(--ew-spring), opacity 220ms ease, background-color 240ms ease; }
+  .ew-gates .ew-hours::before { transition: transform 420ms var(--ew-spring), opacity 220ms ease, border-color 240ms ease, background 240ms ease; }
   .ew-gates .ew-hour::before { transition: transform 280ms var(--ew-spring), background-color 200ms ease; }
   .ew-gates .ew-hour.on::before { transform: scale(1.12); }
   @keyframes ew-home-pick { 0%, 60% { outline-color: var(--ew-lacquer); } 61%, 100% { outline-color: transparent; } }

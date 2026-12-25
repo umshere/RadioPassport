@@ -28,7 +28,7 @@ import { SLEEP_CHOICES, useSleepTimerStore } from "~/state/sleepTimerStore";
 import { InvitePassIcon, QrStampIcon, SignalTableIcon } from "~/components/share/RoomIcons";
 import { useListenRoomStore } from "~/state/listenRoomStore";
 import { useTicketStore } from "~/state/ticketStore";
-import { formatClock, localDateAtLongitude } from "~/utils/localTime";
+import { formatClock, solarHourFromLocal, stationLocalDate } from "~/utils/localTime";
 import { LikeBurstGlyph } from "~/components/ui/LikeBurstGlyph";
 import { useBurstTrigger } from "~/hooks/useBurstTrigger";
 
@@ -192,10 +192,9 @@ export default function PlayerDock() {
     stamped,
     secondsLeft,
   });
-  const stationClock =
-    typeof nowPlaying.longitude === "number"
-      ? formatClock(localDateAtLongitude(nowPlaying.longitude))
-      : null;
+  const stationDate = stationLocalDate(nowPlaying);
+  const stationClock = stationDate ? formatClock(stationDate) : null;
+  const dockHour = stationDate ? solarHourFromLocal(stationDate).toLowerCase() : null;
 
   const openLiveRoom = () => {
     if (roomActive && roomCode && typeof window !== "undefined") {
@@ -225,12 +224,20 @@ export default function PlayerDock() {
     <aside
       className={`rp-dock${deckOpen ? " is-open" : ""}`}
       data-buffering={buffering ? "true" : undefined}
+      data-hour={dockHour ?? undefined}
       aria-label="Now playing"
     >
       <div className="ew-signal-return" data-active={buffering ? "true" : undefined} aria-hidden="true">
-        <svg viewBox="0 0 240 6" preserveAspectRatio="none">
-          <path className="ew-signal-return-track" d="M0 3H240" />
-          <path className="ew-signal-return-pulse" d="M0 3H92L98 1L104 5L110 2L115 3H240" pathLength={1} />
+        <svg viewBox="0 0 240 8" preserveAspectRatio="none">
+          <defs>
+            <linearGradient id="ew-signal-grad" x1="0%" y1="0%" x2="100%" y2="0%">
+              <stop offset="0%" stopColor="var(--ew-sig-a)" />
+              <stop offset="50%" stopColor="var(--ew-sig-b)" />
+              <stop offset="100%" stopColor="var(--ew-sig-a)" />
+            </linearGradient>
+          </defs>
+          <path className="ew-signal-return-track" d="M0 4H240" />
+          <path className="ew-signal-return-pulse" d="M0 4H92L98 1L104 7L110 2.2L115 4H240" pathLength={1} />
         </svg>
       </div>
       <span className="sr-only" role="status" aria-live="polite">

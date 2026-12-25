@@ -21,6 +21,16 @@
     --ew-hour-midday: #EFE3CE;
     --ew-hour-dusk: #E07840;
     --ew-hour-night: #A79BEC;
+    --ew-sig-a: var(--ew-ether);
+    --ew-sig-b: var(--ew-foil);
+    --ew-signal-dawn-a: #FF5CA8;
+    --ew-signal-dawn-b: #FFBD59;
+    --ew-signal-midday-a: #38E4C6;
+    --ew-signal-midday-b: #FFE58F;
+    --ew-signal-dusk-a: #FF5E62;
+    --ew-signal-dusk-b: #B46CFF;
+    --ew-signal-night-a: #68E0CF;
+    --ew-signal-night-b: #9D8CFF;
     --ew-on-lacquer: #FBF6EC;
     --ew-on-ink: #E8DFD0;
     /* Lacquer as small text: the seal red is 3.84:1 on ink, so text uses this lift (5.1:1). */
@@ -94,6 +104,14 @@
     --ew-hour-midday: #5F5030;
     --ew-hour-dusk: #A8461A;
     --ew-hour-night: #4B3FA0;
+    --ew-signal-dawn-a: #C81D77;
+    --ew-signal-dawn-b: #D97706;
+    --ew-signal-midday-a: #0E8A74;
+    --ew-signal-midday-b: #1D63B8;
+    --ew-signal-dusk-a: #D9481E;
+    --ew-signal-dusk-b: #7C3AED;
+    --ew-signal-night-a: #0F766E;
+    --ew-signal-night-b: #5B3FD1;
     --ew-on-lacquer: #FBF6EC;
     --ew-on-ink: #E8DFD0;
     --ew-lacquer-text: #B5302F;
@@ -166,3 +184,8 @@
     --ew-spring: linear(0, 0.009, 0.035 2.1%, 0.141, 0.281 6.7%, 0.723 12.9%, 0.938 16.7%, 1.017, 1.077, 1.121, 1.149 24.3%, 1.159, 1.163, 1.161, 1.154 29.9%, 1.129 32.8%, 1.051 39.6%, 1.017 43.1%, 0.991, 0.977 51%, 0.974 53.8%, 0.975 57.1%, 0.997 69.8%, 1.003 76.9%, 1.004 83.8%, 1);
   }
 }
+
+[data-hour="dawn"] { --ew-sig-a: var(--ew-signal-dawn-a); --ew-sig-b: var(--ew-signal-dawn-b); }
+[data-hour="midday"] { --ew-sig-a: var(--ew-signal-midday-a); --ew-sig-b: var(--ew-signal-midday-b); }
+[data-hour="dusk"] { --ew-sig-a: var(--ew-signal-dusk-a); --ew-sig-b: var(--ew-signal-dusk-b); }
+[data-hour="night"] { --ew-sig-a: var(--ew-signal-night-a); --ew-sig-b: var(--ew-signal-night-b); }

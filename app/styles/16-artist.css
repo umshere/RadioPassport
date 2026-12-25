@@ -67,7 +67,7 @@
 .ew-artist-station-row .ew-board-mark { width: 32px; height: 32px; }
 .ew-artist-station-play { display: grid; width: 24px; height: 24px; place-items: center; border: 1px solid var(--ew-foil-line); color: var(--ew-foil); }
 .ew-artist-station-play svg { width: 11px; height: 11px; }
-.ew-artist-station-row[aria-pressed="true"] .ew-artist-station-play { background: var(--ew-lacquer); color: var(--ew-on-lacquer); }
+.ew-artist-station-row[aria-pressed="true"] .ew-artist-station-play { background: var(--ew-ink); border-color: var(--ew-sig-a); color: var(--ew-sig-a); }
 .ew-artist-station-name, .ew-artist-station-place { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .ew-artist-station-name { font-size: 14px; }
 .ew-artist-station-place { color: var(--ew-dust); font-size: 12px; text-align: end; }

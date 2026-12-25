@@ -241,7 +241,7 @@
 .ew-genre-row[data-hour="night"] { --hour: var(--ew-hour-night); }
 .ew-genre-row-play { display: grid; width: 25px; height: 25px; place-items: center; border: 1px solid var(--ew-foil-line); color: var(--ew-foil); }
 .ew-genre-row-play svg { width: 12px; height: 12px; }
-.ew-genre-row[aria-pressed="true"] .ew-genre-row-play { background: var(--ew-lacquer); color: var(--ew-on-lacquer); }
+.ew-genre-row[aria-pressed="true"] .ew-genre-row-play { background: var(--ew-ink); border-color: var(--ew-sig-a); color: var(--ew-sig-a); }
 .ew-genre-country { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; text-align: end; }
 @media (max-width: 440px) {
   .ew-genre-row { grid-template-columns: 28px 32px minmax(0, 1fr) minmax(0, 28%); grid-template-rows: auto auto; gap: 2px 8px; padding-block: 6px; min-height: 48px; }
