@@ -61,8 +61,11 @@ describe("Elsewhere web UI moments CSS", () => {
     expect(css).toContain("--ew-glide-border:");
     expect(css).toContain("--ew-glide-fill:");
     expect(css).toContain(".ew-gates .ew-hours::before");
-    expect(css).toContain("top: 2px;");
-    expect(css).toContain("bottom: 2px;");
+    expect(css).toContain("top: 4px;");
+    expect(css).toContain("bottom: 4px;");
+    expect(css).toContain("outline-offset: -1.5px;");
+    expect(css).toContain(".ew-aurora-scene");
+    expect(css).toContain("transition: opacity 2.4s");
     for (const anchorName of [
       "--ew-genre-active",
       "--ew-anchor-settings-theme",

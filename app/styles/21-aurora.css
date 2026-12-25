@@ -4,11 +4,6 @@
    transform only. Palette per hour is the Android app's (Color.kt auroraPalette).
    Content above it keeps its own ink where it needs to be readable. */
 
-@property --au-a { syntax: "<color>"; inherits: true; initial-value: transparent; }
-@property --au-b { syntax: "<color>"; inherits: true; initial-value: transparent; }
-@property --au-c { syntax: "<color>"; inherits: true; initial-value: transparent; }
-@property --au-d { syntax: "<color>"; inherits: true; initial-value: transparent; }
-
 .ew-aurora {
   position: fixed;
   inset: 0;
@@ -16,14 +11,22 @@
   overflow: hidden;
   pointer-events: none;
   contain: strict;
-  --au-a: var(--ew-aurora-night-a); --au-b: var(--ew-aurora-night-b); --au-c: var(--ew-aurora-night-c); --au-d: var(--ew-aurora-night-d);
   --au-strength: .4;
-  transition: --au-a 1.4s ease, --au-b 1.4s ease, --au-c 1.4s ease, --au-d 1.4s ease;
 }
-.ew-aurora[data-hour="dawn"] { --au-a: var(--ew-aurora-dawn-a); --au-b: var(--ew-aurora-dawn-b); --au-c: var(--ew-aurora-dawn-c); --au-d: var(--ew-aurora-dawn-d); }
-.ew-aurora[data-hour="midday"] { --au-a: var(--ew-aurora-midday-a); --au-b: var(--ew-aurora-midday-b); --au-c: var(--ew-aurora-midday-c); --au-d: var(--ew-aurora-midday-d); }
-.ew-aurora[data-hour="dusk"] { --au-a: var(--ew-aurora-dusk-a); --au-b: var(--ew-aurora-dusk-b); --au-c: var(--ew-aurora-dusk-c); --au-d: var(--ew-aurora-dusk-d); }
-.ew-aurora[data-hour="night"] { --au-a: var(--ew-aurora-night-a); --au-b: var(--ew-aurora-night-b); --au-c: var(--ew-aurora-night-c); --au-d: var(--ew-aurora-night-d); }
+.ew-aurora-scene {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  will-change: opacity;
+  transition: opacity 2.4s cubic-bezier(.22, 1, .36, 1);
+  pointer-events: none;
+}
+.ew-aurora-scene[data-active="true"] { opacity: 1; }
+.ew-aurora-scene[data-scene="dawn"]   { --au-a: var(--ew-aurora-dawn-a);   --au-b: var(--ew-aurora-dawn-b);   --au-c: var(--ew-aurora-dawn-c);   --au-d: var(--ew-aurora-dawn-d); }
+.ew-aurora-scene[data-scene="midday"] { --au-a: var(--ew-aurora-midday-a); --au-b: var(--ew-aurora-midday-b); --au-c: var(--ew-aurora-midday-c); --au-d: var(--ew-aurora-midday-d); }
+.ew-aurora-scene[data-scene="dusk"]   { --au-a: var(--ew-aurora-dusk-a);   --au-b: var(--ew-aurora-dusk-b);   --au-c: var(--ew-aurora-dusk-c);   --au-d: var(--ew-aurora-dusk-d); }
+.ew-aurora-scene[data-scene="night"]  { --au-a: var(--ew-aurora-night-a);  --au-b: var(--ew-aurora-night-b);  --au-c: var(--ew-aurora-night-c);  --au-d: var(--ew-aurora-night-d); }
+.ew-aurora-scene:not([data-active="true"]) .ew-aurora-wash { animation-play-state: paused; }
 
 :root[data-atmosphere="day"] .ew-aurora { --au-strength: .7; }
 
@@ -47,7 +50,7 @@
 .ew-aurora.is-paused .ew-aurora-wash { animation-play-state: paused; }
 @media (prefers-reduced-motion: reduce) {
   .ew-aurora-wash { animation: none; }
-  .ew-aurora { transition-duration: .14s; }
+  .ew-aurora-scene { transition-duration: .25s; }
 }
 html.ew-atmosphere-shift .ew-aurora,
 html.ew-atmosphere-shift .ew-aurora * { transition: none !important; animation: none !important; }
@@ -59,19 +62,19 @@ html.ew-atmosphere-shift .ew-aurora * { transition: none !important; animation: 
    sum never visibly loops. Playing (data-live) the light rises and breathes; paused
    it settles, dimmer but still there. Transform and opacity only, plain gradients,
    no filters. Knobs: --stage-ribbons, --stage-beams, --stage-live-lift. */
+:root[data-atmosphere="day"] .ew-aurora-scene {
+  --st-a: var(--au-a); --st-b: var(--au-b); --st-c: var(--au-c);
+}
 :root[data-atmosphere="day"] .ew-aurora {
   --stage-ribbons: .7;       /* ribbon opacity, paused */
   --stage-beams: .5;         /* beam opacity, paused */
   --stage-live-lift: 1.4;    /* how much brighter it gets while a station plays */
   --stage-chroma: 1.2;       /* how much colour the pale day palette gains as stage light */
   --au-strength: var(--stage-ribbons);
-  /* Stage colours: the hour's own aurora palette, a touch deeper and more saturated so
-     it reads as coloured light on cream paper instead of vanishing into it. */
-  --st-a: var(--au-a); --st-b: var(--au-b); --st-c: var(--au-c);
   --stage-beam-a: var(--stage-beams);
 }
 @supports (color: oklch(from red l c h)) {
-  :root[data-atmosphere="day"] .ew-aurora {
+  :root[data-atmosphere="day"] .ew-aurora-scene {
     --st-a: oklch(from var(--au-a) calc(l - .03) calc(c * var(--stage-chroma)) h);
     --st-b: oklch(from var(--au-b) calc(l - .04) calc(c * var(--stage-chroma)) h);
     --st-c: oklch(from var(--au-c) calc(l - .06) calc(c * var(--stage-chroma) * 1.3) h);
@@ -98,8 +101,8 @@ html.ew-atmosphere-shift .ew-aurora * { transition: none !important; animation: 
 
 /* Beams: two soft cones from above the stage (conic gradients, faded downward by a
    static mask), swaying slowly about their top point. */
-:root[data-atmosphere="day"] .ew-aurora::before,
-:root[data-atmosphere="day"] .ew-aurora::after {
+:root[data-atmosphere="day"] .ew-aurora-scene::before,
+:root[data-atmosphere="day"] .ew-aurora-scene::after {
   content: "";
   position: absolute;
   top: -18vh;
@@ -113,12 +116,12 @@ html.ew-atmosphere-shift .ew-aurora * { transition: none !important; animation: 
   will-change: transform;
   pointer-events: none;
 }
-:root[data-atmosphere="day"] .ew-aurora::before {
+:root[data-atmosphere="day"] .ew-aurora-scene::before {
   left: -8vw;
   background: conic-gradient(from 160deg at 50% 0%, transparent 0deg, color-mix(in srgb, var(--st-a) 35%, transparent) 9deg, var(--st-a) 20deg, color-mix(in srgb, var(--st-a) 35%, transparent) 31deg, transparent 40deg);
   animation: ew-stage-beam-a 23s ease-in-out infinite alternate;
 }
-:root[data-atmosphere="day"] .ew-aurora::after {
+:root[data-atmosphere="day"] .ew-aurora-scene::after {
   right: -10vw;
   background: conic-gradient(from 163deg at 50% 0%, transparent 0deg, color-mix(in srgb, var(--st-c) 35%, transparent) 8deg, var(--st-c) 17deg, color-mix(in srgb, var(--st-c) 35%, transparent) 26deg, transparent 34deg);
   animation: ew-stage-beam-b 31s ease-in-out infinite alternate;
@@ -127,17 +130,19 @@ html.ew-atmosphere-shift .ew-aurora * { transition: none !important; animation: 
 @keyframes ew-stage-beam-b { from { transform: rotate(14deg); } to { transform: rotate(-18deg); } }
 
 :root[data-atmosphere="day"] .ew-aurora.is-paused,
-:root[data-atmosphere="day"] .ew-aurora.is-paused::before,
-:root[data-atmosphere="day"] .ew-aurora.is-paused::after { animation-play-state: paused; }
+:root[data-atmosphere="day"] .ew-aurora.is-paused .ew-aurora-scene::before,
+:root[data-atmosphere="day"] .ew-aurora.is-paused .ew-aurora-scene::after,
+:root[data-atmosphere="day"] .ew-aurora-scene:not([data-active="true"])::before,
+:root[data-atmosphere="day"] .ew-aurora-scene:not([data-active="true"])::after { animation-play-state: paused; }
 
 /* Reduced motion: the stage light stays, lit and still. No drift, sway or breathing. */
 @media (prefers-reduced-motion: reduce) {
   :root[data-atmosphere="day"] .ew-aurora,
-  :root[data-atmosphere="day"] .ew-aurora::before,
-  :root[data-atmosphere="day"] .ew-aurora::after,
+  :root[data-atmosphere="day"] .ew-aurora-scene::before,
+  :root[data-atmosphere="day"] .ew-aurora-scene::after,
   :root[data-atmosphere="day"] .ew-aurora-wash { animation: none; }
-  :root[data-atmosphere="day"] .ew-aurora::before { transform: rotate(-6deg); }
-  :root[data-atmosphere="day"] .ew-aurora::after { transform: rotate(6deg); }
+  :root[data-atmosphere="day"] .ew-aurora-scene::before { transform: rotate(-6deg); }
+  :root[data-atmosphere="day"] .ew-aurora-scene::after { transform: rotate(6deg); }
 }
 
 /* Every page sits on the aurora: the page shell lets it through. Cards, rows and

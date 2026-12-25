@@ -18,6 +18,7 @@ import {
 } from "./envModel";
 
 const LANDING_MS = 1800;
+const AURORA_HOURS: readonly EnvHour[] = ["dawn", "midday", "dusk", "night"];
 
 type Lite = "on" | undefined;
 
@@ -268,10 +269,19 @@ export function EnvLayer() {
   return (
     <>
     <div className="ew-aurora" data-hour={hour} data-live={isPlaying || undefined} aria-hidden="true">
-      <span className="ew-aurora-wash is-a" />
-      <span className="ew-aurora-wash is-b" />
-      <span className="ew-aurora-wash is-c" />
-      <span className="ew-aurora-wash is-d" />
+      {AURORA_HOURS.map((scene) => (
+        <div
+          key={scene}
+          className="ew-aurora-scene"
+          data-scene={scene}
+          data-active={hour === scene ? "true" : undefined}
+        >
+          <span className="ew-aurora-wash is-a" />
+          <span className="ew-aurora-wash is-b" />
+          <span className="ew-aurora-wash is-c" />
+          <span className="ew-aurora-wash is-d" />
+        </div>
+      ))}
     </div>
     <div
       ref={rootRef}
