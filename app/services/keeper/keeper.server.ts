@@ -13,7 +13,9 @@ import { VOICE } from "~/components/keeper/keeperVoice";
 import {
   completeGeminiJson,
   completeJsonPreferringGateway,
+  completeOpenAiJson,
   hasGeminiKey,
+  hasOpenAiKey,
   trimEnv,
 } from "~/services/ai/completeFallback";
 import { getOpenRouterModelRotation } from "~/services/ai/providers/openRouterModels";
@@ -319,12 +321,27 @@ async function withTimeout<T>(promise: Promise<T>, ms: number): Promise<T> {
 }
 
 /**
- * The provider chain the rest of the app uses: Heuristics gateway, then
- * Gemini (completeJsonPreferringGateway), then OpenRouter's rotation.
+ * Keeper prose provider chain: OpenAI (gpt-6-luna) first for lowest cost and
+ * sharpest voice adherence, then Gemini (gemini-3.5-flash-lite), then the
+ * Heuristics gateway, then OpenRouter's rotation.
  */
 export function defaultKeeperComplete(env: NodeJS.ProcessEnv, fetchImpl: typeof fetch) {
   return async (system: string, user: string): Promise<string> => {
-    // Gemini first: it is fast without hidden reasoning, and the gateway can
+    if (hasOpenAiKey(env)) {
+      try {
+        const value = await completeOpenAiJson<{ answer?: string }>({
+          system,
+          user,
+          timeoutMs: MODEL_TIMEOUT_MS,
+          fetchImpl,
+          env,
+        });
+        if (typeof value?.answer === "string" && value.answer.trim()) return value.answer;
+      } catch {
+        // fall through to Gemini
+      }
+    }
+    // Gemini fallback: fast without hidden reasoning, and the gateway can
     // hold a request for seconds before giving up.
     if (hasGeminiKey(env)) {
       try {
@@ -474,7 +491,10 @@ export async function handleKeeperAsk(request: Request, deps: KeeperDeps = {}) {
     const command = KEEPER_COMMANDS.find((name) => name === decision?.action);
     if (command) return said({ act: command });
     if (decision?.shelf && (wish || decision.action === "find")) {
-      const place = parsed.question.match(/\b(?:from|in) (?:the )?([\p{L} ]+?)[?.!]*$/iu)?.[1]?.trim().toLowerCase();
+      const place = parsed.question
+        .match(/\b(?:from|in|to) (?:the )?([\p{L} ]+?)(?:\s+(?:radio\s+stations?|stations?|radios?|music))?[?.!]*$/iu)?.[1]
+        ?.trim()
+        .toLowerCase();
       const country = place && namedCountry(place) ? place : undefined;
       return said({ find: { query: decision.shelf, label: decision.shelf, ...(country ? { country } : {}) } });
     }

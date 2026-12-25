@@ -13,9 +13,79 @@ export function trimEnv(value?: string | null) {
 }
 
 export const DEFAULT_GEMINI_MODEL = "gemini-3.5-flash-lite";
+export const DEFAULT_OPENAI_KEEPER_MODEL = "gpt-6-luna";
 
 export function getGeminiModel(env: NodeJS.ProcessEnv = process.env) {
   return trimEnv(env.GEMINI_MODEL) || DEFAULT_GEMINI_MODEL;
+}
+
+export function getOpenAiKeeperModel(env: NodeJS.ProcessEnv = process.env) {
+  return (
+    trimEnv(env.OPENAI_KEEPER_MODEL) ||
+    trimEnv(env.OPENAI_MODEL) ||
+    DEFAULT_OPENAI_KEEPER_MODEL
+  );
+}
+
+export function hasOpenAiKey(env: NodeJS.ProcessEnv = process.env) {
+  return Boolean(trimEnv(env.OPENAI_API_KEY));
+}
+
+export async function completeOpenAiJson<T>(
+  options: Pick<GatewayChatOptions, "system" | "user" | "timeoutMs" | "fetchImpl"> & {
+    env?: NodeJS.ProcessEnv;
+  }
+): Promise<T> {
+  const env = options.env ?? process.env;
+  const apiKey = trimEnv(env.OPENAI_API_KEY);
+  if (!apiKey) {
+    throw new Error("OPENAI_API_KEY is not configured");
+  }
+  const model = getOpenAiKeeperModel(env);
+  const fetchImpl = options.fetchImpl ?? fetch;
+  const controllerTimeout = options.timeoutMs ?? 12_000;
+
+  const request = fetchImpl("https://api.openai.com/v1/chat/completions", {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+      Authorization: `Bearer ${apiKey}`,
+    },
+    body: JSON.stringify({
+      model,
+      response_format: { type: "json_object" },
+      messages: [
+        { role: "system", content: options.system },
+        { role: "user", content: options.user },
+      ],
+    }),
+  }).then(async (response) => {
+    if (!response.ok) {
+      const detail = await response.text();
+      throw new Error(
+        `OpenAI ${model} failed (${response.status}): ${detail.slice(0, 240)}`
+      );
+    }
+    const payload = (await response.json()) as {
+      choices?: Array<{ message?: { content?: string } }>;
+    };
+    const text = payload.choices?.[0]?.message?.content;
+    if (!text) throw new Error(`OpenAI ${model} returned empty content`);
+    return parseJsonObjectFromText(text) as T;
+  });
+
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const timeout = new Promise<never>((_, reject) => {
+    timer = setTimeout(
+      () => reject(new Error(`OpenAI ${model} timed out`)),
+      controllerTimeout
+    );
+  });
+  try {
+    return await Promise.race([request, timeout]);
+  } finally {
+    if (timer) clearTimeout(timer);
+  }
 }
 
 /**
