@@ -490,6 +490,8 @@ export function HomeRedesign() {
     query,
     greetWord: listenerHour ? hourWord(listenerHour) : null,
     canLand: Boolean(arrivalStation) && !isPlaying && arrival.ctaKind !== "none",
+    playing: isPlaying,
+    playingUuid,
     onLand: landArrival,
     onBoard: (station) => play(station),
   });

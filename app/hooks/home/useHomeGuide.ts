@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef } from "react";
 import { useKeeperStore } from "~/state/keeperStore";
 import { useKeeperRoamStops, findKeeperAnchor } from "~/components/keeper/KeeperRoam";
-import type { RoamAction, RoamStop } from "~/components/keeper/keeperRoamModel";
+import type { RoamAction, RoamBubble, RoamStop } from "~/components/keeper/keeperRoamModel";
 import { VOICE } from "~/components/keeper/keeperVoice";
 import { pickLine, type TourStop } from "~/components/home/homeShelves";
 import type { Station } from "~/types/radio";
@@ -25,6 +25,14 @@ function bringIntoView(anchor: string) {
   });
 }
 
+/** True when the Keeper bubble is still offering to land or board a station. */
+export function isStaleGuidePrompt(bubble: RoamBubble | null | undefined): boolean {
+  if (!bubble || bubble.actions.length === 0) return false;
+  return bubble.actions.some(
+    (action) => action.label === VOICE.guideLand || action.label === VOICE.guideBoardIt,
+  );
+}
+
 /**
  * The keeper as the home's guide (the roaming figure, wider screens). He
  * greets on the landing band with "Show me around" and "Land here"; the tour
@@ -42,6 +50,8 @@ export function useHomeGuide({
   query,
   greetWord,
   canLand,
+  playing = false,
+  playingUuid = null,
   onLand,
   onBoard,
 }: {
@@ -53,10 +63,13 @@ export function useHomeGuide({
   /** The listener's own hour word ("evening"), once known. */
   greetWord: string | null;
   canLand: boolean;
+  playing?: boolean;
+  playingUuid?: string | null;
   onLand: () => void;
   onBoard: (station: Station) => void;
 }) {
   const goTo = useKeeperStore((state) => state.goTo);
+  const roamSay = useKeeperStore((state) => state.roamSay);
   const latest = useRef({ stops, onLand, onBoard, canLand, greetWord });
   latest.current = { stops, onLand, onBoard, canLand, greetWord };
 
@@ -80,28 +93,52 @@ export function useHomeGuide({
         line: words.line,
         sub: words.sub,
         actions: [
-          { label: VOICE.guideBoardIt, onSelect: () => latest.current.onBoard(stop.card.station) },
+          {
+            label: VOICE.guideBoardIt,
+            onSelect: () => {
+              roamSay({ pose: "listening" });
+              latest.current.onBoard(stop.card.station);
+            },
+          },
           { label: VOICE.guideNextShelf, onSelect: () => visit(index + 1) },
         ],
       });
     },
-    [goTo],
+    [goTo, roamSay],
   );
 
   const greet = useCallback(
     (instant = false) => {
       const { canLand: land, greetWord: word } = latest.current;
       const actions: RoamAction[] = [{ label: VOICE.guideShowAround, onSelect: () => visit(0) }];
-      if (land) actions.push({ label: VOICE.guideLand, onSelect: () => latest.current.onLand() });
+      if (land) {
+        actions.push({
+          label: VOICE.guideLand,
+          onSelect: () => {
+            roamSay({ pose: "listening" });
+            latest.current.onLand();
+          },
+        });
+      }
       goTo(GUIDE_LANDING, { pose: "speaking", line: VOICE.guideGreet(word), actions, instant });
     },
-    [goTo, visit],
+    [goTo, roamSay, visit],
   );
 
   // He greets once the page is up.
   useEffect(() => {
     greet(true);
   }, [greet]);
+
+  // Once playback starts from anywhere on Home (hero button, row, card, or
+  // the bubble itself), drop any stale "Land here" / "Board it" prompt and
+  // switch him to listening.
+  useEffect(() => {
+    if (!playing) return;
+    if (isStaleGuidePrompt(useKeeperStore.getState().roam.bubble)) {
+      roamSay({ pose: "listening" });
+    }
+  }, [playing, playingUuid, roamSay]);
 
   useEffect(() => {
     const start = () => {

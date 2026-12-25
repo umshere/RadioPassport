@@ -19,6 +19,7 @@ import {
   type Viewport,
 } from "~/components/keeper/keeperRoamModel";
 import { VOICE } from "~/components/keeper/keeperVoice";
+import { isStaleGuidePrompt } from "~/hooks/home/useHomeGuide";
 import { useKeeperStore } from "~/state/keeperStore";
 import { readAppCss } from "./appCss";
 
@@ -349,5 +350,58 @@ describe("roaming keeper: wiring and rules", () => {
       expect(line).not.toMatch(/!/);
       expect(line).not.toMatch(/\p{Extended_Pictographic}/u);
     }
+  });
+
+  it("dismisses stale Land here and Board it prompts when tuning begins", () => {
+    expect(isStaleGuidePrompt(null)).toBe(false);
+    expect(
+      isStaleGuidePrompt({
+        line: "hi",
+        sub: null,
+        source: null,
+        actions: [{ label: VOICE.guideLand, onSelect: () => undefined }],
+        announce: true,
+      }),
+    ).toBe(true);
+    expect(
+      isStaleGuidePrompt({
+        line: "pick",
+        sub: null,
+        source: null,
+        actions: [{ label: VOICE.guideBoardIt, onSelect: () => undefined }],
+        announce: true,
+      }),
+    ).toBe(true);
+    expect(
+      isStaleGuidePrompt({
+        line: "done",
+        sub: null,
+        source: null,
+        actions: [{ label: VOICE.guideFirstShelf, onSelect: () => undefined }],
+        announce: true,
+      }),
+    ).toBe(false);
+
+    useKeeperStore.setState({
+      roam: {
+        ...INITIAL_ROAM,
+        anchor: "landing",
+        pose: "speaking",
+        bubble: {
+          line: VOICE.guideGreet("evening"),
+          sub: null,
+          source: null,
+          actions: [{ label: VOICE.guideLand, onSelect: () => undefined }],
+          announce: true,
+        },
+      },
+    });
+    useKeeperStore.getState().roamSay({ pose: "listening" });
+    expect(useKeeperStore.getState().roam.bubble).toBeNull();
+    expect(useKeeperStore.getState().roam.pose).toBe("listening");
+
+    const guide = read("app/hooks/home/useHomeGuide.ts");
+    expect(guide).toContain('roamSay({ pose: "listening" })');
+    expect(guide).toContain("isStaleGuidePrompt");
   });
 });
