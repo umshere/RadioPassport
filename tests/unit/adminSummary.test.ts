@@ -33,6 +33,24 @@ describe("/admin plain-English summary", () => {
     expect(summary.suggests.join(" ")).not.toMatch(/437/);
   });
 
+  it("says which visits a source share is out of when few have a source", () => {
+    const week = days([100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100]);
+    const summary = buildSummary({
+      rangeDays: 7,
+      rangeLabel: "7 days",
+      days: week.slice(-7),
+      lastTwoWeeks: week,
+      countries: [],
+      referrers: [
+        { name: "Instagram", n: 220 },
+        { name: "Google", n: 158 },
+      ],
+    });
+    expect(summary.facts.find((f) => f.label === "Found us via")!.text).toBe(
+      "Of the 378 visits with a known source: Instagram (58%) and Google (42%).",
+    );
+  });
+
   it("stays calm when there is nothing yet", () => {
     const empty = days(new Array(14).fill(0));
     const summary = buildSummary({ rangeDays: 7, rangeLabel: "7 days", days: empty.slice(-7), lastTwoWeeks: empty, countries: [], referrers: [] });

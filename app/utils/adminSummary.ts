@@ -94,7 +94,10 @@ export function buildSummary(input: {
   if (best) facts.push({ label: "Best day", text: `${dayLabel(best.day)}, with ${fmt(best.n)} ${best.n === 1 ? "visit" : "visits"}.` });
 
   const refTotal = input.referrers.reduce((t, r) => t + r.n, 0);
-  if (refTotal > 0) facts.push({ label: "Found us via", text: `${leaders(input.referrers, refTotal, 2)}.` });
+  if (refTotal > 0) {
+    const known = refTotal < 0.95 * visits ? `Of the ${fmt(refTotal)} visits with a known source: ` : "";
+    facts.push({ label: "Found us via", text: `${known}${leaders(input.referrers, refTotal, 2)}.` });
+  }
 
   const stamps = countIn(input.days, "stamp");
   const stayed = visits > 0 ? pct(stamps, visits) : null;
