@@ -11,6 +11,7 @@ import { classifyKeeperQuestion, jevDecide } from "~/services/keeper/jev.server"
 import { isKeeperAskEnabled } from "~/services/keeper/flag.server";
 import { readTrailSummary } from "~/services/keeper/trail.server";
 import { readStreamHealthReport, runStreamHealthTriage } from "~/services/health/streamHealth.server";
+import { buildSummary, dayLabel } from "~/utils/adminSummary";
 
 /**
  * /admin: a private console. It answers 404 to everyone except
@@ -101,8 +102,9 @@ export async function loader({ request }: LoaderFunctionArgs) {
   }
   const asked = Number(new URL(request.url).searchParams.get("days"));
   const rangeDays = RANGES.some((r) => r.days === asked) ? asked : 30;
-  const [counters, trails, streamHealth] = await Promise.all([
-    readCounters(rangeDays),
+  // At least two weeks, so the summary can compare this week with last.
+  const [allDays, trails, streamHealth] = await Promise.all([
+    readCounters(Math.max(rangeDays, 14)),
     readTrailSummary(8),
     readStreamHealthReport(),
   ]);
@@ -110,7 +112,8 @@ export async function loader({ request }: LoaderFunctionArgs) {
   return json({
     store: counterStoreKind(),
     rangeDays,
-    counters,
+    counters: allDays.slice(-rangeDays),
+    lastTwoWeeks: allDays.slice(-14),
     trails,
     streamHealth,
     system: {
@@ -322,78 +325,6 @@ const CAPTURED_GROUPS: Array<{ title: string; items: Array<[string, string]> }> 
   },
 ];
 
-function buildInsights(input: {
-  visits: number;
-  lands: number;
-  stamps: number;
-  keeperOpens: number;
-  keeperAsks: number;
-  ticketsShared: number;
-  joined: number;
-  countries: Array<{ code: string; name: string; n: number }>;
-  countryTotal: number;
-  referrers: Array<{ key: string; name: string; n: number }>;
-  referrerTotal: number;
-  days: Array<{ day: string; counts: Record<string, number> }>;
-  trails: { activeSources: number; topEdges: Array<{ fromName: string; toName: string; count: number }> };
-}) {
-  const facts: Array<{ tag: string; text: string }> = [];
-  if (input.visits > 0) {
-    const stampPct = Math.round((input.stamps / input.visits) * 100);
-    const landsPerVisit = (input.lands / input.visits).toFixed(1);
-    facts.push({
-      tag: "Stickiness",
-      text: `${stampPct}% of visits earned a passport stamp (stayed ≥ 1 min), averaging ${landsPerVisit} station starts per visit.`,
-    });
-  }
-  if (input.referrers.length > 0 && input.referrerTotal > 0) {
-    const top = input.referrers[0]!;
-    const pct = Math.round((top.n / input.referrerTotal) * 100);
-    facts.push({
-      tag: "Top gateway",
-      text: `${top.name} brought ${pct}% of tracked visits (${top.n} of ${input.referrerTotal}).`,
-    });
-  }
-  if (input.countries.length > 0 && input.countryTotal > 0) {
-    const top = input.countries[0]!;
-    const pct = Math.round((top.n / input.countryTotal) * 100);
-    facts.push({
-      tag: "Top country",
-      text: `${flagOf(top.code)} ${top.name} leads with ${pct}% of visits across ${input.countries.length} ${input.countries.length === 1 ? "country" : "countries"}.`,
-    });
-  }
-  const peak = input.days.reduce<{ day: string; n: number } | null>((best, d) => {
-    const n = d.counts.visit ?? 0;
-    return !best || n > best.n ? { day: d.day, n } : best;
-  }, null);
-  if (peak && peak.n > 0) {
-    facts.push({
-      tag: "Peak day",
-      text: `Busiest day in this window was ${peak.day} with ${peak.n} ${peak.n === 1 ? "visit" : "visits"}.`,
-    });
-  }
-  if (input.keeperOpens > 0) {
-    const askPct = Math.round((input.keeperAsks / input.keeperOpens) * 100);
-    facts.push({
-      tag: "Keeper",
-      text: `${askPct}% of Keeper opens turned into a question (${input.keeperAsks} questions from ${input.keeperOpens} opens).`,
-    });
-  }
-  if (input.trails.topEdges.length > 0) {
-    const edge = input.trails.topEdges[0]!;
-    facts.push({
-      tag: "Community trail",
-      text: `Most-followed hop: ${edge.fromName} → ${edge.toName} (${edge.count}×), across ${input.trails.activeSources} active trail stations.`,
-    });
-  } else if (input.ticketsShared > 0 || input.joined > 0) {
-    facts.push({
-      tag: "Word of mouth",
-      text: `${input.ticketsShared} tickets sent and ${input.joined} friends arrived from shared links.`,
-    });
-  }
-  return facts.slice(0, 4);
-}
-
 export default function Admin() {
   const data = useLoaderData<typeof loader>();
   const result = useActionData<typeof action>();
@@ -405,7 +336,6 @@ export default function Admin() {
   const visits = sum(days, "visit");
   const lands = sum(days, "land");
   const stamps = sum(days, "stamp");
-  const keeperOpens = sum(days, "keeper_open");
   const keeperAsks = sum(days, "keeper_ask");
   const ticketsShared = sum(days, "ticket_share");
   const stepCounts = STEPS.map((step) => ({ ...step, n: sum(days, step.field) }));
@@ -422,20 +352,13 @@ export default function Admin() {
   const joined = sum(days, "tune_join");
   const eligibleRecommendations = sum(days, "desk_rec_eligible");
   const sustainedRecommendationListens = sum(days, "desk_rec_listened_30s");
-  const insights = buildInsights({
-    visits,
-    lands,
-    stamps,
-    keeperOpens,
-    keeperAsks,
-    ticketsShared,
-    joined,
-    countries,
-    countryTotal,
-    referrers,
-    referrerTotal,
+  const summary = buildSummary({
+    rangeDays: data.rangeDays,
+    rangeLabel,
     days,
-    trails: data.trails,
+    lastTwoWeeks: data.lastTwoWeeks,
+    countries,
+    referrers: referrers.map((r) => ({ ...r, name: r.key === "direct" ? "Direct links or a typed address" : r.name })),
   });
 
   return (
@@ -444,10 +367,7 @@ export default function Admin() {
       <header className="adm-head">
         <div>
           <h1>How Elsewhere is doing</h1>
-          <p className="adm-sub">
-            {rangeLabel} · {data.store === "redis" ? "Upstash Redis live" : data.store === "file" ? "Local file store" : "No store"} ·{" "}
-            {s.commit || "dev"} · Counting began {first ?? "when connected"}
-          </p>
+          <p className="adm-sub">Counting since {first ? dayLabel(first) : "the store was connected"}</p>
         </div>
         <nav>
           <a href="https://elsewheremusic.com" target="_blank" rel="noreferrer">Live site ↗</a>
@@ -487,51 +407,67 @@ export default function Admin() {
         </p>
       ) : null}
 
-      <section className="adm-tiles" aria-label="Summary">
+      <section className="adm-summary" aria-label="In plain English">
+        <span className="adm-summary-tag">In plain English</span>
+        <p className="adm-summary-head">{summary.headline}</p>
+        {summary.facts.length > 0 ? (
+          <>
+            {summary.rangeTitle ? <h2 className="adm-summary-range">{summary.rangeTitle}</h2> : null}
+            <dl className="adm-summary-facts">
+              {summary.facts.map((f) => (
+                <div key={f.label}>
+                  <dt>{f.label}</dt>
+                  <dd>{f.text}</dd>
+                </div>
+              ))}
+            </dl>
+          </>
+        ) : null}
+        {summary.suggests.length > 0 ? (
+          <div className="adm-summary-next">
+            <span>What this suggests</span>
+            {summary.suggests.map((line) => (
+              <p key={line}>{line}</p>
+            ))}
+          </div>
+        ) : null}
+      </section>
+
+      <section className="adm-tiles" aria-label={`Totals, ${rangeLabel}`}>
         <div>
           <span>Visits</span>
-          <b>{visits}</b>
-          <small>{countries.length ? `${countries.length} ${countries.length === 1 ? "country" : "countries"}` : "No countries yet"}</small>
+          <b>{visits.toLocaleString("en-US")}</b>
+          <small>One browser on one day. Coming back another day counts again.</small>
         </div>
         <div>
-          <span>Stations started</span>
-          <b>{lands}</b>
-          <small>{visits > 0 ? `${(lands / visits).toFixed(1)} per visit` : "Waiting for plays"}</small>
+          <span>Stations played</span>
+          <b>{lands.toLocaleString("en-US")}</b>
+          <small>Each time a station started.{visits > 0 ? ` ${(lands / visits).toFixed(1)} per visit.` : ""}</small>
         </div>
         <div>
-          <span>Passport stamps</span>
-          <b>{stamps}</b>
-          <small>{visits > 0 ? `${Math.round((stamps / visits) * 100)}% of visits` : "Stayed ≥ 1 min"}</small>
+          <span>Stayed to listen</span>
+          <b>{stamps.toLocaleString("en-US")}</b>
+          <small>Listened a minute or more and earned a passport stamp.</small>
         </div>
         <div>
           <span>Keeper & tickets</span>
-          <b>{keeperAsks + ticketsShared}</b>
-          <small>{keeperAsks} asks · {ticketsShared} tickets · {joined} joined</small>
+          <b>{(keeperAsks + ticketsShared).toLocaleString("en-US")}</b>
+          <small>{keeperAsks} questions asked, {ticketsShared} tickets sent, {joined} friends arrived from them.</small>
         </div>
       </section>
-
-      {insights.length > 0 ? (
-        <section className="adm-insights" aria-label="Interesting facts">
-          {insights.map((fact) => (
-            <article key={fact.tag} className="adm-insight">
-              <span>{fact.tag}</span>
-              <p>{fact.text}</p>
-            </article>
-          ))}
-        </section>
-      ) : null}
 
       {tab === "traffic" ? (
         <div className="adm-grid">
           <section className="adm-card">
             <h2>Visits by day</h2>
+            <p className="note">Each bar is one day. Point at a bar to see its number.</p>
             <div className="adm-days" role="img" aria-label={`Visits per day, ${rangeLabel}`}>
               {days.map((d) => (
-                <i key={d.day} title={`${d.day}: ${d.counts.visit ?? 0}`} style={{ height: `${Math.max(2, ((d.counts.visit ?? 0) / maxDay) * 100)}%` }} />
+                <i key={d.day} title={`${dayLabel(d.day)}: ${d.counts.visit ?? 0} visits`} style={{ height: `${Math.max(2, ((d.counts.visit ?? 0) / maxDay) * 100)}%` }} />
               ))}
             </div>
             <p className="note">
-              {days[0]?.day} to {days[days.length - 1]?.day}, UTC. Busiest day: {maxDay} {maxDay === 1 ? "visit" : "visits"}.
+              {days[0] ? dayLabel(days[0].day) : ""} to {days[days.length - 1] ? dayLabel(days[days.length - 1]!.day) : ""} (days run on UTC time).
             </p>
             <h3>Pages viewed</h3>
             <ul className="adm-countries is-pages">
@@ -842,10 +778,17 @@ const CSS = `
 .adm-range,.adm-tabs{display:flex;flex-wrap:wrap;gap:6px;margin:0}
 .adm-range button,.adm-tabs button{min-height:36px;padding:0 12px;border:1px solid var(--ew-foil-line);background:none;color:var(--ew-dust);font:500 11px/1 "Azeret Mono",monospace;letter-spacing:.11em;text-transform:uppercase;cursor:pointer;border-radius:0}
 .adm-range button[data-on],.adm-tabs button[data-on]{border-color:var(--ew-foil);color:var(--ew-foil);background:rgba(255,255,255,.03)}
-.adm-insights{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:10px;margin:0 0 18px}
-.adm-insight{border:1px solid var(--ew-rule);padding:12px 14px;background:rgba(255,255,255,.015)}
-.adm-insight span{display:block;font:500 10px/1.2 "Azeret Mono",monospace;letter-spacing:.14em;text-transform:uppercase;color:var(--ew-foil);margin-bottom:4px}
-.adm-insight p{margin:0;color:var(--ew-bone);font-size:13px;line-height:1.45}
+.adm-summary{border:1px solid var(--ew-foil-line);border-radius:14px;padding:16px 18px;margin:0 0 14px;background:rgba(255,255,255,.025);font:400 15px/1.5 "Schibsted Grotesk",sans-serif}
+.adm-summary-tag,.adm-summary-next span{display:block;font:500 12px/1.3 "Schibsted Grotesk",sans-serif;color:var(--ew-dust)}
+.adm-summary-head{margin:2px 0 0;font:500 19px/1.35 "Schibsted Grotesk",sans-serif;color:var(--ew-bone)}
+.adm .adm-summary-range{margin:14px 0 4px;font:500 12px/1.3 "Schibsted Grotesk",sans-serif;color:var(--ew-dust)}
+.adm-summary-facts{display:grid;gap:4px;margin:6px 0 0}
+.adm-summary-facts div{display:grid;grid-template-columns:8.5em 1fr;gap:10px}
+.adm-summary-facts dt{color:var(--ew-dust)}
+.adm-summary-facts dd{margin:0}
+.adm-summary-next{margin-top:12px;padding-top:10px;border-top:1px solid var(--ew-rule)}
+.adm-summary-next p{margin:2px 0 0}
+@media (max-width:520px){.adm-summary-facts div{grid-template-columns:1fr;gap:0}.adm-summary-facts dd{margin-bottom:4px}}
 .adm-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(320px,1fr));gap:14px;align-items:start}
 .adm-stack{display:grid;gap:14px}
 .adm-card{border:1px solid var(--ew-foil-line);padding:16px}
