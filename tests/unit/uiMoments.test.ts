@@ -8,7 +8,7 @@ import { SettingsSwitch } from "~/components/settings/SettingsSheet";
 import { CopyMomentButton } from "~/components/ui/CopyMomentButton";
 import { LikeBurstGlyph } from "~/components/ui/LikeBurstGlyph";
 import { LiveLevelBars } from "~/components/ui/LiveLevelBars";
-import { PaperPlaneGlyph } from "~/components/ui/PaperPlaneGlyph";
+import { handoffDelayMs, PaperPlaneGlyph, PLANE_FLIGHT_MS, PLANE_HANDOFF_MS } from "~/components/ui/PaperPlaneGlyph";
 import { SignalTableIcon } from "~/components/share/RoomIcons";
 import { evaluateSwipeDismiss } from "~/hooks/useSwipeDismiss";
 import { usePlayerStore } from "~/state/playerStore";
@@ -305,6 +305,23 @@ describe("Elsewhere web UI moment components", () => {
     const shareCss = readFileSync(resolve(root, "app/styles/12-share.css"), "utf8");
     expect(shareCss).toContain("flex-wrap: nowrap;");
     expect(shareCss).toContain(".ew-ticket-row .ew-ticket-act");
+  });
+
+  it("lets paper-plane takeoff animations run before in-app sheets open, collapsing to 0ms on reduced motion", () => {
+    expect(PLANE_FLIGHT_MS).toBe(560);
+    expect(PLANE_HANDOFF_MS).toBe(360);
+    expect(handoffDelayMs(360, false)).toBe(360);
+    expect(handoffDelayMs(360, true)).toBe(0);
+    expect(handoffDelayMs(-10, false)).toBe(0);
+    for (const file of [
+      "app/components/SiteBar.tsx",
+      "app/components/share/ShareButton.tsx",
+      "app/components/PlayerDock.tsx",
+      "app/components/settings/SettingsSheet.tsx",
+      "app/components/keeper/KeeperRadialMenu.tsx",
+    ]) {
+      expect(readFileSync(resolve(root, file), "utf8"), file).toContain("launchThen");
+    }
   });
 });
 

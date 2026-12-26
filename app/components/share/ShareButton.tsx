@@ -13,7 +13,7 @@ export function ShareButton({
   clock?: string | null;
   className?: string;
 }) {
-  const { launched, trigger } = useSendPulse(740);
+  const { launched, launchThen } = useSendPulse();
   return (
     <Button
       variant="text"
@@ -21,8 +21,9 @@ export function ShareButton({
       data-sent={launched ? "true" : undefined}
       aria-haspopup="dialog"
       onClick={() => {
-        trigger();
-        void shareStation(station, clock);
+        launchThen(() => {
+          void shareStation(station, clock);
+        });
       }}
     >
       <span>{VOICE.share}</span>

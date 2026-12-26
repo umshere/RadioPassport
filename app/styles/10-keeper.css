@@ -448,11 +448,18 @@
   color: var(--ew-foil);
 }
 .ew-radial-item:hover .ew-radial-btn,
-.ew-radial-item:focus-visible .ew-radial-btn {
+.ew-radial-item:focus-visible .ew-radial-btn,
+.ew-radial-item[data-firing="true"] .ew-radial-btn,
+.ew-radial-item[data-sent="true"] .ew-radial-btn {
   border-color: transparent;
   border-image: var(--ew-glide-border) 1;
   color: var(--ew-foil);
 }
+.ew-radial-item[data-firing="true"] .ew-radial-btn,
+.ew-radial-item[data-sent="true"] .ew-radial-btn {
+  background: var(--ew-ink);
+}
+.ew-radial-item[data-item="ticket"] .ew-radial-btn { overflow: hidden; }
 .ew-radial-item:focus-visible { outline: none; }
 .ew-radial-item:focus-visible .ew-radial-btn { outline: 1px solid var(--ew-foil); outline-offset: 2px; }
 .ew-radial-label {
@@ -482,6 +489,8 @@
   .ew-radial-btn { transition: transform 180ms var(--ew-spring), border-color 160ms ease, color 160ms ease; }
   .ew-radial-item:hover .ew-radial-btn { transform: scale(1.08); }
   .ew-radial-item:active .ew-radial-btn { transform: scale(.93); }
+  .ew-radial-item[data-firing="true"] .ew-radial-btn,
+  .ew-radial-item[data-sent="true"] .ew-radial-btn { transform: scale(1.12); }
 }
 @media (prefers-reduced-motion: reduce) {
   .ew-radial-ring,

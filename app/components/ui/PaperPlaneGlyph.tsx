@@ -1,13 +1,30 @@
 import { useCallback, useEffect, useRef, useState } from "react";
+import { isReducedMotion } from "~/state/motionStore";
+
+/** Full paper-plane takeoff cycle duration (matches `ew-plane-launch` in CSS). */
+export const PLANE_FLIGHT_MS = 560;
+/** Delay before opening an in-app sheet so the takeoff beat reads clearly. */
+export const PLANE_HANDOFF_MS = 360;
+
+/** Pure helper: collapses transition handoff waits to 0ms under reduced motion. */
+export function handoffDelayMs(delayMs: number, reduced: boolean): number {
+  return reduced ? 0 : Math.max(0, delayMs);
+}
 
 /** Triggers a brief true launch pulse on send/share actions, safe on repeat clicks. */
-export function useSendPulse(durationMs = 740): { launched: boolean; trigger: () => void } {
+export function useSendPulse(durationMs = PLANE_FLIGHT_MS): {
+  launched: boolean;
+  trigger: () => void;
+  launchThen: (action: () => void, delayMs?: number) => void;
+} {
   const [launched, setLaunched] = useState(false);
   const timerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const handoffRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   useEffect(() => {
     return () => {
       if (timerRef.current !== null) clearTimeout(timerRef.current);
+      if (handoffRef.current !== null) clearTimeout(handoffRef.current);
     };
   }, []);
 
@@ -20,7 +37,33 @@ export function useSendPulse(durationMs = 740): { launched: boolean; trigger: ()
     }, durationMs);
   }, [durationMs]);
 
-  return { launched, trigger };
+  const launchThen = useCallback(
+    (action: () => void, delayMs = PLANE_HANDOFF_MS) => {
+      trigger();
+      if (handoffRef.current !== null) {
+        clearTimeout(handoffRef.current);
+        handoffRef.current = null;
+      }
+      let reduced = false;
+      try {
+        reduced = isReducedMotion();
+      } catch {
+        reduced = false;
+      }
+      const wait = handoffDelayMs(delayMs, reduced);
+      if (wait === 0) {
+        action();
+        return;
+      }
+      handoffRef.current = setTimeout(() => {
+        handoffRef.current = null;
+        action();
+      }, wait);
+    },
+    [trigger],
+  );
+
+  return { launched, trigger, launchThen };
 }
 
 /** Shared Elsewhere paper-plane send mark with diagonal takeoff stage. */

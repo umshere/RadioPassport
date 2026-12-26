@@ -1,6 +1,7 @@
-import { useEffect, useRef, type CSSProperties, type ReactNode, type RefObject } from "react";
+import { useEffect, useRef, useState, type CSSProperties, type ReactNode, type RefObject } from "react";
 import { KeeperQuietGlyph } from "~/components/settings/SettingsIcons";
-import { PaperPlaneGlyph } from "~/components/ui/PaperPlaneGlyph";
+import { handoffDelayMs, PaperPlaneGlyph, useSendPulse } from "~/components/ui/PaperPlaneGlyph";
+import { isReducedMotion } from "~/state/motionStore";
 import { VOICE } from "./keeperVoice";
 
 export type RadialDirection =
@@ -113,6 +114,53 @@ export function KeeperRadialMenu({
   triggerRef: RefObject<HTMLElement | null>;
 }) {
   const menuRef = useRef<HTMLDivElement>(null);
+  const [firingId, setFiringId] = useState<string | null>(null);
+  const fireTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const { launched: ticketSent, launchThen: launchTicketThen } = useSendPulse();
+
+  useEffect(() => {
+    if (!open) {
+      if (fireTimerRef.current !== null) {
+        clearTimeout(fireTimerRef.current);
+        fireTimerRef.current = null;
+      }
+      setFiringId(null);
+    }
+  }, [open]);
+
+  useEffect(() => {
+    return () => {
+      if (fireTimerRef.current !== null) clearTimeout(fireTimerRef.current);
+    };
+  }, []);
+
+  const triggerItem = (item: RadialItem) => {
+    if (item.id === "ticket") {
+      launchTicketThen(item.onSelect);
+      return;
+    }
+    if (fireTimerRef.current !== null) {
+      clearTimeout(fireTimerRef.current);
+      fireTimerRef.current = null;
+    }
+    let reduced = false;
+    try {
+      reduced = isReducedMotion();
+    } catch {
+      reduced = false;
+    }
+    const wait = handoffDelayMs(160, reduced);
+    if (wait === 0) {
+      item.onSelect();
+      return;
+    }
+    setFiringId(item.id);
+    fireTimerRef.current = setTimeout(() => {
+      fireTimerRef.current = null;
+      setFiringId(null);
+      item.onSelect();
+    }, wait);
+  };
 
   const items: RadialItem[] = [
     {
@@ -206,9 +254,11 @@ export function KeeperRadialMenu({
             key={item.id}
             type="button"
             role="menuitem"
-            className="ew-radial-item"
+            className={item.id === "ticket" ? "ew-radial-item ew-send-moment" : "ew-radial-item"}
             data-item={item.id}
             data-active={item.active || undefined}
+            data-firing={firingId === item.id ? "true" : undefined}
+            data-sent={item.id === "ticket" && ticketSent ? "true" : undefined}
             tabIndex={open ? 0 : -1}
             style={
               {
@@ -219,7 +269,7 @@ export function KeeperRadialMenu({
             }
             onClick={(event) => {
               event.stopPropagation();
-              item.onSelect();
+              triggerItem(item);
             }}
           >
             <span className="ew-radial-btn" aria-hidden="true">

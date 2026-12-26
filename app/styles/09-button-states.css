@@ -88,23 +88,27 @@ button:disabled, [aria-disabled="true"] { opacity: .45; cursor: not-allowed; }
 @media (prefers-reduced-motion: no-preference) {
   @keyframes ew-plane-launch {
     0% { transform: translate(0, 0) scale(1); opacity: 1; }
-    22% { transform: translate(-3px, 3px) scale(.92); opacity: 1; }
-    64% { transform: translate(16px, -16px) scale(.9); opacity: 0; }
-    65% { transform: translate(-12px, 12px) scale(.85); opacity: 0; }
+    20% { transform: translate(-3px, 3px) scale(.92); opacity: 1; }
+    66% { transform: translate(16px, -16px) scale(.9); opacity: 0; }
+    67% { transform: translate(-12px, 12px) scale(.85); opacity: 0; }
     100% { transform: translate(0, 0) scale(1); opacity: 1; }
   }
   .ew-send-moment .ew-plane-svg,
   .ew-counter-send .ew-plane-svg,
-  .ew-keeper-ask-btn .ew-plane-svg { transition: transform 180ms var(--ew-spring); }
+  .ew-keeper-ask-btn .ew-plane-svg,
+  .ew-radial-item .ew-plane-svg { transition: transform 180ms var(--ew-spring); }
   .ew-send-moment:not(:disabled):hover .ew-plane-svg,
   .ew-counter-send:not(:disabled):hover .ew-plane-svg,
-  .ew-keeper-ask-btn:not(:disabled):hover .ew-plane-svg { transform: translate(2px, -2px); }
+  .ew-keeper-ask-btn:not(:disabled):hover .ew-plane-svg,
+  .ew-radial-item:hover .ew-plane-svg { transform: translate(2px, -2px); }
   .ew-send-moment:not(:disabled):active .ew-plane-svg,
   .ew-counter-send:not(:disabled):active .ew-plane-svg,
-  .ew-keeper-ask-btn:not(:disabled):active .ew-plane-svg { transform: translate(-2px, 2px) scale(.93); }
+  .ew-keeper-ask-btn:not(:disabled):active .ew-plane-svg,
+  .ew-radial-item:active .ew-plane-svg { transform: translate(-2px, 2px) scale(.93); }
   .ew-send-moment[data-sent="true"] .ew-plane-svg,
   .ew-counter-send[data-sent="true"] .ew-plane-svg,
-  .ew-keeper-ask-btn[data-sent="true"] .ew-plane-svg { animation: ew-plane-launch 740ms var(--ew-settle) both; }
+  .ew-keeper-ask-btn[data-sent="true"] .ew-plane-svg,
+  .ew-radial-item[data-sent="true"] .ew-plane-svg { animation: ew-plane-launch 560ms var(--ew-settle) both; }
 }
 
 /* ---- Swipe-to-dismiss surface: independent `translate` composes cleanly with

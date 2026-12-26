@@ -72,7 +72,7 @@ export default function SiteBar() {
   const onTheater = location.pathname === "/listen";
   const [settingsOpen, setSettingsOpen] = useState(false);
   const closeSettings = useCallback(() => setSettingsOpen(false), []);
-  const { launched: shareLaunched, trigger: launchShare } = useSendPulse(740);
+  const { launched: shareLaunched, launchThen: launchShareThen } = useSendPulse();
 
   return (
     <header className={`ew-site-bar${onTheater ? " is-theater" : ""}`}>
@@ -105,11 +105,12 @@ export default function SiteBar() {
             aria-label={`Share ${station.name}`}
             aria-haspopup="dialog"
             onClick={() => {
-              launchShare();
-              const clock = typeof station.longitude === "number"
-                ? formatClock(localDateAtLongitude(station.longitude))
-                : null;
-              void shareStation(station, clock);
+              launchShareThen(() => {
+                const clock = typeof station.longitude === "number"
+                  ? formatClock(localDateAtLongitude(station.longitude))
+                  : null;
+                void shareStation(station, clock);
+              });
             }}
             icon={<PaperPlaneGlyph size={17} />}
           />

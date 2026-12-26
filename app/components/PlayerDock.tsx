@@ -158,7 +158,7 @@ export default function PlayerDock() {
   const fresh = freshCity !== null && freshCity === city;
   const keptNow = nowPlaying ? favorites.includes(nowPlaying.uuid) : false;
   const keepBurst = useBurstTrigger(keptNow, nowPlaying?.uuid ?? null);
-  const { launched: shareLaunched, trigger: launchShare } = useSendPulse(740);
+  const { launched: shareLaunched, launchThen: launchShareThen } = useSendPulse();
 
   useEffect(() => {
     if (!deckOpen) return;
@@ -401,8 +401,7 @@ export default function PlayerDock() {
                 className="ew-dock-chip ew-dock-action-chip ew-send-moment"
                 data-sent={shareLaunched ? "true" : undefined}
                 onClick={() => {
-                  launchShare();
-                  openTicketMode("card");
+                  launchShareThen(() => openTicketMode("card"));
                 }}
                 tabIndex={deckOpen ? undefined : -1}
               >

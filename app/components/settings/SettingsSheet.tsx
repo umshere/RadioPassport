@@ -59,7 +59,7 @@ export function SettingsSheet({ open, onClose }: { open: boolean; onClose: () =>
   const sleep = useSleepTimer();
   const startSleep = useSleepTimerStore((state) => state.start);
   const cancelSleep = useSleepTimerStore((state) => state.cancel);
-  const { launched: ticketLaunched, trigger: launchTicket } = useSendPulse(740);
+  const { launched: ticketLaunched, launchThen: launchTicketThen } = useSendPulse();
 
   useEffect(() => {
     if (!open) return;
@@ -186,7 +186,7 @@ export function SettingsSheet({ open, onClose }: { open: boolean; onClose: () =>
                 type="button"
                 className="ew-send-moment"
                 data-sent={ticketLaunched ? "true" : undefined}
-                onClick={() => { launchTicket(); window.setTimeout(() => { onClose(); void shareStation(station, clock); }, 260); }}
+                onClick={() => { launchTicketThen(() => { onClose(); void shareStation(station, clock); }); }}
               >
                 <span className="ew-settings-link-main">
                   <span className="ew-settings-icon" aria-hidden="true"><TicketStubGlyph size={16} /></span>
