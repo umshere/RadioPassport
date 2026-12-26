@@ -1,5 +1,6 @@
 import { KEEPER_ROUTES } from "~/components/home/keeperRoute";
 import { foldName } from "~/components/keeper/keeperAliases";
+import { findTraditionByTerm } from "~/data/regionalTraditions";
 import type { KeeperTopicKind } from "~/components/keeper/keeperTopic";
 import { hasGeminiKey } from "~/services/ai/completeFallback";
 import { createGeminiDecision } from "~/services/ai/geminiDecision.server";
@@ -100,6 +101,8 @@ export async function resolvePlayableSearchQuery(
     timeoutMs?: number;
   } = {},
 ): Promise<string> {
+  const tradition = findTraditionByTerm(input.topic);
+  if (tradition) return tradition.fallbacks[0] ?? input.topic.toLowerCase();
   if (input.kind === "genre") return input.topic.toLowerCase();
 
   const curated = matchCuratedRouteQuery(input.topic);

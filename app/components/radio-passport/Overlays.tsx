@@ -1,4 +1,5 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { localSoundsForCountry, stationMatchesTradition } from "~/data/regionalTraditions";
 import { Eyebrow } from "~/components/ui/Eyebrow";
 import type { Country, Station } from "~/types/radio";
 import { ATLAS_PAGE, atlasSearch, atlasTabCountries, atlasTabs, POPULAR } from "./atlasModel";
@@ -246,6 +247,7 @@ export function CountryOverlay({
   }, [audioElement]);
   const [languageFilter, setLanguageFilter] = useState<string | null>(initialLanguageFilter);
   const [regionFilter, setRegionFilter] = useState<string | null>(null);
+  const [soundFilter, setSoundFilter] = useState<string | null>(null);
   const scrollRestored = useRef(false);
   const [languageStations, setLanguageStations] = useState<Station[] | null>(
     null
@@ -273,6 +275,7 @@ export function CountryOverlay({
   }, [drilldown?.status, languageFilter, languageStatus, returnScrollTop]);
   useEffect(() => {
     setRegionFilter(null);
+    setSoundFilter(null);
   }, [country]);
   useEffect(() => {
     if (!languageFilter) {
@@ -332,15 +335,27 @@ export function CountryOverlay({
         )
     : mergedCountryStations;
   const regions = regionChipsFromStations(languageScopedStations);
-  const visibleStations = regionFilter
+  const localSounds = useMemo(
+    () => localSoundsForCountry(country, applyLiveCatalog(languageScopedStations)),
+    [country, languageScopedStations],
+  );
+  const activeSound = soundFilter
+    ? localSounds.find((sound) => sound.id === soundFilter) ?? null
+    : null;
+  const regionScopedStations = regionFilter
     ? languageScopedStations.filter((station) =>
         stationMatchesRegion(station, regionFilter)
       )
     : languageScopedStations;
+  const visibleStations = activeSound
+    ? regionScopedStations.filter((station) =>
+        stationMatchesTradition(station, activeSound.tradition)
+      )
+    : regionScopedStations;
   const catalogLive = rankAndMergeStations([applyLiveCatalog(visibleStations)], failedIds);
   const liveStations = useShelfProbe(
     catalogLive,
-    `${country}:${languageFilter ?? "all"}:${regionFilter ?? "all"}`
+    `${country}:${languageFilter ?? "all"}:${regionFilter ?? "all"}:${soundFilter ?? "all"}`
   );
   // Each language ticket's count: its live stations among those loaded, and
   // for the language picked, the full list the sheet now shows.
@@ -369,7 +384,7 @@ export function CountryOverlay({
   });
   const displayedGroups = Array.from(grouped.entries()).slice(0, maxGroups);
   const queueStations = displayedGroups.flatMap(([, list]) => list);
-  const queueLabel = `Atlas · ${country}${languageFilter ? ` · ${languageFilter}` : ""}`;
+  const queueLabel = `Atlas · ${country}${languageFilter ? ` · ${languageFilter}` : ""}${activeSound ? ` · ${activeSound.label}` : ""}`;
   const failedAttemptId = attempt && (failuresById[attempt.id]?.lastFailedAt ?? 0) > attempt.previousFailureAt
     ? attempt.id
     : null;
@@ -395,6 +410,7 @@ export function CountryOverlay({
             : `${liveStations.length.toLocaleString()} LIVE`}
           {languageFilter ? ` · ${languageFilter.toUpperCase()}` : ""}
           {regionFilter ? ` · ${regionFilter.toUpperCase()}` : ""}
+          {activeSound ? ` · ${activeSound.label.toUpperCase()}` : ""}
         </Eyebrow>
       </header>
       {!drilldown || drilldown.status === "loading" ? (
@@ -452,6 +468,29 @@ export function CountryOverlay({
                   <b>{count}</b>
                 </button>
               ))}
+            </div>
+          )}
+          {localSounds.length > 0 && (
+            <div className="ew-local-sounds" role="region" aria-label={`Local sounds in ${country}`}>
+              <span className="ew-local-sounds-label">Local sounds</span>
+              <div className="ew-sound-row" role="group" aria-label="Local sound">
+                {localSounds.map((sound) => (
+                  <button
+                    type="button"
+                    key={sound.id}
+                    className="ew-sound-ticket"
+                    aria-pressed={soundFilter === sound.id}
+                    onClick={() =>
+                      setSoundFilter((current) =>
+                        current === sound.id ? null : sound.id
+                      )
+                    }
+                  >
+                    {sound.label}
+                    <b>{sound.count}</b>
+                  </button>
+                ))}
+              </div>
             </div>
           )}
           <div className="mt-8 space-y-7">

@@ -1,4 +1,5 @@
 import { foldName, resolveAlias } from "./keeperAliases";
+import { ALL_GENRE_TERMS, extractTraditionFromText, findTraditionByTerm } from "~/data/regionalTraditions";
 
 /** Pure and isomorphic: the server routes with it, the client fallback too. */
 
@@ -20,14 +21,15 @@ export function isNowPlayingQuestion(question: string): boolean {
   return NOW_PLAYING.test(question);
 }
 
-const GENRES = new Set(
-  (
+const GENRES = new Set([
+  ...(
     "fado qawwali carnatic hindustani ghazal bhangra ska reggae reggaeton dub dubstep techno house trance jazz blues " +
     "soul funk disco afrobeat afrobeats highlife gospel folk country bluegrass flamenco tango samba bossa nova " +
     "salsa cumbia merengue bachata kpop k-pop jpop city pop lofi synthwave shoegaze ambient classical opera " +
     "baroque gamelan raga sufi mappila kuthu filmi bollywood rai chaabi mbalax soukous amapiano gqom kizomba"
   ).split(/\s+/),
-);
+  ...ALL_GENRE_TERMS,
+]);
 
 const DEICTIC =
   /^(this|that|it|the station|the song|the track|here|there|the hour|this station|this song|elsewhere|this site|the passport|passport|free|playing|the radio|radio|language|hour|city|country|station|artist|singer|music)$/i;
@@ -67,9 +69,14 @@ export function extractTopic(
   // eslint-disable-next-line no-misleading-character-class
   const script = q.match(/[؀-ۿऀ-ॿ஀-௿ഀ-ൿ]+(?:\s+[؀-ۿऀ-ॿ஀-௿ഀ-ൿ]+)*/);
   if (script) candidates.push({ raw: script[0]!, fromAfter: false, whoAsk: false });
+  const phraseTradition = extractTraditionFromText(q);
+  if (phraseTradition && !quoted && !after) {
+    const bare = phraseTradition.label.toLowerCase();
+    return { text: bare, canonical: bare, kind: "genre" };
+  }
   for (const word of q.toLowerCase().split(/[^a-z-]+/)) {
-    if (GENRES.has(word) || stationTags.map((t) => t.toLowerCase()).includes(word)) {
-      if (GENRES.has(word)) candidates.push({ raw: word, fromAfter: false, whoAsk: false });
+    if (GENRES.has(word) || findTraditionByTerm(word)) {
+      candidates.push({ raw: word, fromAfter: false, whoAsk: false });
     }
   }
   // A non-Latin run may carry a question word ("இளையராஜா யார்"): try each word
@@ -88,7 +95,7 @@ export function extractTopic(
     const canonical = resolveAlias(text);
     if (canonical) return { text, canonical, kind: "artist" };
     const bare = text.toLowerCase().replace(/^(a|an|the)\s+/, "");
-    if (GENRES.has(bare)) return { text: bare, canonical: bare, kind: "genre" };
+    if (GENRES.has(bare) || findTraditionByTerm(bare)) return { text: bare, canonical: bare, kind: "genre" };
     // A capitalised run or an explicit "who is / tell me about" lowercase name is a topic.
     // eslint-disable-next-line no-misleading-character-class
     if (/^[A-ZÀ-Ý؀-ۿऀ-ॿ஀-௿ഀ-ൿ]/.test(text)) {

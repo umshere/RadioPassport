@@ -55,3 +55,38 @@ export async function findStations(
     return null;
   }
 }
+
+export type FallbackFindResult = {
+  stations: Station[];
+  matchedLabel: string;
+  steppedFrom?: string;
+};
+
+/**
+ * Search the exact query first; if it returns 0 live stations and the query
+ * carries regional fallback terms (e.g. dappankuthu -> kuthu -> tamil), try
+ * each fallback in order and honestly report what it stepped up to.
+ */
+export async function findStationsWithFallback(
+  find: StationQuery,
+  currentName: string,
+  fetchImpl: typeof fetch = fetch,
+): Promise<FallbackFindResult | null> {
+  const primary = await findStations(find, currentName, fetchImpl);
+  if (primary === null) return null;
+  if (primary.length > 0) return { stations: primary, matchedLabel: find.label };
+
+  const primaryKey = fold(find.query);
+  for (const fallback of find.fallbacks ?? []) {
+    if (fold(fallback) === primaryKey) continue;
+    const found = await findStations(
+      { ...find, query: fallback, label: fallback, fallbacks: undefined },
+      currentName,
+      fetchImpl,
+    );
+    if (found && found.length > 0) {
+      return { stations: found, matchedLabel: fallback, steppedFrom: find.label };
+    }
+  }
+  return { stations: [], matchedLabel: find.label };
+}

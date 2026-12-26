@@ -7,6 +7,7 @@
  */
 import { namedCountry } from "~/services/keeper/journey/station";
 import { interpretListening } from "~/services/keeper/journey/interpret";
+import { ALL_GENRE_TERMS, findTraditionByTerm } from "~/data/regionalTraditions";
 import { isNowPlayingQuestion, looksLikeInjection } from "./keeperTopic";
 
 export type StationQuery = {
@@ -14,6 +15,8 @@ export type StationQuery = {
   query: string;
   /** How the keeper says it back. */
   label: string;
+  /** Ordered fallback queries (subgenre → parent genre → regional language) when the primary has 0 hits. */
+  fallbacks?: readonly string[];
   /** Keep only stations from here (a country name). */
   country?: string;
   /** Drop stations from here. */
@@ -81,14 +84,18 @@ const HOMES: Record<string, string> = {
   karnataka: "kannada", "andhra pradesh": "telugu", telangana: "telugu", maharashtra: "marathi", gujarat: "gujarati",
 };
 
-const KNOWN = new Set((
-  "psychedelic psytrance rock pop jazz blues soul funk disco reggae dub ska dancehall metal punk hip-hop rap trap indie " +
-  "alternative electronic house techno trance ambient chillout lounge classical opera folk country bluegrass gospel " +
-  "salsa cumbia tango samba bossa fado flamenco afrobeat afrobeats highlife qawwali ghazal carnatic hindustani " +
-  "bollywood k-pop kpop j-pop jpop oldies 60s 70s 80s 90s news talk sports latin dance " +
-  "malayalam tamil hindi telugu kannada punjabi bengali marathi urdu arabic spanish french portuguese italian german " +
-  "greek turkish japanese korean chinese persian hebrew swahili russian polish dutch swedish english"
-).split(" "));
+const SINGLE_GENRE_WORDS = [...ALL_GENRE_TERMS].filter((t) => !t.includes(" "));
+const KNOWN = new Set([
+  ...(
+    "psychedelic psytrance rock pop jazz blues soul funk disco reggae dub ska dancehall metal punk hip-hop rap trap indie " +
+    "alternative electronic house techno trance ambient chillout lounge classical opera folk country bluegrass gospel " +
+    "salsa cumbia tango samba bossa fado flamenco afrobeat afrobeats highlife qawwali ghazal carnatic hindustani " +
+    "bollywood k-pop kpop j-pop jpop oldies 60s 70s 80s 90s news talk sports latin dance " +
+    "malayalam tamil hindi telugu kannada punjabi bengali marathi urdu arabic spanish french portuguese italian german " +
+    "greek turkish japanese korean chinese persian hebrew swahili russian polish dutch swedish english"
+  ).split(" "),
+  ...SINGLE_GENRE_WORDS,
+]);
 
 const clean = (value: string) =>
   value.toLowerCase().replace(/[’`]/g, "'").replace(/[?.!,;:]+/g, " ").replace(/\s+/g, " ").trim();
@@ -105,6 +112,8 @@ function search(subject: string): StationQuery {
   if (home) return { query: home, label: titled(home) };
   const country = namedCountry(subject);
   if (country) return { query: subject, label: titled(subject), country: subject };
+  const tradition = findTraditionByTerm(subject);
+  if (tradition) return { query: subject, label: tradition.label, fallbacks: tradition.fallbacks };
   return KNOWN.has(subject) ? { query: subject, label: subject } : { query: subject, label: titled(subject), local: true };
 }
 
@@ -165,6 +174,7 @@ export function planKeeper(question: string, context: FindContext = {}): KeeperP
     /\b(?:stations?|radio)\b/.test(rest) ||
     /^(?:something|anything|music|songs)\b/.test(rest) ||
     KNOWN.has(rest) ||
+    Boolean(findTraditionByTerm(rest)) ||
     Boolean(namedCountry(rest) || HOMES[rest]);
   if (!asked) return null;
   // "this station", "the station's name": about what is on, not a search.

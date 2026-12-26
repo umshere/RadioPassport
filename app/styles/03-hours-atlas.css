@@ -281,3 +281,74 @@
     .ew-lang-row { flex-flow: column wrap; align-items: flex-start; align-content: flex-start; height: 68px; }
   }
 }
+
+/* Atlas country view: live-backed regional musical traditions ("Local sounds"). */
+.ew-local-sounds {
+  margin-top: 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.ew-local-sounds-label {
+  color: var(--ew-dust);
+  font: 500 10px/1 "Azeret Mono", ui-monospace, monospace;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+}
+
+.ew-sound-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  padding: 2px 0 4px;
+}
+
+.ew-sound-ticket {
+  position: relative;
+  display: inline-flex;
+  flex: none;
+  align-items: stretch;
+  height: 28px;
+  padding: 0 10px;
+  border: 1px solid var(--ew-ether-line);
+  border-radius: 0;
+  background: color-mix(in srgb, var(--ew-ether) 6%, transparent);
+  color: var(--ew-bone);
+  font: italic 400 14px/26px "Newsreader", "Iowan Old Style", serif;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: border-color 150ms ease, background-color 150ms ease, color 150ms ease;
+}
+
+.ew-sound-ticket b {
+  display: inline-grid;
+  place-items: center;
+  min-width: 26px;
+  margin: -1px -10px -1px 9px;
+  padding: 0 6px;
+  border-left: 1px dashed var(--ew-ether-line);
+  color: var(--ew-ether);
+  font: 500 11px/1 "Azeret Mono", ui-monospace, monospace;
+  font-style: normal;
+  font-variant-numeric: tabular-nums;
+}
+
+.ew-sound-ticket:hover,
+.ew-sound-ticket:focus-visible {
+  border-color: var(--ew-ether);
+  background: color-mix(in srgb, var(--ew-ether) 14%, transparent);
+  outline: none;
+}
+
+.ew-sound-ticket[aria-pressed="true"] {
+  border-color: transparent;
+  border-image: var(--ew-glide-border) 1;
+  background: var(--ew-glide-fill);
+  color: var(--ew-bone);
+}
+
+.ew-sound-ticket[aria-pressed="true"] b {
+  border-left-color: var(--ew-foil-line);
+  color: var(--ew-foil);
+}

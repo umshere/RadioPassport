@@ -9,7 +9,7 @@ import { foldName } from "./keeperAliases";
 import { askKeeperDetailed, type KeeperAbout } from "./keeperClient";
 import { answerLocally, type KeeperFacts } from "./keeperFacts";
 import { planKeeper, type KeeperPage, type StationQuery } from "./keeperFind";
-import { findStations, FOUND_PAGE } from "./keeperFindClient";
+import { findStationsWithFallback, FOUND_PAGE } from "./keeperFindClient";
 import { tidyStationName } from "./keeperFacts";
 
 const PLAY_WORDS = /\b(?:play|put on|hear|listen)\b/i;
@@ -168,24 +168,28 @@ export function useKeeperTalk({
 
   const found = () => useKeeperStore.getState().found;
 
-  const offer = (question: string, held: KeeperFound, play = false) => {
+  const offer = (question: string, held: KeeperFound, play = false, steppedFrom?: string) => {
     useKeeperStore.getState().setFound(held);
     const stations = held.all.slice(held.from, held.from + FOUND_PAGE);
     const playing = play && onTune ? stations[0] : undefined;
     if (playing) onTune!(playing);
     const line = playing
       ? VOICE.playingFound(tidyStationName(playing.name), stations.length > 1)
-      : VOICE.found(held.label, stations.length);
+      : steppedFrom
+        ? VOICE.foundStepped(steppedFrom, held.label, stations.length)
+        : VOICE.found(held.label, stations.length);
     speak(question, line, undefined, { attachment: "found", stations, more: held.all.length > held.from + FOUND_PAGE });
   };
 
   const find = async (question: string, query: StationQuery, mine: number, play: boolean, retry: boolean) => {
     setTalk({ question, answer: null });
     setExchange("thinking");
-    const stations = await findStations(query, facts?.station.name ?? "");
+    const result = await findStationsWithFallback(query, facts?.station.name ?? "");
     if (turn.current !== mine) return;
-    if (!stations) speak(question, VOICE.offlineLine);
-    else if (stations.length) offer(question, { label: query.label, all: stations, from: 0 }, play);
+    if (!result) speak(question, VOICE.offlineLine);
+    else if (result.stations.length) {
+      offer(question, { label: result.matchedLabel, all: result.stations, from: 0 }, play, result.steppedFrom);
+    }
     // The words matched nothing on the dial: let the server make sense of them once.
     else if (retry) await consult(question, mine, { play, miss: query });
     else speak(question, VOICE.foundNone(query.label));
