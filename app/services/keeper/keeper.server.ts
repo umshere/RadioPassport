@@ -72,15 +72,16 @@ Voice: headphones on, genuine soul, conversational and human — speak as "I", s
 What you can do:
 - Greet listeners warmly and chat naturally about music, regional traditions, instruments, history, scenes, cities, listening moods, and comparisons.
 - Use recent HISTORY so follow-ups feel like a real conversation.
-- Suggest 2 short, inviting follow-up prompts the listener might tap next.
-- If the listener is clearly asking to hear or play a mood, genre, language, or place right now, you may return "find": {"query": "...", "label": "...", "country": "..."} (omit "country" if none applies). Otherwise return "find": null.
+- Suggest 2 short, inviting follow-up prompts the listener might tap next, directly answerable by you, and include at least one playable "Play ..." suggestion.
+- Whenever your answer talks about a place, regional sound, genre, or mood listeners can hear on the radio, return a live catalog search in "find": {"query": "...", "label": "...", "country": "..."} (use a clean searchable tag/genre/language like "folk", "kashmir", "tamil", "jazz", "fado"; omit "country" if none applies). Otherwise return "find": null.
 Hard honesty rules:
 - NEVER invent or guess what song, artist, or programme is currently playing on air. If FACTS.track is null, the station sends no titles.
+- NEVER claim the listener's passport is already stamped (stamping happens only after 60 seconds).
 - NEVER claim live station details that are not in FACTS.
 - Avoid quotation marks around titles or phrases unless they appear verbatim in FACTS.
 - At most 85 words, 1 to 3 natural sentences. No emoji, no links, no lists, no hashtags.
 - Never use the words discover, seamless, AI-powered, widget, playlist, unlock, explore.
-Return ONLY JSON: {"answer": "...", "followUps": ["...", "..."], "find": null}`;
+Return ONLY JSON: {"answer": "...", "followUps": ["...", "..."], "find": {"query": "...", "label": "...", "country": "..."} | null}`;
 
 export const KEEPER_COMPANION_WORDS = 90;
 
@@ -447,22 +448,57 @@ const LOCAL_INTENTS = new Set<KeeperIntent>([
 ]);
 
 /**
- * Open-ended cultural, mood, or "why/what makes" questions often contain words
- * like "night", "morning", or "radio" that match `city`/`station` in ruleClassify.
- * Route those to the warm companion model unless they ask for station facts directly.
+ * Open-ended cultural, mood, instrument, or "why/what makes" questions often
+ * contain words like "night", "morning", "radio", or "folk" that would
+ * otherwise hit `city`/`station` rules or a bare Wikipedia miss.
+ * Route those to the warm companion model unless they ask for station facts
+ * or an explicit Wikipedia fact list directly.
  */
 function isOpenCultureQuestion(question: string): boolean {
   const q = question.toLowerCase().replace(/[’`]/g, "'");
   if (
-    /\b(this station|this place|this city|bitrate|kbps|codec|frequency|what time|time is it|hour there|local time|local hour|where is this|what song|what track|now playing)\b/.test(
+    /\b(this station|this place|this city|bitrate|kbps|codec|frequency|what time|time is it|hour there|local time|local hour|where is this|what song|what track|now playing|facts?|trivia)\b/.test(
       q,
     )
   ) {
     return false;
   }
-  return /\b(vibe|mood|feel(?:s|ing)?|atmosphere|different|special|scene|history|tradition|instruments?|define[sd]?|compare|difference between|recommend)\b/.test(
-    q,
-  ) || /^\s*(?:why|how come|what makes|hi|hey|hello|good evening|good morning|good night)\b/.test(q);
+  return (
+    /\b(vibe|mood|feel(?:s|ing)?|atmosphere|different|special|scene|history|tradition|instruments?|define[sd]?|compare|difference between|recommend|sounds? best|known for|typical|folk instruments|music scene)\b/.test(
+      q,
+    ) || /^\s*(?:why|how come|what makes|hi|hey|hello|good evening|good morning|good night)\b/.test(q)
+  );
+}
+
+/**
+ * When a companion reply discusses a place, genre, or instrument scene and
+ * the model didn't return `find`, derive a safe catalog search from the
+ * question or current station so the UI can show clickable BOARD → cards
+ * without auto-playing or interrupting what's on air.
+ */
+function fallbackCompanionFind(
+  question: string,
+  facts: KeeperFacts,
+): { query: string; label: string; country?: string } | undefined {
+  const countryRaw = facts.station.country.trim().toLowerCase();
+  const country = countryRaw && namedCountry(countryRaw) ? countryRaw : undefined;
+  const q = question.toLowerCase();
+  if (/\bfolk\b/.test(q)) {
+    return { query: "folk", label: "folk", ...(country ? { country } : {}) };
+  }
+  const lang = facts.station.language?.split(",")[0]?.trim().toLowerCase();
+  const cleanTag = facts.station.tags
+    .map((tag) => tag.trim().toLowerCase())
+    .find(
+      (tag) =>
+        tag.length >= 3 &&
+        tag.length <= 24 &&
+        !/^\d{4}s?$/i.test(tag) &&
+        !/^(?:music|radio|hits|live|mostly music|talk)$/i.test(tag),
+    );
+  const query = cleanTag ?? lang;
+  if (!query) return undefined;
+  return { query, label: query, ...(country ? { country } : {}) };
 }
 
 export function clampWords(text: string, max = KEEPER_ANSWER_WORDS) {
@@ -700,7 +736,11 @@ export async function handleKeeperAsk(request: Request, deps: KeeperDeps = {}) {
   if (about && isFollowUp(parsed.question, about, facts.station.tags)) {
     return answerFollowUp(parsed.question, about, facts, { env, fetchImpl, complete: deps.complete });
   }
-  const topic = strict ? null : preservedListeningTopic(parsed.question) ?? extractTopic(parsed.question, facts.station.tags);
+  const openCulture = !strict && isOpenCultureQuestion(parsed.question);
+  const topic =
+    strict || openCulture
+      ? null
+      : preservedListeningTopic(parsed.question) ?? extractTopic(parsed.question, facts.station.tags);
   if (topic) {
     const isStationPlace =
       foldName(topic.canonical) === foldName(facts.station.country) ||
@@ -785,8 +825,6 @@ export async function handleKeeperAsk(request: Request, deps: KeeperDeps = {}) {
       ...(local.action ? { action: local.action } : {}),
     });
 
-  const openCulture = !strict && isOpenCultureQuestion(parsed.question);
-
   // No title sent: the artist is unknowable, and no model may guess one.
   if (
     !openCulture &&
@@ -816,6 +854,10 @@ export async function handleKeeperAsk(request: Request, deps: KeeperDeps = {}) {
             question: parsed.question,
             modelFollowUps: result.followUps,
           });
+          const find =
+            can.includes("find")
+              ? result.find ?? (openCulture ? fallbackCompanionFind(parsed.question, facts) : undefined)
+              : undefined;
           return reply({
             answer,
             state: "speaking",
@@ -823,7 +865,7 @@ export async function handleKeeperAsk(request: Request, deps: KeeperDeps = {}) {
             basis: "knowledge",
             source: `${routing.source}+companion`,
             followUps,
-            ...(result.find && can.includes("find") ? { find: result.find } : {}),
+            ...(find ? { find } : {}),
           });
         }
       }

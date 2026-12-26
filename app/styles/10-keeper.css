@@ -495,6 +495,9 @@
   background: var(--ew-ether);
 }
 .ew-keeper-context-name {
+  flex: 0 1 auto;
+  max-width: 56%;
+  min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -502,6 +505,8 @@
   font: 500 12.5px/1.25 "Schibsted Grotesk", sans-serif;
 }
 .ew-keeper-context-track {
+  flex: 1 1 0%;
+  min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;

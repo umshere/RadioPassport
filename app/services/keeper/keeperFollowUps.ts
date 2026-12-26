@@ -23,6 +23,8 @@ export function sanitizeFollowUps(raw: unknown, max = 3): string[] {
   return out;
 }
 
+const PLAYABLE_ACTION = /^(?:play|board|more like this|take me)\b/i;
+
 export function buildFollowUps(input: {
   kind: "knowledge" | "followup" | "station" | "companion";
   topic?: string;
@@ -35,6 +37,7 @@ export function buildFollowUps(input: {
   const max = input.max ?? 3;
   const asked = (input.question ?? "").replace(/\s+/g, " ").trim().toLowerCase();
   const candidates: string[] = [...sanitizeFollowUps(input.modelFollowUps, max)];
+  const playableFallbacks: string[] = [];
 
   const topic = input.topic?.trim();
   const askedFacts = /\b(facts?|trivia)\b/i.test(asked);
@@ -44,13 +47,16 @@ export function buildFollowUps(input: {
     if (input.topicKind === "artist") {
       if (!askedFacts) candidates.push(`A few facts about ${topic}`);
       candidates.push(`Play ${topic} stations`);
+      playableFallbacks.push(`Play ${topic} stations`);
       if (!askedMore) candidates.push("Tell me more");
     } else if (input.topicKind === "genre") {
       candidates.push(`Play ${topic} stations`);
+      playableFallbacks.push(`Play ${topic} stations`);
       candidates.push(`What instruments define ${topic}?`);
       candidates.push("More like this");
     } else {
       candidates.push(`Play radio from ${topic}`);
+      playableFallbacks.push(`Play radio from ${topic}`);
       candidates.push(`What music is ${topic} known for?`);
       if (!askedMore) candidates.push("Tell me more");
     }
@@ -63,8 +69,13 @@ export function buildFollowUps(input: {
     }
     if (lang) {
       candidates.push(`Play something in ${lang}`);
+      playableFallbacks.push(`Play something in ${lang}`);
+    }
+    if (place) {
+      playableFallbacks.push(`Play radio from ${place}`);
     }
     candidates.push("More like this");
+    playableFallbacks.push("More like this");
     candidates.push(`Take me somewhere it’s ${hourWord(hop)}`);
   }
 
@@ -77,5 +88,21 @@ export function buildFollowUps(input: {
     out.push(item);
     if (out.length >= max) break;
   }
+
+  // Ensure companion and station turns always include at least one playable action chip.
+  if (
+    max >= 2 &&
+    (input.kind === "companion" || input.kind === "station") &&
+    !out.some((item) => PLAYABLE_ACTION.test(item))
+  ) {
+    const action = sanitizeFollowUps(playableFallbacks, 6).find(
+      (item) => item.toLowerCase() !== asked && !seen.has(item.toLowerCase()),
+    );
+    if (action) {
+      if (out.length >= max) out[out.length - 1] = action;
+      else out.push(action);
+    }
+  }
+
   return out;
 }

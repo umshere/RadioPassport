@@ -132,6 +132,19 @@ describe("keeperFollowUps", () => {
     const station = buildFollowUps({ kind: "station", facts, question: "What music is Chennai known for?" });
     expect(station.every((item) => item.toLowerCase() !== "what music is chennai known for?")).toBe(true);
     expect(station.length).toBeGreaterThanOrEqual(2);
+
+    const textOnlyModel = buildFollowUps({
+      kind: "companion",
+      facts,
+      question: "What’s the dawn music vibe in Jammu and Kashmīr?",
+      modelFollowUps: [
+        "Tell me about the folk instruments of this region",
+        "What sounds best during a mountain sunrise?",
+        "What music is Jammu and Kashmīr known for?",
+      ],
+    });
+    expect(textOnlyModel).toHaveLength(3);
+    expect(textOnlyModel.some((item) => /^(?:play|board|more like this|take me)\b/i.test(item))).toBe(true);
   });
 });
 
@@ -197,6 +210,41 @@ describe("keeper companion backend", () => {
     expect(complete).toHaveBeenCalledTimes(1);
     expect(reply.source).toBe("rules+companion");
     expect(reply.basis).toBe("knowledge");
+    expect(reply.find).toEqual({ query: "kuthu", label: "kuthu", country: "india" });
+  });
+
+  it("never lets extractTopic hijack folk-instrument or scene questions into Wikipedia misses", async () => {
+    const brokenWiki = (async () => new Response("{}", { status: 500 })) as unknown as typeof fetch;
+    const complete = vi.fn(async () =>
+      JSON.stringify({
+        answer: "Folk music here leans on rabab, santoor, and hand drums that carry smoothly across valleys.",
+        followUps: ["What sounds best during a mountain sunrise?", "Tell me more"],
+        find: null,
+      }),
+    );
+
+    const folk = await ask(
+      { question: "Tell me about the folk instruments of this region", facts, can: ["find", "act"] },
+      { fetchImpl: brokenWiki, complete },
+    );
+    expect(folk.source).toBe("rules+companion");
+    expect(folk.basis).toBe("knowledge");
+    expect(String(folk.answer)).toContain("rabab");
+    expect(folk.find).toEqual({ query: "folk", label: "folk", country: "india" });
+    expect((folk.followUps as string[]).some((item) => /^(?:play|board|more like this|take me)\b/i.test(item))).toBe(true);
+
+    const scene = await ask(
+      { question: "What music is Jammu and Kashmir known for?", facts, can: ["find", "act"] },
+      { fetchImpl: brokenWiki, complete },
+    );
+    expect(scene.source).toBe("rules+companion");
+
+    const instruments = await ask(
+      { question: "What instruments define kuthu?", facts, can: ["find", "act"] },
+      { fetchImpl: brokenWiki, complete },
+    );
+    expect(instruments.source).toBe("rules+companion");
+    expect(complete).toHaveBeenCalledTimes(3);
   });
 
   it("rejects companion answers that claim airplay or use banned words", async () => {
