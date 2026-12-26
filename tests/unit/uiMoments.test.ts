@@ -323,6 +323,36 @@ describe("Elsewhere web UI moment components", () => {
       expect(readFileSync(resolve(root, file), "utf8"), file).toContain("launchThen");
     }
   });
+
+  it("wires KeeperRadialMenu with sky-left direction into HomeSky", () => {
+    const sky = readFileSync(resolve(root, "app/components/home/HomeSky.tsx"), "utf8");
+    expect(sky).toContain("KeeperRadialMenu");
+    expect(sky).toContain('direction="sky-left"');
+    expect(sky).toContain("ew-keeper-hush-badge");
+
+    const triggerRef = createRef<HTMLElement>();
+    const skyMenu = renderToStaticMarkup(
+      createElement(KeeperRadialMenu, {
+        open: true,
+        direction: "sky-left",
+        hushed: false,
+        canAsk: true,
+        canTicket: true,
+        canDesk: true,
+        canPoke: false,
+        onToggleHush: () => undefined,
+        onAsk: () => undefined,
+        onTicket: () => undefined,
+        onDesk: () => undefined,
+        onPoke: () => undefined,
+        onClose: () => undefined,
+        triggerRef,
+      }),
+    );
+    expect(skyMenu).toContain('data-direction="sky-left"');
+    expect(skyMenu).toContain("Quiet");
+    expect(skyMenu).toContain("Desk");
+  });
 });
 
 describe("playerStore buffering lifecycle", () => {

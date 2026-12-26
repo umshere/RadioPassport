@@ -1,9 +1,15 @@
-import { useState, type CSSProperties } from "react";
+import { useEffect, useRef, useState, type CSSProperties } from "react";
+import { useNavigate } from "@remix-run/react";
 import { CountryFlag } from "~/components/CountryFlag";
 import { FlipBoard } from "~/components/radio-passport/FlipBoard";
 import { Eyebrow } from "~/components/ui/Eyebrow";
 import { Button, ButtonLink, Chip } from "~/components/ui/Button";
 import { Keeper } from "~/components/keeper/Keeper";
+import { KeeperRadialMenu } from "~/components/keeper/KeeperRadialMenu";
+import { KeeperQuietGlyph } from "~/components/settings/SettingsIcons";
+import { shareStation } from "~/components/share/shareStation";
+import { useKeeperStore } from "~/state/keeperStore";
+import { formatClock, localDateAtLongitude } from "~/utils/localTime";
 import { keeperAnchor } from "~/components/keeper/keeperRoamModel";
 import { KeeperAskField, KeeperMoves } from "~/components/keeper/KeeperCounter";
 import { hourWord, VOICE } from "~/components/keeper/keeperVoice";
@@ -13,6 +19,7 @@ import { skyBody, skyHour } from "~/components/desk/deskModel";
 import type { Station } from "~/types/radio";
 import { flapLine, isSeekQuery, type ArrivalSky, type GuideChip, type HomePhase } from "./homeModel";
 import { useOpenDesk } from "~/hooks/useOpenDesk";
+import { hallReturnToDesk } from "~/utils/hallReturn";
 
 /**
  * The arrival card on the home's landing band: the arrival city's sky at
@@ -65,13 +72,32 @@ export function HomeSky({
   onOpenKeeper?: () => void;
 }) {
   const openDesk = useOpenDesk();
+  const navigate = useNavigate();
+  const hushed = useKeeperStore((state) => state.hushed);
+  const setHushed = useKeeperStore((state) => state.setHushed);
+  const sheetOpen = useKeeperStore((state) => state.sheetOpen);
   const [asking, setAsking] = useState(false);
   const [draft, setDraft] = useState("");
+  const [radialOpen, setRadialOpen] = useState(false);
+  const keeperHostRef = useRef<HTMLDivElement>(null);
+  const triggerRef = useRef<HTMLButtonElement | null>(null);
   const tint = skyHour(sky.solar);
   const body = sky.localHour === null ? null : skyBody(sky.localHour, sky.minute);
   // A typed question folds the sky, and it stays folded if the answer is
   // empty: no jump back to the full sky while the board says "no departures".
   const seeking = phase === "seek" || (phase === "empty" && isSeekQuery(query));
+  const clock =
+    station && typeof station.longitude === "number"
+      ? formatClock(localDateAtLongitude(station.longitude))
+      : null;
+
+  useEffect(() => {
+    triggerRef.current = keeperHostRef.current?.querySelector<HTMLButtonElement>(".ew-keeper-button") ?? null;
+  }, []);
+
+  useEffect(() => {
+    if (sheetOpen || seeking) setRadialOpen(false);
+  }, [sheetOpen, seeking]);
   const country = station?.country?.trim() || "";
   const sub = [
     country && country !== place ? country : null,
@@ -87,6 +113,7 @@ export function HomeSky({
       data-hour={tint}
       data-phase={phase}
       data-compact={seeking || undefined}
+      data-radial={radialOpen || undefined}
       aria-labelledby="ew-home-place"
       {...keeperAnchor("landing")}
     >
@@ -205,20 +232,62 @@ export function HomeSky({
 
       <div className="ew-sky-ground">
         <div className="ew-sky-say" aria-live="polite">
-          {seeking ? null : (
+          {seeking || radialOpen || hushed ? null : (
             <p className="ew-sky-bubble ew-home-say" key={keeperLine}>
               <span className="ew-sky-bubble-text">{keeperLine}</span>
             </p>
           )}
         </div>
-        <Keeper
-          state={keeperState}
-          mood={keeperMood(sky.solar)}
-          size="desk"
-          className="ew-sky-keeper"
-          onOpen={onOpenKeeper}
-          label={onOpenKeeper ? `Ask the keeper about ${place}` : undefined}
-        />
+        <div
+          ref={keeperHostRef}
+          className="ew-sky-keeper-host"
+          data-hushed={hushed || undefined}
+          data-radial={radialOpen || undefined}
+        >
+          <Keeper
+            state={keeperState}
+            mood={keeperMood(sky.solar)}
+            size="desk"
+            className="ew-sky-keeper"
+            expanded={radialOpen}
+            onOpen={() => setRadialOpen((was) => !was)}
+            label={onOpenKeeper ? `Keeper actions for ${place}` : VOICE.radialLabel}
+          />
+          {hushed ? (
+            <span className="ew-keeper-hush-badge" aria-hidden="true">
+              <KeeperQuietGlyph hushed size={11} />
+            </span>
+          ) : null}
+          <KeeperRadialMenu
+            open={radialOpen}
+            direction="sky-left"
+            hushed={hushed}
+            canAsk={Boolean(onOpenKeeper)}
+            canTicket={Boolean(station)}
+            canDesk={Boolean(station)}
+            canPoke={false}
+            onToggleHush={() => {
+              setHushed(!hushed);
+              setRadialOpen(false);
+            }}
+            onAsk={() => {
+              setRadialOpen(false);
+              onOpenKeeper?.();
+            }}
+            onTicket={() => {
+              setRadialOpen(false);
+              if (station) void shareStation(station, clock);
+            }}
+            onDesk={() => {
+              setRadialOpen(false);
+              const { to, state } = hallReturnToDesk();
+              navigate(to, { state, preventScrollReset: true });
+            }}
+            onPoke={() => setRadialOpen(false)}
+            onClose={() => setRadialOpen(false)}
+            triggerRef={triggerRef}
+          />
+        </div>
       </div>
     </section>
   );

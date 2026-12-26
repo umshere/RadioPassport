@@ -53,7 +53,8 @@
   );
 }
 .ew-sky[data-hour="unknown"] { --ew-sky-mix: 10%; }
-.ew-sky-field { position: absolute; inset: 0; z-index: -1; pointer-events: none; }
+.ew-sky[data-radial] { overflow: visible; z-index: 12; }
+.ew-sky-field { position: absolute; inset: 0; z-index: -1; overflow: hidden; pointer-events: none; }
 .ew-sky-stars {
   position: absolute;
   inset: 0 0 38% 0;

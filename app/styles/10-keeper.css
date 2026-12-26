@@ -359,14 +359,19 @@
    square brass-framed actions on a spring arc. Tokens only. */
 .ew-roam[data-radial] { z-index: 39; }
 .ew-keeper-float[data-radial] { z-index: 41; }
+.ew-sky-keeper-host { position: relative; flex: none; display: block; }
+.ew-sky-keeper-host[data-radial] { z-index: 14; }
 .ew-keeper-float[data-side="right"][data-radial] { transform: translate(-26px, -38px); }
 .ew-keeper-float[data-side="left"][data-radial] { transform: translate(26px, -38px); }
 .ew-roam[data-hushed] .ew-roam-sprite,
-.ew-keeper-float[data-hushed] .ew-keeper-sprite { opacity: .76; filter: saturate(.65); }
+.ew-keeper-float[data-hushed] .ew-keeper-sprite,
+.ew-sky-keeper-host[data-hushed] .ew-keeper-sprite { opacity: .76; filter: saturate(.65); }
 .ew-roam[data-hushed]:hover .ew-roam-sprite,
 .ew-roam[data-hushed][data-radial] .ew-roam-sprite,
 .ew-keeper-float[data-hushed]:hover .ew-keeper-sprite,
-.ew-keeper-float[data-hushed][data-radial] .ew-keeper-sprite { opacity: 1; filter: none; }
+.ew-keeper-float[data-hushed][data-radial] .ew-keeper-sprite,
+.ew-sky-keeper-host[data-hushed]:hover .ew-keeper-sprite,
+.ew-sky-keeper-host[data-hushed][data-radial] .ew-keeper-sprite { opacity: 1; filter: none; }
 .ew-keeper-hush-badge {
   position: absolute;
   top: 2px;

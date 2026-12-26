@@ -10,7 +10,8 @@ export type RadialDirection =
   | "right-down"
   | "left-down"
   | "float-left"
-  | "float-right";
+  | "float-right"
+  | "sky-left";
 
 type RadialItem = {
   id: string;
@@ -58,7 +59,27 @@ function NudgeGlyph() {
   );
 }
 
+// HomeSky's bottom-right Keeper is larger (104–160px), so fan wider up-and-left
+// into the open arrival sky while clearing the right edge and bottom Search bar.
+const SKY_LEFT_ANGLES = [-90, -126, -162, -194];
+const SKY_LEFT_RADIUS = 136;
+
 function radialOffset(index: number, count: number, direction: RadialDirection): { dx: number; dy: number } {
+  if (direction === "sky-left") {
+    const deg =
+      count <= 1
+        ? -135
+        : count === 2
+          ? [-108, -168][index] ?? -135
+          : count === 3
+            ? [-96, -142, -188][index] ?? -142
+            : SKY_LEFT_ANGLES[index] ?? -142;
+    const rad = (deg * Math.PI) / 180;
+    return {
+      dx: Math.round(Math.cos(rad) * SKY_LEFT_RADIUS),
+      dy: Math.round(Math.sin(rad) * SKY_LEFT_RADIUS),
+    };
+  }
   if (direction === "float-right" || direction === "float-left") {
     const deg =
       count <= 1
