@@ -347,7 +347,7 @@ describe("home: the departures hall", () => {
     expect(overlays).toContain('"Connecting"');
     expect(overlays).toContain('"Paused"');
     expect(overlays).toContain('failuresById[attempt.id]');
-    expect(overlays).toContain("displayedGroups.flatMap(([, list]) => list)");
+    expect(overlays).toContain("displayedGroups.flatMap((group) => group.stations)");
     expect(overlays).toContain("CountryFlag");
     // Overlay headers are boards too — Atlas and the country name flip.
     expect(overlays).toContain("FlipBoard");

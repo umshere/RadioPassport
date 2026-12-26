@@ -8,6 +8,7 @@ import type { CountryDrilldownState } from "./countryData";
 import {
   countryCacheKey,
   fetchStationsByCountryLanguage,
+  groupCountryStations,
   languageChipsFromStations,
   languageCounts,
   mergeStationLists,
@@ -19,7 +20,7 @@ import { curatedStationsForCountry, curatedStationsForCountryAndLanguage } from 
 import { rankAndMergeStations } from "~/utils/stationRanking";
 import { CountryFlag } from "~/components/CountryFlag";
 import { FlipBoard } from "~/components/radio-passport/FlipBoard";
-import { StationRow, stationLocation } from "./StationRow";
+import { StationRow } from "./StationRow";
 import { describeAtlasEmpty, passportGhostSlots, stampReplayLabel } from "./productFlow";
 import { useShelfProbe } from "~/hooks/useShelfProbe";
 import { applyLiveCatalog } from "~/utils/stationMeta";
@@ -103,7 +104,7 @@ export function AtlasOverlay({
               selected={item.id === tab}
               onClick={(event) => {
                 pick(item.id);
-                event.currentTarget.scrollIntoView({ inline: "center", block: "nearest", behavior: "smooth" });
+                event.currentTarget.scrollIntoView({ inline: "nearest", block: "nearest", behavior: "smooth" });
               }}
             >
               {item.label}
@@ -372,7 +373,6 @@ export function CountryOverlay({
   if (languageFilter && !regionFilter && !soundFilter && languageStatus !== "loading") {
     languageCount[languageFilter] = liveStations.length;
   }
-  const grouped = new Map<string, Station[]>();
   const maxGroups = languageFilter ? Number.POSITIVE_INFINITY : 16;
   const maxPerGroup = languageFilter ? Number.POSITIVE_INFINITY : 8;
   // The flag rides the place it names — from a real ISO code, never invented.
@@ -385,14 +385,12 @@ export function CountryOverlay({
       )
       ?.trim()
       .toUpperCase() ?? null;
-  liveStations.forEach((station) => {
-    const key = stationLocation(station);
-    const current = grouped.get(key) || [];
-    if (current.length >= maxPerGroup) return;
-    grouped.set(key, [...current, station]);
+  const displayedGroups = groupCountryStations(liveStations, {
+    showTopPicks: !languageFilter && !regionFilter && !soundFilter && liveStations.length > 24,
+    maxGroups,
+    maxPerGroup,
   });
-  const displayedGroups = Array.from(grouped.entries()).slice(0, maxGroups);
-  const queueStations = displayedGroups.flatMap(([, list]) => list);
+  const queueStations = displayedGroups.flatMap((group) => group.stations);
   const queueLabel = `Atlas · ${country}${languageFilter ? ` · ${languageFilter}` : ""}${activeSound ? ` · ${activeSound.label}` : ""}`;
   const failedAttemptId = attempt && (failuresById[attempt.id]?.lastFailedAt ?? 0) > attempt.previousFailureAt
     ? attempt.id
@@ -440,43 +438,49 @@ export function CountryOverlay({
       ) : (
         <>
           {(languages.length > 1 || languageFilter) && (
-            <div className="ew-lang-row" role="group" aria-label="Language">
-              {(languageFilter && !languages.includes(languageFilter) ? [...languages, languageFilter] : languages).map((language) => (
-                <button
-                  type="button"
-                  className="ew-lang-ticket"
-                  aria-pressed={languageFilter === language}
-                  onClick={() =>
-                    setLanguageFilter((current) =>
-                      current === language ? null : language
-                    )
-                  }
-                  key={language}
-                >
-                  {language}
-                  {languageCount[language] ? <b>{languageCount[language]}</b> : null}
-                </button>
-              ))}
+            <div className="ew-atlas-filter-group">
+              <span className="ew-atlas-filter-label">Languages</span>
+              <div className="ew-lang-row" role="group" aria-label="Language">
+                {(languageFilter && !languages.includes(languageFilter) ? [...languages, languageFilter] : languages).map((language) => (
+                  <button
+                    type="button"
+                    className="ew-lang-ticket"
+                    aria-pressed={languageFilter === language}
+                    onClick={() =>
+                      setLanguageFilter((current) =>
+                        current === language ? null : language
+                      )
+                    }
+                    key={language}
+                  >
+                    {language}
+                    {languageCount[language] ? <b>{languageCount[language]}</b> : null}
+                  </button>
+                ))}
+              </div>
             </div>
           )}
           {(regions.length > 1 || regionFilter) && (
-            <div className="ew-lang-row" role="group" aria-label="Region">
-              {regions.map(({ label, count }) => (
-                <button
-                  type="button"
-                  className="ew-lang-ticket"
-                  aria-pressed={regionFilter === label}
-                  onClick={() =>
-                    setRegionFilter((current) =>
-                      current === label ? null : label
-                    )
-                  }
-                  key={label}
-                >
-                  {label}
-                  <b>{count}</b>
-                </button>
-              ))}
+            <div className="ew-atlas-filter-group">
+              <span className="ew-atlas-filter-label">Regions</span>
+              <div className="ew-lang-row ew-region-row" role="group" aria-label="Region">
+                {regions.map(({ label, count }) => (
+                  <button
+                    type="button"
+                    className="ew-lang-ticket"
+                    aria-pressed={regionFilter === label}
+                    onClick={() =>
+                      setRegionFilter((current) =>
+                        current === label ? null : label
+                      )
+                    }
+                    key={label}
+                  >
+                    {label}
+                    <b>{count}</b>
+                  </button>
+                ))}
+              </div>
             </div>
           )}
           {localSounds.length > 0 && (
@@ -508,18 +512,13 @@ export function CountryOverlay({
                 {languageStatus === "loading" ? "Loading stations…" : "No playable stations in this selection."}
               </p>
             ) : null}
-            {displayedGroups.map(([city, list], index) => (
-                <section key={city}>
+            {displayedGroups.map((group) => (
+                <section key={group.key}>
                   <Eyebrow tone="foil">
-                    {index === 0 &&
-                      !languageFilter &&
-                      liveStations.length > 24
-                      ? "TOP PICKS · "
-                      : ""}
-                    {city.toUpperCase()}
+                    {group.label}
                   </Eyebrow>
                   <div className="mt-2 space-y-2">
-                    {list.map((station) => {
+                    {group.stations.map((station) => {
                       const isCurrent = nowPlaying?.uuid === station.uuid;
                       const isActive = isCurrent && confirmedId === station.uuid && isPlaying;
                       const failed = failedAttemptId === station.uuid;

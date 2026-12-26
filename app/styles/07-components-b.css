@@ -55,6 +55,8 @@
 .ew-frame.is-home-frame {
   display: flex;
   flex-direction: column;
+  width: 100%;
+  max-width: 100%;
   height: 100dvh;
   overflow: hidden;
   /* clip cannot be scrolled at all, not even by a focus jump: the bar stays put. */

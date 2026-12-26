@@ -9,8 +9,10 @@ import {
 import {
   rankAndMergeStations,
   regionChipsFromStations,
+  sameBroadcaster,
   stationMatchesRegion,
 } from "~/utils/stationRanking";
+import { stationLocation } from "./StationRow";
 import type { Station } from "~/types/radio";
 
 export { regionChipsFromStations, stationMatchesRegion };
@@ -102,6 +104,107 @@ export async function fetchStationsByCountryLanguage(
   const remote = applyLiveCatalog(normalizeStations(raw));
   const curated = curatedStationsForCountryAndLanguage(country, language);
   return rankAndMergeStations([remote, curated]).slice(0, COUNTRY_LANGUAGE_LIMIT);
+}
+
+export type CountryStationGroup = {
+  key: string;
+  label: string;
+  isTopPicks?: boolean;
+  stations: Station[];
+};
+
+function hasKnownSignal(station: Station): boolean {
+  const codec = (station.codec ?? "").trim().toUpperCase();
+  return station.bitrate > 0 || (codec.length > 0 && codec !== "UNKNOWN");
+}
+
+/**
+ * Groups a country's live stations for display. When unfiltered and above 24
+ * stations, builds a cross-country TOP PICKS section (max 5, max 2 per
+ * city/state, preferring known bitrate/codec and avoiding duplicate
+ * broadcasters) before grouping the remaining stations by place.
+ */
+export function groupCountryStations(
+  liveStations: Station[],
+  options: { showTopPicks: boolean; maxGroups: number; maxPerGroup: number },
+): CountryStationGroup[] {
+  const { showTopPicks, maxGroups, maxPerGroup } = options;
+  const groups: CountryStationGroup[] = [];
+  const pickedIds = new Set<string>();
+
+  if (showTopPicks && liveStations.length > 0) {
+    const topPicks: Station[] = [];
+    const locationCounts = new Map<string, number>();
+
+    const tryPick = (station: Station) => {
+      if (topPicks.length >= 5 || pickedIds.has(station.uuid)) return;
+      const loc = stationLocation(station);
+      if ((locationCounts.get(loc) ?? 0) >= 2) return;
+      if (topPicks.some((existing) => sameBroadcaster(existing, station))) return;
+      topPicks.push(station);
+      pickedIds.add(station.uuid);
+      locationCounts.set(loc, (locationCounts.get(loc) ?? 0) + 1);
+    };
+
+    for (const station of liveStations) {
+      if (hasKnownSignal(station)) tryPick(station);
+      if (topPicks.length >= 5) break;
+    }
+    if (topPicks.length < 5) {
+      for (const station of liveStations) {
+        tryPick(station);
+        if (topPicks.length >= 5) break;
+      }
+    }
+
+    if (topPicks.length > 0) {
+      groups.push({
+        key: "__top_picks__",
+        label: "TOP PICKS",
+        isTopPicks: true,
+        stations: topPicks,
+      });
+    }
+  }
+
+  const byPlace = new Map<string, Station[]>();
+  const order: string[] = [];
+  for (const station of liveStations) {
+    if (pickedIds.has(station.uuid)) continue;
+    const key = stationLocation(station);
+    const current = byPlace.get(key);
+    if (!current) {
+      byPlace.set(key, [station]);
+      order.push(key);
+    } else if (current.length < maxPerGroup) {
+      current.push(station);
+    }
+  }
+
+  // Keep named cities/states ahead of the bare country fallback group when both exist.
+  const countryNames = new Set(
+    liveStations.map((station) => station.country.trim().toLowerCase()).filter(Boolean),
+  );
+  const placeGroups = order
+    .map((key, index) => ({
+      key,
+      label: key.toUpperCase(),
+      stations: byPlace.get(key)!,
+      isCountryFallback: countryNames.has(key.trim().toLowerCase()),
+      index,
+    }))
+    .sort((a, b) => {
+      if (a.isCountryFallback !== b.isCountryFallback) return a.isCountryFallback ? 1 : -1;
+      if (b.stations.length !== a.stations.length) return b.stations.length - a.stations.length;
+      return a.index - b.index;
+    })
+    .slice(0, maxGroups);
+
+  for (const group of placeGroups) {
+    groups.push({ key: group.key, label: group.label, stations: group.stations });
+  }
+
+  return groups;
 }
 
 export function countryCacheWith(

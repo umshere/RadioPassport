@@ -60,11 +60,12 @@ export function stationPlaceLine(station: Station) {
   return `${location}, ${country}`;
 }
 export function stationTelemetry(station: Station) {
-  return station.bitrate
-    ? `${station.bitrate}K ${station.codec?.toUpperCase() ?? "AUDIO"}`
-    : station.codec
-    ? station.codec.toUpperCase()
-    : "LIVE";
+  const codec = (station.codec ?? "").trim().toUpperCase();
+  const knownCodec = codec && codec !== "UNKNOWN" ? codec : null;
+  if (station.bitrate > 0) {
+    return knownCodec ? `${station.bitrate}K ${knownCodec}` : `${station.bitrate}K`;
+  }
+  return knownCodec ?? "LIVE";
 }
 function ElsewhereMark() {
   return (
