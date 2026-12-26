@@ -78,7 +78,7 @@
     position: absolute;
     inset: 0 0 var(--keeper-floor, 0px) 0;
     background: var(--ew-ink);
-    opacity: .6;
+    opacity: .72;
     pointer-events: auto;
   }
   .ew-keeper-sheet {
@@ -126,6 +126,16 @@
   .ew-flaptext-word { display: inline-block; white-space: nowrap; perspective: 240px; }
   .ew-flaptext-char { display: inline-block; white-space: pre; backface-visibility: hidden; transform-origin: 50% 0; animation: ew-flap-in 80ms var(--ew-settle) both; }
 
+  @media (min-width: 640px) and (max-width: 960px) {
+    .ew-keeper-sheet {
+      left: 16px;
+      right: 16px;
+      width: min(560px, calc(100vw - 32px));
+      margin-inline: auto;
+      border: 1px solid var(--ew-foil-line);
+      border-bottom: 0;
+    }
+  }
   @media (min-width: 961px) and (min-height: 700px) {
     .ew-keeper-scrim { background: transparent; }
     .ew-keeper-sheet {
@@ -287,50 +297,287 @@
   .ew-roam, .ew-roam[data-walking], .ew-roam-sprite { transition: none; }
 }
 
-/* ---- The sheet, quiet like a chat ----------------------------------------------
-   The listener opens the keeper over the music, so the sheet keeps to it: the
-   name and one small line for the place and hour, the keeper's serif line, soft
-   rounded moves about the song, and one rounded field with a send arrow. Fewer
-   rules and capitals, more room. The rounding is the sheet's alone; the rest of
-   the app stays square. */
-.ew-keeper-sheet .ew-keeper-top,
-.ew-keeper-sheet .ew-keeper-top[data-hour] { min-height: 64px; padding-bottom: 6px; border-bottom: 0; background: transparent; }
-.ew-keeper-sheet .ew-keeper-eyebrow { gap: 2px; color: var(--ew-bone); font: 400 14px/1.25 "Schibsted Grotesk", sans-serif; letter-spacing: 0; text-transform: none; }
-.ew-keeper-name { color: var(--ew-bone); font: italic 400 18px/1.15 "Newsreader", "Iowan Old Style", serif; letter-spacing: -.005em; }
-.ew-keeper-where { overflow: hidden; color: var(--ew-dust); font: 400 12.5px/1.3 "Schibsted Grotesk", sans-serif; letter-spacing: 0; text-overflow: ellipsis; text-transform: none; white-space: nowrap; }
-.ew-keeper-sheet .ew-keeper-door { color: var(--ew-dust); font: 400 13px/1 "Schibsted Grotesk", sans-serif; letter-spacing: 0; text-transform: none; }
-.ew-keeper-sheet .ew-keeper-door:hover, .ew-keeper-sheet .ew-keeper-door:focus-visible { color: var(--ew-bone); }
-
-.ew-counter[data-surface="sheet"] .ew-counter-scroll { gap: 18px; padding: 8px 20px 16px; }
-.ew-counter[data-surface="sheet"] .ew-counter-talk { gap: 10px; }
-.ew-counter[data-surface="sheet"] .ew-counter-line { font-size: 22px; line-height: 1.32; }
-.ew-counter[data-surface="sheet"] .ew-counter-line.is-long { font-size: 18px; line-height: 1.45; }
-.ew-counter[data-surface="sheet"] .ew-counter-moves { gap: 8px; }
-.ew-counter[data-surface="sheet"] .ew-counter-moves > * {
-  min-height: 40px;
-  padding: 0 16px;
-  border: 1px solid var(--ew-rule);
-  border-radius: 999px;
-  background: color-mix(in srgb, var(--ew-bone) 5%, transparent);
+/* ---- The sheet: square architectural companion drawer ----------------------
+   Aligned with the Settings and Ticket sheets: a crisp framed Keeper badge,
+   hour-tinted header with mono status metadata and squared Desk/Close controls,
+   a compact station & Quiet context strip, an editorial dispatch talk block,
+   square icon-equipped prompt tiles, and a flush square ask tray. Tokens only. */
+.ew-keeper-sheet .ew-keeper-top {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 12px;
+  min-height: 68px;
+  padding: 18px 14px 12px 16px;
+  border-bottom: 1px solid var(--ew-rule);
+  background: color-mix(in srgb, var(--ew-hour-midday) 10%, var(--ew-leather));
+}
+.ew-keeper-sheet .ew-keeper-top[data-hour="Dawn"] { background: color-mix(in srgb, var(--ew-hour-dawn) 12%, var(--ew-leather)); }
+.ew-keeper-sheet .ew-keeper-top[data-hour="Dusk"] { background: color-mix(in srgb, var(--ew-hour-dusk) 12%, var(--ew-leather)); }
+.ew-keeper-sheet .ew-keeper-top[data-hour="Night"] { background: color-mix(in srgb, var(--ew-hour-night) 12%, var(--ew-leather)); }
+.ew-keeper-sheet .ew-keeper-grip-bar {
+  top: 6px;
+  width: 36px;
+  height: 3px;
+  margin-left: -18px;
+  border-radius: 1px;
+}
+.ew-keeper-badge {
+  display: inline-grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  flex: none;
+  border: 1px solid var(--ew-foil-line);
+  background: var(--ew-ink);
+  overflow: hidden;
+}
+.ew-keeper-badge .ew-keeper[data-size="sheet"] { --keeper-size: 40px; }
+.ew-keeper-sheet .ew-keeper-eyebrow {
+  display: grid;
+  gap: 3px;
+  min-width: 0;
   color: var(--ew-bone);
   font: 400 14px/1.2 "Schibsted Grotesk", sans-serif;
   letter-spacing: 0;
   text-transform: none;
 }
+.ew-keeper-name {
+  color: var(--ew-bone);
+  font: italic 400 20px/1.15 "Newsreader", "Iowan Old Style", serif;
+  letter-spacing: -.005em;
+}
+.ew-keeper-where {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  overflow: hidden;
+  color: var(--ew-dust);
+  font: 500 10.5px/1.3 "Azeret Mono", ui-monospace, monospace;
+  letter-spacing: .12em;
+  text-overflow: ellipsis;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+.ew-keeper-where > span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.ew-keeper-dot {
+  display: inline-block;
+  width: 6px;
+  height: 6px;
+  flex: none;
+  background: var(--ew-dust);
+}
+.ew-keeper-dot[data-live="true"] {
+  border-radius: 9999px;
+  background: var(--ew-ether);
+}
+.ew-keeper-dot[data-hushed="true"] {
+  background: var(--ew-foil);
+}
+.ew-keeper-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  flex: none;
+}
+.ew-keeper-sheet .ew-keeper-door {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 36px;
+  padding: 0 10px;
+  border: 1px solid var(--ew-rule);
+  border-radius: 2px;
+  background: color-mix(in srgb, var(--ew-ink) 45%, transparent);
+  color: var(--ew-bone);
+  font: 500 10px/1 "Azeret Mono", ui-monospace, monospace;
+  letter-spacing: .12em;
+  text-transform: uppercase;
+  white-space: nowrap;
+  transition: border-color .15s ease, color .15s ease;
+}
+.ew-keeper-sheet .ew-keeper-door:hover,
+.ew-keeper-sheet .ew-keeper-door:focus-visible {
+  border-color: var(--ew-foil-line);
+  color: var(--ew-foil);
+}
+.ew-keeper-sheet .ew-keeper-close {
+  display: inline-grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  min-width: 36px;
+  min-height: 36px;
+  padding: 0;
+  border: 1px solid var(--ew-rule);
+  border-radius: 2px;
+  background: transparent;
+  color: var(--ew-dust);
+  font: 300 22px/1 "Schibsted Grotesk", sans-serif;
+  cursor: pointer;
+  transition: border-color .15s ease, color .15s ease;
+}
+.ew-keeper-sheet .ew-keeper-close:hover,
+.ew-keeper-sheet .ew-keeper-close:focus-visible {
+  border-color: var(--ew-foil-line);
+  color: var(--ew-bone);
+}
+.ew-keeper-sheet .ew-keeper-close:focus-visible,
+.ew-keeper-sheet .ew-keeper-door:focus-visible,
+.ew-keeper-quiet-toggle:focus-visible {
+  outline: 1px solid var(--ew-foil);
+  outline-offset: 2px;
+}
+
+.ew-keeper-context {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex: none;
+  padding: 8px 16px;
+  border-bottom: 1px solid var(--ew-rule);
+  background: color-mix(in srgb, var(--ew-ink) 56%, var(--ew-leather));
+}
+.ew-keeper-context-station {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  flex: 1 1 auto;
+}
+.ew-keeper-context-pip {
+  width: 6px;
+  height: 6px;
+  flex: none;
+  background: var(--ew-dust);
+}
+.ew-keeper-context-pip[data-live="true"] {
+  background: var(--ew-ether);
+}
+.ew-keeper-context-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--ew-bone);
+  font: 500 12.5px/1.25 "Schibsted Grotesk", sans-serif;
+}
+.ew-keeper-context-track {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--ew-dust);
+  font: 400 12px/1.25 "Schibsted Grotesk", sans-serif;
+}
+.ew-keeper-quiet-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  flex: none;
+  min-height: 28px;
+  padding: 0 9px;
+  border: 1px solid var(--ew-rule);
+  border-radius: 2px;
+  background: transparent;
+  color: var(--ew-dust);
+  font: 500 10px/1 "Azeret Mono", ui-monospace, monospace;
+  letter-spacing: .12em;
+  text-transform: uppercase;
+  cursor: pointer;
+  transition: border-color .15s ease, background-color .15s ease, color .15s ease;
+}
+.ew-keeper-quiet-toggle[aria-pressed="true"] {
+  border-color: var(--ew-foil-line);
+  background: var(--ew-foil-wash);
+  color: var(--ew-foil);
+}
+.ew-keeper-quiet-toggle:hover,
+.ew-keeper-quiet-toggle:focus-visible {
+  border-color: var(--ew-foil-line);
+  color: var(--ew-bone);
+}
+
+.ew-counter[data-surface="sheet"] .ew-counter-scroll { gap: 16px; padding: 16px 18px 16px; }
+.ew-counter[data-surface="sheet"] .ew-counter-talk {
+  gap: 8px;
+  padding-left: 14px;
+  border-left: 2px solid var(--ew-foil-line);
+}
+.ew-counter[data-surface="sheet"] .ew-counter-talk[data-status="live"] {
+  border-left-color: var(--ew-ether-line);
+}
+.ew-counter[data-surface="sheet"] .ew-counter-line { font-size: 20px; line-height: 1.32; }
+.ew-counter[data-surface="sheet"] .ew-counter-line.is-long { font-size: 17.5px; line-height: 1.45; }
+.ew-counter-moves-group {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.ew-counter-kicker {
+  color: var(--ew-dust);
+  font: 500 10px/1 "Azeret Mono", ui-monospace, monospace;
+  letter-spacing: .16em;
+  text-transform: uppercase;
+}
+.ew-counter[data-surface="sheet"] .ew-counter-moves {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.ew-counter[data-surface="sheet"] .ew-counter-moves > * {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  min-height: 40px;
+  padding: 8px 12px;
+  border: 1px solid var(--ew-rule);
+  border-radius: 2px;
+  background: color-mix(in srgb, var(--ew-ink) 45%, transparent);
+  color: var(--ew-bone);
+  font: 400 13.5px/1.25 "Schibsted Grotesk", sans-serif;
+  letter-spacing: 0;
+  text-transform: none;
+  transition: border-color .15s ease, background-color .15s ease, color .15s ease;
+}
 .ew-counter[data-surface="sheet"] .ew-counter-moves > *:hover,
-.ew-counter[data-surface="sheet"] .ew-counter-moves > *:focus-visible { border-color: var(--ew-foil-line); background: color-mix(in srgb, var(--ew-bone) 10%, transparent); color: var(--ew-bone); }
+.ew-counter[data-surface="sheet"] .ew-counter-moves > *:focus-visible {
+  border-color: var(--ew-foil-line);
+  background: color-mix(in srgb, var(--ew-foil) 9%, transparent);
+  color: var(--ew-bone);
+}
+.ew-counter-move-icon {
+  display: inline-flex;
+  align-items: center;
+  flex: none;
+  color: var(--ew-foil);
+}
 
 .ew-counter[data-surface="sheet"] .ew-counter-field {
   align-items: center;
-  margin: 0 16px 14px;
-  padding: 4px 4px 4px 18px;
-  border: 1px solid var(--ew-rule);
-  border-radius: 26px;
-  background: var(--ew-ink);
+  gap: 8px;
+  margin: 0;
+  padding: 10px 14px calc(10px + env(safe-area-inset-bottom, 0px));
+  border-top: 1px solid var(--ew-rule);
+  border-radius: 0;
+  background: color-mix(in srgb, var(--ew-ink) 68%, var(--ew-leather));
 }
-.ew-counter[data-surface="sheet"] .ew-counter-field:focus-within { border-color: var(--ew-foil-line); }
-.ew-counter[data-surface="sheet"] .ew-counter-field input { min-height: 40px; padding: 0; border: 0; background: transparent; }
-.ew-counter[data-surface="sheet"] .ew-counter-field input:focus-visible { outline: none; }
+.ew-counter[data-surface="sheet"] .ew-counter-field input {
+  min-height: 40px;
+  padding: 0 12px;
+  border: 1px solid var(--ew-rule);
+  border-radius: 2px;
+  background: var(--ew-ink);
+  color: var(--ew-bone);
+  font: 400 15px/1.25 "Schibsted Grotesk", sans-serif;
+}
+.ew-counter[data-surface="sheet"] .ew-counter-field input:focus-visible {
+  outline: none;
+  border-color: var(--ew-foil-line);
+}
 .ew-counter-send {
   display: grid;
   flex: none;
@@ -338,8 +585,8 @@
   width: 40px;
   height: 40px;
   padding: 0;
-  border: 0;
-  border-radius: 50%;
+  border: 1px solid var(--ew-foil-line);
+  border-radius: 2px;
   background: var(--ew-foil);
   color: var(--ew-ink);
   cursor: pointer;
@@ -347,12 +594,23 @@
 .ew-counter-mic { display: grid; flex: none; place-items: center; width: 44px; height: 44px; padding: 0; border: 0; border-radius: 50%; background: var(--ew-foil); color: var(--ew-ink); cursor: pointer; touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
 .ew-counter-mic.is-live { background: var(--ew-bone); outline: 4px solid color-mix(in srgb, var(--ew-foil) 45%, transparent); }
 .ew-counter-mic:focus-visible { outline: 2px solid var(--ew-foil); outline-offset: 2px; }
-.ew-counter-send:disabled { background: var(--ew-rule); color: var(--ew-dust); cursor: default; }
+.ew-counter-send:disabled {
+  border-color: var(--ew-rule);
+  background: color-mix(in srgb, var(--ew-bone) 6%, transparent);
+  color: var(--ew-dust);
+  cursor: default;
+}
 .ew-counter-send:focus-visible { outline: 2px solid var(--ew-foil); outline-offset: 2px; }
 .ew-counter-send, .ew-keeper-ask-btn { overflow: hidden; }
 .ew-keeper-ask-btn { display: inline-flex; align-items: center; justify-content: center; gap: 7px; }
 .ew-counter-send[data-sent="true"], .ew-keeper-ask-btn[data-sent="true"] { opacity: 1; background: var(--ew-foil); border-color: var(--ew-foil); color: var(--ew-ink); }
-.ew-counter[data-surface="sheet"] .ew-counter-closed { margin: 0 16px 14px; padding: 12px 18px; border: 1px solid var(--ew-rule); border-radius: 26px; }
+.ew-counter[data-surface="sheet"] .ew-counter-closed {
+  margin: 0;
+  padding: 12px 16px;
+  border-top: 1px solid var(--ew-rule);
+  border-radius: 0;
+  background: color-mix(in srgb, var(--ew-ink) 60%, var(--ew-leather));
+}
 
 /* ---- Keeper hushed state & minimal radial menu ----------------------------
    Tap the Keeper (roaming or floating, active or quiet) to fan out compact

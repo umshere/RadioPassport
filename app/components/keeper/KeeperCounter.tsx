@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Button, Chip } from "~/components/ui/Button";
 import { PaperPlaneGlyph, useSendPulse } from "~/components/ui/PaperPlaneGlyph";
+import { KeeperQuietGlyph, TicketStubGlyph } from "~/components/settings/SettingsIcons";
 import { shareStation } from "~/components/share/shareStation";
 import { usePlayerNoticeStore } from "~/state/playerNoticeStore";
 import { useKeeperStore, type KeeperFactEntry } from "~/state/keeperStore";
@@ -13,7 +14,7 @@ import { KeeperAttachment, Provenance } from "./KeeperAttachment";
 import { readKeeperFact } from "./keeperFactClient";
 import { keeperMusicLine, keeperOpeningLine, spokenHour, type KeeperFacts } from "./keeperFacts";
 import { KEEPER_QUESTION_MAX } from "./keeperIntent";
-import { keeperMoves, type Last, type Move } from "./keeperMoves";
+import { keeperMoves, type Last, type Move, type MoveRole } from "./keeperMoves";
 import { planMurmurs } from "./keeperMurmur";
 import { findSimilar } from "./keeperSimilarClient";
 import type { Similar } from "./keeperSimilar";
@@ -30,24 +31,68 @@ function firstVisit(): boolean {
   }
 }
 
+function MoveIcon({ role, hushed }: { role?: MoveRole; hushed?: boolean }) {
+  if (!role) return null;
+  if (role === "hush") return <KeeperQuietGlyph hushed={Boolean(hushed)} size={14} />;
+  if (role === "ticket") return <TicketStubGlyph size={14} />;
+  if (role === "similar") {
+    return (
+      <svg width={14} height={14} viewBox="0 0 16 16" fill="none" aria-hidden="true">
+        <circle cx="8" cy="8" r="1.5" fill="currentColor" />
+        <path d="M5.2 5.2a4 4 0 0 0 0 5.6M10.8 5.2a4 4 0 0 1 0 5.6M3 3a7 7 0 0 0 0 10M13 3a7 7 0 0 1 0 10" stroke="currentColor" strokeWidth="1.4" strokeLinecap="square" />
+      </svg>
+    );
+  }
+  if (role === "hop") {
+    return (
+      <svg width={14} height={14} viewBox="0 0 16 16" fill="none" aria-hidden="true">
+        <circle cx="8" cy="8" r="5.5" stroke="currentColor" strokeWidth="1.4" />
+        <path d="M8 4.8V8l2.4 1.5" stroke="currentColor" strokeWidth="1.4" strokeLinecap="square" />
+      </svg>
+    );
+  }
+  return (
+    <svg width={14} height={14} viewBox="0 0 16 16" fill="none" aria-hidden="true">
+      <path d="M3 2.5h10v11H3z" stroke="currentColor" strokeWidth="1.4" />
+      <path d="M5.5 6h5M5.5 8.5h5M5.5 11h3" stroke="currentColor" strokeWidth="1.3" strokeLinecap="square" />
+    </svg>
+  );
+}
+
 /** The moves, wrapped (never scrolled): shared by the sheet, the desk card and the home. */
 export function KeeperMoves({
   moves,
   onMove,
   className = "ew-counter-moves",
+  hushed,
+  kicker,
 }: {
-  moves: Array<{ id: string; label: string }>;
+  moves: Array<{ id: string; label: string; role?: MoveRole }>;
   onMove: (id: string) => void;
   className?: string;
+  hushed?: boolean;
+  kicker?: string;
 }) {
   if (moves.length === 0) return null;
-  return (
+  const list = (
     <div className={className} role="group" aria-label="Ask the keeper">
       {moves.map((move) => (
-        <Chip key={move.id} onClick={() => onMove(move.id)}>
-          {move.label}
+        <Chip key={move.id} className="ew-counter-move" data-role={move.role} onClick={() => onMove(move.id)}>
+          {move.role ? (
+            <span className="ew-counter-move-icon" aria-hidden="true">
+              <MoveIcon role={move.role} hushed={hushed} />
+            </span>
+          ) : null}
+          <span className="ew-counter-move-label">{move.label}</span>
         </Chip>
       ))}
+    </div>
+  );
+  if (!kicker) return list;
+  return (
+    <div className="ew-counter-moves-group">
+      <span className="ew-counter-kicker">{kicker}</span>
+      {list}
     </div>
   );
 }
@@ -394,7 +439,14 @@ export function KeeperCounter({
   return (
     <div className="ew-counter" data-surface={surface}>
       <div className="ew-counter-scroll">
-        <div className="ew-counter-talk" ref={talkRef} tabIndex={-1} aria-live="polite" aria-busy={thinking || undefined}>
+        <div
+          className="ew-counter-talk"
+          data-status={paused ? "paused" : "live"}
+          ref={talkRef}
+          tabIndex={-1}
+          aria-live="polite"
+          aria-busy={thinking || undefined}
+        >
           {talk ? (
             <>
               {talk.question ? <p className="ew-counter-q">{talk.question}</p> : null}
@@ -455,7 +507,9 @@ export function KeeperCounter({
             </>
           )}
         </div>
-        {!typing && !thinking ? <KeeperMoves moves={moves} onMove={onMove} /> : null}
+        {!typing && !thinking ? (
+          <KeeperMoves moves={moves} onMove={onMove} hushed={hushed} kicker={music ? "Next" : undefined} />
+        ) : null}
       </div>
       {fieldOff ? (
         <p className="ew-counter-closed">{VOICE.askOff}</p>

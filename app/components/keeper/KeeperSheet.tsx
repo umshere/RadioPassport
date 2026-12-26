@@ -2,7 +2,7 @@ import { Link, useRouteLoaderData } from "@remix-run/react";
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { snapRest } from "./sheetSnap";
 import { shortCountry } from "~/components/radio-passport/StationRow";
-import { Button } from "~/components/ui/Button";
+import { KeeperQuietGlyph } from "~/components/settings/SettingsIcons";
 import { useKeeperStore } from "~/state/keeperStore";
 import { usePlayerStore } from "~/state/playerStore";
 import { Keeper } from "./Keeper";
@@ -43,6 +43,8 @@ export function KeeperSheet({ view }: { view: KeeperView & { facts: KeeperFacts 
   const { facts } = view;
   const askEnabled = useKeeperAskEnabled();
   const closeSheet = useKeeperStore((state) => state.closeSheet);
+  const hushed = useKeeperStore((state) => state.hushed);
+  const setHushed = useKeeperStore((state) => state.setHushed);
   const factLog = useKeeperStore((state) => state.factLog);
   const nowStation = usePlayerStore((state) => state.nowPlaying);
   const stationId = nowStation?.uuid ?? null;
@@ -183,27 +185,54 @@ export function KeeperSheet({ view }: { view: KeeperView & { facts: KeeperFacts 
           }}
         >
           <i className="ew-keeper-grip-bar" aria-hidden="true" />
-          <Keeper state={view.state} mood={view.mood} size="sheet" />
+          <span className="ew-keeper-badge" aria-hidden="true">
+            <Keeper state={view.state} mood={view.mood} size="sheet" />
+          </span>
           <h2 id="ew-keeper-title" className="ew-keeper-eyebrow">
             <span className="sr-only">{title}</span>
             <span className="ew-keeper-name" aria-hidden="true">{VOICE.keeperTitle}</span>
             {where ? (
               <span className="ew-keeper-where" aria-hidden="true">
-                {where}
+                <i
+                  className="ew-keeper-dot"
+                  data-live={!paused && !hushed ? "true" : undefined}
+                  data-hushed={hushed ? "true" : undefined}
+                />
+                <span>{where}</span>
               </span>
             ) : null}
           </h2>
-          {/* SPA link: the audio bridge in root keeps playing. */}
-          <Link to="/listen" className="ew-keeper-door" onClick={(event) => {
-            close();
-            openDesk(event);
-          }}>
-            {VOICE.deskDoor}
-          </Link>
-          <Button variant="text" className="ew-keeper-close" onClick={close}>
-            Close
-          </Button>
+          <div className="ew-keeper-actions">
+            {/* SPA link: the audio bridge in root keeps playing. */}
+            <Link to="/listen" className="ew-keeper-door" onClick={(event) => {
+              close();
+              openDesk(event);
+            }}>
+              {VOICE.deskDoor}
+            </Link>
+            <button type="button" className="ew-keeper-close" aria-label="Close" onClick={close}>
+              <span aria-hidden="true">×</span>
+            </button>
+          </div>
         </header>
+        <div className="ew-keeper-context">
+          <div className="ew-keeper-context-station">
+            <i className="ew-keeper-context-pip" data-live={!paused ? "true" : undefined} aria-hidden="true" />
+            <span className="ew-keeper-context-name">{facts.station.name}</span>
+            {facts.track ? (
+              <span className="ew-keeper-context-track">· {facts.track.title}</span>
+            ) : null}
+          </div>
+          <button
+            type="button"
+            className="ew-keeper-quiet-toggle"
+            aria-pressed={hushed}
+            onClick={() => setHushed(!hushed)}
+          >
+            <KeeperQuietGlyph hushed={hushed} size={13} />
+            <span>{hushed ? "Quiet" : "Active"}</span>
+          </button>
+        </div>
         <KeeperCounter
           facts={facts}
           askEnabled={askEnabled}

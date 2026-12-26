@@ -457,5 +457,18 @@ describe("the sheet's first line is about the music", () => {
     const sheet = readFileSync("app/components/keeper/KeeperSheet.tsx", "utf8");
     expect(sheet).not.toMatch(/FlipBoard/);
     expect(sheet).toMatch(/className="ew-keeper-where"/);
+    expect(sheet).toMatch(/className="ew-keeper-badge"/);
+    expect(sheet).toMatch(/className="ew-keeper-context"/);
+    expect(sheet).toMatch(/className="ew-keeper-quiet-toggle"/);
+    expect(sheet).toMatch(/type="button" className="ew-keeper-close" aria-label="Close"/);
+  });
+
+  it("uses the square architectural sheet wireframe across phone, tablet, and desktop", () => {
+    const css = readFileSync("app/styles/10-keeper.css", "utf8");
+    expect(css).toContain("@media (min-width: 640px) and (max-width: 960px)");
+    expect(css).not.toContain("border-radius: 999px");
+    expect(css).not.toContain("border-radius: 26px");
+    expect(css).toContain(".ew-keeper-context");
+    expect(css).toContain(".ew-counter-moves-group");
   });
 });
