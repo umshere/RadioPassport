@@ -28,39 +28,40 @@ void main() {
   float minDim = max(min(uResolution.x, uResolution.y), 1.0);
   vec2 p = (fragCoord - 0.5 * uResolution) / minDim;
 
-  // Diagonal fluted-glass slats running top-left to bottom-right (~50 deg).
-  float slatPos = dot(p, vec2(0.766, 0.643)) * 13.0;
-  float slatId = floor(slatPos);
-  float slatF = fract(slatPos);
+  // 36 radial fluted-glass wedges radiating from the circular seal.
+  float angle = atan(p.y, p.x);
+  float wedgePos = (angle / 6.2831853 + 0.5) * 36.0;
+  float wedgeId = floor(wedgePos);
+  float wedgeF = fract(wedgePos);
 
-  vec3 bg = mix(uInk, uLeather, (1.0 - slatF) * 0.48);
+  vec3 bg = mix(uInk, uLeather, (1.0 - wedgeF) * 0.42);
 
-  // Per-slat radial refraction step so the expanding ring facets across bands.
-  float rOffset = (slatF - 0.5) * 0.085 + sin(slatId * 1.9) * 0.028;
+  // Per-wedge radial refraction offset matching the dial's circular geometry.
+  float rOffset = (wedgeF - 0.5) * 0.068 + sin(wedgeId * 2.3) * 0.022;
   float r = length(p) + rOffset;
-  float wave = uRadius * 1.45;
+  float wave = uRadius * 1.40;
 
-  float dOuter = (r - (wave + 0.055)) / 0.052;
-  float dPeak  = (r - wave) / 0.026;
-  float dInner = (r - (wave - 0.052)) / 0.048;
-  float dEcho  = (r - (wave - 0.19)) / 0.056;
+  float dOuter = (r - (wave + 0.052)) / 0.050;
+  float dPeak  = (r - wave) / 0.024;
+  float dInner = (r - (wave - 0.050)) / 0.046;
+  float dEcho  = (r - (wave - 0.175)) / 0.054;
 
   float outerBand = exp(-dOuter * dOuter);
   float peakBand  = exp(-dPeak * dPeak);
   float innerBand = exp(-dInner * dInner);
-  float echoBand  = exp(-dEcho * dEcho) * 0.38;
+  float echoBand  = exp(-dEcho * dEcho) * 0.40;
 
-  float slatHighlight = 0.72 + 0.45 * (1.0 - slatF);
+  float bevel = 0.70 + 0.45 * (1.0 - wedgeF);
   vec3 ringColor =
-    outerBand * mix(uLacquer, mix(uDusk, uFoil, 0.55), clamp((wave + 0.055 - r) * 10.0 + 0.5, 0.0, 1.0)) +
-    peakBand * uPeak * 1.15 +
-    innerBand * mix(uNight, uEther, clamp((r - (wave - 0.075)) * 14.0, 0.0, 1.0)) +
+    outerBand * mix(uLacquer, mix(uDusk, uFoil, 0.55), clamp((wave + 0.052 - r) * 10.0 + 0.5, 0.0, 1.0)) +
+    peakBand * uPeak * 1.12 +
+    innerBand * mix(uNight, uEther, clamp((r - (wave - 0.072)) * 14.0, 0.0, 1.0)) +
     echoBand * mix(uFoil, uEther, 0.5);
 
   float emberDist = length(p) / 0.24;
   float ember = exp(-emberDist * emberDist) * uIgnition;
 
-  vec3 col = bg + ringColor * (uIntensity * slatHighlight) + uLacquer * (ember * 0.85);
+  vec3 col = bg + ringColor * (uIntensity * bevel) + uLacquer * (ember * 0.85);
   gl_FragColor = vec4(clamp(col, 0.0, 1.0), 1.0);
 }
 `;
@@ -261,14 +262,13 @@ function createCanvas2dRenderer(
       const cx = width * 0.5;
       const cy = height * 0.5;
       const minDim = Math.max(Math.min(width, height), 1);
-      const span = Math.hypot(width, height) + 48 * safeDpr;
-      const slatCount = 18;
-      const slatWidth = span / slatCount;
-      const halfSpan = span * 0.5;
-      const waveRadius = state.ringRadius * minDim * 0.72;
+      const wedgeCount = 36;
+      const wedgeStep = (Math.PI * 2) / wedgeCount;
+      const spanR = Math.hypot(width, height) * 0.65;
+      const waveRadius = state.ringRadius * minDim * 0.70;
       const intensity = Math.max(0, Math.min(1, state.ringIntensity));
-      const outerSpread = 52 * safeDpr;
-      const innerSpread = 72 * safeDpr;
+      const outerSpread = 50 * safeDpr;
+      const innerSpread = 70 * safeDpr;
 
       ctx.globalCompositeOperation = "source-over";
       ctx.fillStyle = PALETTE_HEX.ink;
@@ -286,46 +286,45 @@ function createCanvas2dRenderer(
         ctx.fill();
       }
 
+      // 36 radial fluted-glass wedges radiating from the center seal.
       ctx.save();
       ctx.translate(cx, cy);
-      ctx.rotate((-40 * Math.PI) / 180);
-      const totalSlats = Math.ceil(span / slatWidth);
-      const startX = -halfSpan;
 
-      for (let i = 0; i < totalSlats; i += 1) {
-        const x = startX + i * slatWidth;
-        const bevelAlpha = 0.42 + 0.18 * Math.sin(i * 0.85);
-        const slatGrad = ctx.createLinearGradient(x, 0, x + slatWidth, 0);
-        slatGrad.addColorStop(0, rgba(PALETTE_HEX.leather, bevelAlpha));
-        slatGrad.addColorStop(0.24, rgba(PALETTE_HEX.leather, bevelAlpha * 0.42));
-        slatGrad.addColorStop(1, PALETTE_HEX.ink);
+      for (let i = 0; i < wedgeCount; i += 1) {
+        const a0 = -Math.PI + i * wedgeStep;
+        const a1 = a0 + wedgeStep;
+        const bevelAlpha = 0.28 + 0.16 * (0.5 + 0.5 * Math.sin(i * 2.3));
+
+        ctx.save();
+        ctx.beginPath();
+        ctx.moveTo(0, 0);
+        ctx.arc(0, 0, spanR, a0, a1);
+        ctx.closePath();
+        ctx.clip();
+
         ctx.globalCompositeOperation = "source-over";
-        ctx.fillStyle = slatGrad;
-        ctx.fillRect(x, -halfSpan, slatWidth, span);
+        ctx.fillStyle = rgba(PALETTE_HEX.leather, bevelAlpha);
+        ctx.fill();
 
         if (intensity > 0.01 && waveRadius > 4) {
-          const stepOffset = (((i % 3) - 1) * 14 + Math.sin(i * 2.1) * 8) * safeDpr;
+          const stepOffset = (((i % 3) - 1) * 10 + Math.sin(i * 2.3) * 7) * safeDpr;
           const peakR = Math.max(24, waveRadius + stepOffset);
           const outerR = peakR + outerSpread;
-          const slatBoost = 0.78 + 0.3 * (0.5 + 0.5 * Math.sin(i * 1.4));
-          const a = Math.max(0, Math.min(1, intensity * slatBoost));
+          const wedgeBoost = 0.72 + 0.38 * (0.5 + 0.5 * Math.sin(i * 2.3));
+          const a = Math.max(0, Math.min(1, intensity * wedgeBoost));
           const frac = (r: number) => Math.max(0, Math.min(1, r / outerR));
 
-          ctx.save();
-          ctx.beginPath();
-          ctx.rect(x, -halfSpan, slatWidth, span);
-          ctx.clip();
           ctx.globalCompositeOperation = "lighter";
 
           const ring = ctx.createRadialGradient(0, 0, 0, 0, 0, outerR);
           ring.addColorStop(frac(peakR - innerSpread), "rgba(0, 0, 0, 0)");
-          ring.addColorStop(frac(peakR - 46 * safeDpr), rgba(PALETTE_HEX.foil, 0.16 * a));
-          ring.addColorStop(frac(peakR - 30 * safeDpr), rgba(PALETTE_HEX.night, 0.46 * a));
-          ring.addColorStop(frac(peakR - 15 * safeDpr), rgba(PALETTE_HEX.ether, 0.84 * a));
-          ring.addColorStop(frac(peakR), rgba(PALETTE_HEX.peak, 0.98 * a));
-          ring.addColorStop(frac(peakR + 10 * safeDpr), rgba(PALETTE_HEX.foil, 0.9 * a));
-          ring.addColorStop(frac(peakR + 24 * safeDpr), rgba(PALETTE_HEX.dusk, 0.68 * a));
-          ring.addColorStop(frac(peakR + 39 * safeDpr), rgba(PALETTE_HEX.lacquer, 0.36 * a));
+          ring.addColorStop(frac(peakR - 44 * safeDpr), rgba(PALETTE_HEX.foil, 0.16 * a));
+          ring.addColorStop(frac(peakR - 28 * safeDpr), rgba(PALETTE_HEX.night, 0.46 * a));
+          ring.addColorStop(frac(peakR - 14 * safeDpr), rgba(PALETTE_HEX.ether, 0.84 * a));
+          ring.addColorStop(frac(peakR), rgba(PALETTE_HEX.peak, 0.96 * a));
+          ring.addColorStop(frac(peakR + 10 * safeDpr), rgba(PALETTE_HEX.foil, 0.88 * a));
+          ring.addColorStop(frac(peakR + 24 * safeDpr), rgba(PALETTE_HEX.dusk, 0.66 * a));
+          ring.addColorStop(frac(peakR + 38 * safeDpr), rgba(PALETTE_HEX.lacquer, 0.36 * a));
           ring.addColorStop(1, "rgba(0, 0, 0, 0)");
           ctx.fillStyle = ring;
           ctx.beginPath();
@@ -334,22 +333,23 @@ function createCanvas2dRenderer(
 
           const ridge = ctx.createRadialGradient(0, 0, 0, 0, 0, outerR);
           ridge.addColorStop(frac(peakR - 8 * safeDpr), "rgba(0, 0, 0, 0)");
-          ridge.addColorStop(frac(peakR), rgba(PALETTE_HEX.peak, 0.58 * a));
+          ridge.addColorStop(frac(peakR), rgba(PALETTE_HEX.peak, 0.56 * a));
           ridge.addColorStop(frac(peakR + 9 * safeDpr), "rgba(0, 0, 0, 0)");
           ctx.fillStyle = ridge;
           ctx.beginPath();
           ctx.arc(0, 0, outerR, 0, Math.PI * 2);
           ctx.fill();
-
-          ctx.restore();
         }
 
+        ctx.restore();
+
+        // Whisper-fine radial hairline between fluted wedges.
         ctx.globalCompositeOperation = "source-over";
         ctx.strokeStyle = rgba(PALETTE_HEX.bone, 0.05);
         ctx.lineWidth = Math.max(0.8, 0.8 * safeDpr);
         ctx.beginPath();
-        ctx.moveTo(x, -halfSpan);
-        ctx.lineTo(x, halfSpan);
+        ctx.moveTo(0, 0);
+        ctx.lineTo(Math.cos(a0) * spanR, Math.sin(a0) * spanR);
         ctx.stroke();
       }
       ctx.restore();

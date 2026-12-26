@@ -85,9 +85,10 @@ describe("launch shader model", () => {
 });
 
 describe("launch shader renderer, markup, and CSS guards", () => {
-  it("ports the diagonal fluted-glass shader with WebGL Y-flip", () => {
-    expect(LAUNCH_RING_FRAG_GLSL).toContain("slatPos");
-    expect(LAUNCH_RING_FRAG_GLSL).toContain("slatHighlight");
+  it("ports the radial sunburst prism shader with WebGL Y-flip", () => {
+    expect(LAUNCH_RING_FRAG_GLSL).toContain("wedgePos");
+    expect(LAUNCH_RING_FRAG_GLSL).toContain("wedgeF");
+    expect(LAUNCH_RING_FRAG_GLSL).toContain("bevel");
     expect(LAUNCH_RING_FRAG_GLSL).toContain("ember");
     expect(LAUNCH_RING_FRAG_GLSL).toContain("uResolution.y - gl_FragCoord.y");
   });
