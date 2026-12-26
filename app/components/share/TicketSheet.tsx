@@ -8,7 +8,14 @@ import { VOICE } from "~/components/keeper/keeperVoice";
 import { copyTicketAndLink, copyTicketLink, sendTicket, shareCopy, tuneLink, type ShareableStation } from "./shareStation";
 import { ticketImagePath, ticketPlace, type TicketFormat } from "./ticketModel";
 import { TicketQr } from "./TicketQr";
-import { QrStampIcon, SignalTableIcon } from "./RoomIcons";
+import {
+  CardFrameIcon,
+  LinkChainIcon,
+  QrStampIcon,
+  SaveDownloadIcon,
+  SignalTableIcon,
+  StoryFrameIcon,
+} from "./RoomIcons";
 import { TICKET_VOICE } from "./ticketVoice";
 import { useListenRoomStore } from "~/state/listenRoomStore";
 import { CopyMomentButton } from "~/components/ui/CopyMomentButton";
@@ -84,7 +91,7 @@ function TicketDialog({
   const [status, setStatus] = useState("");
   const [busy, setBusy] = useState(false);
   const [roomBusy, setRoomBusy] = useState(false);
-  const [copiedKey, setCopiedKey] = useState<"link" | "both" | "room" | null>(null);
+  const [copiedKey, setCopiedKey] = useState<"link" | "both" | "save" | "room" | null>(null);
   const copyTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const { launched: sendLaunched, trigger: launchSend } = useSendPulse(740);
 
@@ -94,7 +101,7 @@ function TicketDialog({
     };
   }, []);
 
-  const flashCopied = useCallback((key: "link" | "both" | "room") => {
+  const flashCopied = useCallback((key: "link" | "both" | "save" | "room") => {
     setCopiedKey(key);
     if (copyTimerRef.current !== null) clearTimeout(copyTimerRef.current);
     copyTimerRef.current = setTimeout(() => {
@@ -200,6 +207,7 @@ function TicketDialog({
     anchor.remove();
     window.setTimeout(() => URL.revokeObjectURL(href), 4000);
     logUsage("ticket_save");
+    flashCopied("save");
     setStatus(TICKET_VOICE.saved);
   };
 
@@ -302,9 +310,15 @@ function TicketDialog({
               onClick={() => setMode(shape)}
             >
               {shape === "card" ? (
-                TICKET_VOICE.shapeCard
+                <>
+                  <CardFrameIcon size={13} />
+                  <span>{TICKET_VOICE.shapeCard}</span>
+                </>
               ) : shape === "story" ? (
-                TICKET_VOICE.shapeStory
+                <>
+                  <StoryFrameIcon size={13} />
+                  <span>{TICKET_VOICE.shapeStory}</span>
+                </>
               ) : shape === "qr" ? (
                 <>
                   <QrStampIcon size={13} />
@@ -387,6 +401,7 @@ function TicketDialog({
                   <CopyMomentButton
                     className="ew-ticket-act"
                     copied={copiedKey === "room"}
+                    icon={<LinkChainIcon size={14} />}
                     label={TICKET_VOICE.copy}
                     copiedLabel="Copied"
                     onClick={() => void onCopyRoomLink()}
@@ -427,6 +442,7 @@ function TicketDialog({
                 <CopyMomentButton
                   className="ew-ticket-act"
                   copied={copiedKey === "both"}
+                  icon={<CardFrameIcon size={14} />}
                   label={TICKET_VOICE.copyBoth}
                   copiedLabel="Copied"
                   onClick={() => void onCopyBoth()}
@@ -434,13 +450,19 @@ function TicketDialog({
                 <CopyMomentButton
                   className="ew-ticket-act"
                   copied={copiedKey === "link"}
+                  icon={<LinkChainIcon size={14} />}
                   label={TICKET_VOICE.copy}
                   copiedLabel="Copied"
                   onClick={() => void onCopy()}
                 />
-                <button type="button" className="ew-ticket-act" onClick={() => void onSave()}>
-                  {TICKET_VOICE.save}
-                </button>
+                <CopyMomentButton
+                  className="ew-ticket-act"
+                  copied={copiedKey === "save"}
+                  icon={<SaveDownloadIcon size={14} />}
+                  label={TICKET_VOICE.save}
+                  copiedLabel="Saved"
+                  onClick={() => void onSave()}
+                />
               </div>
               <button
                 type="button"
@@ -448,7 +470,8 @@ function TicketDialog({
                 onClick={() => void onListenTogether()}
                 disabled={roomBusy}
               >
-                {roomActive ? TICKET_VOICE.roomAlreadyLive : `${TICKET_VOICE.listenTogether} — ${TICKET_VOICE.roomOpenCta.toLowerCase()}`}
+                <SignalTableIcon size={14} live={roomActive} />
+                <span>{roomActive ? TICKET_VOICE.roomAlreadyLive : `${TICKET_VOICE.listenTogether} — ${TICKET_VOICE.roomOpenCta.toLowerCase()}`}</span>
               </button>
             </div>
           </>

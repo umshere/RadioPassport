@@ -25,8 +25,9 @@
 .ew-ticket-close { display: inline-grid; place-items: center; width: 44px; height: 44px; margin-right: -8px; border: 1px solid transparent; border-radius: 0; background: none; color: var(--ew-dust); cursor: pointer; }
 .ew-ticket-close:hover { color: var(--ew-bone); border-color: var(--ew-foil-line); }
 .ew-ticket-lead { margin: -4px 0 0; font: 400 14px/1.4 "Schibsted Grotesk", sans-serif; color: var(--ew-dust); }
-.ew-ticket-shapes { position: relative; display: flex; flex-wrap: wrap; gap: 0; border: 1px solid var(--ew-foil-line); align-self: flex-start; }
-.ew-ticket-shape { position: relative; z-index: 1; display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-width: 78px; min-height: 44px; padding: 0 14px; border: 0; border-radius: 0; background: none; color: var(--ew-dust); font: 500 11px/1 "Azeret Mono", ui-monospace, monospace; letter-spacing: .16em; text-transform: uppercase; cursor: pointer; }
+.ew-ticket-shapes { position: relative; display: flex; flex-wrap: nowrap; width: 100%; gap: 0; border: 1px solid var(--ew-foil-line); }
+.ew-ticket-shape { position: relative; z-index: 1; flex: 1 1 0; display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-width: 0; min-height: 44px; padding: 0 10px; border: 0; border-radius: 0; background: none; color: var(--ew-dust); font: 500 11px/1 "Azeret Mono", ui-monospace, monospace; letter-spacing: .12em; text-transform: uppercase; white-space: nowrap; cursor: pointer; }
+.ew-ticket-shape svg { flex: none; }
 .ew-ticket-shape + .ew-ticket-shape { border-left: 1px solid var(--ew-foil-line); }
 .ew-ticket-shape[aria-pressed="true"] { background: var(--ew-glide-fill); color: var(--ew-bone); }
 @supports (anchor-name: --ew-anchor-ticket-shape) {
@@ -77,6 +78,12 @@
 @media (min-width: 640px) {
   .ew-ticket-layer { justify-content: center; padding: 24px; }
   .ew-ticket { padding: 20px 24px 20px; border-bottom: 1px solid var(--ew-foil-line); }
+}
+@media (max-width: 520px) {
+  .ew-ticket-shape { flex-direction: column; gap: 5px; min-height: 52px; padding: 8px 2px; font-size: 9px; letter-spacing: .06em; }
+  .ew-ticket-row { gap: 6px; }
+  .ew-ticket-row .ew-ticket-act { flex-direction: column; gap: 5px; min-height: 56px; padding: 8px 4px; font-size: 9.5px; letter-spacing: .06em; }
+  .ew-ticket-row .ew-copy-reel { max-width: 100%; }
 }
 @media (prefers-reduced-motion: reduce) {
   .ew-ticket { animation: none; }

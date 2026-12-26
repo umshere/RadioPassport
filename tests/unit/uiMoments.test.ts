@@ -295,6 +295,17 @@ describe("Elsewhere web UI moment components", () => {
     expect(readFileSync(resolve(root, "app/components/share/ListenRoomBar.tsx"), "utf8")).toContain("ew-tune-close");
     expect(readFileSync(resolve(root, "app/components/radio-passport/TrailWhisper.tsx"), "utf8")).toContain("ew-trail-whisper-close");
   });
+
+  it("keeps Ticket Sheet shape tabs and secondary actions consistent with icons and 360px layout", () => {
+    const ticket = readFileSync(resolve(root, "app/components/share/TicketSheet.tsx"), "utf8");
+    for (const icon of ["CardFrameIcon", "StoryFrameIcon", "QrStampIcon", "SignalTableIcon", "LinkChainIcon", "SaveDownloadIcon"]) {
+      expect(ticket, icon).toContain(icon);
+    }
+    expect(ticket).toContain('copiedLabel="Saved"');
+    const shareCss = readFileSync(resolve(root, "app/styles/12-share.css"), "utf8");
+    expect(shareCss).toContain("flex-wrap: nowrap;");
+    expect(shareCss).toContain(".ew-ticket-row .ew-ticket-act");
+  });
 });
 
 describe("playerStore buffering lifecycle", () => {
