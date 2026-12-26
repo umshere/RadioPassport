@@ -267,3 +267,84 @@ html[data-motion="reduced"] .ew-settings-sheet { animation: none; }
   .ew-settings-link-tail,
   .ew-theme-coin-body { transition: none; }
 }
+
+/* Framed Android Google Play promo card inside Settings. */
+.ew-settings-android-card {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-top: 16px;
+  padding: 13px 14px;
+  border: 1px solid var(--ew-foil-line);
+  border-radius: 2px;
+  background: linear-gradient(
+    135deg,
+    color-mix(in srgb, var(--ew-foil) 10%, var(--ew-ink)),
+    color-mix(in srgb, var(--ew-leather) 92%, var(--ew-ink))
+  );
+  color: var(--ew-bone);
+  text-decoration: none;
+  transition: border-color 150ms ease, background-color 150ms ease;
+}
+
+.ew-settings-android-card:hover,
+.ew-settings-android-card:focus-visible {
+  border-color: var(--ew-foil);
+  outline: 1px solid var(--ew-foil);
+  outline-offset: 2px;
+}
+
+.ew-settings-android-main {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex: 1 1 200px;
+  min-width: 0;
+}
+
+.ew-settings-android-badge {
+  display: inline-grid;
+  place-items: center;
+  flex: none;
+  width: 38px;
+  height: 38px;
+  border: 1px solid var(--ew-foil-line);
+  border-radius: 2px;
+  background: var(--ew-ink);
+  color: var(--ew-foil);
+}
+
+.ew-settings-android-copy {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  min-width: 0;
+}
+
+.ew-settings-android-copy strong {
+  color: var(--ew-bone);
+  font: 500 14px/1.2 "Schibsted Grotesk", sans-serif;
+}
+
+.ew-settings-android-copy small {
+  color: var(--ew-dust);
+  font: 400 12px/1.3 "Schibsted Grotesk", sans-serif;
+}
+
+.ew-settings-android-cta {
+  display: inline-flex;
+  align-items: center;
+  flex: none;
+  min-height: 28px;
+  padding: 0 9px;
+  border: 1px solid var(--ew-foil-line);
+  border-radius: 2px;
+  background: var(--ew-ink);
+  color: var(--ew-foil);
+  font: 600 10px/1 "Azeret Mono", ui-monospace, monospace;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  white-space: nowrap;
+}

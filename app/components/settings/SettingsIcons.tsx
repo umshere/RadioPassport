@@ -221,3 +221,23 @@ export function AndroidPhoneGlyph({ size = 16, className }: IconProps) {
     </svg>
   );
 }
+
+export function GooglePlayGlyph({ size = 16, className }: IconProps) {
+  return (
+    <svg
+      width={size}
+      height={size}
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.5"
+      strokeLinecap="square"
+      strokeLinejoin="miter"
+      aria-hidden="true"
+      className={className}
+    >
+      <path d="M5 3.5v17l14.5-8.5L5 3.5Z" />
+      <path d="M5.5 4.2 14.2 12l-8.7 7.8M14.2 12l5.3 0" />
+    </svg>
+  );
+}

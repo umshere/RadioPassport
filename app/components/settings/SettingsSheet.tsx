@@ -12,8 +12,8 @@ import { TICKET_VOICE } from "~/components/share/ticketVoice";
 import { formatClock, localDateAtLongitude } from "~/utils/localTime";
 import { PaperPlaneGlyph, useSendPulse } from "~/components/ui/PaperPlaneGlyph";
 import {
-  AndroidPhoneGlyph,
   CompassRouteGlyph,
+  GooglePlayGlyph,
   KeeperQuietGlyph,
   ManualBookGlyph,
   MoonGlyph,
@@ -209,14 +209,24 @@ export function SettingsSheet({ open, onClose }: { open: boolean; onClose: () =>
               </span>
               <span className="ew-settings-link-tail is-arrow" aria-hidden="true">→</span>
             </Link>
-            <a href={TICKET_VOICE.androidAppUrl} target="_blank" rel="noopener noreferrer">
-              <span className="ew-settings-link-main">
-                <span className="ew-settings-icon" aria-hidden="true"><AndroidPhoneGlyph size={16} /></span>
-                <span className="ew-settings-link-label">{androidLabel}</span>
-              </span>
-              <span className="ew-settings-link-tail is-ext" aria-hidden="true">↗︎</span>
-            </a>
           </nav>
+          <a
+            href={TICKET_VOICE.androidAppUrl}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="ew-settings-android-card"
+          >
+            <span className="ew-settings-android-main">
+              <span className="ew-settings-android-badge" aria-hidden="true">
+                <GooglePlayGlyph size={18} />
+              </span>
+              <span className="ew-settings-android-copy">
+                <strong>{androidLabel}</strong>
+                <small>Background audio, Cast &amp; Live Rooms · Free on Google Play</small>
+              </span>
+            </span>
+            <span className="ew-settings-android-cta" aria-hidden="true">Google Play ↗︎</span>
+          </a>
         </div>
       </section>
     </div> : null}

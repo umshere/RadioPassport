@@ -640,3 +640,148 @@
 
 /* In the dark room two heavy sheets would black out the stage: thin them. */
 :root:not([data-atmosphere="day"]) .ew-atlas-route .ew-atlas-page { background: color-mix(in srgb, var(--ew-ink) 46%, transparent); }
+
+/* Dedicated Google Play showcase band above the Home footer. */
+.ew-home-android {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 18px 24px;
+  margin-top: 24px;
+  padding: 20px 22px;
+  border: 1px solid var(--ew-foil-line);
+  border-radius: 0;
+  background: linear-gradient(
+    135deg,
+    color-mix(in srgb, var(--ew-foil) 9%, var(--ew-ink)),
+    color-mix(in srgb, var(--ew-leather) 90%, var(--ew-ink))
+  );
+}
+
+.ew-home-android-body {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  flex: 1 1 280px;
+  min-width: 0;
+}
+
+.ew-home-android-seal {
+  display: inline-grid;
+  place-items: center;
+  flex: none;
+  width: 52px;
+  height: 52px;
+  border: 1px solid var(--ew-foil-line);
+  border-radius: 0;
+  overflow: hidden;
+  background: var(--ew-ink);
+}
+
+.ew-home-android-seal img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+  transform: scale(1.2);
+}
+
+.ew-home-android-copy {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  min-width: 0;
+}
+
+.ew-home-android-eyebrow {
+  color: var(--ew-foil);
+  font: 500 10px/1.2 "Azeret Mono", ui-monospace, monospace;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+}
+
+.ew-home-android-title {
+  margin: 0;
+  color: var(--ew-bone);
+  font: italic 400 clamp(22px, 3vw, 28px)/1.12 "Newsreader", "Iowan Old Style", serif;
+}
+
+.ew-home-android-desc {
+  margin: 0;
+  max-width: 48ch;
+  color: var(--ew-dust);
+  font: 400 14px/1.45 "Schibsted Grotesk", sans-serif;
+}
+
+.ew-home-android-cta-col {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 7px;
+  flex: none;
+}
+
+.ew-home-android-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 50px;
+  padding: 9px 18px;
+  border: 1px solid var(--ew-foil);
+  border-radius: 0;
+  background: var(--ew-ink);
+  color: var(--ew-bone);
+  text-decoration: none;
+  transition: background-color 150ms ease, border-color 150ms ease;
+}
+
+.ew-home-android-btn svg {
+  color: var(--ew-foil);
+  flex: none;
+}
+
+.ew-home-android-btn-text {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  line-height: 1;
+}
+
+.ew-home-android-btn-text small {
+  color: var(--ew-dust);
+  font: 500 9px/1 "Azeret Mono", ui-monospace, monospace;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+}
+
+.ew-home-android-btn-text strong {
+  color: var(--ew-bone);
+  font: 500 15px/1.1 "Schibsted Grotesk", sans-serif;
+}
+
+.ew-home-android-btn:hover,
+.ew-home-android-btn:focus-visible {
+  background: var(--ew-foil-wash-strong);
+  border-color: var(--ew-bone);
+  outline: 1px solid var(--ew-foil);
+  outline-offset: 2px;
+}
+
+.ew-home-android-note {
+  color: var(--ew-dust);
+  font: 500 10px/1 "Azeret Mono", ui-monospace, monospace;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+}
+
+@media (max-width: 520px) {
+  .ew-home-android {
+    padding: 16px;
+  }
+  .ew-home-android-cta-col,
+  .ew-home-android-btn {
+    width: 100%;
+    justify-content: center;
+  }
+}

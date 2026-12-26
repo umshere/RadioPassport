@@ -206,7 +206,7 @@ describe("Elsewhere web UI moment components", () => {
       "ManualBookGlyph",
       "TicketStubGlyph",
       "CompassRouteGlyph",
-      "AndroidPhoneGlyph",
+      "GooglePlayGlyph",
     ]) {
       expect(settings, glyph).toContain(glyph);
     }

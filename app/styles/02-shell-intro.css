@@ -293,3 +293,96 @@ html[data-launch-pending="1"]::after {
   outline: 2px solid var(--ew-foil);
   outline-offset: -4px;
 }
+
+/* Slim Android-only smart top banner (shown only on Android mobile or ?androidBanner=1). */
+.ew-android-bar {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex: none;
+  padding: 7px 12px;
+  border-bottom: 1px solid var(--ew-foil-line);
+  background: color-mix(in srgb, var(--ew-ink) 88%, var(--ew-leather));
+  color: var(--ew-bone);
+}
+
+.ew-android-bar-close {
+  display: inline-grid;
+  place-items: center;
+  flex: none;
+  width: 32px;
+  height: 32px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--ew-dust);
+  font: 300 20px/1 "Schibsted Grotesk", sans-serif;
+  cursor: pointer;
+}
+
+.ew-android-bar-close:hover,
+.ew-android-bar-close:focus-visible {
+  color: var(--ew-bone);
+  outline: 1px solid var(--ew-foil-line);
+  outline-offset: -2px;
+}
+
+.ew-android-bar-icon {
+  flex: none;
+  width: 28px;
+  height: 28px;
+  border-radius: 9999px;
+  border: 1px solid var(--ew-foil-line);
+  object-fit: cover;
+  display: block;
+}
+
+.ew-android-bar-copy {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  min-width: 0;
+  flex: 1 1 auto;
+}
+
+.ew-android-bar-copy strong {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font: 500 13px/1.2 "Schibsted Grotesk", sans-serif;
+  color: var(--ew-bone);
+}
+
+.ew-android-bar-copy span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font: 400 11.5px/1.2 "Schibsted Grotesk", sans-serif;
+  color: var(--ew-dust);
+}
+
+.ew-android-bar-cta {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  flex: none;
+  min-height: 32px;
+  padding: 0 11px;
+  border: 1px solid var(--ew-foil-line);
+  border-radius: 2px;
+  background: var(--ew-foil);
+  color: var(--ew-ink);
+  text-decoration: none;
+  font: 600 10px/1 "Azeret Mono", monospace;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+
+.ew-android-bar-cta:hover,
+.ew-android-bar-cta:focus-visible {
+  background: var(--ew-bone);
+  border-color: var(--ew-bone);
+  outline: none;
+}

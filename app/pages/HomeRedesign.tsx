@@ -41,6 +41,7 @@ import { useHomeOverlays } from "~/hooks/home/useHomeOverlays";
 import { useKeeperHourHop } from "~/hooks/home/useKeeperHourHop";
 import { HomeOverlays } from "~/components/radio-passport/HomeOverlays";
 import { HomeSky } from "~/components/home/HomeSky";
+import { HomeAndroidBand } from "~/components/home/HomeAndroidBand";
 import { useFriendStore } from "~/state/friendStore";
 import { HomeGates } from "~/components/home/HomeGates";
 import { HomeDepartures } from "~/components/home/HomeDepartures";
@@ -730,6 +731,7 @@ export function HomeRedesign() {
               ))}
             </>
           ) : null}
+          <HomeAndroidBand />
           <footer className="ew-home-foot">
             <span>You are not here.</span>
             <Link to="/about" prefetch="intent">

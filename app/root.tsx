@@ -88,6 +88,7 @@ import { isKeeperAskEnabled } from "~/services/keeper/flag.server";
 import { MOTION_BOOT_SCRIPT } from "~/state/motionStore";
 import { LAUNCH_SHADER_BOOT_SCRIPT } from "~/components/launch/launchShaderModel";
 import { LaunchShaderOverlay } from "~/components/launch/LaunchShaderOverlay";
+import { AndroidAppBanner } from "~/components/AndroidAppBanner";
 
 /** Public flags only. The keeper's ask flag is not a secret; keys stay server-side. */
 export const loader = () => json({ keeperAskEnabled: isKeeperAskEnabled() });
@@ -302,6 +303,7 @@ function Shell({ children, title }: { children: ReactNode; title?: string }) {
                 : undefined
           }
         >
+        <AndroidAppBanner />
         <SiteBar />
         {isNavigating && (
           <div className="ew-passage-bar" aria-hidden="true">
