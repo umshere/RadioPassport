@@ -4,6 +4,7 @@ export const LAUNCH_SHADER_SETTLE_MS = 120;
 export const LAUNCH_SHADER_SKIP_FADE_MS = 180;
 export const LAUNCH_SHADER_STORAGE_KEY = "elsewhere.launch-shader.seen";
 export const LAUNCH_SHADER_PENDING_ATTR = "data-launch-pending";
+export const LAUNCH_SHADER_EXPIRED_ATTR = "data-launch-expired";
 
 export type LaunchShaderState = {
   ringRadius: number;
@@ -60,13 +61,16 @@ export function shouldShowLaunchShader({
   pathname,
   search,
   hasSeen,
+  expired = false,
 }: {
   pathname: string;
   search: string;
   hasSeen: boolean;
+  expired?: boolean;
 }): boolean {
   const params = new URLSearchParams(search);
   if (params.get("splash") === "1") return true;
+  if (expired) return false;
   if (params.get("skipSplash") === "1") return false;
   if (hasSeen) return false;
   if (params.has("tune") || params.has("room")) return false;
@@ -82,4 +86,4 @@ export function shouldShowLaunchShader({
   return true;
 }
 
-export const LAUNCH_SHADER_BOOT_SCRIPT = `(function(){try{var p=location.pathname;var q=new URLSearchParams(location.search);var force=q.get("splash")==="1";var skip=!force&&(q.get("skipSplash")==="1"||q.has("tune")||q.has("room")||p==="/embed"||p.indexOf("/embed/")===0||p.indexOf("/t/")===0||p.indexOf("/r/")===0||p.indexOf("/admin")===0||sessionStorage.getItem(${JSON.stringify(LAUNCH_SHADER_STORAGE_KEY)})==="1");if(!skip){var el=document.documentElement;el.setAttribute(${JSON.stringify(LAUNCH_SHADER_PENDING_ATTR)},"1");setTimeout(function(){el.removeAttribute(${JSON.stringify(LAUNCH_SHADER_PENDING_ATTR)})},2500)}}catch(e){}})();`;
+export const LAUNCH_SHADER_BOOT_SCRIPT = `(function(){try{var p=location.pathname;var q=new URLSearchParams(location.search);var force=q.get("splash")==="1";var skip=!force&&(q.get("skipSplash")==="1"||q.has("tune")||q.has("room")||p==="/embed"||p.indexOf("/embed/")===0||p.indexOf("/t/")===0||p.indexOf("/r/")===0||p.indexOf("/admin")===0||sessionStorage.getItem(${JSON.stringify(LAUNCH_SHADER_STORAGE_KEY)})==="1");if(!skip){var el=document.documentElement;el.setAttribute(${JSON.stringify(LAUNCH_SHADER_PENDING_ATTR)},"1");setTimeout(function(){if(el.getAttribute(${JSON.stringify(LAUNCH_SHADER_PENDING_ATTR)})==="1"){el.setAttribute(${JSON.stringify(LAUNCH_SHADER_EXPIRED_ATTR)},"1");el.removeAttribute(${JSON.stringify(LAUNCH_SHADER_PENDING_ATTR)})}},2500)}}catch(e){}})();`;

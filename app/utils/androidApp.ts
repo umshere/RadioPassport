@@ -1,3 +1,4 @@
+import { ticketPagePath } from "~/components/share/ticketModel";
 import { TICKET_VOICE } from "~/components/share/ticketVoice";
 
 export const ANDROID_PACKAGE_ID = "com.elsewheremusic.app";
@@ -9,25 +10,68 @@ export function isAndroidBrowser(userAgent: string): boolean {
   return /android/i.test(userAgent);
 }
 
+export function isAndroidChrome(userAgent: string): boolean {
+  return (
+    isAndroidBrowser(userAgent) &&
+    /chrome\//i.test(userAgent) &&
+    !/firefox|fxios|samsungbrowser|opr\/|edga\//i.test(userAgent)
+  );
+}
+
 /**
- * On Android browsers, return an intent:// link that opens the installed
- * Elsewhere app directly on the current route (falling back to Google Play if
- * not installed). Everywhere else, link straight to Google Play.
+ * Only HTTPS path prefixes registered in Android's AndroidManifest.xml.
+ * Unregistered routes (/, /listen, /atlas, /passport, /r/*) bounce back to Play.
+ */
+export function isSupportedAndroidAppPath(pathname: string): boolean {
+  return /^\/(?:t|artist|genre)\/.+/.test(pathname || "");
+}
+
+export type AndroidOpenTarget = {
+  href: string;
+  canOpenInApp: boolean;
+};
+
+/**
+ * Build the safest Android target link:
+ * - Supported path (/t/*, /artist/*, /genre/*) or current playing station's /t/<uuid>:
+ *   - Chrome on Android → intent:// with Play Store fallback
+ *   - Other Android browsers (Firefox, Samsung Internet, in-app) → verified HTTPS App Link
+ * - Everything else (desktop, iOS, or unsupported route with no station) → direct Play Store URL.
  */
 export function buildAndroidOpenHref({
   pathname,
   search,
   userAgent,
+  stationUuid,
 }: {
   pathname: string;
   search: string;
   userAgent: string;
-}): string {
-  if (!isAndroidBrowser(userAgent)) return ANDROID_PLAY_URL;
-  const cleanPath = (pathname || "/").replace(/^\/+/, "");
-  const query = search || "";
-  const fallback = encodeURIComponent(ANDROID_PLAY_URL);
-  return `intent://elsewheremusic.com/${cleanPath}${query}#Intent;scheme=https;package=${ANDROID_PACKAGE_ID};S.browser_fallback_url=${fallback};end`;
+  stationUuid?: string | null;
+}): AndroidOpenTarget {
+  const targetPath = isSupportedAndroidAppPath(pathname)
+    ? `${pathname}${search || ""}`
+    : stationUuid
+      ? ticketPagePath(stationUuid)
+      : null;
+
+  if (!targetPath || !isAndroidBrowser(userAgent)) {
+    return { href: ANDROID_PLAY_URL, canOpenInApp: false };
+  }
+
+  if (isAndroidChrome(userAgent)) {
+    const cleanTarget = targetPath.replace(/^\/+/, "");
+    const fallback = encodeURIComponent(ANDROID_PLAY_URL);
+    return {
+      href: `intent://elsewheremusic.com/${cleanTarget}#Intent;scheme=https;package=${ANDROID_PACKAGE_ID};S.browser_fallback_url=${fallback};end`,
+      canOpenInApp: true,
+    };
+  }
+
+  return {
+    href: `https://elsewheremusic.com${targetPath}`,
+    canOpenInApp: true,
+  };
 }
 
 export function shouldShowAndroidBanner({

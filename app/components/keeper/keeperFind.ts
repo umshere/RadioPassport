@@ -15,7 +15,11 @@ export type StationQuery = {
   query: string;
   /** How the keeper says it back. */
   label: string;
-  /** Ordered fallback queries (subgenre → parent genre → regional language) when the primary has 0 hits. */
+  /** Original listener wording when normalized to a tradition label. */
+  requested?: string;
+  /** True spelling equivalents tried before stepping to broader fallbacks. */
+  aliases?: readonly string[];
+  /** Genuinely broader catalog search queries (never auto-played silently). */
   fallbacks?: readonly string[];
   /** Keep only stations from here (a country name). */
   country?: string;
@@ -113,7 +117,15 @@ function search(subject: string): StationQuery {
   const country = namedCountry(subject);
   if (country) return { query: subject, label: titled(subject), country: subject };
   const tradition = findTraditionByTerm(subject);
-  if (tradition) return { query: subject, label: tradition.label, fallbacks: tradition.fallbacks };
+  if (tradition) {
+    return {
+      query: subject,
+      label: tradition.label,
+      requested: subject,
+      aliases: tradition.aliases,
+      fallbacks: tradition.fallbacks,
+    };
+  }
   return KNOWN.has(subject) ? { query: subject, label: subject } : { query: subject, label: titled(subject), local: true };
 }
 

@@ -52,16 +52,22 @@ export function KeeperSheet({ view }: { view: KeeperView & { facts: KeeperFacts 
   const sheetRef = useRef<HTMLElement>(null);
   const [floor, setFloor] = useState(0);
   const [rest, setRest] = useState<"open" | "tall">("open");
+  const [typing, setTyping] = useState(false);
   const [dragY, setDragY] = useState<number | null>(null);
   const drag = useRef<{ startY: number; startT: number; moved: boolean } | null>(null);
   const paused = view.hasStation && !view.present;
+  const trackLabel = facts.track?.title || facts.track?.artist || null;
 
-  // The sheet stands on the dock, never over it.
+  // The sheet stands on the dock, never over it; also track visualViewport for keyboards.
   useLayoutEffect(() => {
     const update = () => setFloor(dockFloor());
     update();
     window.addEventListener("resize", update);
-    return () => window.removeEventListener("resize", update);
+    window.visualViewport?.addEventListener("resize", update);
+    return () => {
+      window.removeEventListener("resize", update);
+      window.visualViewport?.removeEventListener("resize", update);
+    };
   }, []);
 
   // Opened with nothing read yet? Read up on the place and the country now,
@@ -143,6 +149,7 @@ export function KeeperSheet({ view }: { view: KeeperView & { facts: KeeperFacts 
         aria-describedby="ew-keeper-line"
         data-state={view.state}
         data-rest={rest}
+        data-typing={typing ? "true" : undefined}
         style={
           dragY !== null
             ? { transform: `translateY(${dragY}px)`, transition: "none", animation: "none" }
@@ -150,7 +157,13 @@ export function KeeperSheet({ view }: { view: KeeperView & { facts: KeeperFacts 
         }
         // A field in focus means a keyboard: give the counter all the room.
         onFocus={(event) => {
-          if (event.target instanceof HTMLInputElement) setRest("tall");
+          if (event.target instanceof HTMLInputElement) {
+            setRest("tall");
+            setTyping(true);
+          }
+        }}
+        onBlur={(event) => {
+          if (event.target instanceof HTMLInputElement) setTyping(false);
         }}
       >
         <header
@@ -219,18 +232,19 @@ export function KeeperSheet({ view }: { view: KeeperView & { facts: KeeperFacts 
           <div className="ew-keeper-context-station">
             <i className="ew-keeper-context-pip" data-live={!paused ? "true" : undefined} aria-hidden="true" />
             <span className="ew-keeper-context-name">{facts.station.name}</span>
-            {facts.track ? (
-              <span className="ew-keeper-context-track">· {facts.track.title}</span>
+            {trackLabel ? (
+              <span className="ew-keeper-context-track">· {trackLabel}</span>
             ) : null}
           </div>
           <button
             type="button"
             className="ew-keeper-quiet-toggle"
+            aria-label={VOICE.quietToggleAria}
             aria-pressed={hushed}
             onClick={() => setHushed(!hushed)}
           >
             <KeeperQuietGlyph hushed={hushed} size={13} />
-            <span>{hushed ? "Quiet" : "Active"}</span>
+            <span>{hushed ? VOICE.quietLabel : VOICE.activeLabel}</span>
           </button>
         </div>
         <KeeperCounter

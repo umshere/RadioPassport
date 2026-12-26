@@ -41,52 +41,115 @@ export function shortlist(stations: Station[], find: StationQuery, currentName: 
 }
 
 /** Null when the catalog could not be read; empty when it has nothing. */
-export async function findStations(
-  find: StationQuery,
-  currentName: string,
+async function fetchCatalogStations(
+  query: string,
   fetchImpl: typeof fetch = fetch,
 ): Promise<Station[] | null> {
   try {
-    const response = await fetchImpl(`/api/radio-catalog?stations=120&q=${encodeURIComponent(find.query)}`);
+    const response = await fetchImpl(`/api/radio-catalog?stations=120&q=${encodeURIComponent(query)}`);
     if (!response.ok) return null;
     const data = (await response.json()) as { stations?: Station[] };
-    return shortlist(data.stations ?? [], find, currentName);
+    return data.stations ?? [];
   } catch {
     return null;
   }
 }
 
+export async function findStations(
+  find: StationQuery,
+  currentName: string,
+  fetchImpl: typeof fetch = fetch,
+): Promise<Station[] | null> {
+  const raw = await fetchCatalogStations(find.query, fetchImpl);
+  if (raw === null) return null;
+  return shortlist(raw, find, currentName);
+}
+
 export type FallbackFindResult = {
+  status: "ok" | "already_playing" | "empty";
   stations: Station[];
   matchedLabel: string;
   steppedFrom?: string;
+  isBroaderFallback?: boolean;
 };
 
+function containsCurrentStation(raw: Station[], currentName: string): boolean {
+  const target = fold(currentName);
+  if (!target) return false;
+  return raw.some(
+    (station) =>
+      Boolean(station.uuid) &&
+      station.url?.startsWith("https:") &&
+      station.healthStatus !== "error" &&
+      fold(station.name) === target,
+  );
+}
+
 /**
- * Search the exact query first; if it returns 0 live stations and the query
- * carries regional fallback terms (e.g. dappankuthu -> kuthu -> tamil), try
- * each fallback in order and honestly report what it stepped up to.
+ * 1) Search the exact query first.
+ * 2) Try true spelling aliases (equivalent match — no misleading fallback copy).
+ * 3) If the only exact/alias match is already playing, report `already_playing`.
+ * 4) Try genuinely broader fallbacks (e.g. regional language) flagged with
+ *    `isBroaderFallback: true` so the caller never silently auto-plays them.
+ * 5) Return `null` if any fallback lookup errored and no station was found.
  */
 export async function findStationsWithFallback(
   find: StationQuery,
   currentName: string,
   fetchImpl: typeof fetch = fetch,
 ): Promise<FallbackFindResult | null> {
-  const primary = await findStations(find, currentName, fetchImpl);
-  if (primary === null) return null;
-  if (primary.length > 0) return { stations: primary, matchedLabel: find.label };
+  const tried = new Set<string>();
+  let sawCurrent = false;
+  let hadError = false;
 
-  const primaryKey = fold(find.query);
-  for (const fallback of find.fallbacks ?? []) {
-    if (fold(fallback) === primaryKey) continue;
-    const found = await findStations(
-      { ...find, query: fallback, label: fallback, fallbacks: undefined },
-      currentName,
-      fetchImpl,
-    );
-    if (found && found.length > 0) {
-      return { stations: found, matchedLabel: fallback, steppedFrom: find.label };
+  const tryQuery = async (query: string) => {
+    const key = fold(query);
+    if (!key || tried.has(key)) return { skipped: true as const };
+    tried.add(key);
+    const raw = await fetchCatalogStations(query, fetchImpl);
+    if (raw === null) {
+      hadError = true;
+      return { skipped: false as const, error: true as const, stations: [] as Station[] };
+    }
+    if (containsCurrentStation(raw, currentName)) sawCurrent = true;
+    const filtered = shortlist(raw, { ...find, query, aliases: undefined, fallbacks: undefined }, currentName);
+    return { skipped: false as const, error: false as const, stations: filtered };
+  };
+
+  // Step 1: exact requested query
+  const primary = await tryQuery(find.query);
+  if (!primary.skipped && primary.error) return null;
+  if (!primary.skipped && primary.stations.length > 0) {
+    return { status: "ok", stations: primary.stations, matchedLabel: find.label, isBroaderFallback: false };
+  }
+
+  // Step 2: spelling aliases (true equivalents)
+  for (const alias of find.aliases ?? []) {
+    const attempt = await tryQuery(alias);
+    if (!attempt.skipped && !attempt.error && attempt.stations.length > 0) {
+      return { status: "ok", stations: attempt.stations, matchedLabel: find.label, isBroaderFallback: false };
     }
   }
-  return { stations: [], matchedLabel: find.label };
+
+  // If the only exact/alias station is the one already playing, say so honestly.
+  if (sawCurrent) {
+    return { status: "already_playing", stations: [], matchedLabel: find.label };
+  }
+
+  // Step 3: genuinely broader fallbacks (e.g. regional language)
+  for (const fallback of find.fallbacks ?? []) {
+    const attempt = await tryQuery(fallback);
+    if (!attempt.skipped && !attempt.error && attempt.stations.length > 0) {
+      return {
+        status: "ok",
+        stations: attempt.stations,
+        matchedLabel: fallback,
+        steppedFrom: find.label,
+        isBroaderFallback: true,
+      };
+    }
+  }
+
+  if (hadError) return null;
+  return { status: "empty", stations: [], matchedLabel: find.label };
 }

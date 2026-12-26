@@ -7,7 +7,7 @@
   "background_color": "#0C0B09",
   "theme_color": "#0C0B09",
   "orientation": "any",
-  "prefer_related_applications": true,
+  "prefer_related_applications": false,
   "related_applications": [
     {
       "platform": "play",

@@ -4,6 +4,7 @@ import { describe, expect, it } from "vitest";
 import {
   LAUNCH_SHADER_BOOT_SCRIPT,
   LAUNCH_SHADER_DURATION_MS,
+  LAUNCH_SHADER_EXPIRED_ATTR,
   LAUNCH_SHADER_PENDING_ATTR,
   LAUNCH_SHADER_REDUCED_DURATION_MS,
   LAUNCH_SHADER_STORAGE_KEY,
@@ -77,10 +78,13 @@ describe("launch shader model", () => {
     }
   });
 
-  it("keeps boot script read-only on sessionStorage", () => {
+  it("keeps boot script read-only on sessionStorage and expires slow hydration (M13)", () => {
     expect(LAUNCH_SHADER_BOOT_SCRIPT).toContain("sessionStorage.getItem");
     expect(LAUNCH_SHADER_BOOT_SCRIPT).not.toContain("sessionStorage.setItem");
     expect(LAUNCH_SHADER_BOOT_SCRIPT).toContain(LAUNCH_SHADER_PENDING_ATTR);
+    expect(LAUNCH_SHADER_BOOT_SCRIPT).toContain(LAUNCH_SHADER_EXPIRED_ATTR);
+    expect(shouldShowLaunchShader({ pathname: "/", search: "", hasSeen: false, expired: true })).toBe(false);
+    expect(shouldShowLaunchShader({ pathname: "/", search: "?splash=1", hasSeen: false, expired: true })).toBe(true);
   });
 });
 
@@ -99,10 +103,14 @@ describe("launch shader renderer, markup, and CSS guards", () => {
     expect(rootSrc).toContain("<LaunchShaderOverlay />");
   });
 
-  it("uses the official seal, explicit button type, and zero banned words", () => {
+  it("uses the official seal, fresh fallback canvas, focus trap, explicit button type, and zero banned words (M14–M15)", () => {
     const overlaySrc = read("app/components/launch/LaunchShaderOverlay.tsx");
     expect(overlaySrc).toContain("/icons/artwork-512.png");
     expect(overlaySrc).toContain('type="button"');
+    expect(overlaySrc).toContain("useFallbackCanvas");
+    expect(overlaySrc).toContain("skipBtnRef.current?.focus");
+    expect(overlaySrc).toContain('event.key === "Tab"');
+    expect(overlaySrc).toContain('aria-modal="true"');
     expect(overlaySrc).not.toMatch(/\b(discover|seamless|AI-powered|widget|playlist|unlock|explore)\b/i);
   });
 

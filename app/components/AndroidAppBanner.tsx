@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { useLocation } from "@remix-run/react";
 import { GooglePlayGlyph } from "~/components/settings/SettingsIcons";
+import { usePlayerStore } from "~/state/playerStore";
 import {
   ANDROID_BANNER_DISMISS_KEY,
   buildAndroidOpenHref,
@@ -20,6 +21,7 @@ function readDismissedAt(): number | null {
 
 export function AndroidAppBanner() {
   const location = useLocation();
+  const stationUuid = usePlayerStore((state) => state.nowPlaying?.uuid ?? null);
   const [visible, setVisible] = useState(false);
   const [ua, setUa] = useState("");
 
@@ -40,10 +42,11 @@ export function AndroidAppBanner() {
 
   if (!visible) return null;
 
-  const href = buildAndroidOpenHref({
+  const { href, canOpenInApp } = buildAndroidOpenHref({
     pathname: location.pathname,
     search: location.search,
     userAgent: ua,
+    stationUuid,
   });
 
   const dismiss = () => {
@@ -78,7 +81,7 @@ export function AndroidAppBanner() {
       />
       <div className="ew-android-bar-copy">
         <strong>Elsewhere for Android</strong>
-        <span>Free on Google Play · open in app</span>
+        <span>{canOpenInApp ? "Free on Google Play · open in app" : "Free on Google Play"}</span>
       </div>
       <a
         href={href}
@@ -86,7 +89,7 @@ export function AndroidAppBanner() {
         rel="noopener noreferrer"
       >
         <GooglePlayGlyph size={13} />
-        <span>Open app</span>
+        <span>{canOpenInApp ? "Open app" : "Get app"}</span>
       </a>
     </div>
   );

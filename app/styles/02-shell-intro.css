@@ -193,7 +193,7 @@ html[data-launch-pending="1"]::after {
   inset: 0;
   z-index: 4001;
   background: var(--ew-launch-ink);
-  pointer-events: none;
+  pointer-events: auto;
 }
 
 .ew-launch-overlay {

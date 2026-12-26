@@ -360,8 +360,24 @@ function createCanvas2dRenderer(
   };
 }
 
+export function createWebglLaunchRenderer(
+  canvas: HTMLCanvasElement,
+): LaunchShaderRenderer | null {
+  return createWebglRenderer(canvas);
+}
+
+export function createCanvas2dLaunchRenderer(
+  canvas: HTMLCanvasElement,
+): LaunchShaderRenderer | null {
+  return createCanvas2dRenderer(canvas);
+}
+
 export function createLaunchShaderRenderer(
   canvas: HTMLCanvasElement,
 ): LaunchShaderRenderer | null {
-  return createWebglRenderer(canvas) ?? createCanvas2dRenderer(canvas);
+  const gl = createWebglRenderer(canvas);
+  if (gl) return gl;
+  // If WebGL claimed the canvas then failed to compile/link, getContext("2d")
+  // on the SAME canvas returns null; callers should pass a fresh canvas for 2D.
+  return createCanvas2dRenderer(canvas);
 }

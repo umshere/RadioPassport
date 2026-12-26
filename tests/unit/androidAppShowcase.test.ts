@@ -7,48 +7,84 @@ import {
   ANDROID_PLAY_URL,
   buildAndroidOpenHref,
   isAndroidBrowser,
+  isAndroidChrome,
+  isSupportedAndroidAppPath,
   shouldShowAndroidBanner,
 } from "~/utils/androidApp";
 
 const root = resolve(__dirname, "../..");
 const read = (path: string) => readFileSync(resolve(root, path), "utf8");
 
-describe("Android app smart links and banner policy", () => {
-  const androidUa = "Mozilla/5.0 (Linux; Android 14; SM-S928U) AppleWebKit/537.36 Chrome/126.0 Mobile Safari/537.36";
+describe("Android app smart links and banner policy (Astra 6.3 M10–M12)", () => {
+  const androidChromeUa = "Mozilla/5.0 (Linux; Android 14; SM-S928U) AppleWebKit/537.36 Chrome/126.0 Mobile Safari/537.36";
+  const androidFirefoxUa = "Mozilla/5.0 (Android 14; Mobile; rv:128.0) Gecko/128.0 Firefox/128.0";
+  const androidSamsungUa = "Mozilla/5.0 (Linux; Android 14; SM-S928U) AppleWebKit/537.36 SamsungBrowser/25.0 Chrome/121.0 Mobile Safari/537.36";
   const iphoneUa = "Mozilla/5.0 (iPhone; CPU iPhone OS 17_5 like Mac OS X) AppleWebKit/605.1.15 Version/17.5 Mobile/15E148 Safari/604.1";
   const macUa = "Mozilla/5.0 (Macintosh; Intel Mac OS X 14_5) AppleWebKit/537.36 Chrome/126.0 Safari/537.36";
 
-  it("detects Android browsers accurately", () => {
-    expect(isAndroidBrowser(androidUa)).toBe(true);
+  it("distinguishes Android Chrome from other Android browsers and desktop/iOS", () => {
+    expect(isAndroidBrowser(androidChromeUa)).toBe(true);
+    expect(isAndroidBrowser(androidFirefoxUa)).toBe(true);
     expect(isAndroidBrowser(iphoneUa)).toBe(false);
     expect(isAndroidBrowser(macUa)).toBe(false);
+
+    expect(isAndroidChrome(androidChromeUa)).toBe(true);
+    expect(isAndroidChrome(androidFirefoxUa)).toBe(false);
+    expect(isAndroidChrome(androidSamsungUa)).toBe(false);
   });
 
-  it("builds intent:// deep links on Android and direct Play URLs elsewhere", () => {
-    const androidHref = buildAndroidOpenHref({
-      pathname: "/listen",
-      search: "?foo=bar",
-      userAgent: androidUa,
-    });
-    expect(androidHref).toContain(`intent://elsewheremusic.com/listen?foo=bar#Intent;scheme=https;package=${ANDROID_PACKAGE_ID};`);
-    expect(androidHref).toContain(encodeURIComponent(ANDROID_PLAY_URL));
+  it("only builds in-app links for supported native routes (/t/, /artist/, /genre/) or current station ticket", () => {
+    expect(isSupportedAndroidAppPath("/t/abc-123")).toBe(true);
+    expect(isSupportedAndroidAppPath("/artist/queen")).toBe(true);
+    expect(isSupportedAndroidAppPath("/genre/rock")).toBe(true);
+    expect(isSupportedAndroidAppPath("/")).toBe(false);
+    expect(isSupportedAndroidAppPath("/listen")).toBe(false);
+    expect(isSupportedAndroidAppPath("/atlas")).toBe(false);
+    expect(isSupportedAndroidAppPath("/passport")).toBe(false);
+    expect(isSupportedAndroidAppPath("/r/room-1")).toBe(false);
 
-    expect(buildAndroidOpenHref({ pathname: "/listen", search: "", userAgent: iphoneUa })).toBe(ANDROID_PLAY_URL);
-    expect(buildAndroidOpenHref({ pathname: "/", search: "", userAgent: macUa })).toBe(ANDROID_PLAY_URL);
+    // Chrome + unsupported path with NO station → direct Play Store URL
+    expect(buildAndroidOpenHref({ pathname: "/", search: "", userAgent: androidChromeUa })).toEqual({
+      href: ANDROID_PLAY_URL,
+      canOpenInApp: false,
+    });
+
+    // Chrome + unsupported path WITH playing station → intent:// to /t/<uuid>
+    const withStation = buildAndroidOpenHref({
+      pathname: "/listen",
+      search: "",
+      userAgent: androidChromeUa,
+      stationUuid: "st-999",
+    });
+    expect(withStation.canOpenInApp).toBe(true);
+    expect(withStation.href).toContain(`intent://elsewheremusic.com/t/st-999#Intent;scheme=https;package=${ANDROID_PACKAGE_ID};`);
+    expect(withStation.href).toContain(encodeURIComponent(ANDROID_PLAY_URL));
+
+    // Firefox Android + supported route → verified HTTPS App Link (no intent://)
+    expect(buildAndroidOpenHref({ pathname: "/t/abc-123", search: "", userAgent: androidFirefoxUa })).toEqual({
+      href: "https://elsewheremusic.com/t/abc-123",
+      canOpenInApp: true,
+    });
+
+    // Desktop / iOS → direct Play Store URL
+    expect(buildAndroidOpenHref({ pathname: "/t/abc-123", search: "", userAgent: iphoneUa })).toEqual({
+      href: ANDROID_PLAY_URL,
+      canOpenInApp: false,
+    });
   });
 
   it("shows the top banner only on non-standalone Android mobile unless overridden or recently dismissed", () => {
     const now = 1_800_000_000_000;
     const dayMs = 86_400_000;
 
-    expect(shouldShowAndroidBanner({ userAgent: androidUa, search: "", standalone: false, dismissedAt: null, now })).toBe(true);
+    expect(shouldShowAndroidBanner({ userAgent: androidChromeUa, search: "", standalone: false, dismissedAt: null, now })).toBe(true);
     expect(shouldShowAndroidBanner({ userAgent: iphoneUa, search: "", standalone: false, dismissedAt: null, now })).toBe(false);
     expect(shouldShowAndroidBanner({ userAgent: macUa, search: "", standalone: false, dismissedAt: null, now })).toBe(false);
-    expect(shouldShowAndroidBanner({ userAgent: androidUa, search: "", standalone: true, dismissedAt: null, now })).toBe(false);
-    expect(shouldShowAndroidBanner({ userAgent: androidUa, search: "", standalone: false, dismissedAt: now - 3 * dayMs, now })).toBe(false);
+    expect(shouldShowAndroidBanner({ userAgent: androidChromeUa, search: "", standalone: true, dismissedAt: null, now })).toBe(false);
+    expect(shouldShowAndroidBanner({ userAgent: androidChromeUa, search: "", standalone: false, dismissedAt: now - 3 * dayMs, now })).toBe(false);
     expect(
       shouldShowAndroidBanner({
-        userAgent: androidUa,
+        userAgent: androidChromeUa,
         search: "",
         standalone: false,
         dismissedAt: now - (ANDROID_BANNER_DISMISS_DAYS + 1) * dayMs,
@@ -60,9 +96,9 @@ describe("Android app smart links and banner policy", () => {
 });
 
 describe("Android Play Store showcase wiring and guards", () => {
-  it("declares the Google Play related application in public/manifest.json", () => {
+  it("keeps related_applications in public/manifest.json without blocking PWA installability (M12)", () => {
     const manifest = JSON.parse(read("public/manifest.json"));
-    expect(manifest.prefer_related_applications).toBe(true);
+    expect(manifest.prefer_related_applications).toBe(false);
     expect(manifest.related_applications[0]).toMatchObject({
       platform: "play",
       id: "com.elsewheremusic.app",

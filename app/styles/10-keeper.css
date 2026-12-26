@@ -391,7 +391,7 @@
   min-height: 36px;
   padding: 0 10px;
   border: 1px solid var(--ew-rule);
-  border-radius: 2px;
+  border-radius: 0;
   background: color-mix(in srgb, var(--ew-ink) 45%, transparent);
   color: var(--ew-bone);
   font: 500 10px/1 "Azeret Mono", ui-monospace, monospace;
@@ -414,7 +414,7 @@
   min-height: 36px;
   padding: 0;
   border: 1px solid var(--ew-rule);
-  border-radius: 2px;
+  border-radius: 0;
   background: transparent;
   color: var(--ew-dust);
   font: 300 22px/1 "Schibsted Grotesk", sans-serif;
@@ -481,7 +481,7 @@
   min-height: 28px;
   padding: 0 9px;
   border: 1px solid var(--ew-rule);
-  border-radius: 2px;
+  border-radius: 0;
   background: transparent;
   color: var(--ew-dust);
   font: 500 10px/1 "Azeret Mono", ui-monospace, monospace;
@@ -535,7 +535,7 @@
   min-height: 40px;
   padding: 8px 12px;
   border: 1px solid var(--ew-rule);
-  border-radius: 2px;
+  border-radius: 0;
   background: color-mix(in srgb, var(--ew-ink) 45%, transparent);
   color: var(--ew-bone);
   font: 400 13.5px/1.25 "Schibsted Grotesk", sans-serif;
@@ -569,7 +569,7 @@
   min-height: 40px;
   padding: 0 12px;
   border: 1px solid var(--ew-rule);
-  border-radius: 2px;
+  border-radius: 0;
   background: var(--ew-ink);
   color: var(--ew-bone);
   font: 400 15px/1.25 "Schibsted Grotesk", sans-serif;
@@ -586,7 +586,7 @@
   height: 40px;
   padding: 0;
   border: 1px solid var(--ew-foil-line);
-  border-radius: 2px;
+  border-radius: 0;
   background: var(--ew-foil);
   color: var(--ew-ink);
   cursor: pointer;
@@ -610,6 +610,18 @@
   border-top: 1px solid var(--ew-rule);
   border-radius: 0;
   background: color-mix(in srgb, var(--ew-ink) 60%, var(--ew-leather));
+}
+
+/* Short-landscape & software-keyboard breathing room for the Keeper sheet. */
+@media (max-height: 520px) {
+  .ew-keeper-sheet .ew-keeper-top { min-height: 54px; padding: 10px 12px 8px 14px; gap: 10px; }
+  .ew-keeper-badge { width: 36px; height: 36px; }
+  .ew-keeper-badge .ew-keeper[data-size="sheet"] { --keeper-size: 32px; }
+  .ew-keeper-sheet[data-typing="true"] .ew-keeper-context { display: none; }
+  .ew-counter[data-surface="sheet"] .ew-counter-scroll { gap: 10px; padding: 10px 14px; }
+}
+@media (max-height: 420px) {
+  .ew-keeper-context { display: none; }
 }
 
 /* ---- Keeper hushed state & minimal radial menu ----------------------------

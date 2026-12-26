@@ -508,7 +508,7 @@ export function KeeperCounter({
           )}
         </div>
         {!typing && !thinking ? (
-          <KeeperMoves moves={moves} onMove={onMove} hushed={hushed} kicker={music ? "Next" : undefined} />
+          <KeeperMoves moves={moves} onMove={onMove} hushed={hushed} kicker={music ? VOICE.sheetNextKicker : undefined} />
         ) : null}
       </div>
       {fieldOff ? (

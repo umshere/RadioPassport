@@ -66,26 +66,31 @@ export function extractTopic(
     candidates.push({ raw: after[1]!, fromAfter: true, whoAsk });
   }
   // Non-Latin runs (Tamil, Malayalam, Devanagari, Arabic…) name people directly.
+  // Check native-script artist aliases BEFORE any genre shortcut ("இளையராஜா jazz").
   // eslint-disable-next-line no-misleading-character-class
   const script = q.match(/[؀-ۿऀ-ॿ஀-௿ഀ-ൿ]+(?:\s+[؀-ۿऀ-ॿ஀-௿ഀ-ൿ]+)*/);
-  if (script) candidates.push({ raw: script[0]!, fromAfter: false, whoAsk: false });
-  const phraseTradition = extractTraditionFromText(q);
-  if (phraseTradition && !quoted && !after) {
-    const bare = phraseTradition.label.toLowerCase();
-    return { text: bare, canonical: bare, kind: "genre" };
-  }
-  for (const word of q.toLowerCase().split(/[^a-z-]+/)) {
-    if (GENRES.has(word) || findTraditionByTerm(word)) {
-      candidates.push({ raw: word, fromAfter: false, whoAsk: false });
-    }
-  }
-  // A non-Latin run may carry a question word ("இளையராஜா யார்"): try each word
-  // and each neighbouring pair against the alias table before giving up.
   const scriptWords = script ? script[0]!.split(/\s+/) : [];
   for (let i = 0; i < scriptWords.length; i++) {
     for (const piece of [scriptWords.slice(i, i + 2).join(" "), scriptWords[i]!]) {
       const canonical = resolveAlias(piece);
       if (canonical) return { text: piece, canonical, kind: "artist" };
+    }
+  }
+  if (script) candidates.push({ raw: script[0]!, fromAfter: false, whoAsk: false });
+
+  // Guard against non-genre question nouns ("what country is this station in?").
+  const asksAboutCountryNoun = /\b(?:what|which)\s+country\b/i.test(q);
+  if (!quoted && !after && !asksAboutCountryNoun) {
+    const phraseTradition = extractTraditionFromText(q);
+    if (phraseTradition) {
+      const bare = phraseTradition.label.toLowerCase();
+      return { text: bare, canonical: bare, kind: "genre" };
+    }
+  }
+  for (const word of q.toLowerCase().split(/[^a-z-]+/)) {
+    if (asksAboutCountryNoun && word === "country") continue;
+    if (GENRES.has(word) || findTraditionByTerm(word)) {
+      candidates.push({ raw: word, fromAfter: false, whoAsk: false });
     }
   }
   for (const candidate of candidates) {
@@ -95,7 +100,11 @@ export function extractTopic(
     const canonical = resolveAlias(text);
     if (canonical) return { text, canonical, kind: "artist" };
     const bare = text.toLowerCase().replace(/^(a|an|the)\s+/, "");
-    if (GENRES.has(bare) || findTraditionByTerm(bare)) return { text: bare, canonical: bare, kind: "genre" };
+    const strippedGenre = bare.replace(/\s+(?:music|songs?|genre)$/i, "").trim();
+    if (asksAboutCountryNoun && strippedGenre === "country") continue;
+    const matched = findTraditionByTerm(strippedGenre);
+    if (matched) return { text: strippedGenre, canonical: strippedGenre, kind: "genre" };
+    if (GENRES.has(strippedGenre)) return { text: strippedGenre, canonical: strippedGenre, kind: "genre" };
     // A capitalised run or an explicit "who is / tell me about" lowercase name is a topic.
     // eslint-disable-next-line no-misleading-character-class
     if (/^[A-ZÀ-Ý؀-ۿऀ-ॿ஀-௿ഀ-ൿ]/.test(text)) {

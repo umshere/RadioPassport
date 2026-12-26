@@ -34,23 +34,58 @@ function makeStation(overrides: Partial<Station> & { uuid: string; name: string 
   };
 }
 
-describe("world regional traditions catalog", () => {
-  it("covers 90+ distinct traditions and 140+ terms worldwide", () => {
-    expect(REGIONAL_TRADITIONS.length).toBeGreaterThanOrEqual(90);
+describe("world regional traditions catalog (Astra 6.3 M1–M3 regressions)", () => {
+  it("covers 110+ distinct traditions and keeps distinct genres separate", () => {
+    expect(REGIONAL_TRADITIONS.length).toBeGreaterThanOrEqual(110);
     expect(ALL_GENRE_TERMS.size).toBeGreaterThanOrEqual(140);
     expect(findTraditionByTerm("dappankuthu")?.id).toBe("kuthu");
     expect(findTraditionByTerm("Rebetiko")?.id).toBe("rebetiko");
     expect(findTraditionByTerm("Forró")?.id).toBe("forro");
     expect(findTraditionByTerm("rabindra sangeet")?.id).toBe("rabindra-sangeet");
+    // M1: distinct genres must NOT be collapsed into another genre.
+    expect(findTraditionByTerm("indie")?.id).toBe("indie");
+    expect(findTraditionByTerm("funk")?.id).toBe("funk");
+    expect(findTraditionByTerm("house")?.id).toBe("house");
+    expect(findTraditionByTerm("techno")?.id).toBe("techno");
+    expect(findTraditionByTerm("opera")?.id).toBe("opera");
+    expect(findTraditionByTerm("afrobeats")?.id).toBe("afrobeats");
+    expect(findTraditionByTerm("giddha")?.id).toBe("giddha");
+    expect(findTraditionByTerm("oppana")?.id).toBe("oppana");
+    expect(findTraditionByTerm("gaana")?.id).toBe("gaana");
   });
 
-  it("uses strict word boundaries when matching stations", () => {
+  it("matches tags independently from names and blocks ambiguous name false positives (M2)", () => {
+    const cityPop = findTraditionByTerm("city pop")!;
+    const electronic = findTraditionByTerm("electronic")!;
     const rai = findTraditionByTerm("rai")!;
     const ska = findTraditionByTerm("ska")!;
-    expect(stationMatchesTradition(makeStation({ uuid: "1", name: "Train FM", tags: "news,talk" }), rai)).toBe(false);
-    expect(stationMatchesTradition(makeStation({ uuid: "2", name: "Algerie Rai", tags: "rai,arabic" }), rai)).toBe(true);
-    expect(stationMatchesTradition(makeStation({ uuid: "3", name: "Alaska Rock", tags: "rock" }), ska)).toBe(false);
-    expect(stationMatchesTradition(makeStation({ uuid: "4", name: "Kingston Radio", tags: "ska,reggae" }), ska)).toBe(true);
+    const indie = findTraditionByTerm("indie")!;
+    const shoegaze = findTraditionByTerm("shoegaze")!;
+
+    expect(stationMatchesTradition(makeStation({ uuid: "c1", name: "Pop FM", tags: "city,pop" }), cityPop)).toBe(false);
+    expect(stationMatchesTradition(makeStation({ uuid: "c2", name: "Tokyo Pop", tags: "city pop,japanese" }), cityPop)).toBe(true);
+    expect(stationMatchesTradition(makeStation({ uuid: "h1", name: "House of Congress", tags: "news,talk" }), electronic)).toBe(false);
+    expect(stationMatchesTradition(makeStation({ uuid: "h2", name: "House of Congress", tags: "news,talk" }), findTraditionByTerm("house")!)).toBe(false);
+    expect(stationMatchesTradition(makeStation({ uuid: "e1", name: "Berlin Radio", tags: "electronic" }), electronic)).toBe(true);
+    expect(stationMatchesTradition(makeStation({ uuid: "i1", name: "UK Radio", tags: "indie" }), indie)).toBe(true);
+    expect(stationMatchesTradition(makeStation({ uuid: "i2", name: "UK Radio", tags: "indie" }), shoegaze)).toBe(false);
+    expect(stationMatchesTradition(makeStation({ uuid: "r1", name: "Train FM", tags: "news,talk" }), rai)).toBe(false);
+    expect(stationMatchesTradition(makeStation({ uuid: "r2", name: "Algerie Rai", tags: "rai,arabic" }), rai)).toBe(true);
+    expect(stationMatchesTradition(makeStation({ uuid: "s1", name: "Alaska Rock", tags: "rock" }), ska)).toBe(false);
+    expect(stationMatchesTradition(makeStation({ uuid: "s2", name: "Kingston Radio", tags: "ska,reggae" }), ska)).toBe(true);
+  });
+
+  it("normalizes punctuation-heavy country aliases like Korea, Republic of (M3)", () => {
+    const stations: Station[] = [
+      makeStation({ uuid: "kr1", name: "Seoul Beats", country: "Korea, Republic of", tags: "k-pop" }),
+    ];
+    const sounds = localSoundsForCountry("Korea, Republic of", stations);
+    expect(sounds.map((s) => s.id)).toContain("k-pop");
+
+    const hk = localSoundsForCountry("Hong Kong, China", [
+      makeStation({ uuid: "hk1", name: "HK Gold", country: "Hong Kong, China", tags: "cantopop" }),
+    ]);
+    expect(hk.map((s) => s.id)).toContain("cantopop");
   });
 
   it("surfaces only live-backed local sounds sorted by count descending", () => {
@@ -67,32 +102,24 @@ describe("world regional traditions catalog", () => {
     expect(sounds.every((s) => s.count > 0)).toBe(true);
     expect(sounds[0]?.id).toBe("bollywood");
     expect(sounds[0]?.count).toBe(3);
-    expect(sounds[1]?.id).toBe("kuthu");
-    expect(sounds[1]?.count).toBe(2);
-    // Traditions with zero matching live stations never appear.
+    expect(sounds.find((s) => s.id === "gaana")?.count).toBe(1);
+    expect(sounds.find((s) => s.id === "kuthu")?.count).toBe(1);
     expect(sounds.find((s) => s.id === "lavani")).toBeUndefined();
     expect(sounds.find((s) => s.id === "fado")).toBeUndefined();
   });
 });
 
-describe("Keeper Phase 1 regional genre recognition & fallback chain", () => {
-  it("recognizes regional traditions and synonyms as genre topics", () => {
-    for (const q of [
-      "what is dappankuthu?",
-      "tell me about rebetiko",
-      "what is dangdut?",
-      "tell me about rabindra sangeet",
-      "what is morna?",
-      "what is forro?",
-      "what is enka?",
-      "what is amapiano?",
-    ]) {
-      const topic = extractTopic(q);
-      expect(topic?.kind, q).toBe("genre");
-    }
+describe("Keeper Phase 1 precedence & fallback honesty (Astra 6.3 C1, M4–M7 regressions)", () => {
+  it("resolves native-script artists before genres and strips trailing 'music' (M4)", () => {
+    expect(extractTopic("இளையராஜா jazz")).toMatchObject({ kind: "artist", canonical: "Ilaiyaraaja" });
+    expect(extractTopic("What is Kuthu music?")).toMatchObject({ kind: "genre", canonical: "kuthu" });
+    expect(extractTopic("What is Bossa Nova music?")).toMatchObject({ kind: "genre", canonical: "bossa nova" });
+    expect(extractTopic("What is Persian classical music?")).toMatchObject({ kind: "genre", canonical: "persian classical" });
+    expect(extractTopic("J Pop")).toMatchObject({ kind: "genre", canonical: "j-pop" });
+    expect(extractTopic("what country is this station in?")?.kind).not.toBe("genre");
   });
 
-  it("plans play requests with fallback chain and never marks known traditions as local places", () => {
+  it("plans aliases and broader fallbacks separately on play requests (M5)", () => {
     const plan = planKeeper("play dappankuthu");
     expect(plan).toMatchObject({
       kind: "find",
@@ -100,7 +127,8 @@ describe("Keeper Phase 1 regional genre recognition & fallback chain", () => {
       find: {
         query: "dappankuthu",
         label: "Kuthu",
-        fallbacks: ["kuthu", "tamil"],
+        aliases: ["kuthu", "dappankuthu"],
+        fallbacks: ["tamil"],
       },
     });
     if (plan?.kind === "find") {
@@ -108,64 +136,128 @@ describe("Keeper Phase 1 regional genre recognition & fallback chain", () => {
     }
   });
 
-  it("falls back transparently when the exact regional tag has zero live hits", async () => {
+  it("treats spelling aliases as equivalent matches without contradictory fallback copy (M5)", async () => {
     const fetchMock = vi.fn()
       .mockResolvedValueOnce(new Response(JSON.stringify({ stations: [] }), { status: 200 }))
       .mockResolvedValueOnce(
         new Response(
           JSON.stringify({
-            stations: [
-              makeStation({ uuid: "k1", name: "Madras Kuthu", tags: "kuthu,tamil" }),
-              makeStation({ uuid: "k2", name: "Tamil Dance", tags: "kuthu" }),
-            ],
+            stations: [makeStation({ uuid: "k1", name: "Madras Kuthu", tags: "kuthu,tamil" })],
           }),
           { status: 200 },
         ),
       );
 
     const result = await findStationsWithFallback(
-      { query: "dappankuthu", label: "Kuthu", fallbacks: ["kuthu", "tamil"] },
+      { query: "dappankuthu", label: "Kuthu", aliases: ["kuthu", "dappankuthu"], fallbacks: ["tamil"] },
       "",
       fetchMock as unknown as typeof fetch,
     );
-    expect(fetchMock).toHaveBeenCalledTimes(2);
-    expect(result?.stations).toHaveLength(2);
-    expect(result?.matchedLabel).toBe("kuthu");
+    expect(result?.status).toBe("ok");
+    expect(result?.isBroaderFallback).toBe(false);
+    expect(result?.steppedFrom).toBeUndefined();
+    expect(result?.matchedLabel).toBe("Kuthu");
+  });
+
+  it("flags broader fallbacks so useKeeperTalk never silently auto-plays Tamil News (C1)", async () => {
+    const fetchMock = vi.fn()
+      .mockResolvedValueOnce(new Response(JSON.stringify({ stations: [] }), { status: 200 }))
+      .mockResolvedValueOnce(new Response(JSON.stringify({ stations: [] }), { status: 200 }))
+      .mockResolvedValueOnce(
+        new Response(
+          JSON.stringify({
+            stations: [makeStation({ uuid: "t1", name: "Tamil News", tags: "news,tamil" })],
+          }),
+          { status: 200 },
+        ),
+      );
+
+    const result = await findStationsWithFallback(
+      { query: "dappankuthu", label: "Kuthu", aliases: ["kuthu", "dappankuthu"], fallbacks: ["tamil"] },
+      "Lisbon Fado",
+      fetchMock as unknown as typeof fetch,
+    );
+    expect(result?.status).toBe("ok");
+    expect(result?.isBroaderFallback).toBe(true);
+    expect(result?.matchedLabel).toBe("tamil");
     expect(result?.steppedFrom).toBe("Kuthu");
+
+    const talkSrc = read("app/components/keeper/useKeeperTalk.ts");
+    expect(talkSrc).toContain("const shouldPlay = play && !result.isBroaderFallback;");
   });
 
-  it("speaks an honest stepped-fallback line with zero banned words", () => {
-    const line = VOICE.foundStepped("Dappankuthu", "Kuthu", 3);
-    expect(line).toContain("Dappankuthu");
+  it("reports already_playing when the only exact match is the current station (M6)", async () => {
+    const fetchMock = vi.fn()
+      .mockResolvedValueOnce(
+        new Response(
+          JSON.stringify({
+            stations: [makeStation({ uuid: "k1", name: "Madras Kuthu", tags: "kuthu,tamil" })],
+          }),
+          { status: 200 },
+        ),
+      )
+      .mockResolvedValueOnce(new Response(JSON.stringify({ stations: [] }), { status: 200 }));
+
+    const result = await findStationsWithFallback(
+      { query: "dappankuthu", label: "Kuthu", aliases: ["kuthu", "dappankuthu"], fallbacks: ["tamil"] },
+      "Madras Kuthu",
+      fetchMock as unknown as typeof fetch,
+    );
+    expect(result?.status).toBe("already_playing");
+  });
+
+  it("returns null (offline) when a secondary catalog fetch fails (M6)", async () => {
+    const fetchMock = vi.fn()
+      .mockResolvedValueOnce(new Response(JSON.stringify({ stations: [] }), { status: 200 }))
+      .mockResolvedValueOnce(new Response("boom", { status: 500 }));
+
+    const result = await findStationsWithFallback(
+      { query: "dappankuthu", label: "Kuthu", aliases: [], fallbacks: ["tamil"] },
+      "",
+      fetchMock as unknown as typeof fetch,
+    );
+    expect(result).toBeNull();
+  });
+
+  it("keeps Home search resolution specific before falling back (M7)", async () => {
+    expect(await resolvePlayableSearchQuery({ topic: "kollywood", kind: "other" })).toBe("kollywood");
+    expect(await resolvePlayableSearchQuery({ topic: "Rabindra Sangeet", kind: "other" })).toBe("rabindra sangeet");
+    expect(await resolvePlayableSearchQuery({ topic: "baul", kind: "other" })).toBe("baul");
+  });
+
+  it("speaks honest stepped-fallback and already-playing lines with zero banned words", () => {
+    const line = VOICE.foundStepped("Kuthu", "tamil", 3);
     expect(line).toContain("Kuthu");
+    expect(line).toContain("tamil");
+    expect(line).toContain("Shall we try one?");
+    expect(VOICE.alreadyPlaying("Kuthu")).toContain("Kuthu");
     expect(line).not.toMatch(/\b(discover|seamless|AI-powered|widget|playlist|unlock|explore)\b/i);
-  });
-
-  it("resolves Home search queries via regional tradition fallbacks", async () => {
-    expect(await resolvePlayableSearchQuery({ topic: "dappankuthu", kind: "genre" })).toBe("kuthu");
-    expect(await resolvePlayableSearchQuery({ topic: "Rabindra Sangeet", kind: "other" })).toBe("bengali");
   });
 });
 
-describe("Atlas Local Sounds UI & CSS guards", () => {
-  it("keeps the Local Sounds CSS outside @layer with square corners, zero box-shadow, and zero hex", () => {
+describe("Atlas Local Sounds UI & CSS collision guard (M8 & M9)", () => {
+  it("uses .ew-local-sound-ticket so it never collides with artist .ew-sound-ticket CSS", () => {
     const css = read("app/styles/03-hours-atlas.css");
     const marker = "/* Atlas country view: live-backed regional musical traditions";
     const start = css.indexOf(marker);
     expect(start).toBeGreaterThan(-1);
     const section = css.slice(start);
     expect(section).toContain(".ew-local-sounds");
-    expect(section).toContain(".ew-sound-ticket");
+    expect(section).toContain(".ew-local-sound-ticket");
+    expect(section).not.toContain(".ew-sound-ticket");
+    expect(section).toContain(":focus-visible");
     expect(section).toContain("border-radius: 0;");
     expect(section).not.toMatch(/box-shadow/);
     expect(section).not.toMatch(/#[0-9a-fA-F]{3,6}\b/);
+
+    const overlaysSrc = read("app/components/radio-passport/Overlays.tsx");
+    expect(overlaysSrc).toContain("ew-local-sound-ticket");
+    expect(overlaysSrc).not.toContain('"ew-sound-ticket"');
+    expect(overlaysSrc).toContain('type="button"');
   });
 
-  it("uses zero banned words in regionalTraditions.ts and keeps explicit button types in Overlays.tsx", () => {
+  it("uses zero banned words in regionalTraditions.ts", () => {
     const dataSrc = read("app/data/regionalTraditions.ts");
     expect(dataSrc).not.toMatch(/\b(discover|seamless|AI-powered|widget|playlist|unlock|explore)\b/i);
-    const overlaysSrc = read("app/components/radio-passport/Overlays.tsx");
-    expect(overlaysSrc).toContain("ew-sound-ticket");
-    expect(overlaysSrc).toContain('type="button"');
   });
 });

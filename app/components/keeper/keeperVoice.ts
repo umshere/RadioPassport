@@ -21,7 +21,13 @@ export const VOICE = {
   found: (label: string, count: number) =>
     `${count === 1 ? "One" : count === 2 ? "Two" : "Three"} on the dial for ${label}. Tap ${count === 1 ? "it" : "one"} to board.`,
   foundStepped: (asked: string, matched: string, count: number) =>
-    `No live ${asked} channel on the dial just now — here ${count === 1 ? "is one" : `are ${count}`} under ${matched}.`,
+    `I couldn’t find ${asked} on my dial just now — here ${count === 1 ? "is one" : `are ${count}`} under ${matched}. Shall we try one?`,
+  alreadyPlaying: (label: string) =>
+    `You’re already on a live ${label} station.`,
+  sheetNextKicker: "Next",
+  quietLabel: "Quiet",
+  activeLabel: "Active",
+  quietToggleAria: "Quiet Keeper",
   foundNone: (label: string) => `Nothing on my dial for ${label} just now. The radio stays where it is.`,
   foundAll: (label: string) => `That’s all I have for ${label}.`,
   foundMore: "Show three more",

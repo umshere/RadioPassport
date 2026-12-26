@@ -102,7 +102,7 @@ export async function resolvePlayableSearchQuery(
   } = {},
 ): Promise<string> {
   const tradition = findTraditionByTerm(input.topic);
-  if (tradition) return tradition.fallbacks[0] ?? input.topic.toLowerCase();
+  if (tradition) return tradition.aliases[0] ?? tradition.id;
   if (input.kind === "genre") return input.topic.toLowerCase();
 
   const curated = matchCuratedRouteQuery(input.topic);

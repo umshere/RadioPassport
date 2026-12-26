@@ -187,8 +187,12 @@ export function useKeeperTalk({
     const result = await findStationsWithFallback(query, facts?.station.name ?? "");
     if (turn.current !== mine) return;
     if (!result) speak(question, VOICE.offlineLine);
-    else if (result.stations.length) {
-      offer(question, { label: result.matchedLabel, all: result.stations, from: 0 }, play, result.steppedFrom);
+    else if (result.status === "already_playing") {
+      speak(question, VOICE.alreadyPlaying(result.matchedLabel));
+    } else if (result.stations.length) {
+      // Never auto-play a broader fallback (e.g. Kuthu → Tamil News).
+      const shouldPlay = play && !result.isBroaderFallback;
+      offer(question, { label: result.matchedLabel, all: result.stations, from: 0 }, shouldPlay, result.steppedFrom);
     }
     // The words matched nothing on the dial: let the server make sense of them once.
     else if (retry) await consult(question, mine, { play, miss: query });

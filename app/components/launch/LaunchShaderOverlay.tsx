@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { isReducedMotion } from "~/state/motionStore";
 import {
   LAUNCH_SHADER_DURATION_MS,
+  LAUNCH_SHADER_EXPIRED_ATTR,
   LAUNCH_SHADER_PENDING_ATTR,
   LAUNCH_SHADER_REDUCED_DURATION_MS,
   LAUNCH_SHADER_SETTLE_MS,
@@ -11,7 +12,10 @@ import {
   shouldShowLaunchShader,
   type LaunchShaderState,
 } from "./launchShaderModel";
-import { createLaunchShaderRenderer } from "./launchShaderRenderer";
+import {
+  createCanvas2dLaunchRenderer,
+  createWebglLaunchRenderer,
+} from "./launchShaderRenderer";
 
 function readSeenFlag(): boolean {
   try {
@@ -36,18 +40,23 @@ function clearPendingCurtain() {
 export function LaunchShaderOverlay() {
   const [active, setActive] = useState(false);
   const [rendererMode, setRendererMode] = useState<"webgl" | "canvas2d" | null>(null);
+  const [useFallbackCanvas, setUseFallbackCanvas] = useState(false);
   const overlayRef = useRef<HTMLDivElement | null>(null);
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
+  const fallbackCanvasRef = useRef<HTMLCanvasElement | null>(null);
   const wordmarkRef = useRef<HTMLDivElement | null>(null);
+  const skipBtnRef = useRef<HTMLButtonElement | null>(null);
   const skipStartRef = useRef<number | null>(null);
   const skipAlphaRef = useRef<number>(1);
   const latestStateRef = useRef<LaunchShaderState>(launchShaderStateAt(0, false));
 
   useEffect(() => {
+    const expired = document.documentElement.getAttribute(LAUNCH_SHADER_EXPIRED_ATTR) === "1";
     const show = shouldShowLaunchShader({
       pathname: window.location.pathname,
       search: window.location.search,
       hasSeen: readSeenFlag(),
+      expired,
     });
     if (!show) {
       clearPendingCurtain();
@@ -65,7 +74,7 @@ export function LaunchShaderOverlay() {
 
   useEffect(() => {
     if (!active) return;
-    const canvas = canvasRef.current;
+    const canvas = useFallbackCanvas ? fallbackCanvasRef.current : canvasRef.current;
     const overlay = overlayRef.current;
     const wordmark = wordmarkRef.current;
     if (!canvas || !overlay) {
@@ -74,11 +83,24 @@ export function LaunchShaderOverlay() {
       return;
     }
 
+    const renderer = useFallbackCanvas
+      ? createCanvas2dLaunchRenderer(canvas)
+      : createWebglLaunchRenderer(canvas);
+
+    // If WebGL claimed the first canvas then failed shader compile/link, mount a
+    // brand-new canvas element so getContext("2d") always succeeds cleanly.
+    if (!renderer && !useFallbackCanvas) {
+      setUseFallbackCanvas(true);
+      return;
+    }
+
+    const previousFocus = document.activeElement as HTMLElement | null;
+    skipBtnRef.current?.focus({ preventScroll: true });
+
     const reduced = isReducedMotion();
     const duration = reduced
       ? LAUNCH_SHADER_REDUCED_DURATION_MS
       : LAUNCH_SHADER_DURATION_MS;
-    const renderer = createLaunchShaderRenderer(canvas);
     setRendererMode(renderer?.mode ?? null);
 
     const resize = () => {
@@ -150,6 +172,11 @@ export function LaunchShaderOverlay() {
     };
 
     const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === "Tab") {
+        event.preventDefault();
+        skipBtnRef.current?.focus({ preventScroll: true });
+        return;
+      }
       if (event.key === "Escape" || event.key === "Enter" || event.key === " ") {
         event.preventDefault();
         triggerSkip();
@@ -168,8 +195,9 @@ export function LaunchShaderOverlay() {
       window.removeEventListener("keydown", onKeyDown);
       clearPendingCurtain();
       renderer?.dispose();
+      previousFocus?.focus?.({ preventScroll: true });
     };
-  }, [active, triggerSkip]);
+  }, [active, triggerSkip, useFallbackCanvas]);
 
   if (!active) return null;
 
@@ -177,10 +205,17 @@ export function LaunchShaderOverlay() {
     <div
       ref={overlayRef}
       className="ew-launch-overlay"
+      role="dialog"
+      aria-modal="true"
+      aria-label="Elsewhere opening"
       data-launch-shader="active"
       data-renderer={rendererMode ?? undefined}
     >
-      <canvas ref={canvasRef} className="ew-launch-canvas" aria-hidden="true" />
+      {useFallbackCanvas ? (
+        <canvas ref={fallbackCanvasRef} className="ew-launch-canvas" aria-hidden="true" />
+      ) : (
+        <canvas ref={canvasRef} className="ew-launch-canvas" aria-hidden="true" />
+      )}
       <div className="ew-launch-vignette" aria-hidden="true" />
       <div className="ew-launch-seal" aria-hidden="true">
         <img
@@ -199,6 +234,7 @@ export function LaunchShaderOverlay() {
         </span>
       </div>
       <button
+        ref={skipBtnRef}
         type="button"
         className="ew-launch-hit"
         aria-label="Elsewhere opening. Tap to enter."

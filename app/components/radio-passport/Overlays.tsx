@@ -335,18 +335,27 @@ export function CountryOverlay({
         )
     : mergedCountryStations;
   const regions = regionChipsFromStations(languageScopedStations);
-  const localSounds = useMemo(
-    () => localSoundsForCountry(country, applyLiveCatalog(languageScopedStations)),
-    [country, languageScopedStations],
+  const regionScopedStations = useMemo(
+    () =>
+      regionFilter
+        ? languageScopedStations.filter((station) =>
+            stationMatchesRegion(station, regionFilter)
+          )
+        : languageScopedStations,
+    [languageScopedStations, regionFilter],
   );
+  const localSounds = useMemo(
+    () => localSoundsForCountry(country, applyLiveCatalog(regionScopedStations)),
+    [country, regionScopedStations],
+  );
+  useEffect(() => {
+    if (soundFilter && !localSounds.some((sound) => sound.id === soundFilter)) {
+      setSoundFilter(null);
+    }
+  }, [localSounds, soundFilter]);
   const activeSound = soundFilter
     ? localSounds.find((sound) => sound.id === soundFilter) ?? null
     : null;
-  const regionScopedStations = regionFilter
-    ? languageScopedStations.filter((station) =>
-        stationMatchesRegion(station, regionFilter)
-      )
-    : languageScopedStations;
   const visibleStations = activeSound
     ? regionScopedStations.filter((station) =>
         stationMatchesTradition(station, activeSound.tradition)
@@ -358,9 +367,9 @@ export function CountryOverlay({
     `${country}:${languageFilter ?? "all"}:${regionFilter ?? "all"}:${soundFilter ?? "all"}`
   );
   // Each language ticket's count: its live stations among those loaded, and
-  // for the language picked, the full list the sheet now shows.
+  // for the language picked, the full list the sheet now shows (independent of sound filter).
   const languageCount = languageCounts(applyLiveCatalog(mergedCountryStations), languages);
-  if (languageFilter && !regionFilter && languageStatus !== "loading") {
+  if (languageFilter && !regionFilter && !soundFilter && languageStatus !== "loading") {
     languageCount[languageFilter] = liveStations.length;
   }
   const grouped = new Map<string, Station[]>();
@@ -478,7 +487,7 @@ export function CountryOverlay({
                   <button
                     type="button"
                     key={sound.id}
-                    className="ew-sound-ticket"
+                    className="ew-local-sound-ticket"
                     aria-pressed={soundFilter === sound.id}
                     onClick={() =>
                       setSoundFilter((current) =>
