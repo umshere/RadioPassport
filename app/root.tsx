@@ -86,6 +86,8 @@ import { EnvLayer } from "~/components/env/EnvLayer";
 import { PageViewBridge } from "~/components/usage/PageViewBridge";
 import { isKeeperAskEnabled } from "~/services/keeper/flag.server";
 import { MOTION_BOOT_SCRIPT } from "~/state/motionStore";
+import { LAUNCH_SHADER_BOOT_SCRIPT } from "~/components/launch/launchShaderModel";
+import { LaunchShaderOverlay } from "~/components/launch/LaunchShaderOverlay";
 
 /** Public flags only. The keeper's ask flag is not a secret; keys stay server-side. */
 export const loader = () => json({ keeperAskEnabled: isKeeperAskEnabled() });
@@ -153,6 +155,7 @@ function Document({
           dangerouslySetInnerHTML={{ __html: ATMOSPHERE_BOOT_SCRIPT }}
         />
         <script dangerouslySetInnerHTML={{ __html: MOTION_BOOT_SCRIPT }} />
+        <script dangerouslySetInnerHTML={{ __html: LAUNCH_SHADER_BOOT_SCRIPT }} />
         <link rel="icon" href="/elsewhere-favicon.svg" type="image/svg+xml" />
         <link rel="apple-touch-icon" href="/icons/apple-touch-icon.png" />
         <meta
@@ -344,6 +347,7 @@ function Shell({ children, title }: { children: ReactNode; title?: string }) {
         <AtmosphereBridge />
         <GlobalAudioBridge />
         <CastBridge />
+        <LaunchShaderOverlay />
       </>
     </Document>
   );

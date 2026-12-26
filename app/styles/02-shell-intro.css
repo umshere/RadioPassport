@@ -185,3 +185,111 @@
     color: var(--ew-foil);
   }
 }
+
+/* First-launch fluted-glass shader emblem splash (night-locked tokens only). */
+html[data-launch-pending="1"]::after {
+  content: "";
+  position: fixed;
+  inset: 0;
+  z-index: 4001;
+  background: var(--ew-launch-ink);
+  pointer-events: none;
+}
+
+.ew-launch-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 4000;
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+  background: var(--ew-launch-ink);
+  touch-action: manipulation;
+  user-select: none;
+  will-change: opacity, transform;
+}
+
+.ew-launch-canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  display: block;
+  pointer-events: none;
+}
+
+.ew-launch-vignette {
+  position: absolute;
+  width: 260px;
+  height: 260px;
+  pointer-events: none;
+  background: radial-gradient(
+    circle closest-side,
+    color-mix(in srgb, var(--ew-launch-ink) 92%, transparent) 0%,
+    color-mix(in srgb, var(--ew-launch-ink) 62%, transparent) 48%,
+    color-mix(in srgb, var(--ew-launch-ink) 22%, transparent) 78%,
+    transparent 100%
+  );
+}
+
+.ew-launch-seal {
+  position: relative;
+  width: 138px;
+  height: 138px;
+  border-radius: 9999px;
+  overflow: hidden;
+  background: var(--ew-launch-ink);
+  pointer-events: none;
+}
+
+.ew-launch-seal-img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+  transform: scale(1.2);
+}
+
+.ew-launch-wordmark {
+  position: absolute;
+  left: 24px;
+  right: 24px;
+  bottom: max(56px, calc(env(safe-area-inset-bottom, 0px) + 40px));
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  text-align: center;
+  pointer-events: none;
+  will-change: opacity, transform;
+}
+
+.ew-launch-brand {
+  font: 600 13px/1.2 "Azeret Mono", monospace;
+  letter-spacing: 0.42em;
+  padding-left: 0.42em;
+  text-transform: uppercase;
+  color: var(--ew-launch-bone);
+}
+
+.ew-launch-tagline {
+  font: italic 400 16px/1.35 "Newsreader", "Iowan Old Style", serif;
+  color: var(--ew-launch-dust);
+}
+
+.ew-launch-hit {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  border: 0;
+  margin: 0;
+  padding: 0;
+  background: transparent;
+  cursor: pointer;
+}
+
+.ew-launch-hit:focus-visible {
+  outline: 2px solid var(--ew-foil);
+  outline-offset: -4px;
+}
