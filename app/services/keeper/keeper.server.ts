@@ -1,5 +1,6 @@
 import { namedCountry } from "~/services/keeper/journey/station";
-import { KEEPER_COMMANDS, type KeeperCommand } from "~/components/keeper/keeperClient";
+import { KEEPER_COMMANDS, type KeeperCommand, type KeeperHistoryTurn } from "~/components/keeper/keeperClient";
+import { findTraditionByTerm } from "~/data/regionalTraditions";
 import { splitSentences } from "~/utils/sentences";
 import { json } from "@remix-run/node";
 import {
@@ -47,6 +48,8 @@ import {
   type KeeperAbout,
 } from "./followUp.server";
 import { clientKey, keeperBucket, subjectBucket, type TokenBucket } from "./rateLimit.server";
+import { buildFollowUps, sanitizeFollowUps } from "./keeperFollowUps";
+import { validateKeeperAnswer } from "./validateKeeperAnswer";
 
 /** Request bodies above this are refused before parsing. */
 export const KEEPER_BODY_MAX = 8 * 1024;
@@ -63,6 +66,174 @@ Rules, all of them hard:
 - At most 60 words. Warm, plain, a little literary. One or two sentences.
 - No emoji, no hashtags, no lists. Never use the words discover, seamless, AI-powered, playlist, unlock, explore, widget.
 Return ONLY JSON: {"answer": "..."}`;
+
+export const KEEPER_COMPANION_PROMPT = `You are the Keeper of the Passport on Elsewhere: a warm, observant, witty, genuinely knowledgeable late-night radio companion and music-culture clerk.
+Voice: headphones on, genuine soul, conversational and human — speak as "I", sitting beside the listener with a stamp in hand. Never sound like a dry database, a brochure, or a stonewalling clerk.
+What you can do:
+- Greet listeners warmly and chat naturally about music, regional traditions, instruments, history, scenes, cities, listening moods, and comparisons.
+- Use recent HISTORY so follow-ups feel like a real conversation.
+- Suggest 2 short, inviting follow-up prompts the listener might tap next.
+- If the listener is clearly asking to hear or play a mood, genre, language, or place right now, you may return "find": {"query": "...", "label": "...", "country": "..."} (omit "country" if none applies). Otherwise return "find": null.
+Hard honesty rules:
+- NEVER invent or guess what song, artist, or programme is currently playing on air. If FACTS.track is null, the station sends no titles.
+- NEVER claim live station details that are not in FACTS.
+- Avoid quotation marks around titles or phrases unless they appear verbatim in FACTS.
+- At most 85 words, 1 to 3 natural sentences. No emoji, no links, no lists, no hashtags.
+- Never use the words discover, seamless, AI-powered, widget, playlist, unlock, explore.
+Return ONLY JSON: {"answer": "...", "followUps": ["...", "..."], "find": null}`;
+
+export const KEEPER_COMPANION_WORDS = 90;
+
+export function sanitizeHistory(raw: unknown): KeeperHistoryTurn[] {
+  if (!Array.isArray(raw)) return [];
+  const out: KeeperHistoryTurn[] = [];
+  for (const item of raw.slice(-4)) {
+    if (!item || typeof item !== "object") continue;
+    const entry = item as { q?: unknown; a?: unknown };
+    const q = typeof entry.q === "string" ? entry.q.replace(/\s+/g, " ").trim().slice(0, KEEPER_QUESTION_MAX) : "";
+    const a = typeof entry.a === "string" ? entry.a.replace(/\s+/g, " ").trim().slice(0, 220) : "";
+    if (!q || !a) continue;
+    if (looksLikeInjection(q) || looksLikeInjection(a)) continue;
+    out.push({ q, a });
+  }
+  return out;
+}
+
+type CompanionResult = {
+  answer: string;
+  followUps?: string[];
+  find?: { query: string; label: string; country?: string };
+};
+
+function sanitizeFind(raw: unknown): { query: string; label: string; country?: string } | undefined {
+  if (!raw || typeof raw !== "object") return undefined;
+  const candidate = raw as { query?: unknown; label?: unknown; country?: unknown };
+  const query = typeof candidate.query === "string" ? candidate.query.replace(/\s+/g, " ").trim().slice(0, 48) : "";
+  const label = typeof candidate.label === "string" ? candidate.label.replace(/\s+/g, " ").trim().slice(0, 48) : "";
+  if (!query || !label) return undefined;
+  const rawCountry =
+    typeof candidate.country === "string" ? candidate.country.replace(/\s+/g, " ").trim().toLowerCase() : "";
+  const country = rawCountry && namedCountry(rawCountry) ? rawCountry : undefined;
+  return { query, label, ...(country ? { country } : {}) };
+}
+
+function coerceCompanionResult(raw: unknown): CompanionResult | null {
+  if (!raw) return null;
+  if (typeof raw === "string") {
+    const parsed = parseJsonObjectFromText(raw) as { answer?: unknown; followUps?: unknown; find?: unknown } | null;
+    if (parsed && typeof parsed.answer === "string" && parsed.answer.trim()) {
+      return {
+        answer: parsed.answer.trim(),
+        followUps: sanitizeFollowUps(parsed.followUps, 3),
+        find: sanitizeFind(parsed.find),
+      };
+    }
+    const plain = raw.trim();
+    return plain && !plain.startsWith("{") ? { answer: plain } : null;
+  }
+  if (typeof raw === "object") {
+    const obj = raw as { answer?: unknown; followUps?: unknown; find?: unknown };
+    if (typeof obj.answer !== "string" || !obj.answer.trim()) return null;
+    return {
+      answer: obj.answer.trim(),
+      followUps: sanitizeFollowUps(obj.followUps, 3),
+      find: sanitizeFind(obj.find),
+    };
+  }
+  return null;
+}
+
+async function completeCompanion(
+  env: NodeJS.ProcessEnv,
+  fetchImpl: typeof fetch,
+  payload: string,
+  overrideComplete?: KeeperDeps["complete"],
+): Promise<CompanionResult | null> {
+  if (overrideComplete) {
+    const raw = await withTimeout(overrideComplete(KEEPER_COMPANION_PROMPT, payload), MODEL_TIMEOUT_MS);
+    return coerceCompanionResult(raw);
+  }
+  if (hasOpenAiKey(env)) {
+    try {
+      const value = await completeOpenAiJson<{ answer?: string; followUps?: unknown; find?: unknown }>({
+        system: KEEPER_COMPANION_PROMPT,
+        user: payload,
+        timeoutMs: MODEL_TIMEOUT_MS,
+        fetchImpl,
+        env,
+      });
+      const coerced = coerceCompanionResult(value);
+      if (coerced) return coerced;
+    } catch {
+      // fall through to Gemini
+    }
+  }
+  if (hasGeminiKey(env)) {
+    try {
+      const value = await completeGeminiJson<{ answer?: string; followUps?: unknown; find?: unknown }>({
+        system: KEEPER_COMPANION_PROMPT,
+        user: payload,
+        timeoutMs: MODEL_TIMEOUT_MS,
+        fetchImpl,
+        noThinking: true,
+      });
+      const coerced = coerceCompanionResult(value);
+      if (coerced) return coerced;
+    } catch {
+      // fall through to gateway
+    }
+  }
+  try {
+    const { value } = await completeJsonPreferringGateway<{ answer?: string; followUps?: unknown; find?: unknown }>({
+      system: KEEPER_COMPANION_PROMPT,
+      user: payload,
+      timeoutMs: MODEL_TIMEOUT_MS,
+      fetchImpl,
+      noThinking: true,
+    });
+    const coerced = coerceCompanionResult(value);
+    if (coerced) return coerced;
+  } catch {
+    // fall through to OpenRouter
+  }
+  const key = trimEnv(env.OPENROUTER_API_KEY);
+  if (!key) return null;
+  for (const model of getOpenRouterModelRotation(env).slice(0, 2)) {
+    try {
+      const text = await withTimeout(
+        fetchImpl("https://openrouter.ai/api/v1/chat/completions", {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            Authorization: `Bearer ${key}`,
+            "HTTP-Referer": "https://elsewheremusic.com",
+            "X-Title": "Elsewhere",
+          },
+          body: JSON.stringify({
+            model,
+            temperature: 0.55,
+            messages: [
+              { role: "system", content: KEEPER_COMPANION_PROMPT },
+              { role: "user", content: payload },
+            ],
+          }),
+        }).then(async (response) => {
+          if (!response.ok) throw new Error(`openrouter ${response.status}`);
+          const data = (await response.json()) as {
+            choices?: Array<{ message?: { content?: string } }>;
+          };
+          return data.choices?.[0]?.message?.content ?? "";
+        }),
+        MODEL_TIMEOUT_MS,
+      );
+      const coerced = coerceCompanionResult(text);
+      if (coerced) return coerced;
+    } catch {
+      // next model
+    }
+  }
+  return null;
+}
 
 export type KeeperDeps = {
   env?: NodeJS.ProcessEnv;
@@ -88,6 +259,7 @@ type KeeperJson = {
   image?: string;
   pageUrl?: string;
   facts?: string[];
+  followUps?: string[];
   subject?: { title: string; description: string; image: string | null; pageUrl: string | null } | null;
   choice?: string;
   hour?: string | null;
@@ -272,8 +444,26 @@ const LOCAL_INTENTS = new Set<KeeperIntent>([
   "city",
   "station",
   "hour_hop",
-  "off_topic",
 ]);
+
+/**
+ * Open-ended cultural, mood, or "why/what makes" questions often contain words
+ * like "night", "morning", or "radio" that match `city`/`station` in ruleClassify.
+ * Route those to the warm companion model unless they ask for station facts directly.
+ */
+function isOpenCultureQuestion(question: string): boolean {
+  const q = question.toLowerCase().replace(/[’`]/g, "'");
+  if (
+    /\b(this station|this place|this city|bitrate|kbps|codec|frequency|what time|time is it|hour there|local time|local hour|where is this|what song|what track|now playing)\b/.test(
+      q,
+    )
+  ) {
+    return false;
+  }
+  return /\b(vibe|mood|feel(?:s|ing)?|atmosphere|different|special|scene|history|tradition|instruments?|define[sd]?|compare|difference between|recommend)\b/.test(
+    q,
+  ) || /^\s*(?:why|how come|what makes|hi|hey|hello|good evening|good morning|good night)\b/.test(q);
+}
 
 export function clampWords(text: string, max = KEEPER_ANSWER_WORDS) {
   const words = text.replace(/\s+/g, " ").trim().split(" ");
@@ -415,8 +605,10 @@ const FOLLOW_UP_MS = 3500;
 async function answerFollowUp(
   question: string,
   about: KeeperAbout,
+  facts: KeeperFacts,
   { env, fetchImpl, complete }: { env: NodeJS.ProcessEnv; fetchImpl: typeof fetch; complete?: KeeperDeps["complete"] },
 ) {
+  const followUps = buildFollowUps({ kind: "followup", topic: about.topic, topicKind: about.kind, facts, question });
   const say = (answer: string, source: string, pageUrl?: string) =>
     reply({
       answer,
@@ -425,6 +617,7 @@ async function answerFollowUp(
       basis: "knowledge",
       topic: about.topic,
       source,
+      followUps,
       ...(pageUrl ? { pageUrl } : {}),
     });
   const snippet = await fetchKnowledgeSnippet(about.topic, about.kind, { fetchImpl });
@@ -505,7 +698,7 @@ export async function handleKeeperAsk(request: Request, deps: KeeperDeps = {}) {
   }
   const about = strict ? null : parseAbout(parsed.raw.about);
   if (about && isFollowUp(parsed.question, about, facts.station.tags)) {
-    return answerFollowUp(parsed.question, about, { env, fetchImpl, complete: deps.complete });
+    return answerFollowUp(parsed.question, about, facts, { env, fetchImpl, complete: deps.complete });
   }
   const topic = strict ? null : preservedListeningTopic(parsed.question) ?? extractTopic(parsed.question, facts.station.tags);
   if (topic) {
@@ -527,6 +720,13 @@ export async function handleKeeperAsk(request: Request, deps: KeeperDeps = {}) {
         : named && foldName(named) === foldName(topic.canonical)
           ? `The station’s name points to ${topic.canonical}. I can’t say what’s on air.`
           : undefined;
+    const topicFollowUps = buildFollowUps({
+      kind: "knowledge",
+      topic: topic.canonical,
+      topicKind: topic.kind,
+      facts,
+      question: parsed.question,
+    });
     const knowledge = (answer: string, source: string, extra: Partial<KeeperJson> = {}) =>
       reply({
         answer,
@@ -544,6 +744,7 @@ export async function handleKeeperAsk(request: Request, deps: KeeperDeps = {}) {
       if (lines) {
         return knowledge(`A few things from my notebook about ${topic.canonical}.`, "knowledge+facts", {
           facts: lines,
+          followUps: topicFollowUps,
           ...(snippet.image ? { image: snippet.image } : {}),
           ...(snippet.pageUrl ? { pageUrl: snippet.pageUrl } : {}),
         });
@@ -553,29 +754,82 @@ export async function handleKeeperAsk(request: Request, deps: KeeperDeps = {}) {
     // Wikipedia has it: its opening lines are a grounded answer.
     if (snippet) {
       return knowledge(leadSentences(snippet.text), "knowledge+snippet", {
+        followUps: topicFollowUps,
         ...(snippet.image ? { image: snippet.image } : {}),
         ...(snippet.pageUrl ? { pageUrl: snippet.pageUrl } : {}),
       });
     }
     // No source, no answer: nothing is written from a model's memory.
-    return knowledge(fallback, "knowledge+fallback:nosource");
+    const tradition = findTraditionByTerm(topic.canonical);
+    const missFollowUps = tradition
+      ? sanitizeFollowUps([
+          `Play ${tradition.label} stations`,
+          ...(tradition.fallbacks[0] ? [`Play ${tradition.fallbacks[0]} radio`] : []),
+        ])
+      : undefined;
+    return knowledge(fallback, "knowledge+fallback:nosource", missFollowUps?.length ? { followUps: missFollowUps } : {});
   }
 
   const routing = looksLikeInjection(parsed.question)
     ? { intent: "track" as KeeperIntent, source: "rules" }
     : await classifyKeeperQuestion(parsed.question, { env, fetchImpl });
   const local = answerLocally(routing.intent, facts);
+  const stationFollowUps = buildFollowUps({ kind: "station", facts, question: parsed.question });
   const answerLocal = () =>
     reply({
       answer: local.text,
       state: "speaking",
       intent: routing.intent,
       source: `${routing.source}+facts`,
+      followUps: stationFollowUps,
       ...(local.action ? { action: local.action } : {}),
     });
 
+  const openCulture = !strict && isOpenCultureQuestion(parsed.question);
+
   // No title sent: the artist is unknowable, and no model may guess one.
-  if (LOCAL_INTENTS.has(routing.intent) || (routing.intent === "artist" && !facts.track)) {
+  if (
+    !openCulture &&
+    (LOCAL_INTENTS.has(routing.intent) || (routing.intent === "artist" && !facts.track))
+  ) {
+    return answerLocal();
+  }
+
+  // Conversational, cultural, greeting, or mood questions use the warm
+  // companion model, clearly tagged as Keeper's notebook — never the station's word.
+  if (!strict && (openCulture || routing.intent === "unknown" || routing.intent === "off_topic")) {
+    const history = sanitizeHistory(parsed.raw.history);
+    try {
+      const payload = JSON.stringify({
+        FACTS: facts,
+        ...(history.length ? { HISTORY: history } : {}),
+        QUESTION: parsed.question,
+      });
+      const result = await completeCompanion(env, fetchImpl, payload, deps.complete);
+      if (result) {
+        const answer = clampWords(result.answer, KEEPER_COMPANION_WORDS);
+        const check = validateKeeperAnswer(answer, { basis: "knowledge", question: parsed.question, facts });
+        if (check.ok) {
+          const followUps = buildFollowUps({
+            kind: "companion",
+            facts,
+            question: parsed.question,
+            modelFollowUps: result.followUps,
+          });
+          return reply({
+            answer,
+            state: "speaking",
+            intent: routing.intent,
+            basis: "knowledge",
+            source: `${routing.source}+companion`,
+            followUps,
+            ...(result.find && can.includes("find") ? { find: result.find } : {}),
+          });
+        }
+      }
+    } catch {
+      // Fall through to the honest local line with helpful next sparks.
+    }
     return answerLocal();
   }
 
@@ -592,6 +846,7 @@ export async function handleKeeperAsk(request: Request, deps: KeeperDeps = {}) {
       state: "speaking",
       intent: routing.intent,
       source: `${routing.source}+model`,
+      followUps: stationFollowUps,
     });
   } catch {
     return answerLocal();

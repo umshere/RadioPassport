@@ -6,20 +6,20 @@ import { usePlayerStore } from "~/state/playerStore";
 import type { Station } from "~/types/radio";
 import type { SolarHour } from "~/utils/localTime";
 import { foldName } from "./keeperAliases";
-import { askKeeperDetailed, type KeeperAbout } from "./keeperClient";
-import { answerLocally, type KeeperFacts } from "./keeperFacts";
+import { askKeeperDetailed, type KeeperAbout, type KeeperHistoryTurn } from "./keeperClient";
+import { answerLocally, tidyStationName, type KeeperFacts } from "./keeperFacts";
 import { planKeeper, type KeeperPage, type StationQuery } from "./keeperFind";
 import { findStationsWithFallback, FOUND_PAGE } from "./keeperFindClient";
-import { tidyStationName } from "./keeperFacts";
-
-const PLAY_WORDS = /\b(?:play|put on|hear|listen)\b/i;
-const PAGE_PATHS: Record<KeeperPage, string> = { passport: "/passport", atlas: "/atlas", desk: "/listen", home: "/" };
 import { ruleClassify, type KeeperIntent } from "./keeperIntent";
 import { speakingDurationMs } from "./keeperState";
 import { VOICE } from "./keeperVoice";
 
+const PLAY_WORDS = /\b(?:play|put on|hear|listen)\b/i;
+const PAGE_PATHS: Record<KeeperPage, string> = { passport: "/passport", atlas: "/atlas", desk: "/listen", home: "/" };
+
 /** A beat of thought before a local answer, so the figure can look up. */
 const THINK_MS = 420;
+const MAX_TURNS = 24;
 
 /** Extra furniture an answer can carry, read live by the counter. */
 export type TalkAttachment = "onair" | "station" | "similar" | "found" | "share";
@@ -38,19 +38,23 @@ export type KeeperTalk = {
   /** The topic a knowledge answer was about. */
   topic?: string;
   kind?: string;
+  followUps?: string[];
   attachment?: TalkAttachment;
   /** Stations offered to board, and whether more are waiting. */
   stations?: Station[];
   more?: boolean;
 };
 
+export type KeeperTurn = KeeperTalk & {
+  id: number;
+};
+
 type Extra = Omit<KeeperTalk, "question" | "answer" | "hop">;
 
 /**
- * One exchange with the keeper, shared by the sheet and the desk: a move or a
- * typed question goes out, the figure thinks, the answer lands and the figure
- * speaks for as long as the line takes to read. A newer question (or typing,
- * or leaving) always wins over an older one still in flight.
+ * Multi-turn conversation with the keeper, shared by the sheet and the desk:
+ * each move or typed question appends a turn, the figure thinks, the answer
+ * settles in place with optional follow-up sparks and live station cards.
  */
 export function useKeeperTalk({
   facts,
@@ -74,13 +78,22 @@ export function useKeeperTalk({
   const requestHour = useKeeperStore((state) => state.requestHour);
   const timers = useRef<number[]>([]);
   const turn = useRef(0);
-  const [talk, setTalk] = useState<KeeperTalk | null>(null);
-  const talkRef = useRef<KeeperTalk | null>(null);
+  const stationKey = facts ? `${facts.station.name}|${facts.city}` : "";
+  const [threadState, setThreadState] = useState<{ station: string; items: KeeperTurn[] }>({
+    station: stationKey,
+    items: [],
+  });
+  const items = threadState.station === stationKey ? threadState.items : [];
+  const talk: KeeperTalk | null = items[items.length - 1] ?? null;
+  const itemsRef = useRef<KeeperTurn[]>(items);
+  itemsRef.current = items;
+  const talkRef = useRef<KeeperTalk | null>(talk);
   talkRef.current = talk;
+
   // The last thing talked about, kept for this station only and never stored.
   const aboutRef = useRef<(KeeperAbout & { station: string }) | null>(null);
-  const stationKey = facts ? `${facts.station.name}|${facts.city}` : "";
   if (talk?.topic) aboutRef.current = { station: stationKey, topic: talk.topic, kind: talk.kind ?? "other" };
+
   /** The line to the notebook is down, or the desk is rationing: both are said once and shape the moves. */
   const [offline, setOffline] = useState(false);
   const [limited, setLimited] = useState(false);
@@ -97,24 +110,73 @@ export function useKeeperTalk({
     [],
   );
 
-  /** Drop whatever is in flight: its answer, if it comes, is not shown. */
-  const interrupt = useCallback((clear = false) => {
+  const appendTurn = useCallback(
+    (entry: KeeperTurn) => {
+      setThreadState((prev) => {
+        const base = prev.station === stationKey ? prev.items : [];
+        return { station: stationKey, items: [...base, entry].slice(-MAX_TURNS) };
+      });
+    },
+    [stationKey],
+  );
+
+  const settleTurn = useCallback(
+    (id: number, patch: KeeperTalk) => {
+      setThreadState((prev) => {
+        const base = prev.station === stationKey ? prev.items : [];
+        const index = base.findIndex((item) => item.id === id);
+        if (index >= 0) {
+          const next = [...base];
+          next[index] = { ...next[index]!, ...patch, id };
+          return { station: stationKey, items: next };
+        }
+        return { station: stationKey, items: [...base, { ...patch, id }].slice(-MAX_TURNS) };
+      });
+    },
+    [stationKey],
+  );
+
+  const clearThread = useCallback(() => {
     turn.current += 1;
-    if (clear) setTalk(null);
-  }, []);
+    aboutRef.current = null;
+    setThreadState({ station: stationKey, items: [] });
+    setExchange("none");
+  }, [setExchange, stationKey]);
+
+  /** Drop whatever is in flight: its answer, if it comes, is not shown. */
+  const interrupt = useCallback(
+    (clear = false) => {
+      turn.current += 1;
+      if (clear) {
+        setThreadState({ station: stationKey, items: [] });
+      }
+    },
+    [stationKey],
+  );
+
+  const speak = useCallback(
+    (id: number, question: string | null, answer: string, hop?: SolarHour, extra?: Extra) => {
+      settleTurn(id, { question, answer, hop, ...extra });
+      setExchange("speaking");
+      later(() => {
+        if (turn.current === id) setExchange("none");
+      }, speakingDurationMs(answer));
+    },
+    [later, setExchange, settleTurn],
+  );
 
   /** Say a line now, with whatever it carries. */
   const tell = useCallback(
     (question: string | null, answer: string, hop?: SolarHour, extra?: Extra) => {
       turn.current += 1;
-      setTalk({ question, answer, hop, ...extra });
-      setExchange("speaking");
       const mine = turn.current;
+      appendTurn({ id: mine, question, answer, hop, ...extra });
+      setExchange("speaking");
       later(() => {
         if (turn.current === mine) setExchange("none");
       }, speakingDurationMs(answer));
     },
-    [later, setExchange],
+    [appendTurn, later, setExchange],
   );
 
   const hopTo = useCallback(
@@ -140,22 +202,13 @@ export function useKeeperTalk({
     }
     turn.current += 1;
     const mine = turn.current;
-    setTalk({ question: label, answer: null });
+    appendTurn({ id: mine, question: label, answer: null });
     setExchange("thinking");
     later(() => {
       if (turn.current !== mine) return;
       const local = answerLocally(intent, facts);
-      speak(label, local.text, local.action?.hour, extra);
+      speak(mine, label, local.text, local.action?.hour, extra);
     }, THINK_MS);
-  };
-
-  const speak = (question: string | null, answer: string, hop?: SolarHour, extra?: Extra) => {
-    setTalk({ question, answer, hop, ...extra });
-    setExchange("speaking");
-    const mine = turn.current;
-    later(() => {
-      if (turn.current === mine) setExchange("none");
-    }, speakingDurationMs(answer));
   };
 
   /** A topic already read this visit is answered from the notebook log, instantly. */
@@ -168,70 +221,101 @@ export function useKeeperTalk({
 
   const found = () => useKeeperStore.getState().found;
 
-  const offer = (question: string, held: KeeperFound, play = false, steppedFrom?: string) => {
+  const offer = (
+    mine: number,
+    question: string,
+    held: KeeperFound,
+    play = false,
+    steppedFrom?: string,
+    companion?: { answer: string; followUps?: string[] },
+  ) => {
     useKeeperStore.getState().setFound(held);
     const stations = held.all.slice(held.from, held.from + FOUND_PAGE);
     const playing = play && onTune ? stations[0] : undefined;
     if (playing) onTune!(playing);
-    const line = playing
-      ? VOICE.playingFound(tidyStationName(playing.name), stations.length > 1)
-      : steppedFrom
-        ? VOICE.foundStepped(steppedFrom, held.label, stations.length)
-        : VOICE.found(held.label, stations.length);
-    speak(question, line, undefined, { attachment: "found", stations, more: held.all.length > held.from + FOUND_PAGE });
+    const line = companion?.answer
+      ? companion.answer
+      : playing
+        ? VOICE.playingFound(tidyStationName(playing.name), stations.length > 1)
+        : steppedFrom
+          ? VOICE.foundStepped(steppedFrom, held.label, stations.length)
+          : VOICE.found(held.label, stations.length);
+    speak(mine, question, line, undefined, {
+      basis: companion?.answer ? "knowledge" : undefined,
+      followUps: companion?.followUps,
+      attachment: "found",
+      stations,
+      more: held.all.length > held.from + FOUND_PAGE,
+    });
   };
 
-  const find = async (question: string, query: StationQuery, mine: number, play: boolean, retry: boolean) => {
-    setTalk({ question, answer: null });
+  const find = async (
+    question: string,
+    query: StationQuery,
+    mine: number,
+    play: boolean,
+    retry: boolean,
+    companion?: { answer: string; followUps?: string[] },
+  ) => {
+    settleTurn(mine, { question, answer: null });
     setExchange("thinking");
     const result = await findStationsWithFallback(query, facts?.station.name ?? "");
     if (turn.current !== mine) return;
-    if (!result) speak(question, VOICE.offlineLine);
+    if (!result) speak(mine, question, companion?.answer ?? VOICE.offlineLine, undefined, companion ? { basis: "knowledge", followUps: companion.followUps } : undefined);
     else if (result.status === "already_playing") {
-      speak(question, VOICE.alreadyPlaying(result.matchedLabel));
+      speak(mine, question, companion?.answer ?? VOICE.alreadyPlaying(result.matchedLabel), undefined, companion ? { basis: "knowledge", followUps: companion.followUps } : undefined);
     } else if (result.stations.length) {
       // Never auto-play a broader fallback (e.g. Kuthu → Tamil News).
       const shouldPlay = play && !result.isBroaderFallback;
-      offer(question, { label: result.matchedLabel, all: result.stations, from: 0 }, shouldPlay, result.steppedFrom);
+      offer(mine, question, { label: result.matchedLabel, all: result.stations, from: 0 }, shouldPlay, result.steppedFrom, companion);
     }
     // The words matched nothing on the dial: let the server make sense of them once.
     else if (retry) await consult(question, mine, { play, miss: query });
-    else speak(question, VOICE.foundNone(query.label));
+    else {
+      speak(
+        mine,
+        question,
+        companion?.answer ?? VOICE.foundNone(query.label),
+        undefined,
+        companion ? { basis: "knowledge", followUps: companion.followUps } : undefined,
+      );
+    }
   };
 
-  const pause = (question: string) => {
+  const pause = (mine: number, question: string) => {
     const player = usePlayerStore.getState();
     if (player.isPlaying) player.playPause();
-    speak(question, VOICE.pausedLine);
+    speak(mine, question, VOICE.pausedLine);
   };
 
-  const resume = (question: string) => {
+  const resume = (mine: number, question: string) => {
     const player = usePlayerStore.getState();
     if (!player.isPlaying) player.playPause();
-    speak(question, VOICE.resumedLine);
+    speak(mine, question, VOICE.resumedLine);
   };
 
   /** The next offered station, else the next on the dial. */
-  const next = (question: string) => {
+  const next = (mine: number, question: string) => {
     const player = usePlayerStore.getState();
     const offered = found()?.all ?? [];
     const at = offered.findIndex((station) => station.uuid === player.nowPlaying?.uuid);
     // The only match for what they asked: say so rather than jump to something unrelated.
     if (at >= 0 && offered.length === 1) {
-      speak(question, VOICE.foundAll(found()!.label));
+      speak(mine, question, VOICE.foundAll(found()!.label));
       return;
     }
     const station =
       at >= 0 ? offered[(at + 1) % offered.length] : player.queue[(player.currentStationIndex + 1) % (player.queue.length || 1)];
     if (!station || !onTune || station.uuid === player.nowPlaying?.uuid) {
-      speak(question, VOICE.noNext);
+      speak(mine, question, VOICE.noNext);
       return;
     }
     onTune(station);
-    speak(question, VOICE.playingFound(tidyStationName(station.name), false));
+    speak(mine, question, VOICE.playingFound(tidyStationName(station.name), false));
   };
 
-  const share = (question: string) => speak(question, VOICE.shareLine, undefined, { attachment: "share" });
+  const share = (mine: number, question: string) =>
+    speak(mine, question, VOICE.shareLine, undefined, { attachment: "share" });
 
   const go = (page: KeeperPage) => {
     turn.current += 1;
@@ -250,16 +334,16 @@ export function useKeeperTalk({
         void find(question, plan.find, mine, plan.play, true);
         return true;
       case "pause":
-        pause(question);
+        pause(mine, question);
         return true;
       case "resume":
-        resume(question);
+        resume(mine, question);
         return true;
       case "next":
-        next(question);
+        next(mine, question);
         return true;
       case "share":
-        share(question);
+        share(mine, question);
         return true;
       case "go":
         go(plan.to);
@@ -267,8 +351,8 @@ export function useKeeperTalk({
       case "more": {
         if (!held) return false;
         const from = held.from + FOUND_PAGE;
-        if (from >= held.all.length) speak(question, VOICE.foundAll(held.label));
-        else offer(question, { ...held, from });
+        if (from >= held.all.length) speak(mine, question, VOICE.foundAll(held.label));
+        else offer(mine, question, { ...held, from });
         return true;
       }
       case "pick": {
@@ -276,7 +360,7 @@ export function useKeeperTalk({
         const station = plan.index < 0 ? shown[shown.length - 1] : shown[plan.index];
         if (!station || !onTune) return false;
         onTune(station);
-        speak(question, VOICE.playingFound(tidyStationName(station.name), false), undefined, {
+        speak(mine, question, VOICE.playingFound(tidyStationName(station.name), false), undefined, {
           attachment: "found",
           stations: shown,
           more: held!.all.length > held!.from + FOUND_PAGE,
@@ -291,7 +375,7 @@ export function useKeeperTalk({
     turn.current += 1;
     const mine = turn.current;
     if (!askEnabled) {
-      speak(question, VOICE.askOff);
+      tell(question, VOICE.askOff);
       return;
     }
     if (act(question, mine)) return;
@@ -302,74 +386,91 @@ export function useKeeperTalk({
     if (!facts) return;
     // "A few facts" about the topic already on the sheet grows that answer in
     // place: the portrait and the caveat stay, no second echo, no filler line.
-    const held = talkRef.current;
+    const held = itemsRef.current[itemsRef.current.length - 1] ?? null;
     const growing = Boolean(
       held?.answer && held.topic && /\b(facts?|trivia)\b/i.test(question) && foldName(question).includes(foldName(held.topic)),
     );
-    if (!growing) setTalk({ question, answer: null });
+    if (!growing) {
+      settleTurn(mine, { question, answer: null });
+    }
     setExchange("thinking");
     const heldAbout = aboutRef.current?.station === stationKey ? aboutRef.current : null;
     const about = heldAbout ? { topic: heldAbout.topic, kind: heldAbout.kind } : undefined;
-    const { reply, status } = await askKeeperDetailed(question, facts, fetch, undefined, about);
+    const history: KeeperHistoryTurn[] = itemsRef.current
+      .filter((entry): entry is KeeperTurn & { question: string; answer: string } =>
+        Boolean(entry.question && entry.answer && entry.id !== mine),
+      )
+      .slice(-4)
+      .map((entry) => ({ q: entry.question, a: entry.answer }));
+    const { reply, status } = await askKeeperDetailed(question, facts, fetch, undefined, about, history);
     if (turn.current !== mine) return;
     setOffline(status === "offline");
     setLimited(status === "limited");
     if (status === "offline") {
-      speak(question, VOICE.offlineLine);
+      speak(mine, question, VOICE.offlineLine);
       return;
     }
     if (reply?.find) {
-      await find(question, reply.find, mine, missed?.play ?? PLAY_WORDS.test(question), false);
+      const companion =
+        reply.answer && reply.answer !== VOICE.askingNow
+          ? { answer: reply.answer, followUps: reply.followUps }
+          : undefined;
+      await find(question, reply.find, mine, missed?.play ?? PLAY_WORDS.test(question), false, companion);
       return;
     }
     if (reply?.act) {
-      if (reply.act === "pause") pause(question);
-      else if (reply.act === "resume") resume(question);
-      else if (reply.act === "next") next(question);
-      else if (reply.act === "share") share(question);
+      if (reply.act === "pause") pause(mine, question);
+      else if (reply.act === "resume") resume(mine, question);
+      else if (reply.act === "next") next(mine, question);
+      else if (reply.act === "share") share(mine, question);
       else go(reply.act);
       return;
     }
     if (missed) {
-      speak(question, VOICE.foundNone(missed.miss.label));
+      speak(mine, question, VOICE.foundNone(missed.miss.label));
       return;
     }
     if (reply) {
       if (growing && held && reply.facts?.length) {
-        setTalk({ ...held, facts: reply.facts, pageUrl: reply.pageUrl ?? held.pageUrl, image: held.image ?? reply.image });
+        settleTurn(held.id, {
+          ...held,
+          facts: reply.facts,
+          followUps: reply.followUps ?? held.followUps,
+          pageUrl: reply.pageUrl ?? held.pageUrl,
+          image: held.image ?? reply.image,
+        });
         setExchange("speaking");
         later(() => {
           if (turn.current === mine) setExchange("none");
         }, speakingDurationMs(reply.facts.join(" ")));
         return;
       }
-      speak(question, reply.answer, reply.action?.hour, {
+      speak(mine, question, reply.answer, reply.action?.hour, {
         basis: reply.basis,
         stationLine: reply.stationLine,
         image: reply.image,
         pageUrl: reply.pageUrl,
         facts: reply.facts,
+        followUps: reply.followUps,
         topic: reply.topic,
         kind: reply.intent.startsWith("knowledge_") ? reply.intent.slice("knowledge_".length) : undefined,
       });
       return;
     }
     if (growing && held) {
-      // The article could not be reached: the answer stays as it was.
-      setTalk(held);
       setExchange("none");
       return;
     }
     // A change of dial must not fall through to the "take me" hour hop.
     const change = interpretListening(question).intent;
     if (change === "language_abroad" || change === "city_music") {
-      speak(question, VOICE.askListeningChange);
+      speak(mine, question, VOICE.askListeningChange);
       return;
     }
     const intent = ruleClassify(question);
     const local = answerLocally(intent, facts);
-    speak(question, local.text, local.action?.hour);
+    speak(mine, question, local.text, local.action?.hour);
   };
 
-  return { talk, ask, askLocal, answerFromLog, tell, hopTo, interrupt, offline, limited };
+  return { talk, thread: items, clearThread, ask, askLocal, answerFromLog, tell, hopTo, interrupt, offline, limited };
 }

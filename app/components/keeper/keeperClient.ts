@@ -7,6 +7,8 @@ import { subjectCandidate, type StationSubject } from "./keeperSubject";
 import { isKeeperIntent, type KeeperIntent } from "./keeperIntent";
 import { isKeeperState, type KeeperState } from "./keeperState";
 
+export type KeeperHistoryTurn = { q: string; a: string };
+
 export type KeeperReply = {
   answer: string;
   state: KeeperState;
@@ -20,6 +22,8 @@ export type KeeperReply = {
   image?: string;
   pageUrl?: string;
   facts?: string[];
+  /** Suggested next prompts to keep the conversation moving. */
+  followUps?: string[];
   /** A wish the server turned into a catalog search. */
   find?: StationQuery;
   /** A spoken or typed command the server recognised. */
@@ -48,8 +52,9 @@ export async function askKeeper(
   fetchImpl: typeof fetch = fetch,
   timeoutMs = CLIENT_TIMEOUT_MS,
   about?: KeeperAbout,
+  history?: KeeperHistoryTurn[],
 ): Promise<KeeperReply | null> {
-  return (await askKeeperDetailed(question, facts, fetchImpl, timeoutMs, about)).reply;
+  return (await askKeeperDetailed(question, facts, fetchImpl, timeoutMs, about, history)).reply;
 }
 
 /** Why an ask came back empty: the line is down, the desk is rationing, or it simply failed. */
@@ -62,16 +67,30 @@ export async function askKeeperDetailed(
   timeoutMs = CLIENT_TIMEOUT_MS,
   /** What was last talked about, so "he" and "tell me more" have a subject. */
   about?: KeeperAbout,
+  /** Recent completed turns for conversational follow-ups. */
+  history?: KeeperHistoryTurn[],
 ): Promise<{ reply: KeeperReply | null; status: AskStatus }> {
   logUsage("keeper_ask");
   if (typeof navigator !== "undefined" && navigator.onLine === false) {
     return { reply: null, status: "offline" };
   }
   let status: AskStatus = "ok";
+  const trimmedHistory = history?.length
+    ? history
+        .slice(-4)
+        .filter((turn) => typeof turn.q === "string" && typeof turn.a === "string" && turn.q.trim() && turn.a.trim())
+        .map((turn) => ({ q: turn.q.trim().slice(0, 200), a: turn.a.trim().slice(0, 220) }))
+    : [];
   const request = fetchImpl("/api/keeper/ask", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ question, facts, ...(about ? { about } : {}), can: ["find", "act"] }),
+    body: JSON.stringify({
+      question,
+      facts,
+      ...(about ? { about } : {}),
+      ...(trimmedHistory.length ? { history: trimmedHistory } : {}),
+      can: ["find", "act"],
+    }),
   })
     .then(async (response) => {
       const payload = (await response.json().catch(() => null)) as (Partial<KeeperReply> & { error?: string }) | null;
@@ -85,6 +104,9 @@ export async function askKeeperDetailed(
         ["Dawn", "Midday", "Dusk", "Night"].includes(payload.action.hour)
           ? payload.action
           : undefined;
+      const followUps = Array.isArray(payload.followUps)
+        ? payload.followUps.filter((item): item is string => typeof item === "string" && item.trim().length > 0).slice(0, 3)
+        : undefined;
       return {
         answer: payload.answer.trim(),
         state: isKeeperState(payload.state) ? payload.state : "speaking",
@@ -107,6 +129,7 @@ export async function askKeeperDetailed(
         facts: Array.isArray(payload.facts)
           ? payload.facts.filter((f): f is string => typeof f === "string").slice(0, 4)
           : undefined,
+        ...(followUps?.length ? { followUps } : {}),
       } satisfies KeeperReply;
     })
     .catch(() => {

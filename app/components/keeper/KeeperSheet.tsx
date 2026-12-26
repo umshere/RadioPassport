@@ -223,6 +223,23 @@ export function KeeperSheet({ view }: { view: KeeperView & { facts: KeeperFacts 
             }}>
               {VOICE.deskDoor}
             </Link>
+            <button
+              type="button"
+              className="ew-keeper-expand"
+              aria-label={rest === "tall" ? VOICE.sheetCompactAria : VOICE.sheetExpandAria}
+              aria-pressed={rest === "tall"}
+              onClick={() => setRest((prev) => (prev === "tall" ? "open" : "tall"))}
+            >
+              {rest === "tall" ? (
+                <svg width={14} height={14} viewBox="0 0 16 16" fill="none" aria-hidden="true">
+                  <path d="M5 10.5L8 13.5L11 10.5M5 5.5L8 2.5L11 5.5" stroke="currentColor" strokeWidth="1.4" strokeLinecap="square" />
+                </svg>
+              ) : (
+                <svg width={14} height={14} viewBox="0 0 16 16" fill="none" aria-hidden="true">
+                  <path d="M5 5.5L8 2.5L11 5.5M5 10.5L8 13.5L11 10.5" stroke="currentColor" strokeWidth="1.4" strokeLinecap="square" />
+                </svg>
+              )}
+            </button>
             <button type="button" className="ew-keeper-close" aria-label="Close" onClick={close}>
               <span aria-hidden="true">×</span>
             </button>

@@ -2,7 +2,9 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { Button, Chip } from "~/components/ui/Button";
 import { PaperPlaneGlyph, useSendPulse } from "~/components/ui/PaperPlaneGlyph";
 import { KeeperQuietGlyph, TicketStubGlyph } from "~/components/settings/SettingsIcons";
+import { shortCountry } from "~/components/radio-passport/StationRow";
 import { shareStation } from "~/components/share/shareStation";
+import { localSoundsForCountry } from "~/data/regionalTraditions";
 import { usePlayerNoticeStore } from "~/state/playerNoticeStore";
 import { useKeeperStore, type KeeperFactEntry } from "~/state/keeperStore";
 import { usePlayerStore } from "~/state/playerStore";
@@ -18,7 +20,8 @@ import { keeperMoves, type Last, type Move, type MoveRole } from "./keeperMoves"
 import { planMurmurs } from "./keeperMurmur";
 import { findSimilar } from "./keeperSimilarClient";
 import type { Similar } from "./keeperSimilar";
-import { useKeeperTalk } from "./useKeeperTalk";
+import { buildOpeningSparks, type KeeperSpark } from "./keeperSparks";
+import { useKeeperTalk, type KeeperTurn } from "./useKeeperTalk";
 import { useConfirmedArtist, useStationSubject } from "./useStationSubject";
 import { VOICE } from "./keeperVoice";
 
@@ -55,6 +58,47 @@ function MoveIcon({ role, hushed }: { role?: MoveRole; hushed?: boolean }) {
     <svg width={14} height={14} viewBox="0 0 16 16" fill="none" aria-hidden="true">
       <path d="M3 2.5h10v11H3z" stroke="currentColor" strokeWidth="1.4" />
       <path d="M5.5 6h5M5.5 8.5h5M5.5 11h3" stroke="currentColor" strokeWidth="1.3" strokeLinecap="square" />
+    </svg>
+  );
+}
+
+function SparkIcon({ kind }: { kind: KeeperSpark["kind"] }) {
+  if (kind === "artist") {
+    return (
+      <svg width={14} height={14} viewBox="0 0 16 16" fill="none" aria-hidden="true">
+        <circle cx="8" cy="5.5" r="2.5" stroke="currentColor" strokeWidth="1.4" />
+        <path d="M3.2 13.5c.6-2.6 2.3-4 4.8-4s4.2 1.4 4.8 4" stroke="currentColor" strokeWidth="1.4" strokeLinecap="square" />
+      </svg>
+    );
+  }
+  if (kind === "place") {
+    return (
+      <svg width={14} height={14} viewBox="0 0 16 16" fill="none" aria-hidden="true">
+        <circle cx="8" cy="8" r="5.5" stroke="currentColor" strokeWidth="1.4" />
+        <path d="M2.8 8h10.4M8 2.5c1.8 2 1.8 9 0 11M8 2.5c-1.8 2-1.8 9 0 11" stroke="currentColor" strokeWidth="1.2" />
+      </svg>
+    );
+  }
+  if (kind === "mood") {
+    return (
+      <svg width={14} height={14} viewBox="0 0 16 16" fill="none" aria-hidden="true">
+        <path d="M2.5 9.5h2l1.6-4.5 2.2 6.5 1.7-3.5 1.5 1.5h2" stroke="currentColor" strokeWidth="1.4" strokeLinecap="square" strokeLinejoin="miter" />
+      </svg>
+    );
+  }
+  if (kind === "action") {
+    return (
+      <svg width={14} height={14} viewBox="0 0 16 16" fill="none" aria-hidden="true">
+        <circle cx="8" cy="8" r="1.5" fill="currentColor" />
+        <path d="M5.2 5.2a4 4 0 0 0 0 5.6M10.8 5.2a4 4 0 0 1 0 5.6M3 3a7 7 0 0 0 0 10M13 3a7 7 0 0 1 0 10" stroke="currentColor" strokeWidth="1.4" strokeLinecap="square" />
+      </svg>
+    );
+  }
+  return (
+    <svg width={14} height={14} viewBox="0 0 16 16" fill="none" aria-hidden="true">
+      <path d="M6 12.2V4.5l6.5-1.5v7.7" stroke="currentColor" strokeWidth="1.4" strokeLinecap="square" />
+      <circle cx="4.5" cy="12.2" r="1.7" stroke="currentColor" strokeWidth="1.3" />
+      <circle cx="11" cy="10.7" r="1.7" stroke="currentColor" strokeWidth="1.3" />
     </svg>
   );
 }
@@ -179,9 +223,116 @@ export function KeeperAskField({
   );
 }
 
+function TurnBody({
+  turn,
+  isLatest,
+  lineId,
+  facts,
+  plate,
+  similar,
+  onBoard,
+  onMore,
+  onShare,
+  onHop,
+}: {
+  turn: KeeperTurn;
+  isLatest: boolean;
+  lineId?: string;
+  facts: KeeperFacts;
+  plate?: string | null;
+  similar?: Similar | null;
+  onBoard: (station: Station) => void;
+  onMore: () => void;
+  onShare: () => void;
+  onHop: (hour: NonNullable<KeeperTurn["hop"]>) => void;
+}) {
+  const tagKind: "notebook" | "station" | null =
+    turn.answer && turn.basis === "knowledge"
+      ? "notebook"
+      : turn.answer && turn.attachment === "onair" && facts.track
+        ? "station"
+        : null;
+
+  return (
+    <div className="ew-chat-turn" data-latest={isLatest ? "true" : undefined}>
+      {turn.question ? <p className="ew-chat-user">{turn.question}</p> : null}
+      <div className="ew-chat-keeper" data-basis={turn.basis ?? "station"}>
+        {tagKind ? <Provenance kind={tagKind} /> : null}
+        {turn.answer ? (
+          <div className="ew-counter-answer">
+            {turn.image ? (
+              <img
+                className="ew-counter-portrait"
+                src={turn.image}
+                alt={turn.topic ?? ""}
+                width={76}
+                height={100}
+                loading="lazy"
+                decoding="async"
+                referrerPolicy="no-referrer"
+              />
+            ) : null}
+            {isLatest ? (
+              <FlapText
+                id={lineId}
+                className={`ew-counter-line${turn.answer.length > 160 ? " is-long" : ""}`}
+                text={turn.answer}
+              />
+            ) : (
+              <p className={`ew-counter-line${turn.answer.length > 160 ? " is-long" : ""}`}>
+                {turn.answer}
+              </p>
+            )}
+            {turn.stationLine ? <p className="ew-counter-note">{turn.stationLine}</p> : null}
+          </div>
+        ) : (
+          <p className="ew-counter-line is-pending ew-chat-thinking" id={lineId}>
+            <span className="ew-chat-dots" aria-hidden="true">
+              <i />
+              <i />
+              <i />
+            </span>
+            <span className="sr-only">The keeper is thinking.</span>
+            <span aria-hidden="true">{VOICE.askingNow}</span>
+          </p>
+        )}
+        {turn.answer && turn.facts?.length ? (
+          <ul className="ew-counter-facts">
+            {turn.facts.map((fact) => (
+              <li key={fact}>{fact}</li>
+            ))}
+          </ul>
+        ) : null}
+        {turn.answer && turn.pageUrl && (turn.image || turn.facts?.length) ? (
+          <p className="ew-counter-source">
+            <a href={turn.pageUrl} target="_blank" rel="noreferrer">
+              {VOICE.factsSource}
+            </a>
+          </p>
+        ) : null}
+        {turn.answer && turn.hop ? (
+          <Chip className="ew-counter-hop" onClick={() => onHop(turn.hop!)}>
+            Off we go →
+          </Chip>
+        ) : null}
+        <KeeperAttachment
+          talk={turn}
+          facts={facts}
+          plate={plate}
+          similar={similar}
+          onBoard={onBoard}
+          onMore={onMore}
+          onShare={onShare}
+        />
+      </div>
+    </div>
+  );
+}
+
 /**
- * The counter: one line at a time, where it came from, at most three next
- * moves, and a quiet field. The sheet and the desk card both wear it.
+ * The counter: on the sheet, a spacious multi-turn companion thread with live
+ * local sounds, context-aware starter sparks, and dynamic follow-ups. On the
+ * desk card, the calm editorial prompt surface.
  */
 export function KeeperCounter({
   facts,
@@ -215,7 +366,7 @@ export function KeeperCounter({
   const setNotice = usePlayerNoticeStore((state) => state.setNotice);
   const stationId = nowStation?.uuid ?? null;
 
-  const { talk, ask, answerFromLog, tell, hopTo, interrupt, offline, limited } = useKeeperTalk({
+  const { talk, thread, clearThread, ask, answerFromLog, tell, hopTo, interrupt, offline, limited } = useKeeperTalk({
     facts,
     askEnabled,
     entries,
@@ -287,11 +438,32 @@ export function KeeperCounter({
     return candidateTopics.filter((t) => known.has(foldName(t.name))).map((t) => t.name);
   }, [candidateTopics, verifiedNames, entries]);
 
+  const localSounds = useMemo(
+    () => (music && facts.station.country ? localSoundsForCountry(facts.station.country, queue, 4) : []),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [music, facts.station.country, queue.length],
+  );
+
+  const sparks = useMemo(
+    () =>
+      buildOpeningSparks({
+        facts,
+        artist,
+        subject: subject?.title ?? null,
+        localSounds,
+        hasSimilar: Boolean(similar),
+        askEnabled,
+        offline,
+      }),
+    [facts, artist, subject?.title, localSounds, similar, askEnabled, offline],
+  );
+
   const [draft, setDraft] = useState("");
   const [asked, setAsked] = useState<{ station: string | null; ids: ReadonlySet<string> }>({ station: stationId, ids: new Set() });
   const [last, setLast] = useState<Last | null>(null);
-  const askedIds = asked.station === stationId ? asked.ids : new Set<string>();
+  const scrollRef = useRef<HTMLDivElement>(null);
   const talkRef = useRef<HTMLDivElement>(null);
+  const askedIds = asked.station === stationId ? asked.ids : new Set<string>();
   // Read after mount: the desk is server-rendered, and storage is not.
   const [lead, setLead] = useState(false);
   useEffect(() => setLead(firstVisit()), []);
@@ -312,6 +484,22 @@ export function KeeperCounter({
     setAsked((held) => ({ station: stationId, ids: new Set([...(held.station === stationId ? held.ids : []), id]) }));
 
   const focusTalk = () => window.requestAnimationFrame(() => talkRef.current?.focus({ preventScroll: true }));
+
+  // Smoothly scroll the newest turn into view inside the sheet scroller.
+  const latestId = thread[thread.length - 1]?.id ?? 0;
+  const latestAnswerLen = thread[thread.length - 1]?.answer?.length ?? 0;
+  useEffect(() => {
+    if (!music || !thread.length) return;
+    const scroller = scrollRef.current;
+    if (!scroller) return;
+    const reduced =
+      typeof window !== "undefined" &&
+      window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
+    scroller.scrollTo({
+      top: scroller.scrollHeight,
+      behavior: reduced ? "auto" : "smooth",
+    });
+  }, [music, thread.length, latestId, latestAnswerLen]);
 
   // Opened on a murmur he just said, or on a question already asked.
   const entryTaken = useRef(false);
@@ -405,6 +593,30 @@ export function KeeperCounter({
     }
   };
 
+  const onSpark = (spark: KeeperSpark) => {
+    journey?.cancel();
+    if (spark.id === "action:similar" && similar) {
+      mark("similar");
+      setLast({ role: "similar" });
+      tell(spark.label, VOICE.similarAnswer(similar.label), undefined, { attachment: "similar" });
+      return;
+    }
+    setLast({ role: "typed" });
+    void ask(spark.prompt);
+  };
+
+  const onFollowUp = (prompt: string) => {
+    journey?.cancel();
+    if (prompt.toLowerCase() === "more like this" && similar) {
+      mark("similar");
+      setLast({ role: "similar" });
+      tell(prompt, VOICE.similarAnswer(similar.label), undefined, { attachment: "similar" });
+      return;
+    }
+    setLast({ role: "typed" });
+    void ask(prompt);
+  };
+
   const board = (station: Station) => {
     startStation(station, { preserveQueue: true, autoPlay: true });
     onLeave?.();
@@ -435,81 +647,261 @@ export function KeeperCounter({
   const lineId = surface === "sheet" ? "ew-keeper-line" : undefined;
   const typing = draft.trim().length > 0;
   const fieldOff = !askEnabled;
+  const placeLabel = facts.city || shortCountry(facts.station.country);
+  const latestTurn = thread[thread.length - 1] ?? null;
+
+  // Deduplicate moves against starter sparks so the empty sheet never repeats itself.
+  const sparkLabels = useMemo(
+    () => new Set([...sparks.prompts, ...sparks.localSounds].map((s) => s.label.toLowerCase())),
+    [sparks],
+  );
+  const extraMoves = useMemo(
+    () =>
+      music
+        ? moves.filter(
+            (move) =>
+              !(move.role === "similar" && sparks.prompts.some((s) => s.id === "action:similar")) &&
+              !sparkLabels.has(move.label.toLowerCase()),
+          )
+        : moves,
+    [music, moves, sparks.prompts, sparkLabels],
+  );
+
+  // Build deduplicated follow-up chips for the latest completed turn on the sheet.
+  const followUpPrompts = useMemo(() => {
+    if (!music || !latestTurn?.answer) return [];
+    const seen = new Set<string>();
+    const out: string[] = [];
+    for (const item of latestTurn.followUps ?? []) {
+      const trimmed = item.trim();
+      const key = trimmed.toLowerCase();
+      if (!trimmed || seen.has(key)) continue;
+      seen.add(key);
+      out.push(trimmed);
+      if (out.length >= 3) break;
+    }
+    return out;
+  }, [music, latestTurn]);
+
+  const sheetPlaceholder = limited
+    ? VOICE.limitedPlaceholder
+    : music
+      ? VOICE.askDynamicPlaceholder(placeLabel) || VOICE.askMusicPlaceholder
+      : VOICE.askPlaceholder;
 
   return (
     <div className="ew-counter" data-surface={surface}>
-      <div className="ew-counter-scroll">
-        <div
-          className="ew-counter-talk"
-          data-status={paused ? "paused" : "live"}
-          ref={talkRef}
-          tabIndex={-1}
-          aria-live="polite"
-          aria-busy={thinking || undefined}
-        >
-          {talk ? (
-            <>
-              {talk.question ? <p className="ew-counter-q">{talk.question}</p> : null}
-              {tagKind ? <Provenance kind={tagKind} /> : null}
-              {talk.answer ? (
-                <div className="ew-counter-answer">
-                  {talk.image ? (
-                    <img
-                      className="ew-counter-portrait"
-                      src={talk.image}
-                      alt={talk.topic ?? ""}
-                      width={76}
-                      height={100}
-                      loading="lazy"
-                      decoding="async"
-                      referrerPolicy="no-referrer"
-                    />
-                  ) : null}
-                  <FlapText
-                    id={lineId}
-                    className={`ew-counter-line${talk.answer.length > 160 ? " is-long" : ""}`}
-                    text={talk.answer}
+      <div className="ew-counter-scroll" ref={scrollRef}>
+        {music ? (
+          <>
+            <div className="ew-chat-opening" data-status={paused ? "paused" : "live"}>
+              <div className="ew-chat-opening-head">
+                <FlapText
+                  id={thread.length === 0 ? lineId : undefined}
+                  className="ew-counter-line ew-chat-opening-line"
+                  text={opening}
+                />
+                {thread.length > 0 ? (
+                  <button
+                    type="button"
+                    className="ew-chat-clear"
+                    onClick={clearThread}
+                  >
+                    {VOICE.sheetClearThread}
+                  </button>
+                ) : null}
+              </div>
+              {thread.length === 0 ? (
+                <p className="ew-counter-lead">
+                  {hushed ? VOICE.hushedLine : lead ? VOICE.askMusicLead : VOICE.sheetEmptySub}
+                </p>
+              ) : null}
+            </div>
+
+            {thread.length === 0 ? (
+              <div className="ew-chat-empty">
+                {sparks.localSounds.length > 0 ? (
+                  <div className="ew-chat-locals">
+                    <span className="ew-counter-kicker">
+                      {VOICE.sheetLocalSoundsKicker(shortCountry(facts.station.country))}
+                    </span>
+                    <div className="ew-chat-local-row">
+                      {sparks.localSounds.map((sound) => (
+                        <button
+                          key={sound.id}
+                          type="button"
+                          className="ew-chat-local-chip"
+                          onClick={() => onSpark(sound)}
+                        >
+                          <span className="ew-chat-local-name">{sound.label}</span>
+                          {sound.subtitle ? (
+                            <span className="ew-chat-local-count">
+                              <i aria-hidden="true" />
+                              {sound.subtitle}
+                            </span>
+                          ) : null}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                ) : null}
+
+                {sparks.prompts.length > 0 && !typing ? (
+                  <div className="ew-chat-sparks">
+                    <span className="ew-counter-kicker">{VOICE.sheetSparksKicker}</span>
+                    <div className="ew-chat-sparks-grid">
+                      {sparks.prompts.map((spark) => (
+                        <button
+                          key={spark.id}
+                          type="button"
+                          className="ew-chat-spark-card"
+                          data-kind={spark.kind}
+                          onClick={() => onSpark(spark)}
+                        >
+                          <span className="ew-chat-spark-icon" aria-hidden="true">
+                            <SparkIcon kind={spark.kind} />
+                          </span>
+                          <span className="ew-chat-spark-label">{spark.label}</span>
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                ) : null}
+
+                {!typing && extraMoves.length > 0 ? (
+                  <KeeperMoves
+                    moves={extraMoves}
+                    onMove={onMove}
+                    hushed={hushed}
+                    kicker={VOICE.sheetNextKicker}
                   />
-                  {talk.stationLine ? <p className="ew-counter-note">{talk.stationLine}</p> : null}
-                </div>
-              ) : (
-                <p className="ew-counter-line is-pending" id={lineId}>
-                  <span className="sr-only">The keeper is thinking.</span>
-                  <span aria-hidden="true">{VOICE.askingNow}</span>
-                </p>
-              )}
-              {talk.answer && talk.facts?.length ? (
-                <ul className="ew-counter-facts">
-                  {talk.facts.map((fact) => (
-                    <li key={fact}>{fact}</li>
+                ) : null}
+              </div>
+            ) : (
+              <>
+                <div
+                  className="ew-chat-thread"
+                  ref={talkRef}
+                  tabIndex={-1}
+                  aria-live="polite"
+                  aria-busy={thinking || undefined}
+                >
+                  {thread.map((turn, idx) => (
+                    <TurnBody
+                      key={turn.id}
+                      turn={turn}
+                      isLatest={idx === thread.length - 1}
+                      lineId={idx === thread.length - 1 ? lineId : undefined}
+                      facts={facts}
+                      plate={plate}
+                      similar={similar}
+                      onBoard={board}
+                      onMore={() => void ask("more")}
+                      onShare={() => void onShare()}
+                      onHop={hopTo}
+                    />
                   ))}
-                </ul>
-              ) : null}
-              {talk.answer && talk.pageUrl && (talk.image || talk.facts?.length) ? (
-                <p className="ew-counter-source">
-                  <a href={talk.pageUrl} target="_blank" rel="noreferrer">
-                    {VOICE.factsSource}
-                  </a>
-                </p>
-              ) : null}
-              {talk.answer && talk.hop ? (
-                <Chip className="ew-counter-hop" onClick={() => hopTo(talk.hop!)}>
-                  Off we go →
-                </Chip>
-              ) : null}
-              <KeeperAttachment talk={talk} facts={facts} plate={plate} similar={similar} onBoard={board} onMore={() => void ask("more")} onShare={() => void onShare()} />
-            </>
-          ) : (
-            <>
-              <FlapText id={lineId} className="ew-counter-line" text={opening} />
-              {hushed ? <p className="ew-counter-lead">{VOICE.hushedLine}</p> : null}
-              {lead && !hushed ? <p className="ew-counter-lead">{music ? VOICE.askMusicLead : VOICE.askLead}</p> : null}
-            </>
-          )}
-        </div>
-        {!typing && !thinking ? (
-          <KeeperMoves moves={moves} onMove={onMove} hushed={hushed} kicker={music ? VOICE.sheetNextKicker : undefined} />
-        ) : null}
+                </div>
+
+                {!typing && !thinking && (followUpPrompts.length > 0 || moves.length > 0) ? (
+                  <div className="ew-chat-followups-wrap">
+                    <span className="ew-counter-kicker">{VOICE.sheetFollowUpKicker}</span>
+                    <div className="ew-chat-followups">
+                      {followUpPrompts.map((prompt) => (
+                        <button
+                          key={prompt}
+                          type="button"
+                          className="ew-chat-followup-chip"
+                          onClick={() => onFollowUp(prompt)}
+                        >
+                          <span>{prompt}</span>
+                          <span className="ew-chat-followup-arrow" aria-hidden="true">→</span>
+                        </button>
+                      ))}
+                    </div>
+                    {followUpPrompts.length === 0 && moves.length > 0 ? (
+                      <KeeperMoves moves={moves} onMove={onMove} hushed={hushed} />
+                    ) : null}
+                  </div>
+                ) : null}
+              </>
+            )}
+          </>
+        ) : (
+          <>
+            <div
+              className="ew-counter-talk"
+              data-status={paused ? "paused" : "live"}
+              ref={talkRef}
+              tabIndex={-1}
+              aria-live="polite"
+              aria-busy={thinking || undefined}
+            >
+              {talk ? (
+                <>
+                  {talk.question ? <p className="ew-counter-q">{talk.question}</p> : null}
+                  {tagKind ? <Provenance kind={tagKind} /> : null}
+                  {talk.answer ? (
+                    <div className="ew-counter-answer">
+                      {talk.image ? (
+                        <img
+                          className="ew-counter-portrait"
+                          src={talk.image}
+                          alt={talk.topic ?? ""}
+                          width={76}
+                          height={100}
+                          loading="lazy"
+                          decoding="async"
+                          referrerPolicy="no-referrer"
+                        />
+                      ) : null}
+                      <FlapText
+                        id={lineId}
+                        className={`ew-counter-line${talk.answer.length > 160 ? " is-long" : ""}`}
+                        text={talk.answer}
+                      />
+                      {talk.stationLine ? <p className="ew-counter-note">{talk.stationLine}</p> : null}
+                    </div>
+                  ) : (
+                    <p className="ew-counter-line is-pending" id={lineId}>
+                      <span className="sr-only">The keeper is thinking.</span>
+                      <span aria-hidden="true">{VOICE.askingNow}</span>
+                    </p>
+                  )}
+                  {talk.answer && talk.facts?.length ? (
+                    <ul className="ew-counter-facts">
+                      {talk.facts.map((fact) => (
+                        <li key={fact}>{fact}</li>
+                      ))}
+                    </ul>
+                  ) : null}
+                  {talk.answer && talk.pageUrl && (talk.image || talk.facts?.length) ? (
+                    <p className="ew-counter-source">
+                      <a href={talk.pageUrl} target="_blank" rel="noreferrer">
+                        {VOICE.factsSource}
+                      </a>
+                    </p>
+                  ) : null}
+                  {talk.answer && talk.hop ? (
+                    <Chip className="ew-counter-hop" onClick={() => hopTo(talk.hop!)}>
+                      Off we go →
+                    </Chip>
+                  ) : null}
+                  <KeeperAttachment talk={talk} facts={facts} plate={plate} similar={similar} onBoard={board} onMore={() => void ask("more")} onShare={() => void onShare()} />
+                </>
+              ) : (
+                <>
+                  <FlapText id={lineId} className="ew-counter-line" text={opening} />
+                  {hushed ? <p className="ew-counter-lead">{VOICE.hushedLine}</p> : null}
+                  {lead && !hushed ? <p className="ew-counter-lead">{VOICE.askLead}</p> : null}
+                </>
+              )}
+            </div>
+            {!typing && !thinking ? (
+              <KeeperMoves moves={moves} onMove={onMove} hushed={hushed} />
+            ) : null}
+          </>
+        )}
       </div>
       {fieldOff ? (
         <p className="ew-counter-closed">{VOICE.askOff}</p>
@@ -529,7 +921,7 @@ export function KeeperCounter({
           }}
           onSubmit={onSubmit}
           disabled={limited}
-          placeholder={limited ? VOICE.limitedPlaceholder : music ? VOICE.askMusicPlaceholder : VOICE.askPlaceholder}
+          placeholder={sheetPlaceholder}
           arrow={music}
           inputId={`${idPrefix}-input`}
           onFocusChange={(focused) => {

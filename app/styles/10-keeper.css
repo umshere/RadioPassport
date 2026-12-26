@@ -88,7 +88,8 @@
     left: 0;
     display: flex;
     flex-direction: column;
-    max-height: min(62dvh, calc(100dvh - var(--keeper-floor, 0px) - 56px - env(safe-area-inset-top, 0px)));
+    height: min(74dvh, calc(100dvh - var(--keeper-floor, 0px) - 56px - env(safe-area-inset-top, 0px)));
+    max-height: min(74dvh, calc(100dvh - var(--keeper-floor, 0px) - 56px - env(safe-area-inset-top, 0px)));
     border-top: 1px solid var(--ew-foil-line);
     border-radius: 0;
     background: var(--ew-leather);
@@ -130,7 +131,7 @@
     .ew-keeper-sheet {
       left: 16px;
       right: 16px;
-      width: min(560px, calc(100vw - 32px));
+      width: min(600px, calc(100vw - 32px));
       margin-inline: auto;
       border: 1px solid var(--ew-foil-line);
       border-bottom: 0;
@@ -143,12 +144,13 @@
       right: 20px;
       bottom: calc(var(--keeper-floor, 0px) + 16px);
       left: auto;
-      width: min(400px, calc(100vw - 40px));
+      width: min(448px, calc(100vw - 40px));
       max-height: none;
       height: auto;
       border: 1px solid var(--ew-foil-line);
     }
     .ew-keeper-grip-bar { display: none; }
+    .ew-keeper-expand { display: none; }
     .ew-keeper-top { padding-top: 12px; cursor: default; }
     .ew-keeper-sheet[data-rest] { height: auto; }
   }
@@ -421,6 +423,39 @@
   cursor: pointer;
   transition: border-color .15s ease, color .15s ease;
 }
+.ew-keeper-expand {
+  display: inline-grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  min-width: 36px;
+  min-height: 36px;
+  padding: 0;
+  border: 1px solid var(--ew-rule);
+  border-radius: 0;
+  background: transparent;
+  color: var(--ew-dust);
+  cursor: pointer;
+  transition: border-color .15s ease, color .15s ease;
+}
+.ew-keeper-expand:hover,
+.ew-keeper-expand:focus-visible,
+.ew-keeper-expand[aria-pressed="true"] {
+  border-color: var(--ew-foil-line);
+  color: var(--ew-foil);
+}
+.ew-keeper-expand:focus-visible {
+  outline: 1px solid var(--ew-foil);
+  outline-offset: 2px;
+}
+@media (min-width: 961px) and (min-height: 700px) {
+  .ew-keeper-expand { display: none; }
+}
+@media (max-width: 420px) {
+  .ew-keeper-sheet .ew-keeper-top { gap: 8px; padding: 16px 10px 11px 12px; }
+  .ew-keeper-sheet .ew-keeper-door { padding: 0 7px; letter-spacing: .09em; }
+  .ew-keeper-actions { gap: 4px; }
+}
 .ew-keeper-sheet .ew-keeper-close:hover,
 .ew-keeper-sheet .ew-keeper-close:focus-visible {
   border-color: var(--ew-foil-line);
@@ -566,7 +601,7 @@
   background: color-mix(in srgb, var(--ew-ink) 68%, var(--ew-leather));
 }
 .ew-counter[data-surface="sheet"] .ew-counter-field input {
-  min-height: 40px;
+  min-height: 44px;
   padding: 0 12px;
   border: 1px solid var(--ew-rule);
   border-radius: 0;
@@ -582,8 +617,8 @@
   display: grid;
   flex: none;
   place-items: center;
-  width: 40px;
-  height: 40px;
+  width: 44px;
+  height: 44px;
   padding: 0;
   border: 1px solid var(--ew-foil-line);
   border-radius: 0;
@@ -775,3 +810,272 @@
 html[data-motion="reduced"] .ew-radial-ring,
 html[data-motion="reduced"] .ew-radial-item,
 html[data-motion="reduced"] .ew-radial-btn { transition: none; }
+
+/* ---- Multi-turn Keeper chat experience (outside @layer) ------------------
+   Spacious square editorial thread, local traditions strip, dynamic starter
+   sparks, animated signal thinking dots, and follow-up chips. Tokens only. */
+.ew-chat-opening {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 10px 12px 11px 14px;
+  border: 1px solid var(--ew-rule);
+  border-left: 2px solid var(--ew-foil-line);
+  background: color-mix(in srgb, var(--ew-ink) 44%, var(--ew-leather));
+}
+.ew-chat-opening[data-status="live"] {
+  border-left-color: var(--ew-ether-line);
+}
+.ew-chat-opening-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 10px;
+}
+.ew-chat-opening-line {
+  font-size: 18px;
+  line-height: 1.32;
+}
+.ew-chat-clear {
+  flex: none;
+  min-height: 28px;
+  padding: 0 9px;
+  border: 1px solid var(--ew-rule);
+  border-radius: 0;
+  background: transparent;
+  color: var(--ew-dust);
+  font: 500 10px/1 "Azeret Mono", ui-monospace, monospace;
+  letter-spacing: .12em;
+  text-transform: uppercase;
+  cursor: pointer;
+  transition: border-color .15s ease, color .15s ease;
+}
+.ew-chat-clear:hover,
+.ew-chat-clear:focus-visible {
+  border-color: var(--ew-foil-line);
+  color: var(--ew-foil);
+}
+.ew-chat-clear:focus-visible {
+  outline: 1px solid var(--ew-foil);
+  outline-offset: 2px;
+}
+
+.ew-chat-empty {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+.ew-chat-locals,
+.ew-chat-sparks,
+.ew-chat-followups-wrap {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding-bottom: 6px;
+}
+.ew-chat-local-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 7px;
+}
+.ew-chat-local-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 36px;
+  padding: 0 11px;
+  border: 1px solid var(--ew-foil-line);
+  border-radius: 0;
+  background: color-mix(in srgb, var(--ew-foil) 7%, var(--ew-ink));
+  color: var(--ew-bone);
+  cursor: pointer;
+  transition: border-color .15s ease, background-color .15s ease;
+}
+.ew-chat-local-chip:hover,
+.ew-chat-local-chip:focus-visible {
+  border-color: var(--ew-foil);
+  background: color-mix(in srgb, var(--ew-foil) 14%, var(--ew-ink));
+}
+.ew-chat-local-chip:focus-visible {
+  outline: 1px solid var(--ew-foil);
+  outline-offset: 2px;
+}
+.ew-chat-local-name {
+  font: 500 13px/1.2 "Schibsted Grotesk", sans-serif;
+}
+.ew-chat-local-count {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  color: var(--ew-dust);
+  font: 500 9.5px/1 "Azeret Mono", ui-monospace, monospace;
+  letter-spacing: .08em;
+  text-transform: uppercase;
+}
+.ew-chat-local-count i {
+  display: inline-block;
+  width: 5px;
+  height: 5px;
+  background: var(--ew-ether);
+}
+
+.ew-chat-sparks-grid {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 8px;
+}
+@media (min-width: 380px) {
+  .ew-chat-sparks-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+.ew-chat-spark-card {
+  display: flex;
+  align-items: flex-start;
+  gap: 9px;
+  min-height: 50px;
+  padding: 10px 12px;
+  border: 1px solid var(--ew-rule);
+  border-radius: 0;
+  background: color-mix(in srgb, var(--ew-ink) 48%, transparent);
+  color: var(--ew-bone);
+  text-align: left;
+  cursor: pointer;
+  transition: border-color .15s ease, background-color .15s ease;
+}
+.ew-chat-spark-card:hover,
+.ew-chat-spark-card:focus-visible {
+  border-color: var(--ew-foil-line);
+  background: color-mix(in srgb, var(--ew-foil) 9%, var(--ew-ink));
+}
+.ew-chat-spark-card:focus-visible {
+  outline: 1px solid var(--ew-foil);
+  outline-offset: 2px;
+}
+.ew-chat-spark-icon {
+  display: inline-flex;
+  flex: none;
+  margin-top: 1px;
+  color: var(--ew-foil);
+}
+.ew-chat-spark-card[data-kind="place"] .ew-chat-spark-icon,
+.ew-chat-spark-card[data-kind="mood"] .ew-chat-spark-icon {
+  color: var(--ew-ether);
+}
+.ew-chat-spark-label {
+  font: 400 13.5px/1.3 "Schibsted Grotesk", sans-serif;
+  color: var(--ew-bone);
+}
+
+.ew-chat-thread {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  outline: none;
+}
+.ew-chat-turn {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.ew-chat-user {
+  align-self: flex-end;
+  max-width: 86%;
+  margin: 0;
+  padding: 9px 13px;
+  border: 1px solid var(--ew-foil-line);
+  border-radius: 0;
+  background: color-mix(in srgb, var(--ew-foil) 11%, var(--ew-ink));
+  color: var(--ew-bone);
+  font: 400 14.5px/1.4 "Schibsted Grotesk", sans-serif;
+  overflow-wrap: anywhere;
+}
+.ew-chat-keeper {
+  align-self: stretch;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 11px 13px 12px 14px;
+  border: 1px solid var(--ew-rule);
+  border-left: 2px solid var(--ew-foil-line);
+  border-radius: 0;
+  background: color-mix(in srgb, var(--ew-ink) 52%, var(--ew-leather));
+}
+.ew-chat-keeper[data-basis="station"] {
+  border-left-color: var(--ew-ether-line);
+}
+.ew-chat-keeper .ew-counter-line {
+  font-size: 17.5px;
+  line-height: 1.46;
+}
+.ew-chat-keeper .ew-counter-line.is-long {
+  font-size: 16.5px;
+  line-height: 1.5;
+}
+.ew-chat-thinking {
+  display: inline-flex;
+  align-items: center;
+  gap: 9px;
+}
+.ew-chat-dots {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+.ew-chat-dots i {
+  display: inline-block;
+  width: 5px;
+  height: 5px;
+  background: var(--ew-foil);
+  opacity: .35;
+}
+
+.ew-chat-followups {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 7px;
+}
+.ew-chat-followup-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 36px;
+  padding: 6px 11px;
+  border: 1px solid var(--ew-rule);
+  border-radius: 0;
+  background: color-mix(in srgb, var(--ew-ink) 44%, transparent);
+  color: var(--ew-bone);
+  font: 400 13px/1.25 "Schibsted Grotesk", sans-serif;
+  text-align: left;
+  cursor: pointer;
+  transition: border-color .15s ease, background-color .15s ease;
+}
+.ew-chat-followup-chip:hover,
+.ew-chat-followup-chip:focus-visible {
+  border-color: var(--ew-foil-line);
+  background: color-mix(in srgb, var(--ew-foil) 9%, var(--ew-ink));
+}
+.ew-chat-followup-chip:focus-visible {
+  outline: 1px solid var(--ew-foil);
+  outline-offset: 2px;
+}
+.ew-chat-followup-arrow {
+  color: var(--ew-foil);
+  font-size: 12px;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  @keyframes ew-signal-dot {
+    0%, 100% { opacity: .28; transform: translateY(0); }
+    45% { opacity: 1; transform: translateY(-2px); }
+  }
+  .ew-chat-dots i {
+    animation: ew-signal-dot 1s ease-in-out infinite;
+  }
+  .ew-chat-dots i:nth-child(2) { animation-delay: .16s; }
+  .ew-chat-dots i:nth-child(3) { animation-delay: .32s; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .ew-chat-dots i { animation: none; opacity: .7; }
+}
+html[data-motion="reduced"] .ew-chat-dots i { animation: none; opacity: .7; }
