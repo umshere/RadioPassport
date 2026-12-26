@@ -38,7 +38,7 @@ Elsewhere is one loop: land, intent, tune, inhabit, stamp, next (see [UI_FLOW.md
 - **Source is read by path.** Several tests read component files as text (wiring guards, "no hex in the last CSS block", "the sheet is gone"). When you move code, update the path in the test in the same change.
 - **Every `<button>` has a `type`.** `buttonType.test.ts` scans all `.tsx` under `app/`.
 - **The Keeper's CSS test slices to the end of the file.** Read `tests/unit/keeper.test.ts` before adding rules at the end of `10-keeper.css` (no hex, no box-shadow in the last block).
-- **`ship.mjs` and `DEPLOY.md` are tested.** `elsewhereProduct.test.ts` reads both. Keep the strings it checks (`npm run ship`, `gh auth token -u umshere`, `vercel ls -m githubCommitSha`, "never `vercel --prod` after a push").
+- **`ship.mjs` and `DEPLOY.md` are tested.** `elsewhereProduct.test.ts` reads both. Keep the strings it checks (in `DEPLOY.md`: `npm run ship`, `gh auth token -u umshere`, "Cloudflare Workers"; in `ship.mjs`: `build:cf`, `wrangler`, the `umshere` token lines).
 - **Skills stay identical.** `skillTwins.test.ts` compares `.claude/skills` and `.grok/skills`. Change the `.claude` copy, then run `npm run sync:skills`. `.agents/skills` is kept identical by hand (the script does not cover it).
 - **MusicBrainz pacing.** Set `MUSICBRAINZ_MIN_INTERVAL_MS=0` in tests that call the trivia route.
 

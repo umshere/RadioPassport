@@ -51,27 +51,11 @@ All changes live on branch `cloudflare/port` (cut from `origin/main` at `fe45345
 
 ## What Is Missing / Deferred
 
-1. **Remaining `sensitive` secrets & feature flags**: All 13 readable production env vars from Vercel (`GEMINI_API_KEY`, `AI_PROVIDER`, `GEMINI_MODEL`, `VITE_GEMINI_MODEL`, `OPENROUTER_API_KEY`, `OPENROUTER_MODEL`, `FIRECRAWL_TRIVIA`, `KV_REST_API_URL`, `KV_REST_API_TOKEN`, `KV_REST_API_READ_ONLY_TOKEN`, `KV_URL`, `REDIS_URL`, `USE_MOCK`) are migrated to `elsewhere-radio-test` via `wrangler secret put`. The 7 `sensitive` (write-only) Vercel vars could not be read back from Vercel API:
-   - Feature flags: `KEEPER_ASK_ENABLED`, `KEEPER_JOURNEY_ENABLED`, `KEEPER_JOURNEY_UI_ENABLED`, `KEEPER_SECOND_OPINION`
-   - Secrets: `TYPESAFE_API_KEY`, `FIRECRAWL_API_KEY`, `ADMIN_KEY`
-   Until those are added via `wrangler secret put`, `/api/keeper/*` returns `404` (`keeper_off`) and `/admin` returns `404`.
+1. **`FIRECRAWL_API_KEY`** is not set on the Worker. Every other production secret and feature flag is (checked with `wrangler secret list`, 2026-12-26), including the Keeper flags, `TYPESAFE_API_KEY` and `ADMIN_KEY`.
 2. **Dynamic ticket & cast-art PNG rendering**: `@resvg/resvg-js` and `harfbuzzjs` are shimmed out on Workers, so `/ticket/<uuid>.png` and `/cast-art/<uuid>.png` return 302 redirects to `/elsewhere-og.jpg` and `/icons/artwork-512.png` instead of rendered PNGs. If dynamic PNGs are needed on Workers later, either switch to `@resvg/resvg-wasm` (watch the 3 MiB Free plan / 10 MiB Paid plan compressed bundle limit) or offload rendering.
-3. **Counters & caching**: Upstash/KV REST credentials are not set, so `counters.server.ts` is a no-op. Static assets are cached by Cloudflare Assets; API routes rely on upstream `Cache-Control` headers.
-4. **Rate limits**: No Cloudflare WAF / rate-limiting rules are configured on `workers.dev`.
-5. **Vercel Analytics script**: `app/root.tsx` still requests `/_vercel/insights/script.js` (404 on Workers, harmless).
+3. **Caching**: static assets are cached by Cloudflare Assets; API routes rely on upstream `Cache-Control` headers. (The `/admin` counters work: the Upstash/KV credentials are set.)
+4. **Rate limits**: the WAF rule in [DOMAINS.md](./DOMAINS.md) covers `elsewheremusic.com`; nothing is configured on `workers.dev`.
 
-## Steps for a Later Cutover (Do Not Run Until Ready)
+## Cutover (done 2026-12-16)
 
-1. **Set Worker secrets & vars** on `elsewhere-radio-test` (or a production Worker name):
-   ```bash
-   CLOUDFLARE_ACCOUNT_ID=85a769bf4c63f8b044252ba1c4278682 npx wrangler secret put GEMINI_API_KEY
-   CLOUDFLARE_ACCOUNT_ID=85a769bf4c63f8b044252ba1c4278682 npx wrangler secret put TYPESAFE_API_KEY
-   # Add AI_PROVIDER, GEMINI_MODEL, KEEPER_ASK_ENABLED, ADMIN_KEY, KV_REST_API_URL, KV_REST_API_TOKEN as needed
-   ```
-2. **Re-deploy and verify Keeper + Trivia + Ticket routes** on the `*.workers.dev` URL.
-3. **Decide on `elsewheremusic.com` DNS / Zone**:
-   - Currently `elsewheremusic.com` zone (`95916891ae0521e3af8c7fdf10ef3b4c`) is in Cloudflare account `4855060fd699a0f538597520547502d0` with grey-cloud DNS records pointing to Vercel.
-   - Either transfer/move the zone to Mirai Seasons Group (`85a769bf4c63f8b044252ba1c4278682`) or attach a Custom Domain / Worker route once the zone is in the target account.
-   - Keep `radiopassport.art` 308 → `elsewheremusic.com` intact (via Cloudflare Redirect Rule or Vercel until moved).
-4. **Configure Cloudflare Rate Limiting** on `/api/keeper/*` and `/api/now-playing-trivia` before exposing production traffic.
-5. **Verify Android App Links & Cast** against `https://elsewheremusic.com/.well-known/assetlinks.json` and `/icons/artwork-512.png` after cutover.
+`elsewheremusic.com` and `www` serve from the Worker, and the zone is in Mirai Seasons Group LLC. Current domain facts are in [DOMAINS.md](./DOMAINS.md), the deploy runbook is [DEPLOY.md](./DEPLOY.md), and analytics are in [ENVIRONMENT.md](./ENVIRONMENT.md#visitor-analytics).

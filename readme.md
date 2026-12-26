@@ -35,7 +35,7 @@ Local AI uses a Heuristics LiteLLM gateway (`HEURISTICS_BASE_URL`, `HEURISTICS_A
 
 ## Stack
 
-Remix 2, Vite, React 18, Tailwind 3 plus 15 hand-written CSS files, Radio Browser, Gemini or a LiteLLM gateway for AI, satori and resvg for tickets, Vitest. Deployed on Vercel.
+Remix 2, Vite, React 18, Tailwind 3 plus 15 hand-written CSS files, Radio Browser, Gemini or a LiteLLM gateway for AI, satori and resvg for tickets, Vitest. Deployed on Cloudflare Workers.
 
 ## Repo map
 

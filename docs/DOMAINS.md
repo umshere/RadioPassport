@@ -2,7 +2,7 @@
 
 Canonical host: **https://elsewheremusic.com**
 
-Heritage host: **https://radiopassport.art** — 308 to the apex. Do not remove it.
+Heritage host: **https://radiopassport.art** — meant to 308 to the apex. Do not remove it. As of 2026-12-26 it shows a parking page instead, and the registration needs checking at its registrar.
 
 ## Live map
 
@@ -11,8 +11,8 @@ Heritage host: **https://radiopassport.art** — 308 to the apex. Do not remove 
 | `elsewheremusic.com` | Serves the app (Cloudflare Worker Custom Domain) |
 | `www.elsewheremusic.com` | Serves the app (Cloudflare Worker Custom Domain) |
 | `elsewhere-radio-test.mirai-seasons-group-llc.workers.dev` | Cloudflare Workers preview/staging URL |
-| `radiopassport.art` | 308 → `elsewheremusic.com` |
-| `www.radiopassport.art` | 308 → `elsewheremusic.com` |
+| `radiopassport.art` | Should 308 → `elsewheremusic.com` (not working, see above) |
+| `www.radiopassport.art` | Should 308 → `elsewheremusic.com` (not working, see above) |
 
 Apex is the share URL. Prefer it over `www` in copy, redirects, and OG.
 

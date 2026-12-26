@@ -14,7 +14,7 @@ The only deploy command is `npm run ship`. The owner has authorised shipping wit
 | Repo | `umshere/RadioPassport` |
 | Branch | `main` |
 | Live | https://elsewheremusic.com (and https://www.elsewheremusic.com) |
-| Old | https://radiopassport.art → 308 to the live host |
+| Old | https://radiopassport.art → should 308 to the live host (see [DOMAINS.md](./DOMAINS.md)) |
 | Hosting | Cloudflare Workers (`elsewhere-radio-test` in Mirai Seasons Group LLC `85a769bf4c63f8b044252ba1c4278682`) |
 | GitHub writes | **`umshere` only** |
 | npm cache | `${TMPDIR:-/tmp}/elsewhere-npm-cache` |

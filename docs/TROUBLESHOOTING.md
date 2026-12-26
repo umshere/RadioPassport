@@ -64,7 +64,7 @@ Always write the literal characters (`↗`, `→`) in JSX, never HTML entities (
 
 ## The Keeper says the desk is closed, or the ask routes return 404
 
-`KEEPER_ASK_ENABLED` is off in that environment (`404 keeper_off`). Set it to `true` in Vercel and redeploy. Routing without `TYPESAFE_API_KEY` is fine: the keyword rules take over. Rate limit is 20 questions an hour per client, per server instance.
+`KEEPER_ASK_ENABLED` is off in that environment (`404 keeper_off`). Set it to `true` with `wrangler secret put KEEPER_ASK_ENABLED` (see [DEPLOY.md](./DEPLOY.md)). Routing without `TYPESAFE_API_KEY` is fine: the keyword rules take over. Rate limit is 20 questions an hour per client, per server instance.
 
 ## A shared ticket shows the house still, not the ticket
 
@@ -103,10 +103,18 @@ The default npm cache is root-owned here. Use a writable cache:
 ```bash
 export NPM_CACHE="${TMPDIR:-/tmp}/elsewhere-npm-cache"
 npm install --cache "$NPM_CACHE"
-npx --yes --cache "$NPM_CACHE" vercel --prod --yes
+npx --cache "$NPM_CACHE" wrangler whoami
 ```
 
-`npm run ship` sets this for the Vercel CLI step.
+`npm run ship` sets this for the Wrangler step.
+
+## Wrangler fails with `@cloudflare/workerd-darwin-64` needed
+
+The shell's `node` is an x64 build (`node -p process.arch`), but `node_modules` holds the arm64 packages. Put an arm64 Node first on `PATH`, then ship:
+
+```bash
+export PATH="$HOME/.nvm/versions/node/v22.23.5/bin:$PATH"
+```
 
 ## Stream dies, copy mentions filters
 

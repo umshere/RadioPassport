@@ -1,6 +1,6 @@
 # Architecture
 
-Elsewhere is a Remix 2 + Vite app (React 18, Tailwind 3 plus hand-written CSS), deployed on Vercel through `@vercel/remix`. What each feature does is in [FEATURES.md](./FEATURES.md). This file is how the pieces hang together.
+Elsewhere is a Remix 2 + Vite app (React 18, Tailwind 3 plus hand-written CSS), deployed on Cloudflare Workers (`worker.ts`, `npm run build:cf`). What each feature does is in [FEATURES.md](./FEATURES.md). This file is how the pieces hang together.
 
 ## Shape of the tree
 
@@ -86,4 +86,4 @@ Tests read CSS by path through `readAppCss()` (`tests/unit/appCss.ts`), which co
 
 ## Deployment
 
-Vercel project `radio-passport`, Git auto-deploy from `main`. `npm run ship` pushes and waits for that single build. See [DEPLOY.md](./DEPLOY.md) and [DOMAINS.md](./DOMAINS.md).
+Cloudflare Worker `elsewhere-radio-test`. `npm run ship` pushes `main`, builds the Workers bundle and runs `wrangler deploy`. See [DEPLOY.md](./DEPLOY.md) and [DOMAINS.md](./DOMAINS.md).
