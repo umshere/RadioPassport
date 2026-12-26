@@ -54,6 +54,12 @@ import com.elsewheremusic.app.data.KeeperAskRequest
 import com.elsewheremusic.app.data.keeperTopicKind
 import com.elsewheremusic.app.data.KeeperAskStation
 import com.elsewheremusic.app.data.KeeperAskTrack
+import com.elsewheremusic.app.data.KeeperFindContext
+import com.elsewheremusic.app.data.KeeperLocalPlan
+import com.elsewheremusic.app.data.KeeperPage
+import com.elsewheremusic.app.data.KeeperStationQuery
+import com.elsewheremusic.app.data.planKeeperCommand
+import com.elsewheremusic.app.data.rankKeeperMoveCandidates
 import com.elsewheremusic.app.data.SearchAliases
 import com.elsewheremusic.app.data.LibraryStore
 import com.elsewheremusic.app.data.IncomingRoomInvite
@@ -89,9 +95,11 @@ import com.elsewheremusic.app.data.toggleKeptList
 import com.elsewheremusic.app.data.usesKeeperJourneyFixture
 import java.time.Instant
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.TimeoutCancellationException
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeout
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -146,6 +154,22 @@ data class KeeperExchange(
   val stationId: String? = null,
 )
 
+data class KeeperMoveState(
+  val label: String,
+  val candidates: List<Station>,
+  val currentIndex: Int,
+  val previousStation: Station,
+  val previousQueue: List<Station>,
+)
+
+internal fun dismissStalePromptsOnTune(state: HallUiState): HallUiState =
+  state.copy(
+    incomingTicket = null,
+    incomingRoom = null,
+    tourStep = null,
+    hasSeenTour = if (state.tourStep != null) true else state.hasSeenTour,
+  )
+
 data class StampToast(
   val id: Long,
   val city: String,
@@ -195,6 +219,9 @@ data class HallUiState(
   val isLoadingPostcard: Boolean = false,
   val keeperHistory: List<KeeperExchange> = emptyList(),
   val isAskingKeeper: Boolean = false,
+  val keeperMove: KeeperMoveState? = null,
+  val keeperShareTick: Int = 0,
+  val keeperCloseDeskTick: Int = 0,
   /** Song artists Wikipedia has confirmed, by the name the station sent. */
   val keeperArtists: Map<String, String> = emptyMap(),
   val keeperHushed: Boolean = false,
@@ -322,38 +349,17 @@ class ElsewhereViewModel(application: Application) : AndroidViewModel(applicatio
 
   private val _uiState = MutableStateFlow(
     run {
-      val initialRecords = stampStore.loadStampedRecords()
       val legacyIds = stampStore.loadStampedIds()
-      val mergedIds = legacyIds + initialRecords.map { it.station.uuid }
-      if (mergedIds != legacyIds) {
-        stampStore.saveStampedIds(mergedIds)
-      }
-      val cached = stampStore.loadCachedCatalog()
-      val cachedCountries = cached?.countries.orEmpty()
-        .filter { it.name.isNotBlank() && it.stationcount > 0 }
-        .sortedByDescending { it.stationcount }
-      val cachedStations = cached?.stations.orEmpty()
-      val cachedGenres = stampStore.loadCachedGenres()
       val seenTour = stampStore.loadHasSeenTour()
       val hushed = stampStore.loadKeeperHushed()
-      val recentStations = libraryStore.loadRecent()
+      val themePref = stampStore.loadThemePreference()
       HallUiState(
-        isLoading = cachedStations.isEmpty(),
-        catalogStations = cachedStations,
-        countries = cachedCountries,
-        genres = cachedGenres,
-        arrivalStation = pickArrivalStation(cachedStations),
-        stampedIds = mergedIds,
-        stampedRecords = initialRecords,
-        keptStations = libraryStore.loadKept(),
-        recentStations = recentStations,
-        resumeStation = recentStations.firstOrNull { it.playableUrl != null },
-        isDarkAtmosphere = stampStore.loadThemePreference().resolve(systemIsDark = true),
-        themePreference = stampStore.loadThemePreference(),
+        isLoading = true,
+        stampedIds = legacyIds,
+        isDarkAtmosphere = themePref.resolve(systemIsDark = true),
+        themePreference = themePref,
         keeperHushed = hushed,
-        playQueue = libraryStore.loadQueue(),
         hasSeenTour = seenTour,
-        tourStep = if (!seenTour && cachedStations.isNotEmpty()) 0 else null,
       )
     },
   )
@@ -469,11 +475,58 @@ class ElsewhereViewModel(application: Application) : AndroidViewModel(applicatio
         }
       }
     }
-    migrateLegacyStamps(_uiState.value.catalogStations)
     val todayUtc = Instant.now().toString().take(10)
     if (keeperMemory.lastVisitDay() != todayUtc) {
       keeperMemory.saveVisitDay(todayUtc)
       viewModelScope.launch { api.logUsage("visit") }
+    }
+    viewModelScope.launch {
+      val hydrated = withContext(Dispatchers.IO) {
+        val records = stampStore.loadStampedRecords()
+        val legacyIds = stampStore.loadStampedIds()
+        val mergedIds = legacyIds + records.map { it.station.uuid }
+        if (mergedIds != legacyIds) {
+          stampStore.saveStampedIds(mergedIds)
+        }
+        val cached = stampStore.loadCachedCatalog()
+        val cachedCountries = cached?.countries.orEmpty()
+          .filter { it.name.isNotBlank() && it.stationcount > 0 }
+          .sortedByDescending { it.stationcount }
+        val cachedStations = cached?.stations.orEmpty()
+        val cachedGenres = stampStore.loadCachedGenres()
+        val recent = libraryStore.loadRecent()
+        val kept = libraryStore.loadKept()
+        val queue = libraryStore.loadQueue()
+        Pair(
+          Triple(records, mergedIds, cachedStations),
+          Pair(Triple(cachedCountries, cachedGenres, recent), Pair(kept, queue)),
+        )
+      }
+      val (records, mergedIds, cachedStations) = hydrated.first
+      val (cachedCountries, cachedGenres, recent) = hydrated.second.first
+      val (kept, queue) = hydrated.second.second
+      val migrationPool = _uiState.value.catalogStations.ifEmpty { cachedStations }
+      _uiState.update { state ->
+        val stations = state.catalogStations.ifEmpty { cachedStations }
+        val countries = state.countries.ifEmpty { cachedCountries }
+        val genres = state.genres.ifEmpty { cachedGenres }
+        val arrival = state.arrivalStation ?: pickArrivalStation(stations)
+        state.copy(
+          isLoading = stations.isEmpty(),
+          catalogStations = stations,
+          countries = countries,
+          genres = genres,
+          arrivalStation = arrival,
+          stampedIds = state.stampedIds + mergedIds,
+          stampedRecords = state.stampedRecords.ifEmpty { records },
+          keptStations = state.keptStations.ifEmpty { kept },
+          recentStations = state.recentStations.ifEmpty { recent },
+          resumeStation = state.resumeStation ?: recent.firstOrNull { it.playableUrl != null },
+          playQueue = state.playQueue.ifEmpty { queue },
+          tourStep = state.tourStep ?: if (!state.hasSeenTour && stations.isNotEmpty()) 0 else null,
+        )
+      }
+      migrateLegacyStamps(migrationPool)
     }
     refreshCatalog()
     val journey = keeperJourney
@@ -1599,9 +1652,33 @@ class ElsewhereViewModel(application: Application) : AndroidViewModel(applicatio
     castAutoSkipCount = 0
     retireJourney()
     cancelPendingBoarding()
+    _uiState.update { dismissStalePromptsOnTune(it.copy(keeperMove = null)) }
     queueFor(station, from)
     showArrival(station)
     playStation(station)
+  }
+
+  private fun tuneFromKeeper(
+    target: Station,
+    queue: List<Station>,
+    move: KeeperMoveState?,
+    exchange: KeeperExchange,
+  ) {
+    castAutoSkipCount = 0
+    retireJourney()
+    cancelPendingBoarding()
+    queueFor(target, queue)
+    showArrival(target)
+    _uiState.update {
+      dismissStalePromptsOnTune(
+        it.copy(
+          isAskingKeeper = false,
+          keeperMove = move,
+          keeperHistory = listOf(exchange),
+        ),
+      )
+    }
+    playStation(target)
   }
 
   private fun cancelPendingBoarding() {
@@ -2215,6 +2292,23 @@ class ElsewhereViewModel(application: Application) : AndroidViewModel(applicatio
       return
     }
 
+    val currentUi = _uiState.value
+    val localPlan = planKeeperCommand(
+      question = question,
+      context = KeeperFindContext(
+        language = station.language,
+        tags = station.resolvedTags,
+        city = station.primaryCity,
+        country = station.country,
+      ),
+      knownCountries = currentUi.countries.map { it.name },
+      hasActiveMove = currentUi.keeperMove != null,
+    )
+    if (localPlan != null) {
+      executeKeeperLocalPlan(question, localPlan, station)
+      return
+    }
+
     val room = roomState.value
     viewModelScope.launch { api.logUsage("keeper_ask") }
     val solar = station.solarSky()
@@ -2259,7 +2353,44 @@ class ElsewhereViewModel(application: Application) : AndroidViewModel(applicatio
     viewModelScope.launch {
       _uiState.update { it.copy(isAskingKeeper = true) }
       val about = _uiState.value.keeperAbout(station.uuid)
-      val response = api.askKeeper(KeeperAskRequest(question = question, facts = facts, about = about)).getOrNull()
+      val response = api.askKeeper(
+        KeeperAskRequest(
+          question = question,
+          facts = facts,
+          about = about,
+          can = listOf("act"),
+        ),
+      ).getOrNull()
+
+      val find = response?.find?.takeIf { it.query.isNotBlank() }
+      if (find != null) {
+        executeKeeperFind(
+          question = question,
+          find = KeeperStationQuery(
+            query = find.query,
+            label = find.label.ifBlank { find.query },
+            country = find.country,
+          ),
+          originStation = station,
+        )
+        return@launch
+      }
+
+      val act = response?.act?.trim()?.lowercase()?.takeIf { it.isNotBlank() }
+      if (act != null && executeKeeperAct(question, act, station)) {
+        _uiState.update { it.copy(isAskingKeeper = false) }
+        return@launch
+      }
+
+      val action = response?.action
+      if (action?.kind == "hour_hop") {
+        val bucket = parseKeeperHourBucket(action.hour)
+        if (bucket != null) {
+          hopToHourFromKeeper(question, bucket, station)
+          return@launch
+        }
+      }
+
       val answer = response?.answer?.trim()?.takeIf { it.isNotBlank() }
         ?: "The desk is quiet right now; the radio’s still on."
       val fromNotebook = response?.basis == "knowledge"
@@ -2274,6 +2405,284 @@ class ElsewhereViewModel(application: Application) : AndroidViewModel(applicatio
         )
       }
     }
+  }
+
+  private fun appendKeeperExchange(exchange: KeeperExchange) {
+    _uiState.update { state ->
+      state.copy(
+        isAskingKeeper = false,
+        keeperHistory = listOf(exchange) + state.keeperHistory.take(5),
+      )
+    }
+  }
+
+  private fun parseKeeperHourBucket(raw: String?): HourBucket? = when (raw?.trim()?.lowercase()) {
+    "dawn" -> HourBucket.DAWN
+    "midday" -> HourBucket.MIDDAY
+    "dusk" -> HourBucket.DUSK
+    "night" -> HourBucket.NIGHT
+    else -> null
+  }
+
+  private fun hopToHourFromKeeper(question: String, bucket: HourBucket, station: Station) {
+    _uiState.update { state ->
+      val nextArrival = state.catalogStations.firstOrNull { it.localHourAndClock()?.first == bucket }
+        ?: state.arrivalStation
+      state.copy(
+        isAskingKeeper = false,
+        selectedHour = bucket,
+        arrivalStation = nextArrival,
+        activeOverlay = ActiveOverlay.NONE,
+        keeperCloseDeskTick = state.keeperCloseDeskTick + 1,
+        keeperNotice = "Off we go: somewhere it’s ${bucket.word}.",
+        keeperHistory = listOf(
+          KeeperExchange(
+            question = question,
+            answer = "Off we go: somewhere it’s ${bucket.word.lowercase()}. Opening that board.",
+            fromNotebook = false,
+            stationId = station.uuid,
+          ),
+        ) + state.keeperHistory.take(5),
+      )
+    }
+  }
+
+  private fun pauseFromKeeper() {
+    if (castController.isConnected) {
+      castController.pause()
+    } else {
+      playerController.pause()
+    }
+  }
+
+  private fun resumeFromKeeper() {
+    if (castController.isConnected) {
+      castController.resume(playerController.roomState.value.station)
+    } else {
+      playerController.resume()
+    }
+  }
+
+  private fun executeKeeperLocalPlan(question: String, plan: KeeperLocalPlan, station: Station) {
+    when (plan) {
+      is KeeperLocalPlan.Find -> viewModelScope.launch {
+        executeKeeperFind(question, plan.find, station)
+      }
+      KeeperLocalPlan.TryAnother -> tryAnotherKeeperStation(question)
+      KeeperLocalPlan.GoBack -> returnFromKeeperMove(question)
+      KeeperLocalPlan.Pause -> {
+        pauseFromKeeper()
+        appendKeeperExchange(KeeperExchange(question, "Quiet now. Say play whenever you’re ready.", false, stationId = station.uuid))
+      }
+      KeeperLocalPlan.Resume -> {
+        resumeFromKeeper()
+        appendKeeperExchange(KeeperExchange(question, "Back on the air.", false, stationId = station.uuid))
+      }
+      KeeperLocalPlan.Next -> {
+        hopStation(1)
+        appendKeeperExchange(KeeperExchange(question, "Moving to the next station.", false, stationId = station.uuid))
+      }
+      KeeperLocalPlan.Share -> {
+        _uiState.update { it.copy(keeperShareTick = it.keeperShareTick + 1) }
+        appendKeeperExchange(KeeperExchange(question, "Opening the ticket sheet to share ${station.name}.", false, stationId = station.uuid))
+      }
+      is KeeperLocalPlan.Go -> {
+        val targetOverlay = when (plan.page) {
+          KeeperPage.PASSPORT -> ActiveOverlay.PASSPORT
+          KeeperPage.ATLAS -> ActiveOverlay.ATLAS
+          KeeperPage.DESK -> ActiveOverlay.DESK
+          KeeperPage.HOME -> ActiveOverlay.NONE
+        }
+        val label = when (plan.page) {
+          KeeperPage.PASSPORT -> "Passport"
+          KeeperPage.ATLAS -> "Atlas"
+          KeeperPage.DESK -> "Desk"
+          KeeperPage.HOME -> "Hall"
+        }
+        _uiState.update { state ->
+          state.copy(
+            activeOverlay = targetOverlay,
+            keeperCloseDeskTick = if (plan.page != KeeperPage.DESK) state.keeperCloseDeskTick + 1 else state.keeperCloseDeskTick,
+            keeperHistory = listOf(
+              KeeperExchange(question, "Opening your $label.", false, stationId = station.uuid),
+            ) + state.keeperHistory.take(5),
+          )
+        }
+      }
+      is KeeperLocalPlan.HourHop -> hopToHourFromKeeper(question, plan.hour, station)
+    }
+  }
+
+  private fun executeKeeperAct(question: String, act: String, station: Station): Boolean {
+    return when (act) {
+      "pause" -> {
+        pauseFromKeeper()
+        appendKeeperExchange(KeeperExchange(question, "Quiet now. Say play whenever you’re ready.", false, stationId = station.uuid))
+        true
+      }
+      "resume" -> {
+        resumeFromKeeper()
+        appendKeeperExchange(KeeperExchange(question, "Back on the air.", false, stationId = station.uuid))
+        true
+      }
+      "next" -> {
+        hopStation(1)
+        appendKeeperExchange(KeeperExchange(question, "Moving to the next station.", false, stationId = station.uuid))
+        true
+      }
+      "share" -> {
+        _uiState.update { it.copy(keeperShareTick = it.keeperShareTick + 1) }
+        appendKeeperExchange(KeeperExchange(question, "Opening the ticket sheet to share ${station.name}.", false, stationId = station.uuid))
+        true
+      }
+      "passport", "atlas", "desk", "home" -> {
+        val page = when (act) {
+          "passport" -> KeeperPage.PASSPORT
+          "atlas" -> KeeperPage.ATLAS
+          "desk" -> KeeperPage.DESK
+          else -> KeeperPage.HOME
+        }
+        executeKeeperLocalPlan(question, KeeperLocalPlan.Go(page), station)
+        true
+      }
+      else -> false
+    }
+  }
+
+  private suspend fun executeKeeperFind(
+    question: String,
+    find: KeeperStationQuery,
+    originStation: Station,
+  ) {
+    _uiState.update { it.copy(isAskingKeeper = true) }
+    val state = _uiState.value
+    val country = find.country?.trim()?.takeIf { it.isNotBlank() }
+    val rawCandidates = if (country != null) {
+      val curated = CuratedStations.forCountry(country)
+      val local = state.catalogStations.filter { it.country.equals(country, ignoreCase = true) }
+      val fetched = api.fetchCountryStations(country, limit = 120).getOrNull().orEmpty()
+      val merged = rankAndMergeStations(curated, local, fetched, failedIds = state.failedStationIds)
+      if (merged.isEmpty()) {
+        val fallback = api.searchStations(find.query, limit = 120).getOrNull().orEmpty()
+        rankAndMergeStations(merged, fallback, failedIds = state.failedStationIds)
+      } else {
+        merged
+      }
+    } else {
+      val expandedTerms = SearchAliases.expandSearchTerms(find.query)
+      val curated = CuratedStations.matchingQuery(expandedTerms)
+      val local = SearchAliases.fuzzyRankSearchResults(find.query, state.catalogStations, failedIds = state.failedStationIds)
+      val fetched = api.searchStations(find.query, limit = 120).getOrNull().orEmpty()
+      rankAndMergeStations(curated, local, fetched, failedIds = state.failedStationIds)
+    }
+
+    val ranked = rankKeeperMoveCandidates(
+      candidates = rawCandidates,
+      find = find,
+      currentStation = originStation,
+      failedIds = state.failedStationIds,
+    )
+    val picked = ranked.firstOrNull()
+    if (picked == null) {
+      appendKeeperExchange(
+        KeeperExchange(
+          question = question,
+          answer = "I couldn’t find a live station for ${find.label} right now. Still on ${originStation.name}.",
+          fromNotebook = false,
+          stationId = originStation.uuid,
+        ),
+      )
+      return
+    }
+
+    val previousStation = state.keeperMove?.previousStation ?: originStation
+    val previousQueue = state.keeperMove?.previousQueue ?: state.playQueue
+    val move = KeeperMoveState(
+      label = find.label,
+      candidates = ranked,
+      currentIndex = 0,
+      previousStation = previousStation,
+      previousQueue = previousQueue,
+    )
+    val placeLabel = picked.primaryCity.takeIf { it.isNotBlank() && it != "Elsewhere" } ?: find.label
+    tuneFromKeeper(
+      target = picked,
+      queue = ranked,
+      move = move,
+      exchange = KeeperExchange(
+        question = question,
+        answer = "Landed in $placeLabel — now tuning ${picked.name}.",
+        fromNotebook = false,
+        stationId = picked.uuid,
+      ),
+    )
+  }
+
+  fun tryAnotherKeeperStation() = tryAnotherKeeperStation("Try another")
+
+  private fun tryAnotherKeeperStation(question: String) {
+    val state = _uiState.value
+    val move = state.keeperMove ?: return
+    val current = roomState.value.station ?: state.arrivalStation ?: move.previousStation
+    if (move.candidates.size <= 1) {
+      appendKeeperExchange(
+        KeeperExchange(
+          question = question,
+          answer = "That’s the only live match I have for ${move.label} right now.",
+          fromNotebook = false,
+          stationId = current.uuid,
+        ),
+      )
+      return
+    }
+    var nextIndex = (move.currentIndex + 1) % move.candidates.size
+    var attempts = 0
+    while (attempts < move.candidates.size) {
+      val candidate = move.candidates[nextIndex]
+      if (candidate.uuid != current.uuid && candidate.uuid !in state.failedStationIds && candidate.playableUrl != null) {
+        val placeLabel = candidate.primaryCity.takeIf { it.isNotBlank() && it != "Elsewhere" } ?: move.label
+        val nextMove = move.copy(currentIndex = nextIndex)
+        tuneFromKeeper(
+          target = candidate,
+          queue = move.candidates,
+          move = nextMove,
+          exchange = KeeperExchange(
+            question = question,
+            answer = "Trying ${candidate.name} in $placeLabel.",
+            fromNotebook = false,
+            stationId = candidate.uuid,
+          ),
+        )
+        return
+      }
+      nextIndex = (nextIndex + 1) % move.candidates.size
+      attempts++
+    }
+    appendKeeperExchange(
+      KeeperExchange(
+        question = question,
+        answer = "No other live matches for ${move.label} are answering just now.",
+        fromNotebook = false,
+        stationId = current.uuid,
+      ),
+    )
+  }
+
+  fun returnFromKeeperMove() = returnFromKeeperMove("Back to previous")
+
+  private fun returnFromKeeperMove(question: String) {
+    val move = _uiState.value.keeperMove ?: return
+    tuneFromKeeper(
+      target = move.previousStation,
+      queue = move.previousQueue.ifEmpty { listOf(move.previousStation) },
+      move = null,
+      exchange = KeeperExchange(
+        question = question,
+        answer = "Back to ${move.previousStation.name}.",
+        fromNotebook = false,
+        stationId = move.previousStation.uuid,
+      ),
+    )
   }
 
   /** Checks a song's artist once, so the Keeper only offers to talk about someone real. */

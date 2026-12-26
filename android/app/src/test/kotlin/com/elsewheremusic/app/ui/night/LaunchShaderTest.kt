@@ -47,7 +47,8 @@ class LaunchShaderTest {
     val exit = launchShaderStateAt(0.85f)
     val end = launchShaderStateAt(1.0f)
 
-    assertEquals(0f, start.emblemAlpha, 0.001f)
+    assertEquals(1f, start.emblemAlpha, 0.001f)
+    assertEquals(1f, start.emblemScale, 0.001f)
     assertEquals(1f, start.overlayAlpha, 0.001f)
     assertEquals(0f, start.ringRadius, 0.001f)
 

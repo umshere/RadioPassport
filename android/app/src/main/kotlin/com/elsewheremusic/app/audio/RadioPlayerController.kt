@@ -538,6 +538,40 @@ class RadioPlayerController(
     mediaController.play()
   }
 
+  fun pause() {
+    val activeController = controller ?: return
+    if (_roomState.value.station == null) return
+    audioTransitionJob?.cancel()
+    awaitingFadeInForStationId = null
+    reconnectJob?.cancel()
+    if (activeController.isPlaying || _roomState.value.signal == SignalState.BUFFERING) {
+      activeController.pause()
+      if (BuildConfig.KEEPER_JOURNEY) journeyClock.reset()
+      _roomState.update { it.copy(signal = SignalState.PAUSED, isReconnecting = false) }
+    }
+  }
+
+  fun resume() {
+    val current = _roomState.value.station ?: return
+    val activeController = controller ?: return
+    audioTransitionJob?.cancel()
+    awaitingFadeInForStationId = null
+    if (_roomState.value.signal == SignalState.ERROR) {
+      tune(current)
+      return
+    }
+    if (!activeController.isPlaying) {
+      val room = _roomState.value
+      if (room.playbackGeneration != 0L && !matchesItem(room)) {
+        tune(current, room.playbackGeneration)
+        return
+      }
+      activeController.volume = 1f
+      activeController.play()
+      updateSignalFromPlayer()
+    }
+  }
+
   fun togglePlayPause() {
     val current = _roomState.value.station ?: return
     val activeController = controller ?: return

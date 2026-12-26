@@ -14,6 +14,7 @@ import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.CubicBezierEasing
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.snap
+import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.ExperimentalFoundationApi
@@ -79,6 +80,7 @@ import com.elsewheremusic.app.ui.theme.EwPaperHourDusk
 import com.elsewheremusic.app.ui.theme.EwPaperHourMidday
 import com.elsewheremusic.app.ui.theme.EwPaperHourNight
 import com.elsewheremusic.app.ui.theme.EwPaperMute
+import com.elsewheremusic.app.ui.components.LiveLevelBars
 import com.elsewheremusic.app.ui.theme.LocalElsewhereColors
 import java.time.Instant
 import java.util.Locale
@@ -86,6 +88,7 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.Flow
 
 val SettleEasing = CubicBezierEasing(0.22f, 1f, 0.36f, 1f)
+val PlayfulSnapSpring = spring<Float>(dampingRatio = 0.56f, stiffness = 360f)
 val LocalReducedMotion = staticCompositionLocalOf { false }
 val LocalNightClock = compositionLocalOf<Instant?> { null }
 
@@ -360,6 +363,14 @@ fun StationRow(
             color = colors.dust,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
+          )
+        }
+        if (active) {
+          LiveLevelBars(
+            bucket = time?.first,
+            playing = true,
+            reducedMotion = reducedMotion,
+            modifier = Modifier.padding(end = 6.dp),
           )
         }
         if (time != null) {

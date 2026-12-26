@@ -26,6 +26,9 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.sizeIn
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.ui.graphics.RectangleShape
+import com.elsewheremusic.app.ui.theme.glideBorderBrush
+import com.elsewheremusic.app.ui.theme.glideFillBrush
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
@@ -301,8 +304,17 @@ fun GenrePage(
 private fun GenreChoice(label: String, selected: Boolean, onClick: () -> Unit) {
   val colors = LocalElsewhereColors.current
   Box(
-    Modifier.sizeIn(minWidth = 48.dp, minHeight = 48.dp)
-      .selectable(selected = selected, role = Role.RadioButton, onClick = onClick).padding(horizontal = 8.dp),
+    Modifier
+      .sizeIn(minWidth = 48.dp, minHeight = 48.dp)
+      .then(
+        if (selected) {
+          Modifier.background(colors.glideFillBrush()).border(1.dp, colors.glideBorderBrush(), RectangleShape)
+        } else {
+          Modifier
+        },
+      )
+      .selectable(selected = selected, role = Role.RadioButton, onClick = onClick)
+      .padding(horizontal = 10.dp),
     contentAlignment = Alignment.Center,
   ) {
     Text(label, style = MaterialTheme.typography.bodyMedium,

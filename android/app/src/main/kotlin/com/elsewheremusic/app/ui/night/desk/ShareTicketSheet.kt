@@ -10,6 +10,7 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.aspectRatio
@@ -24,8 +25,6 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Close
-import androidx.compose.material.icons.outlined.ContentCopy
-import androidx.compose.material.icons.outlined.Share
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -37,7 +36,9 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -59,10 +60,15 @@ import com.elsewheremusic.app.data.ListenRoomRole
 import com.elsewheremusic.app.data.ListenRoomStatus
 import com.elsewheremusic.app.data.ListenRoomUiState
 import com.elsewheremusic.app.data.Station
+import com.elsewheremusic.app.ui.components.CopyMomentButton
+import com.elsewheremusic.app.ui.night.LocalReducedMotion
 import com.elsewheremusic.app.ui.night.foilText
 import com.elsewheremusic.app.ui.theme.LocalElsewhereColors
+import com.elsewheremusic.app.ui.theme.glideBorderBrush
+import com.elsewheremusic.app.ui.theme.glideFillBrush
 import com.google.zxing.qrcode.decoder.ErrorCorrectionLevel
 import com.google.zxing.qrcode.encoder.Encoder
+import kotlinx.coroutines.delay
 
 enum class ShareSheetTab { TICKET, LIVE_ROOM }
 
@@ -98,15 +104,7 @@ fun ShareTicketSheet(
   onDismiss: () -> Unit,
 ) {
   val colors = LocalElsewhereColors.current
-  val context = LocalContext.current
   var activeTab by remember(initialTab, station.uuid) { mutableStateOf(initialTab) }
-  var copiedTicket by remember(station.uuid) { mutableStateOf(false) }
-  var copiedRoom by remember(listenRoom.code) { mutableStateOf(false) }
-
-  val ticketUrl = remember(station.uuid) { station.ticketShareUrl() }
-  val ticketQr = remember(ticketUrl) { encodeTicketQrMatrix(ticketUrl) }
-  val roomUrl = listenRoom.shareUrl
-  val roomQr = remember(roomUrl) { roomUrl?.let(::encodeTicketQrMatrix) }
 
   ModalBottomSheet(
     onDismissRequest = onDismiss,
@@ -125,26 +123,84 @@ fun ShareTicketSheet(
       }
     },
   ) {
+    ShareTicketSheetContent(
+      station = station,
+      listenRoom = listenRoom,
+      activeTab = activeTab,
+      onTabChange = { activeTab = it },
+      onSendSystemShare = onSendSystemShare,
+      onStartHostRoom = onStartHostRoom,
+      onShareRoomInvite = onShareRoomInvite,
+      onLeaveListenRoom = onLeaveListenRoom,
+      onDismiss = onDismiss,
+    )
+  }
+}
+
+@Composable
+internal fun ShareTicketSheetContent(
+  station: Station,
+  listenRoom: ListenRoomUiState = ListenRoomUiState(),
+  activeTab: ShareSheetTab = ShareSheetTab.TICKET,
+  onTabChange: (ShareSheetTab) -> Unit = {},
+  onSendSystemShare: () -> Unit = {},
+  onStartHostRoom: (Station) -> Unit = {},
+  onShareRoomInvite: (String, Station) -> Unit = { _, _ -> },
+  onLeaveListenRoom: () -> Unit = {},
+  onDismiss: () -> Unit = {},
+) {
+  val colors = LocalElsewhereColors.current
+  val context = LocalContext.current
+  val reduced = LocalReducedMotion.current
+  var sendTick by remember { mutableIntStateOf(0) }
+  var inviteTick by remember { mutableIntStateOf(0) }
+  var copiedTicketTick by remember(station.uuid) { mutableIntStateOf(0) }
+  var copiedRoomTick by remember(listenRoom.code) { mutableIntStateOf(0) }
+  var ticketCopiedHint by remember(station.uuid) { mutableStateOf(false) }
+
+  LaunchedEffect(copiedTicketTick) {
+    if (copiedTicketTick > 0) {
+      ticketCopiedHint = true
+      delay(2000L)
+      ticketCopiedHint = false
+    }
+  }
+
+  val ticketUrl = remember(station.uuid) { station.ticketShareUrl() }
+  val ticketQr = remember(ticketUrl) { encodeTicketQrMatrix(ticketUrl) }
+  val roomUrl = listenRoom.shareUrl
+  val roomQr = remember(roomUrl) { roomUrl?.let(::encodeTicketQrMatrix) }
+
+  fun copyToClipboard(label: String, url: String) {
+    val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager
+    clipboard?.setPrimaryClip(ClipData.newPlainText(label, url))
+  }
+
+  BoxWithConstraints(Modifier.fillMaxWidth().background(colors.leather)) {
+    val compact = maxWidth <= 380.dp
     Column(Modifier.fillMaxWidth()) {
       Box(Modifier.fillMaxWidth().height(1.dp).background(colors.foilLine))
-      // Segmented 2-tab square bar
+      // Single-row equal-width square tab bar with red-to-gold active frame.
       Row(
         modifier = Modifier
           .fillMaxWidth()
-          .padding(horizontal = 16.dp, vertical = 12.dp)
-          .border(1.dp, colors.rule, RectangleShape),
+          .padding(horizontal = 16.dp, vertical = 12.dp),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
       ) {
         ShareTabButton(
           label = "TICKET",
           selected = activeTab == ShareSheetTab.TICKET,
-          onClick = { activeTab = ShareSheetTab.TICKET },
+          compactVertical = compact,
+          icon = { tint -> CardFrameIcon(tint = tint, size = 17.dp) },
+          onClick = { onTabChange(ShareSheetTab.TICKET) },
           modifier = Modifier.weight(1f),
         )
-        Box(Modifier.width(1.dp).height(48.dp).background(colors.rule))
         ShareTabButton(
           label = "LIVE ROOM",
           selected = activeTab == ShareSheetTab.LIVE_ROOM,
-          onClick = { activeTab = ShareSheetTab.LIVE_ROOM },
+          compactVertical = compact,
+          icon = { tint -> SignalTableIcon(tint = tint, size = 17.dp, live = listenRoom.isActive) },
+          onClick = { onTabChange(ShareSheetTab.LIVE_ROOM) },
           modifier = Modifier.weight(1f),
         )
       }
@@ -188,7 +244,10 @@ fun ShareTicketSheet(
             overflow = TextOverflow.Ellipsis,
           )
           Button(
-            onClick = onSendSystemShare,
+            onClick = {
+              sendTick++
+              onSendSystemShare()
+            },
             shape = RectangleShape,
             colors = ButtonDefaults.buttonColors(
               containerColor = colors.lacquer,
@@ -200,62 +259,75 @@ fun ShareTicketSheet(
               horizontalArrangement = Arrangement.spacedBy(8.dp),
               verticalAlignment = Alignment.CenterVertically,
             ) {
-              Icon(Icons.Outlined.Share, contentDescription = null, modifier = Modifier.size(18.dp))
-              Text("SEND TICKET", style = MaterialTheme.typography.labelLarge)
-            }
-          }
-          OutlinedButton(
-            onClick = {
-              val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager
-              clipboard?.setPrimaryClip(ClipData.newPlainText("Elsewhere ticket", ticketUrl))
-              copiedTicket = true
-            },
-            shape = RectangleShape,
-            border = BorderStroke(1.dp, colors.foilLine),
-            colors = ButtonDefaults.outlinedButtonColors(contentColor = colors.bone),
-            modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
-          ) {
-            Row(
-              horizontalArrangement = Arrangement.spacedBy(8.dp),
-              verticalAlignment = Alignment.CenterVertically,
-            ) {
-              Icon(Icons.Outlined.ContentCopy, contentDescription = null, modifier = Modifier.size(18.dp))
-              Text(
-                if (copiedTicket) "LINK COPIED" else "COPY LINK",
-                style = MaterialTheme.typography.labelLarge,
+              PaperPlaneGlyph(
+                tint = colors.onLacquer,
+                size = 18.dp,
+                triggerTick = sendTick,
+                reducedMotion = reduced,
               )
+              Text("SEND TICKET", style = MaterialTheme.typography.labelLarge, maxLines = 1)
             }
           }
-          OutlinedButton(
-            onClick = {
-              activeTab = ShareSheetTab.LIVE_ROOM
-              onStartHostRoom(station)
-            },
-            shape = RectangleShape,
-            border = BorderStroke(1.dp, colors.foil),
-            colors = ButtonDefaults.outlinedButtonColors(contentColor = colors.foilText),
-            modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
+          Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
           ) {
-            Row(
-              horizontalArrangement = Arrangement.spacedBy(8.dp),
-              verticalAlignment = Alignment.CenterVertically,
+            CopyMomentButton(
+              label = "COPY LINK",
+              copiedLabel = "COPIED",
+              compactVertical = compact,
+              icon = { tint -> LinkChainIcon(tint = tint, size = 17.dp) },
+              onClick = {
+                copyToClipboard("Elsewhere ticket", ticketUrl)
+                copiedTicketTick++
+              },
+              modifier = Modifier.weight(1f),
+            )
+            OutlinedButton(
+              onClick = {
+                onTabChange(ShareSheetTab.LIVE_ROOM)
+                onStartHostRoom(station)
+              },
+              shape = RectangleShape,
+              border = BorderStroke(1.dp, colors.foil),
+              colors = ButtonDefaults.outlinedButtonColors(contentColor = colors.foilText),
+              modifier = Modifier.weight(1f).heightIn(min = if (compact) 56.dp else 48.dp),
             ) {
-              SignalTableIcon(tint = colors.foilText, size = 18.dp, live = listenRoom.isActive)
-              Text("OPEN A LIVE LINE INSTEAD", style = MaterialTheme.typography.labelLarge)
+              if (compact) {
+                Column(
+                  horizontalAlignment = Alignment.CenterHorizontally,
+                  verticalArrangement = Arrangement.spacedBy(4.dp),
+                ) {
+                  SignalTableIcon(tint = colors.foilText, size = 17.dp, live = listenRoom.isActive)
+                  Text(
+                    "LIVE LINE",
+                    style = MaterialTheme.typography.labelSmall.copy(fontSize = 9.5.sp, letterSpacing = 0.8.sp),
+                    color = colors.foilText,
+                    maxLines = 1,
+                  )
+                }
+              } else {
+                Row(
+                  horizontalArrangement = Arrangement.spacedBy(8.dp),
+                  verticalAlignment = Alignment.CenterVertically,
+                ) {
+                  SignalTableIcon(tint = colors.foilText, size = 17.dp, live = listenRoom.isActive)
+                  Text("LIVE LINE", style = MaterialTheme.typography.labelLarge, maxLines = 1)
+                }
+              }
             }
           }
           Text(
-            text = if (copiedTicket) {
+            text = if (ticketCopiedHint) {
               "Link copied. Opens straight in Elsewhere on Android, or in any browser."
             } else {
               "Opens straight in Elsewhere on Android, or in any browser."
             },
             style = MaterialTheme.typography.bodySmall,
-            color = if (copiedTicket) colors.foilText else colors.dust,
+            color = if (ticketCopiedHint) colors.foilText else colors.dust,
             textAlign = TextAlign.Center,
           )
         } else {
-          // LIVE ROOM tab
           val roomActive = listenRoom.isActive && listenRoom.code != null
           val roomStation = listenRoom.station ?: station
           if (!roomActive || listenRoom.status == ListenRoomStatus.CREATING || listenRoom.status == ListenRoomStatus.ERROR) {
@@ -304,6 +376,7 @@ fun ShareTicketSheet(
                 Text(
                   if (listenRoom.status == ListenRoomStatus.CREATING) "OPENING LINE…" else "OPEN A LIVE LINE",
                   style = MaterialTheme.typography.labelLarge,
+                  maxLines = 1,
                 )
               }
             }
@@ -346,7 +419,7 @@ fun ShareTicketSheet(
               text = shortUrl,
               style = MaterialTheme.typography.labelMedium,
               letterSpacing = 0.4.sp,
-              color = if (copiedRoom) colors.foilText else colors.bone,
+              color = colors.bone,
               textAlign = TextAlign.Center,
               maxLines = 1,
               overflow = TextOverflow.Ellipsis,
@@ -354,14 +427,16 @@ fun ShareTicketSheet(
                 .fillMaxWidth()
                 .heightIn(min = 48.dp)
                 .clickable(role = Role.Button, onClickLabel = "Copy room link") {
-                  val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager
-                  clipboard?.setPrimaryClip(ClipData.newPlainText("Elsewhere room", shareUrl))
-                  copiedRoom = true
+                  copyToClipboard("Elsewhere room", shareUrl)
+                  copiedRoomTick++
                 }
                 .padding(horizontal = 8.dp, vertical = 12.dp),
             )
             Button(
-              onClick = { onShareRoomInvite(code, roomStation) },
+              onClick = {
+                inviteTick++
+                onShareRoomInvite(code, roomStation)
+              },
               shape = RectangleShape,
               colors = ButtonDefaults.buttonColors(
                 containerColor = colors.lacquer,
@@ -373,48 +448,62 @@ fun ShareTicketSheet(
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
                 verticalAlignment = Alignment.CenterVertically,
               ) {
-                Icon(Icons.Outlined.Share, contentDescription = null, modifier = Modifier.size(18.dp))
-                Text("SEND THE INVITE", style = MaterialTheme.typography.labelLarge)
-              }
-            }
-            OutlinedButton(
-              onClick = {
-                val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager
-                clipboard?.setPrimaryClip(ClipData.newPlainText("Elsewhere room", shareUrl))
-                copiedRoom = true
-              },
-              shape = RectangleShape,
-              border = BorderStroke(1.dp, colors.foilLine),
-              colors = ButtonDefaults.outlinedButtonColors(contentColor = colors.bone),
-              modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
-            ) {
-              Row(
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                verticalAlignment = Alignment.CenterVertically,
-              ) {
-                Icon(Icons.Outlined.ContentCopy, contentDescription = null, modifier = Modifier.size(18.dp))
-                Text(
-                  if (copiedRoom) "LINK COPIED" else "COPY LINK",
-                  style = MaterialTheme.typography.labelLarge,
+                PaperPlaneGlyph(
+                  tint = colors.onLacquer,
+                  size = 18.dp,
+                  triggerTick = inviteTick,
+                  reducedMotion = reduced,
                 )
+                Text("SEND THE INVITE", style = MaterialTheme.typography.labelLarge, maxLines = 1)
               }
             }
-            OutlinedButton(
-              onClick = {
-                onLeaveListenRoom()
-                onDismiss()
-              },
-              shape = RectangleShape,
-              border = BorderStroke(1.dp, colors.rule),
-              colors = ButtonDefaults.outlinedButtonColors(contentColor = colors.dust),
-              modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
+            Row(
+              modifier = Modifier.fillMaxWidth(),
+              horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
-              Row(
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                verticalAlignment = Alignment.CenterVertically,
+              CopyMomentButton(
+                label = "COPY LINK",
+                copiedLabel = "COPIED",
+                compactVertical = compact,
+                icon = { tint -> LinkChainIcon(tint = tint, size = 17.dp) },
+                onClick = {
+                  copyToClipboard("Elsewhere room", shareUrl)
+                  copiedRoomTick++
+                },
+                modifier = Modifier.weight(1f),
+              )
+              OutlinedButton(
+                onClick = {
+                  onLeaveListenRoom()
+                  onDismiss()
+                },
+                shape = RectangleShape,
+                border = BorderStroke(1.dp, colors.rule),
+                colors = ButtonDefaults.outlinedButtonColors(contentColor = colors.dust),
+                modifier = Modifier.weight(1f).heightIn(min = if (compact) 56.dp else 48.dp),
               ) {
-                StepOutIcon(tint = colors.dust, size = 18.dp)
-                Text("STEP OUT", style = MaterialTheme.typography.labelLarge)
+                if (compact) {
+                  Column(
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(4.dp),
+                  ) {
+                    StepOutIcon(tint = colors.dust, size = 17.dp)
+                    Text(
+                      "STEP OUT",
+                      style = MaterialTheme.typography.labelSmall.copy(fontSize = 9.5.sp, letterSpacing = 0.8.sp),
+                      color = colors.dust,
+                      maxLines = 1,
+                    )
+                  }
+                } else {
+                  Row(
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                  ) {
+                    StepOutIcon(tint = colors.dust, size = 17.dp)
+                    Text("STEP OUT", style = MaterialTheme.typography.labelLarge, maxLines = 1)
+                  }
+                }
               }
             }
             Text(
@@ -434,25 +523,58 @@ fun ShareTicketSheet(
 private fun ShareTabButton(
   label: String,
   selected: Boolean,
+  compactVertical: Boolean,
+  icon: @Composable (androidx.compose.ui.graphics.Color) -> Unit,
   onClick: () -> Unit,
   modifier: Modifier = Modifier,
 ) {
   val colors = LocalElsewhereColors.current
+  val tint = if (selected) colors.bone else colors.dust
+  val frameModifier = if (selected) {
+    Modifier
+      .background(colors.glideFillBrush())
+      .border(1.dp, colors.glideBorderBrush(), RectangleShape)
+  } else {
+    Modifier
+      .background(colors.ink)
+      .border(1.dp, colors.rule, RectangleShape)
+  }
   Box(
     modifier = modifier
-      .heightIn(min = 48.dp)
-      .background(if (selected) colors.foilWash else colors.ink)
-      .clickable(role = Role.Tab, onClick = onClick),
+      .heightIn(min = if (compactVertical) 52.dp else 48.dp)
+      .then(frameModifier)
+      .clickable(role = Role.Tab, onClick = onClick)
+      .padding(horizontal = 8.dp, vertical = 6.dp),
     contentAlignment = Alignment.Center,
   ) {
-    Text(
-      text = label,
-      style = MaterialTheme.typography.labelMedium,
-      letterSpacing = 1.4.sp,
-      color = if (selected) colors.foilText else colors.dust,
-      maxLines = 1,
-      overflow = TextOverflow.Ellipsis,
-    )
+    if (compactVertical) {
+      Column(
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(4.dp),
+      ) {
+        icon(if (selected) colors.foilText else colors.dust)
+        Text(
+          text = label,
+          style = MaterialTheme.typography.labelSmall.copy(fontSize = 9.5.sp, letterSpacing = 1.sp),
+          color = tint,
+          maxLines = 1,
+        )
+      }
+    } else {
+      Row(
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+      ) {
+        icon(if (selected) colors.foilText else colors.dust)
+        Text(
+          text = label,
+          style = MaterialTheme.typography.labelMedium,
+          letterSpacing = 1.2.sp,
+          color = tint,
+          maxLines = 1,
+        )
+      }
+    }
   }
 }
 

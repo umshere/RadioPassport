@@ -62,6 +62,33 @@ val EwPaperHourNight = Color(0xFF4F42A8)
 val EwPostcardDay = Color(0xFFFBF6EC)
 val EwPostcardEdgeDay = Color(0xFFD8C7A4)
 
+// Bright two-stop solar-hour signal gradients (shared with web 01-tokens-base.css)
+val EwSignalDawnStart = Color(0xFFFF5CA8)
+val EwSignalDawnEnd = Color(0xFFFFBD59)
+val EwSignalMiddayStart = Color(0xFF38E4C6)
+val EwSignalMiddayEnd = Color(0xFFFFE58F)
+val EwSignalDuskStart = Color(0xFFFF5E62)
+val EwSignalDuskEnd = Color(0xFFB46CFF)
+val EwSignalNightStart = Color(0xFF68E0CF)
+val EwSignalNightEnd = Color(0xFF9D8CFF)
+
+val EwSignalDawnDayStart = Color(0xFFC81D77)
+val EwSignalDawnDayEnd = Color(0xFFD97706)
+val EwSignalMiddayDayStart = Color(0xFF0E8A74)
+val EwSignalMiddayDayEnd = Color(0xFF1D63B8)
+val EwSignalDuskDayStart = Color(0xFFD9481E)
+val EwSignalDuskDayEnd = Color(0xFF7C3AED)
+val EwSignalNightDayStart = Color(0xFF0F766E)
+val EwSignalNightDayEnd = Color(0xFF5B3FD1)
+
+fun solarSignalStops(bucket: HourBucket?, isDark: Boolean): Pair<Color, Color> = when (bucket) {
+  HourBucket.DAWN -> if (isDark) EwSignalDawnStart to EwSignalDawnEnd else EwSignalDawnDayStart to EwSignalDawnDayEnd
+  HourBucket.MIDDAY -> if (isDark) EwSignalMiddayStart to EwSignalMiddayEnd else EwSignalMiddayDayStart to EwSignalMiddayDayEnd
+  HourBucket.DUSK -> if (isDark) EwSignalDuskStart to EwSignalDuskEnd else EwSignalDuskDayStart to EwSignalDuskDayEnd
+  HourBucket.NIGHT -> if (isDark) EwSignalNightStart to EwSignalNightEnd else EwSignalNightDayStart to EwSignalNightDayEnd
+  null -> EwLacquer to (if (isDark) EwNightFoil else EwDayFoil)
+}
+
 // Spatial order: left, right, lower, upper-right accent.
 internal data class AuroraPalette(val left: Color, val right: Color, val lower: Color, val accent: Color)
 

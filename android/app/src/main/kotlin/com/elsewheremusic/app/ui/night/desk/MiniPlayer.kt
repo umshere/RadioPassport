@@ -19,6 +19,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -55,6 +56,8 @@ import androidx.compose.foundation.gestures.drag
 import androidx.compose.ui.input.pointer.positionChange
 import com.elsewheremusic.app.audio.RoomState
 import com.elsewheremusic.app.ui.HallUiState
+import com.elsewheremusic.app.ui.components.BreathOrb
+import com.elsewheremusic.app.ui.components.SignalReturnBar
 import com.elsewheremusic.app.ui.night.CountryFlag
 import com.elsewheremusic.app.ui.night.LocalNightClock
 import com.elsewheremusic.app.ui.night.LocalReducedMotion
@@ -332,6 +335,9 @@ fun MiniPlayer(
               horizontalArrangement = Arrangement.spacedBy(5.dp),
               verticalAlignment = Alignment.CenterVertically,
             ) {
+              if (roomState.signal == com.elsewheremusic.app.audio.SignalState.LIVE) {
+                BreathOrb(bucket = currentTime?.first, live = true, reducedMotion = reduced)
+              }
               if (!currentStation.countryCode.isNullOrBlank()) CountryFlag(currentStation.countryCode)
               Text(
                 currentStation.primaryCity,
@@ -364,5 +370,11 @@ fun MiniPlayer(
         Icon(Icons.Default.SkipNext, "Next station", tint = colors.bone)
       }
     }
+    SignalReturnBar(
+      bucket = time?.first,
+      active = roomState.isTuning,
+      reducedMotion = reduced,
+      modifier = Modifier.align(Alignment.TopCenter).fillMaxWidth(),
+    )
   }
 }

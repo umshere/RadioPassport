@@ -130,6 +130,7 @@ import com.elsewheremusic.app.ui.theme.LocalElsewhereColors
 import java.time.Instant
 import java.util.Locale
 import kotlin.math.abs
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
 @Composable
@@ -162,8 +163,12 @@ fun DeskScreen(
   val questionFocus = remember { FocusRequester() }
   var returnFocus by rememberSaveable(station.uuid) { mutableStateOf<String?>(null) }
   var wasOpen by rememberSaveable(station.uuid) { mutableStateOf(false) }
+  var keeperSheetOpen by rememberSaveable(station.uuid) { mutableStateOf(false) }
   val ticketOpen = journey.ticket != null
   LaunchedEffect(ticketOpen) {
+    if (shouldAutoDismissKeeperSheet(ticketOpen, keeperSheetOpen)) {
+      keeperSheetOpen = false
+    }
     val closed = wasOpen && !ticketOpen
     wasOpen = ticketOpen
     if (!closed || journey.detour !is KeeperDetour.Idle || journey.pending) return@LaunchedEffect
@@ -355,8 +360,8 @@ fun DeskScreen(
                     offerFocus = offerFocus,
                     languageFocus = languageFocus,
                     cityFocus = cityFocus,
-                    questionFocus = questionFocus,
                     onReturnFocus = { returnFocus = it },
+                    onOpenKeeperSheet = { keeperSheetOpen = true },
                   )
                 }
                 if (journey.enabled) {
@@ -429,8 +434,8 @@ fun DeskScreen(
                   offerFocus = offerFocus,
                   languageFocus = languageFocus,
                   cityFocus = cityFocus,
-                  questionFocus = questionFocus,
                   onReturnFocus = { returnFocus = it },
+                  onOpenKeeperSheet = { keeperSheetOpen = true },
                 )
               }
               if (journey.enabled) {
@@ -500,8 +505,8 @@ fun DeskScreen(
                 offerFocus = offerFocus,
                 languageFocus = languageFocus,
                 cityFocus = cityFocus,
-                questionFocus = questionFocus,
                 onReturnFocus = { returnFocus = it },
+                onOpenKeeperSheet = { keeperSheetOpen = true },
               )
             }
             if (journey.enabled) {
@@ -510,6 +515,21 @@ fun DeskScreen(
           }
         }
       }
+    }
+    if (keeperSheetOpen) {
+      KeeperDeskSheet(
+        station = station,
+        state = uiState,
+        actions = actions,
+        songArtist = roomState.nowPlayingArtist,
+        questionFocus = questionFocus,
+        onTypedQuestion = { returnFocus = "question" },
+        onJourneyChoice = { intent ->
+          returnFocus = if (intent == KeeperJourneyIntent.LANGUAGE_ABROAD) "language" else "city"
+          actions.keeperJourney.onChoice(intent)
+        },
+        onDismiss = { keeperSheetOpen = false },
+      )
     }
   }
 }
@@ -622,12 +642,39 @@ private fun DeskStampLine(station: Station, roomState: RoomState, stamped: Boole
 @Composable
 private fun DeskQuickActions(station: Station, uiState: HallUiState, actions: NightActions) {
   val colors = LocalElsewhereColors.current
+  val reduced = LocalReducedMotion.current
+  val scope = rememberCoroutineScope()
+  var ticketTick by remember { mutableIntStateOf(0) }
+  var ticketLaunching by remember { mutableStateOf(false) }
   Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
     KeepStationButton(station, uiState, actions, Modifier.weight(1f))
-    DeskButton(
-      "Ticket", { actions.onShareTicket(station) },
-      Modifier.weight(1f), icon = Icons.Outlined.ConfirmationNumber,
-    )
+    Row(
+      modifier = Modifier
+        .weight(1f)
+        .widthIn(min = 48.dp)
+        .heightIn(min = 48.dp)
+        .clickable(enabled = !ticketLaunching, role = Role.Button) {
+          ticketLaunching = true
+          ticketTick++
+          val waitMs = paperPlaneHandoffDelayMs(reduced)
+          if (waitMs <= 0L) {
+            ticketLaunching = false
+            actions.onShareTicket(station)
+          } else {
+            scope.launch {
+              delay(waitMs)
+              ticketLaunching = false
+              actions.onShareTicket(station)
+            }
+          }
+        }
+        .padding(horizontal = 8.dp, vertical = 8.dp),
+      horizontalArrangement = Arrangement.spacedBy(6.dp, Alignment.CenterHorizontally),
+      verticalAlignment = Alignment.CenterVertically,
+    ) {
+      PaperPlaneGlyph(tint = colors.bone, size = 17.dp, triggerTick = ticketTick, reducedMotion = reduced)
+      Text("Ticket", style = MaterialTheme.typography.bodySmall, color = colors.bone, textAlign = TextAlign.Center)
+    }
     DeskButton("Stop", actions.onStopPlayback, Modifier.weight(1f), icon = Icons.Default.Stop)
   }
   val room = uiState.listenRoom
@@ -665,31 +712,18 @@ private fun DeskEditorialContent(
   offerFocus: FocusRequester,
   languageFocus: FocusRequester,
   cityFocus: FocusRequester,
-  questionFocus: FocusRequester,
   onReturnFocus: (String) -> Unit,
+  onOpenKeeperSheet: () -> Unit,
 ) {
   val colors = LocalElsewhereColors.current
   val journey = uiState.keeperJourney
-  if (journey.enabled) {
-    // Layout can finish while the incoming Desk is still transparent.
-    val transition = LocalAnimatedVisibilityScope.current?.transition
-    val exposed = journey.offerVisible && (transition == null ||
-      (transition.currentState == EnterExitState.Visible && transition.targetState == EnterExitState.Visible))
-    KeeperOfferSlot(
-      journey = journey,
-      offerFocus = offerFocus,
-      onOpen = {
-        onReturnFocus("offer")
-        actions.keeperJourney.onOpenTicket()
-      },
-      onDismiss = actions.keeperJourney.onDismissOffer,
-      // The scroll viewport clips the invitation and excludes the fixed bottom row.
-      modifier = if (!exposed) Modifier else Modifier.onGloballyPositioned { layout ->
-        val bounds = layout.boundsInWindow()
-        val area = layout.size.width.toFloat() * layout.size.height
-        if (area > 0f) actions.keeperJourney.onOfferVisibility(bounds.width * bounds.height / area)
-      },
-    )
+  val transition = LocalAnimatedVisibilityScope.current?.transition
+  val exposed = journey.enabled && journey.offerVisible && (transition == null ||
+    (transition.currentState == EnterExitState.Visible && transition.targetState == EnterExitState.Visible))
+  val offerVisibilityModifier = if (!exposed) Modifier else Modifier.onGloballyPositioned { layout ->
+    val bounds = layout.boundsInWindow()
+    val area = layout.size.width.toFloat() * layout.size.height
+    if (area > 0f) actions.keeperJourney.onOfferVisibility(bounds.width * bounds.height / area)
   }
   if (roomState.hasFailed) {
     Column(
@@ -700,24 +734,28 @@ private fun DeskEditorialContent(
       DeskButton("Next nearby →", actions.onTryNextStation)
     }
   }
-  KeeperPostcardPanel(station, uiState, actions)
-  if (uiState.nearbyStations.isNotEmpty()) {
-    NearbyStations(station, uiState.nearbyStations, actions)
-  }
-  KeeperQuestionPanel(
-    station,
-    uiState,
-    actions,
+  KeeperDeskCard(
+    station = station,
+    state = uiState,
+    actions = actions,
     songArtist = roomState.nowPlayingArtist,
+    offerFocus = offerFocus,
     languageFocus = languageFocus,
     cityFocus = cityFocus,
-    questionFocus = questionFocus,
-    onTypedQuestion = { onReturnFocus("question") },
+    offerVisibilityModifier = offerVisibilityModifier,
+    onOpenOfferTicket = {
+      onReturnFocus("offer")
+      actions.keeperJourney.onOpenTicket()
+    },
     onJourneyChoice = { intent ->
       onReturnFocus(if (intent == KeeperJourneyIntent.LANGUAGE_ABROAD) "language" else "city")
       actions.keeperJourney.onChoice(intent)
     },
+    onOpenSheet = onOpenKeeperSheet,
   )
+  if (uiState.nearbyStations.isNotEmpty()) {
+    NearbyStations(station, uiState.nearbyStations, actions)
+  }
 }
 
 /** Below these, first the artwork and then the full header no longer fit above an open ticket. */

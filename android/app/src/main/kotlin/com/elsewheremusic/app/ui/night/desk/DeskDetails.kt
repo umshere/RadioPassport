@@ -2,7 +2,11 @@ package com.elsewheremusic.app.ui.night.desk
 
 import androidx.compose.animation.ExperimentalSharedTransitionApi
 import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.snap
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
@@ -24,11 +28,11 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Pause
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Refresh
-import androidx.compose.material.icons.outlined.HourglassEmpty
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
@@ -62,6 +66,11 @@ import com.elsewheremusic.app.ui.night.NightActions
 import com.elsewheremusic.app.ui.night.SettleEasing
 import com.elsewheremusic.app.ui.night.StationPlate
 import com.elsewheremusic.app.ui.theme.LocalElsewhereColors
+import com.elsewheremusic.app.ui.theme.solarSignalStops
+import com.elsewheremusic.app.ui.night.LocalNightClock
+import java.time.Instant
+import kotlin.math.PI
+import kotlin.math.sin
 
 @OptIn(ExperimentalSharedTransitionApi::class)
 @Composable
@@ -121,12 +130,45 @@ internal fun PlaySeal(
   val enabled = !room.isTuning || room.castStatus == CastStatus.CONNECTED
   val (icon, label) = when {
     room.hasFailed -> Icons.Filled.Refresh to "Retry playback"
-    room.isTuning -> Icons.Outlined.HourglassEmpty to if (enabled) "Pause playback" else room.signalLabel
+    room.isTuning -> null to if (enabled) "Pause playback" else room.signalLabel
     room.signal == SignalState.LIVE -> Icons.Filled.Pause to "Pause playback"
     else -> Icons.Filled.PlayArrow to "Play live"
   }
   val diameter = if (large) 88.dp else 48.dp
   val core = if (large) 70.dp else 36.dp
+  val now = LocalNightClock.current ?: Instant.now()
+  val stationHour = room.station?.localHourAndClock(now)?.first
+  val (signalStart, signalEnd) = solarSignalStops(stationHour, colors.isDark)
+  val tuningSweepAngle = if (room.isTuning && !reducedMotion) {
+    val transition = rememberInfiniteTransition(label = "playSealTuning")
+    val angle by transition.animateFloat(
+      initialValue = 0f,
+      targetValue = 360f,
+      animationSpec = infiniteRepeatable(
+        animation = tween(durationMillis = 1000, easing = LinearEasing),
+        repeatMode = RepeatMode.Restart,
+      ),
+      label = "playSealAngle",
+    )
+    angle
+  } else {
+    -90f
+  }
+  val tuningDotPhase = if (room.isTuning && !reducedMotion) {
+    val transition = rememberInfiniteTransition(label = "playSealDots")
+    val p by transition.animateFloat(
+      initialValue = 0f,
+      targetValue = 1f,
+      animationSpec = infiniteRepeatable(
+        animation = tween(durationMillis = 900, easing = LinearEasing),
+        repeatMode = RepeatMode.Restart,
+      ),
+      label = "playSealDotPhase",
+    )
+    p
+  } else {
+    0f
+  }
   val progress = key(room.station?.uuid) {
     animateFloatAsState(
       targetValue = if (stamped) 1f else room.stampProgress,
@@ -154,7 +196,19 @@ internal fun PlaySeal(
       val stroke = Stroke(2.dp.toPx())
       val span = Size(size.width - inset * 2, size.height - inset * 2)
       drawCircle(colors.rule, radius = span.width / 2, style = stroke)
-      drawArc(colors.foil, -90f, progress.value * 360f, false, Offset(inset, inset), span, style = stroke)
+      if (room.isTuning) {
+        drawArc(
+          color = androidx.compose.ui.graphics.lerp(signalStart, signalEnd, 0.35f),
+          startAngle = tuningSweepAngle,
+          sweepAngle = 110f,
+          useCenter = false,
+          topLeft = Offset(inset, inset),
+          size = span,
+          style = stroke,
+        )
+      } else {
+        drawArc(colors.foil, -90f, progress.value * 360f, false, Offset(inset, inset), span, style = stroke)
+      }
     }
     Box(
       Modifier.size(core).background(colors.lacquer, CircleShape)
@@ -163,7 +217,28 @@ internal fun PlaySeal(
         .border(1.dp, colors.onLacquer.copy(alpha = 0.25f), CircleShape),
       contentAlignment = Alignment.Center,
     ) {
-      Icon(icon, null, modifier = Modifier.size(if (large) 30.dp else 19.dp), tint = colors.onLacquer)
+      if (icon != null) {
+        Icon(icon, null, modifier = Modifier.size(if (large) 30.dp else 19.dp), tint = colors.onLacquer)
+      } else {
+        // 3 staggered breathing dots inside the wax seal while tuning — zero hourglass icon.
+        val dotSize = if (large) 28.dp else 18.dp
+        Canvas(Modifier.size(dotSize)) {
+          val dotRadius = if (large) 3.dp.toPx() else 2.dp.toPx()
+          val spacing = size.width / 3f
+          for (i in 0..2) {
+            val wave = if (reducedMotion) 1f else {
+              val offset = ((tuningDotPhase - i * 0.22f) % 1f + 1f) % 1f
+              0.42f + 0.58f * ((sin(offset * 2.0 * PI) + 1.0) / 2.0).toFloat()
+            }
+            val cx = center.x + (i - 1) * spacing
+            drawCircle(
+              color = colors.onLacquer.copy(alpha = wave),
+              radius = dotRadius * (0.82f + 0.22f * wave),
+              center = Offset(cx, center.y),
+            )
+          }
+        }
+      }
     }
   }
 }

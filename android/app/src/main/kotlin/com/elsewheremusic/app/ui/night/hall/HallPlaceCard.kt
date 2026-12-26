@@ -3,6 +3,11 @@ package com.elsewheremusic.app.ui.night.hall
 import android.graphics.RenderEffect
 import android.graphics.Shader
 import android.os.Build
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.snap
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
@@ -513,6 +518,7 @@ internal fun Station.offsetAt(now: Instant): String? {
 @Composable
 private fun PlaySeal(name: String, signal: SignalState, progress: Float, roomHasStation: Boolean, onPlay: () -> Unit) {
   val colors = LocalElsewhereColors.current
+  val reduced = LocalReducedMotion.current
   val buffering = signal == SignalState.BUFFERING
   val glyph = if (roomHasStation) colors.bone else colors.onLacquer
   val label = when (signal) {
@@ -521,6 +527,30 @@ private fun PlaySeal(name: String, signal: SignalState, progress: Float, roomHas
     SignalState.ERROR -> "Retry $name"
     SignalState.PAUSED -> "Resume $name"
     SignalState.IDLE -> "Listen to $name"
+  }
+  val tuningAngle = if (buffering && !reduced) {
+    val transition = rememberInfiniteTransition(label = "hallSealTuning")
+    val a by transition.animateFloat(
+      initialValue = 0f,
+      targetValue = 360f,
+      animationSpec = infiniteRepeatable(tween(1000, easing = LinearEasing), RepeatMode.Restart),
+      label = "hallSealAngle",
+    )
+    a
+  } else {
+    -90f
+  }
+  val dotPhase = if (buffering && !reduced) {
+    val transition = rememberInfiniteTransition(label = "hallSealDots")
+    val p by transition.animateFloat(
+      initialValue = 0f,
+      targetValue = 1f,
+      animationSpec = infiniteRepeatable(tween(900, easing = LinearEasing), RepeatMode.Restart),
+      label = "hallSealDotPhase",
+    )
+    p
+  } else {
+    0f
   }
   Canvas(
     Modifier.size(52.dp).clickable(enabled = !buffering, role = Role.Button, onClick = onPlay)
@@ -535,7 +565,13 @@ private fun PlaySeal(name: String, signal: SignalState, progress: Float, roomHas
     }
     drawCircle(colors.ink.copy(alpha = 0.30f), radius = r * 0.79f, style = Stroke(2.dp.toPx()))
     drawCircle(glyph.copy(alpha = 0.23f), radius = r * 0.70f, style = Stroke(1.dp.toPx()))
-    if (progress > 0f) {
+    if (buffering) {
+      val inset = 1.dp.toPx()
+      drawArc(colors.foil, tuningAngle, 110f, false,
+        topLeft = Offset(inset, inset),
+        size = Size(size.width - 2 * inset, size.height - 2 * inset),
+        style = Stroke(2.dp.toPx()))
+    } else if (progress > 0f) {
       val inset = 1.dp.toPx()
       drawArc(colors.foil, -90f, progress * 360f, false,
         topLeft = Offset(inset, inset),
@@ -543,8 +579,16 @@ private fun PlaySeal(name: String, signal: SignalState, progress: Float, roomHas
         style = Stroke(1.5.dp.toPx()))
     }
     if (buffering) {
-      for (x in listOf(-0.25f, 0f, 0.25f)) {
-        drawCircle(glyph, radius = 1.5.dp.toPx(), center = center + Offset(r * x, 0f))
+      listOf(-0.25f, 0f, 0.25f).forEachIndexed { idx, x ->
+        val wave = if (reduced) 1f else {
+          val off = ((dotPhase - idx * 0.22f) % 1f + 1f) % 1f
+          0.42f + 0.58f * ((kotlin.math.sin(off * 2.0 * kotlin.math.PI) + 1.0) / 2.0).toFloat()
+        }
+        drawCircle(
+          glyph.copy(alpha = wave),
+          radius = 1.6.dp.toPx() * (0.85f + 0.2f * wave),
+          center = center + Offset(r * x, 0f),
+        )
       }
     } else if (signal == SignalState.LIVE) {
       for (x in listOf(-0.15f, 0.15f)) {

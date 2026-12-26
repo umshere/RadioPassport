@@ -427,6 +427,27 @@ class CastController(
     return Result.success(Unit)
   }
 
+  fun pause() {
+    val client = currentSession?.remoteMediaClient ?: return
+    if (client.isPlaying || client.isBuffering) {
+      client.pause()
+      onRemotePlayStateChanged(false, false, loadGeneration)
+    }
+  }
+
+  fun resume(activeStation: Station?) {
+    val client = currentSession?.remoteMediaClient ?: return
+    if (client.isPlaying || client.isBuffering) return
+    if (loadGeneration != 0L) {
+      client.play()
+    } else if (activeStation != null) {
+      loadStation(activeStation)
+    } else {
+      client.play()
+      onRemotePlayStateChanged(true, false, loadGeneration)
+    }
+  }
+
   fun togglePlayPause(activeStation: Station?) {
     val client = currentSession?.remoteMediaClient ?: return
     if (client.isPlaying || client.isBuffering) {

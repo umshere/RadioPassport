@@ -44,6 +44,7 @@ import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.outlined.Badge
 import androidx.compose.material.icons.outlined.Map
@@ -109,6 +110,8 @@ import com.elsewheremusic.app.ui.night.desk.DeskScreen
 import com.elsewheremusic.app.ui.night.desk.KeeperDetourBar
 import com.elsewheremusic.app.ui.night.desk.ListenRoomBar
 import com.elsewheremusic.app.ui.night.desk.MiniPlayer
+import com.elsewheremusic.app.ui.night.desk.PaperPlaneGlyph
+import com.elsewheremusic.app.ui.night.desk.paperPlaneHandoffDelayMs
 import com.elsewheremusic.app.ui.night.desk.ShareSheetTab
 import com.elsewheremusic.app.ui.night.desk.ShareTicketSheet
 import com.elsewheremusic.app.ui.night.desk.SignalTableIcon
@@ -262,6 +265,19 @@ fun NightRoot(
     swipePlayerOpen = true
   }
   val onShareSheet: (Station) -> Unit = { openShareSheet(it, ShareSheetTab.TICKET) }
+  LaunchedEffect(uiState.keeperShareTick) {
+    if (uiState.keeperShareTick > 0) {
+      val target = roomState.station ?: uiState.arrivalStation
+      if (target != null) openShareSheet(target, ShareSheetTab.TICKET)
+    }
+  }
+  LaunchedEffect(uiState.keeperCloseDeskTick) {
+    if (uiState.keeperCloseDeskTick > 0) {
+      swipePlayerOpen = false
+      peekStation = null
+      if (pages.top != null) pages = NightPageStack(emptyList())
+    }
+  }
   val openLiveRoomSheet: (Station) -> Unit = { station ->
     openShareSheet(station, ShareSheetTab.LIVE_ROOM)
     if (!uiState.listenRoom.isActive) actions.onStartHostRoom(station)
@@ -983,123 +999,181 @@ fun NightRoot(
           label = "passportStamp",
         ) { toast ->
           if (toast != null) {
-            Text(
-              text = "Stamped. ${toast.city} is in your passport now.",
-              color = colors.bone,
-              style = MaterialTheme.typography.bodyMedium,
+            Row(
               modifier = Modifier
+                .widthIn(max = 420.dp)
+                .swipeToDismissCard(reducedMotion = reducedMotion, onDismiss = actions.onDismissStampToast)
                 .background(colors.hide)
                 .border(1.dp, colors.foilLine)
                 .heightIn(min = 52.dp)
-                .clickable(role = Role.Button, onClickLabel = "Open Passport") {
-                  actions.onDismissStampToast()
-                  navigate(ActiveOverlay.PASSPORT)
-                }
-                .semantics { liveRegion = LiveRegionMode.Polite }
-                .padding(horizontal = 14.dp, vertical = 12.dp),
-            )
+                .semantics { liveRegion = LiveRegionMode.Polite },
+              verticalAlignment = Alignment.CenterVertically,
+            ) {
+              Text(
+                text = "Stamped. ${toast.city} is in your passport now.",
+                color = colors.bone,
+                style = MaterialTheme.typography.bodyMedium,
+                modifier = Modifier
+                  .weight(1f, fill = false)
+                  .clickable(role = Role.Button, onClickLabel = "Open Passport") {
+                    actions.onDismissStampToast()
+                    navigate(ActiveOverlay.PASSPORT)
+                  }
+                  .padding(start = 14.dp, top = 12.dp, bottom = 12.dp, end = 4.dp),
+              )
+              IconButton(
+                onClick = actions.onDismissStampToast,
+                modifier = Modifier.size(48.dp),
+              ) {
+                Icon(Icons.Default.Close, contentDescription = "Dismiss stamp notice", tint = colors.dust, modifier = Modifier.size(18.dp))
+              }
+            }
           }
         }
         uiState.incomingRoom?.let { invite ->
-          Column(
+          Box(
             Modifier.align(Alignment.BottomCenter).widthIn(max = 520.dp).fillMaxWidth().padding(16.dp)
-              .background(colors.hide).border(1.dp, colors.foilLine).padding(16.dp)
+              .swipeToDismissCard(reducedMotion = reducedMotion, onDismiss = actions.onDismissIncomingRoom)
+              .background(colors.hide).border(1.dp, colors.foilLine)
               .semantics { liveRegion = LiveRegionMode.Polite },
-            verticalArrangement = Arrangement.spacedBy(8.dp),
           ) {
-            Row(
-              horizontalArrangement = Arrangement.spacedBy(8.dp),
-              verticalAlignment = Alignment.CenterVertically,
+            Column(
+              Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 16.dp, bottom = 12.dp),
+              verticalArrangement = Arrangement.spacedBy(8.dp),
             ) {
-              SignalTableIcon(tint = colors.foilText, size = 18.dp, live = true)
+              Row(
+                modifier = Modifier.padding(end = 36.dp),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalAlignment = Alignment.CenterVertically,
+              ) {
+                SignalTableIcon(tint = colors.foilText, size = 18.dp, live = true)
+                Text(
+                  text = if (invite.listeners <= 1) "A friend opened a live line" else "${invite.listeners} listening together",
+                  color = colors.foilText,
+                  style = MaterialTheme.typography.labelLarge,
+                )
+              }
               Text(
-                text = if (invite.listeners <= 1) "A friend opened a live line" else "${invite.listeners} listening together",
-                color = colors.foilText,
-                style = MaterialTheme.typography.labelLarge,
-              )
-            }
-            Text(
-              text = invite.station.name,
-              color = colors.bone,
-              style = MaterialTheme.typography.titleMedium,
-              maxLines = 2,
-              overflow = TextOverflow.Ellipsis,
-            )
-            Text(
-              text = invite.station.primaryCity,
-              color = colors.dust,
-              style = MaterialTheme.typography.bodyMedium,
-              maxLines = 1,
-              overflow = TextOverflow.Ellipsis,
-            )
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-              Text(
-                text = "PULL UP A CHAIR",
-                color = colors.foilText,
-                style = MaterialTheme.typography.labelLarge,
-                modifier = Modifier.heightIn(min = 48.dp)
-                  .clickable(role = Role.Button, onClick = actions.onAcceptIncomingRoom)
-                  .padding(horizontal = 12.dp, vertical = 12.dp),
+                text = invite.station.name,
+                color = colors.bone,
+                style = MaterialTheme.typography.titleMedium,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
               )
               Text(
-                text = "Not now",
+                text = invite.station.primaryCity,
                 color = colors.dust,
-                style = MaterialTheme.typography.labelLarge,
-                modifier = Modifier.heightIn(min = 48.dp)
-                  .clickable(role = Role.Button, onClick = actions.onDismissIncomingRoom)
-                  .padding(horizontal = 12.dp, vertical = 12.dp),
+                style = MaterialTheme.typography.bodyMedium,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
               )
+              Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text(
+                  text = "PULL UP A CHAIR",
+                  color = colors.foilText,
+                  style = MaterialTheme.typography.labelLarge,
+                  modifier = Modifier.heightIn(min = 48.dp)
+                    .clickable(role = Role.Button, onClick = actions.onAcceptIncomingRoom)
+                    .padding(horizontal = 12.dp, vertical = 12.dp),
+                )
+                Text(
+                  text = "Not now",
+                  color = colors.dust,
+                  style = MaterialTheme.typography.labelLarge,
+                  modifier = Modifier.heightIn(min = 48.dp)
+                    .clickable(role = Role.Button, onClick = actions.onDismissIncomingRoom)
+                    .padding(horizontal = 12.dp, vertical = 12.dp),
+                )
+              }
+            }
+            IconButton(
+              onClick = actions.onDismissIncomingRoom,
+              modifier = Modifier.align(Alignment.TopEnd).size(48.dp),
+            ) {
+              Icon(Icons.Default.Close, contentDescription = "Close live line invite", tint = colors.dust, modifier = Modifier.size(18.dp))
             }
           }
         }
         if (uiState.incomingRoom == null) {
           uiState.incomingTicket?.let { ticket ->
-            Column(
+            Box(
               Modifier.align(Alignment.BottomCenter).widthIn(max = 520.dp).fillMaxWidth().padding(16.dp)
-                .background(colors.hide).border(1.dp, colors.foilLine).padding(16.dp)
+                .swipeToDismissCard(reducedMotion = reducedMotion, onDismiss = actions.onDismissIncomingTicket)
+                .background(colors.hide).border(1.dp, colors.foilLine)
                 .semantics { liveRegion = LiveRegionMode.Polite },
-              verticalArrangement = Arrangement.spacedBy(8.dp),
             ) {
-              Text("A friend sent you a ticket", color = colors.dust, style = MaterialTheme.typography.labelLarge)
-              Text(ticket.name, color = colors.bone, style = MaterialTheme.typography.titleMedium)
-              Text(ticket.primaryCity, color = colors.dust, style = MaterialTheme.typography.bodyMedium)
-              Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text("Land here", color = colors.foilText, style = MaterialTheme.typography.labelLarge,
-                  modifier = Modifier.heightIn(min = 48.dp)
-                    .clickable(role = Role.Button, onClick = actions.onAcceptIncomingTicket).padding(12.dp))
-                Text("Not now", color = colors.dust, style = MaterialTheme.typography.labelLarge,
-                  modifier = Modifier.heightIn(min = 48.dp)
-                    .clickable(role = Role.Button, onClick = actions.onDismissIncomingTicket).padding(12.dp))
+              Column(
+                Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 16.dp, bottom = 12.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+              ) {
+                Text(
+                  "A friend sent you a ticket",
+                  color = colors.dust,
+                  style = MaterialTheme.typography.labelLarge,
+                  modifier = Modifier.padding(end = 36.dp),
+                )
+                Text(ticket.name, color = colors.bone, style = MaterialTheme.typography.titleMedium)
+                Text(ticket.primaryCity, color = colors.dust, style = MaterialTheme.typography.bodyMedium)
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                  Text("Land here", color = colors.foilText, style = MaterialTheme.typography.labelLarge,
+                    modifier = Modifier.heightIn(min = 48.dp)
+                      .clickable(role = Role.Button, onClick = actions.onAcceptIncomingTicket).padding(12.dp))
+                  Text("Not now", color = colors.dust, style = MaterialTheme.typography.labelLarge,
+                    modifier = Modifier.heightIn(min = 48.dp)
+                      .clickable(role = Role.Button, onClick = actions.onDismissIncomingTicket).padding(12.dp))
+                }
+              }
+              IconButton(
+                onClick = actions.onDismissIncomingTicket,
+                modifier = Modifier.align(Alignment.TopEnd).size(48.dp),
+              ) {
+                Icon(Icons.Default.Close, contentDescription = "Close ticket invite", tint = colors.dust, modifier = Modifier.size(18.dp))
               }
             }
           }
         }
         if (updateReadyToInstall && uiState.incomingRoom == null && uiState.incomingTicket == null) {
-          Column(
+          Box(
             Modifier.align(Alignment.BottomCenter).widthIn(max = 520.dp).fillMaxWidth().padding(16.dp)
-              .background(colors.hide).border(1.dp, colors.foilLine).padding(16.dp)
+              .swipeToDismissCard(reducedMotion = reducedMotion, onDismiss = actions.onDismissAppUpdate)
+              .background(colors.hide).border(1.dp, colors.foilLine)
               .semantics { liveRegion = LiveRegionMode.Polite },
-            verticalArrangement = Arrangement.spacedBy(8.dp),
           ) {
-            Text("A new Elsewhere is ready.", color = colors.bone, style = MaterialTheme.typography.titleSmall)
-            Text("Downloaded quietly while you listened.", color = colors.dust, style = MaterialTheme.typography.bodySmall)
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Column(
+              Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 16.dp, bottom = 12.dp),
+              verticalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
               Text(
-                text = "RESTART",
-                color = colors.foilText,
-                style = MaterialTheme.typography.labelLarge,
-                modifier = Modifier.heightIn(min = 48.dp)
-                  .clickable(role = Role.Button, onClick = actions.onCompleteAppUpdate)
-                  .padding(horizontal = 12.dp, vertical = 12.dp),
+                "A new Elsewhere is ready.",
+                color = colors.bone,
+                style = MaterialTheme.typography.titleSmall,
+                modifier = Modifier.padding(end = 36.dp),
               )
-              Text(
-                text = "Later",
-                color = colors.dust,
-                style = MaterialTheme.typography.labelLarge,
-                modifier = Modifier.heightIn(min = 48.dp)
-                  .clickable(role = Role.Button, onClick = actions.onDismissAppUpdate)
-                  .padding(horizontal = 12.dp, vertical = 12.dp),
-              )
+              Text("Downloaded quietly while you listened.", color = colors.dust, style = MaterialTheme.typography.bodySmall)
+              Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text(
+                  text = "RESTART",
+                  color = colors.foilText,
+                  style = MaterialTheme.typography.labelLarge,
+                  modifier = Modifier.heightIn(min = 48.dp)
+                    .clickable(role = Role.Button, onClick = actions.onCompleteAppUpdate)
+                    .padding(horizontal = 12.dp, vertical = 12.dp),
+                )
+                Text(
+                  text = "Later",
+                  color = colors.dust,
+                  style = MaterialTheme.typography.labelLarge,
+                  modifier = Modifier.heightIn(min = 48.dp)
+                    .clickable(role = Role.Button, onClick = actions.onDismissAppUpdate)
+                    .padding(horizontal = 12.dp, vertical = 12.dp),
+                )
+              }
+            }
+            IconButton(
+              onClick = actions.onDismissAppUpdate,
+              modifier = Modifier.align(Alignment.TopEnd).size(48.dp),
+            ) {
+              Icon(Icons.Default.Close, contentDescription = "Dismiss update notice", tint = colors.dust, modifier = Modifier.size(18.dp))
             }
           }
         }
@@ -1201,8 +1275,37 @@ private fun NightHeader(
       }
     }
     if (shareableStation != null) {
-      IconButton(onClick = { onShare(shareableStation) }, modifier = Modifier.size(48.dp)) {
-        Icon(Icons.Outlined.Share, "Share ${shareableStation.name}", tint = colors.bone)
+      val reduced = LocalReducedMotion.current
+      val scope = rememberCoroutineScope()
+      var shareTick by remember { mutableStateOf(0) }
+      var shareLaunching by remember { mutableStateOf(false) }
+      IconButton(
+        onClick = {
+          if (shareLaunching) return@IconButton
+          shareLaunching = true
+          shareTick++
+          val waitMs = paperPlaneHandoffDelayMs(reduced)
+          if (waitMs <= 0L) {
+            shareLaunching = false
+            onShare(shareableStation)
+          } else {
+            scope.launch {
+              delay(waitMs)
+              shareLaunching = false
+              onShare(shareableStation)
+            }
+          }
+        },
+        modifier = Modifier.size(48.dp).semantics {
+          contentDescription = "Share ${shareableStation.name}"
+        },
+      ) {
+        PaperPlaneGlyph(
+          tint = colors.bone,
+          size = 19.dp,
+          triggerTick = shareTick,
+          reducedMotion = reduced,
+        )
       }
     }
     IconButton(onClick = onSettings, modifier = Modifier.size(48.dp)) {

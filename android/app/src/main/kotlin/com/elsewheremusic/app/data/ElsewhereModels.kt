@@ -247,6 +247,7 @@ data class KeeperAskRequest(
   val facts: KeeperAskFacts,
   /** What was last talked about, so "he" and "tell me more" have a subject. */
   val about: KeeperAskAbout? = null,
+  val can: List<String> = listOf("act"),
 )
 
 @Serializable
@@ -265,6 +266,19 @@ data class KeeperSubjectResponse(val subject: KeeperSubject? = null)
 data class KeeperSubject(val title: String = "")
 
 @Serializable
+data class KeeperAskFind(
+  val query: String = "",
+  val label: String = "",
+  val country: String? = null,
+)
+
+@Serializable
+data class KeeperAskAction(
+  val kind: String = "",
+  val hour: String? = null,
+)
+
+@Serializable
 data class KeeperAskResponse(
   val answer: String? = null,
   val state: String? = null,
@@ -273,6 +287,9 @@ data class KeeperAskResponse(
   val source: String? = null,
   val error: String? = null,
   val topic: String? = null,
+  val act: String? = null,
+  val find: KeeperAskFind? = null,
+  val action: KeeperAskAction? = null,
 )
 
 @Serializable

@@ -2,6 +2,7 @@ package com.elsewheremusic.app.ui.components
 
 import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.State
 import androidx.compose.animation.core.Animatable
@@ -90,6 +91,9 @@ import com.elsewheremusic.app.data.Station
 import com.elsewheremusic.app.ui.theme.AzeretMonoFamily
 import com.elsewheremusic.app.ui.theme.LocalElsewhereColors
 import com.elsewheremusic.app.ui.theme.NewsreaderFamily
+import com.elsewheremusic.app.ui.theme.solarSignalBrush
+import com.elsewheremusic.app.ui.theme.solarSignalStops
+import com.elsewheremusic.app.ui.night.desk.CheckStampIcon
 
 @Composable
 fun ElsewhereSeal(size: Dp = 22.dp, modifier: Modifier = Modifier) {
@@ -1040,5 +1044,291 @@ fun RoomLightOverlay(
           translationY = if (topStage) bandTop.toPx() else -0.62f * size.height
         },
     )
+  }
+}
+
+/** Thin 2dp oscilloscope sweep along the MiniPlayer top edge while buffering. */
+@Composable
+fun SignalReturnBar(
+  bucket: HourBucket?,
+  active: Boolean,
+  reducedMotion: Boolean,
+  modifier: Modifier = Modifier,
+) {
+  val colors = LocalElsewhereColors.current
+  val alpha by animateFloatAsState(
+    targetValue = if (active) 1f else 0f,
+    animationSpec = if (reducedMotion) snap() else tween(260, easing = FastOutSlowInEasing),
+    label = "signalReturnAlpha",
+  )
+  if (alpha <= 0.01f && !active) return
+  val sweep = if (!reducedMotion && active) {
+    val transition = rememberInfiniteTransition(label = "signalReturnSweep")
+    val x by transition.animateFloat(
+      initialValue = -0.35f,
+      targetValue = 1.0f,
+      animationSpec = infiniteRepeatable(
+        animation = tween(durationMillis = 1250, easing = LinearEasing),
+        repeatMode = RepeatMode.Restart,
+      ),
+      label = "signalReturnX",
+    )
+    x
+  } else {
+    0.25f
+  }
+  val (startColor, endColor) = solarSignalStops(bucket, colors.isDark)
+  Canvas(
+    modifier = modifier
+      .height(2.dp)
+      .graphicsLayer { this.alpha = alpha },
+  ) {
+    drawRect(color = colors.rule.copy(alpha = 0.45f))
+    val pulseWidth = if (reducedMotion) size.width else size.width * 0.36f
+    val left = if (reducedMotion) 0f else sweep * size.width
+    drawRect(
+      brush = Brush.horizontalGradient(
+        0f to Color.Transparent,
+        0.3f to startColor,
+        0.7f to endColor,
+        1f to Color.Transparent,
+        startX = left,
+        endX = left + pulseWidth,
+      ),
+      topLeft = Offset(left, 0f),
+      size = Size(pulseWidth, size.height),
+    )
+  }
+}
+
+/** Subtle 4s breathing dot beside live station headers. */
+@Composable
+fun BreathOrb(
+  bucket: HourBucket?,
+  live: Boolean,
+  reducedMotion: Boolean,
+  modifier: Modifier = Modifier,
+) {
+  val colors = LocalElsewhereColors.current
+  val (startColor, endColor) = solarSignalStops(bucket, colors.isDark)
+  val orbColor = if (live) lerp(startColor, endColor, 0.35f) else colors.dust
+  val phase = if (live && !reducedMotion) {
+    val transition = rememberInfiniteTransition(label = "breathOrb")
+    val p by transition.animateFloat(
+      initialValue = 0f,
+      targetValue = 1f,
+      animationSpec = infiniteRepeatable(
+        animation = tween(durationMillis = 4000, easing = FastOutSlowInEasing),
+        repeatMode = RepeatMode.Reverse,
+      ),
+      label = "breathOrbP",
+    )
+    p
+  } else {
+    0.5f
+  }
+  val orbScale = if (live && !reducedMotion) 0.88f + 0.26f * phase else 1f
+  val orbAlpha = if (live && !reducedMotion) 0.52f + 0.48f * phase else if (live) 1f else 0.55f
+  Box(
+    modifier = modifier
+      .size(7.dp)
+      .graphicsLayer {
+        scaleX = orbScale
+        scaleY = orbScale
+        alpha = orbAlpha
+      }
+      .clip(CircleShape)
+      .background(orbColor),
+  )
+}
+
+/** 4 thin vertical bars dancing in the station's bright two-stop solar-hour gradient. */
+@Composable
+fun LiveLevelBars(
+  bucket: HourBucket?,
+  playing: Boolean,
+  reducedMotion: Boolean,
+  modifier: Modifier = Modifier,
+) {
+  val colors = LocalElsewhereColors.current
+  val animate = playing && !reducedMotion
+  val heights: List<Float> = if (animate) {
+    val transition = rememberInfiniteTransition(label = "liveLevelBars")
+    val b0 by transition.animateFloat(0.28f, 0.96f, infiniteRepeatable(tween(520, easing = FastOutSlowInEasing), RepeatMode.Reverse), label = "b0")
+    val b1 by transition.animateFloat(0.88f, 0.32f, infiniteRepeatable(tween(640, easing = FastOutSlowInEasing), RepeatMode.Reverse), label = "b1")
+    val b2 by transition.animateFloat(0.38f, 1.0f, infiniteRepeatable(tween(460, easing = FastOutSlowInEasing), RepeatMode.Reverse), label = "b2")
+    val b3 by transition.animateFloat(0.76f, 0.26f, infiniteRepeatable(tween(590, easing = FastOutSlowInEasing), RepeatMode.Reverse), label = "b3")
+    listOf(b0, b1, b2, b3)
+  } else if (playing) {
+    listOf(0.55f, 0.92f, 0.42f, 0.74f)
+  } else {
+    listOf(0.24f, 0.24f, 0.24f, 0.24f)
+  }
+  val brush = colors.solarSignalBrush(bucket)
+  Canvas(modifier = modifier.size(width = 16.dp, height = 14.dp)) {
+    val barWidth = 2.5.dp.toPx()
+    val gap = 2.dp.toPx()
+    heights.forEachIndexed { idx, frac ->
+      val barHeight = (size.height * frac).coerceAtLeast(2.dp.toPx())
+      drawRect(
+        brush = brush,
+        topLeft = Offset(idx * (barWidth + gap), size.height - barHeight),
+        size = Size(barWidth, barHeight),
+      )
+    }
+  }
+}
+
+/** Heart glyph with squash/rebound spring, lacquer ring burst, and 6 brass rays when kept. */
+@Composable
+fun LikeBurstGlyph(
+  liked: Boolean,
+  tint: Color,
+  reducedMotion: Boolean,
+  modifier: Modifier = Modifier,
+  size: Dp = 18.dp,
+) {
+  val colors = LocalElsewhereColors.current
+  val scale = remember { Animatable(1f) }
+  val burst = remember { Animatable(0f) }
+  var previous by remember { mutableStateOf(liked) }
+
+  LaunchedEffect(liked, reducedMotion) {
+    if (liked && !previous && !reducedMotion) {
+      burst.snapTo(0f)
+      scale.snapTo(0.76f)
+      launch { burst.animateTo(1f, tween(480, easing = FastOutSlowInEasing)) }
+      scale.animateTo(1.24f, tween(130, easing = FastOutSlowInEasing))
+      scale.animateTo(0.96f, tween(110, easing = FastOutSlowInEasing))
+      scale.animateTo(1f, tween(120, easing = FastOutSlowInEasing))
+    } else if (reducedMotion) {
+      scale.snapTo(1f)
+      burst.snapTo(0f)
+    }
+    previous = liked
+  }
+
+  Canvas(
+    modifier = modifier
+      .size(size)
+      .graphicsLayer {
+        scaleX = scale.value
+        scaleY = scale.value
+      },
+  ) {
+    val s = this.size.minDimension / 24f
+    val b = burst.value
+    if (b > 0f && b < 1f) {
+      val ringAlpha = (1f - b) * 0.72f
+      drawCircle(
+        color = colors.lacquer.copy(alpha = ringAlpha),
+        radius = (7f + b * 9f) * s,
+        center = center,
+        style = Stroke(width = 1.4f * s),
+      )
+      for (i in 0 until 6) {
+        val angle = (i * 60.0) * Math.PI / 180.0
+        val r0 = (8.5f + b * 5f) * s
+        val r1 = (11.5f + b * 7.5f) * s
+        drawLine(
+          color = colors.foil.copy(alpha = ringAlpha),
+          start = Offset(center.x + (kotlin.math.cos(angle) * r0).toFloat(), center.y + (kotlin.math.sin(angle) * r0).toFloat()),
+          end = Offset(center.x + (kotlin.math.cos(angle) * r1).toFloat(), center.y + (kotlin.math.sin(angle) * r1).toFloat()),
+          strokeWidth = 1.3f * s,
+          cap = StrokeCap.Square,
+        )
+      }
+    }
+    val heart = androidx.compose.ui.graphics.Path().apply {
+      moveTo(12f * s, 20.2f * s)
+      cubicTo(5.6f * s, 15.8f * s, 3f * s, 12.1f * s, 3f * s, 8.6f * s)
+      cubicTo(3f * s, 5.7f * s, 5.2f * s, 3.8f * s, 7.8f * s, 3.8f * s)
+      cubicTo(9.6f * s, 3.8f * s, 11.1f * s, 4.7f * s, 12f * s, 6.2f * s)
+      cubicTo(12.9f * s, 4.7f * s, 14.4f * s, 3.8f * s, 16.2f * s, 3.8f * s)
+      cubicTo(18.8f * s, 3.8f * s, 21f * s, 5.7f * s, 21f * s, 8.6f * s)
+      cubicTo(21f * s, 12.1f * s, 18.4f * s, 15.8f * s, 12f * s, 20.2f * s)
+      close()
+    }
+    if (liked) {
+      drawPath(heart, color = tint)
+    } else {
+      drawPath(heart, color = tint, style = Stroke(width = 1.6f * s, cap = StrokeCap.Square))
+    }
+  }
+}
+
+/** Outlined square button that morphs icon to drawn checkmark and holds [copiedLabel] for 2s. */
+@Composable
+fun CopyMomentButton(
+  label: String,
+  copiedLabel: String = "COPIED",
+  icon: @Composable (Color) -> Unit,
+  onClick: () -> Unit,
+  modifier: Modifier = Modifier,
+  compactVertical: Boolean = false,
+) {
+  val colors = LocalElsewhereColors.current
+  val reduced = com.elsewheremusic.app.ui.night.LocalReducedMotion.current
+  var copyTick by remember { mutableIntStateOf(0) }
+  var copied by remember { mutableStateOf(false) }
+  val checkProgress = remember { Animatable(0f) }
+
+  LaunchedEffect(copyTick, reduced) {
+    if (copyTick <= 0) return@LaunchedEffect
+    copied = true
+    if (reduced) {
+      checkProgress.snapTo(1f)
+    } else {
+      checkProgress.snapTo(0f)
+      checkProgress.animateTo(1f, tween(240, easing = FastOutSlowInEasing))
+    }
+    delay(2000L)
+    copied = false
+    checkProgress.snapTo(0f)
+  }
+
+  val tint = if (copied) colors.foil else colors.bone
+  val borderColor = if (copied) colors.foil else colors.foilLine
+  Box(
+    modifier = modifier
+      .height(if (compactVertical) 56.dp else 48.dp)
+      .background(if (copied) colors.foilWash else Color.Transparent)
+      .border(1.dp, borderColor)
+      .clickable(role = androidx.compose.ui.semantics.Role.Button) {
+        copyTick++
+        onClick()
+      }
+      .padding(horizontal = 10.dp),
+    contentAlignment = Alignment.Center,
+  ) {
+    if (compactVertical) {
+      Column(
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(4.dp),
+      ) {
+        if (copied) CheckStampIcon(tint = tint, size = 17.dp, progress = checkProgress.value)
+        else icon(tint)
+        Text(
+          text = if (copied) copiedLabel else label,
+          style = MaterialTheme.typography.labelSmall.copy(fontSize = 9.5.sp, letterSpacing = 0.8.sp),
+          color = tint,
+          maxLines = 1,
+        )
+      }
+    } else {
+      Row(
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+      ) {
+        if (copied) CheckStampIcon(tint = tint, size = 17.dp, progress = checkProgress.value)
+        else icon(tint)
+        Text(
+          text = if (copied) copiedLabel else label,
+          style = MaterialTheme.typography.labelLarge,
+          color = tint,
+          maxLines = 1,
+        )
+      }
+    }
   }
 }

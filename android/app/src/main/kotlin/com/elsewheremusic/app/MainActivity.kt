@@ -22,17 +22,19 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Modifier
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import com.elsewheremusic.app.data.StampStore
 import com.elsewheremusic.app.data.Station
 import com.elsewheremusic.app.data.listenRoomShareText
 import com.elsewheremusic.app.ui.ElsewhereViewModel
 import com.elsewheremusic.app.ui.night.KeeperJourneyActions
 import com.elsewheremusic.app.ui.night.LaunchShaderOverlay
+import com.elsewheremusic.app.ui.night.LaunchShaderSession
 import com.elsewheremusic.app.ui.night.shouldShowFirstLaunchShader
 import com.elsewheremusic.app.ui.screens.ElsewhereApp
 import com.elsewheremusic.app.ui.theme.ElsewhereTheme
@@ -59,9 +61,8 @@ class MainActivity : AppCompatActivity() {
     inAppUpdateController.checkAndPrompt(appUpdateLauncher)
 
     val handledExternalTarget = dispatchLaunchIntent(intent, restoredInstance = savedInstanceState != null)
-    val stampStore = StampStore(this)
     val showLaunchShaderInitially = shouldShowFirstLaunchShader(
-      hasSeenLaunchShader = stampStore.loadHasSeenLaunchShader(),
+      hasSeenLaunchShader = LaunchShaderSession.hasShownInProcess,
       isRestoredInstance = savedInstanceState != null,
       hasShortcutOrDeepLink = handledExternalTarget,
     )
@@ -72,7 +73,15 @@ class MainActivity : AppCompatActivity() {
       val updateReadyToInstall by inAppUpdateController.updateReadyToInstall.collectAsStateWithLifecycle()
       val systemIsDark = isSystemInDarkTheme()
       var showLaunchShader by rememberSaveable { mutableStateOf(showLaunchShaderInitially) }
+      var mountApp by remember { mutableStateOf(!showLaunchShaderInitially) }
       SideEffect { viewModel.onSystemThemeChanged(systemIsDark) }
+
+      LaunchedEffect(Unit) {
+        if (!mountApp) {
+          withFrameNanos {}
+          mountApp = true
+        }
+      }
 
       LaunchedEffect(showLaunchShader) {
         if (!showLaunchShader && !notificationPromptAttempted && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
@@ -113,7 +122,8 @@ class MainActivity : AppCompatActivity() {
           color = MaterialTheme.colorScheme.background,
         ) {
           Box(Modifier.fillMaxSize()) {
-            ElsewhereApp(
+            if (mountApp) {
+              ElsewhereApp(
             uiState = uiState,
             roomState = roomState,
             onSearchQueryChange = viewModel::onSearchQueryChange,
@@ -136,6 +146,8 @@ class MainActivity : AppCompatActivity() {
             onSurpriseMe = viewModel::surpriseMe,
             onRefresh = viewModel::refreshCatalog,
             onAskKeeper = viewModel::askKeeper,
+            onKeeperTryAnother = viewModel::tryAnotherKeeperStation,
+            onKeeperBackToPrevious = viewModel::returnFromKeeperMove,
             onAnotherPostcard = viewModel::loadAnotherPostcard,
             onConfirmArtist = viewModel::confirmKeeperArtist,
             onShareTicket = ::shareStationTicket,
@@ -176,14 +188,15 @@ class MainActivity : AppCompatActivity() {
               onChoice = viewModel::onKeeperChoice,
               onClarify = viewModel::onKeeperClarify,
               onSwitch = viewModel::onSwitch,
-              onReturn = viewModel::onReturn,
-              onRetry = viewModel::onRetry,
-            ),
-          )
+                onReturn = viewModel::onReturn,
+                onRetry = viewModel::onRetry,
+              ),
+            )
+            }
             if (showLaunchShader) {
               LaunchShaderOverlay(
                 onFinished = {
-                  stampStore.saveHasSeenLaunchShader(true)
+                  LaunchShaderSession.hasShownInProcess = true
                   showLaunchShader = false
                 },
               )

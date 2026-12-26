@@ -1,15 +1,27 @@
 package com.elsewheremusic.app.ui.night.desk
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.style.TextAlign
+import com.elsewheremusic.app.ui.components.LikeBurstGlyph
+import com.elsewheremusic.app.ui.night.LocalReducedMotion
+import com.elsewheremusic.app.ui.theme.glideBorderBrush
+import com.elsewheremusic.app.ui.theme.glideFillBrush
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
@@ -196,11 +208,35 @@ internal fun Station.streamFacts(): List<String> = listOfNotNull(
 internal fun KeepStationButton(station: Station, state: HallUiState, actions: NightActions, modifier: Modifier) {
   val kept = station.uuid in state.keptIds
   val colors = LocalElsewhereColors.current
-  DeskButton(
-    if (kept) "Kept" else "Keep",
-    { actions.onToggleKeep(station) },
-    modifier.semantics { stateDescription = if (kept) "Kept station" else "Station not kept" },
-    icon = if (kept) Icons.Filled.Favorite else Icons.Outlined.FavoriteBorder,
-    tint = if (kept) colors.lacquerText else colors.bone,
-  )
+  val reduced = LocalReducedMotion.current
+  Row(
+    modifier = modifier
+      .widthIn(min = 48.dp)
+      .heightIn(min = 48.dp)
+      .then(
+        if (kept) {
+          Modifier.background(colors.glideFillBrush()).border(1.dp, colors.glideBorderBrush(), RectangleShape)
+        } else {
+          Modifier.border(1.dp, colors.rule, RectangleShape)
+        },
+      )
+      .clickable(role = Role.Button) { actions.onToggleKeep(station) }
+      .semantics { stateDescription = if (kept) "Kept station" else "Station not kept" }
+      .padding(horizontal = 8.dp, vertical = 8.dp),
+    horizontalArrangement = Arrangement.spacedBy(6.dp, Alignment.CenterHorizontally),
+    verticalAlignment = Alignment.CenterVertically,
+  ) {
+    LikeBurstGlyph(
+      liked = kept,
+      tint = if (kept) colors.lacquerText else colors.bone,
+      reducedMotion = reduced,
+      size = 17.dp,
+    )
+    Text(
+      text = if (kept) "Kept" else "Keep",
+      style = MaterialTheme.typography.bodySmall,
+      color = if (kept) colors.lacquerText else colors.bone,
+      textAlign = TextAlign.Center,
+    )
+  }
 }

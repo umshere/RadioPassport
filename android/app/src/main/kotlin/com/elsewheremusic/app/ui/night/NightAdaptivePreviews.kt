@@ -3,10 +3,14 @@ package com.elsewheremusic.app.ui.night
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.tooling.preview.Preview
+import androidx.compose.ui.unit.dp
 import com.elsewheremusic.app.audio.RoomState
 import com.elsewheremusic.app.audio.SignalState
 import com.elsewheremusic.app.data.CountryItem
@@ -18,7 +22,11 @@ import com.elsewheremusic.app.data.Station
 import com.elsewheremusic.app.data.SubgenreFilter
 import com.elsewheremusic.app.ui.ActiveOverlay
 import com.elsewheremusic.app.ui.HallUiState
+import com.elsewheremusic.app.ui.KeeperExchange
+import com.elsewheremusic.app.ui.KeeperPostcard
 import com.elsewheremusic.app.ui.night.desk.DeskScreen
+import com.elsewheremusic.app.ui.night.desk.KeeperDeskCard
+import com.elsewheremusic.app.ui.night.desk.KeeperDeskSheetContent
 import com.elsewheremusic.app.ui.night.hall.HallScreen
 import com.elsewheremusic.app.ui.night.pages.GenrePage
 import com.elsewheremusic.app.ui.night.passport.PassportScreen
@@ -119,6 +127,8 @@ private fun previewActions() = NightActions(
   onSurpriseMe = {},
   onRefresh = {},
   onAskKeeper = {},
+  onKeeperTryAnother = {},
+  onKeeperBackToPrevious = {},
   onAnotherPostcard = {},
   onShareTicket = {},
   onHopStation = {},
@@ -354,5 +364,109 @@ private fun PreviewLaunchShader() {
       reducedMotion = false,
       modifier = Modifier.fillMaxSize(),
     )
+  }
+}
+
+@Preview(name = "Keeper Desk Card 360x320", widthDp = 360, heightDp = 320)
+@Composable
+private fun PreviewKeeperDeskCard() {
+  ElsewhereTheme(darkTheme = true) {
+    val offerFocus = remember { FocusRequester() }
+    val languageFocus = remember { FocusRequester() }
+    val cityFocus = remember { FocusRequester() }
+    val state = previewState(ActiveOverlay.DESK).copy(
+      keeperPostcard = KeeperPostcard(
+        topic = "Tokyo",
+        fact = "Shibuya\u2019s late-night listening bars spin whole vinyl sides beside small wooden counters.",
+        kind = "place",
+      ),
+      keeperHistory = listOf(
+        KeeperExchange(
+          question = "What plays here late at night?",
+          answer = "Quiet modal jazz, city pop, and ambient tapes drifting out of tiny basement rooms.",
+          fromNotebook = true,
+          stationId = PreviewTokyo.uuid,
+        ),
+      ),
+    )
+    Box(Modifier.fillMaxSize().background(LocalElsewhereColors.current.ink).padding(16.dp)) {
+      KeeperDeskCard(
+        station = PreviewTokyo,
+        state = state,
+        actions = previewActions(),
+        songArtist = null,
+        offerFocus = offerFocus,
+        languageFocus = languageFocus,
+        cityFocus = cityFocus,
+        onOpenOfferTicket = {},
+        onJourneyChoice = {},
+        onOpenSheet = {},
+      )
+    }
+  }
+}
+
+@Preview(name = "Keeper Desk Sheet 360x640", widthDp = 360, heightDp = 640)
+@Composable
+private fun PreviewKeeperSheetContent() {
+  ElsewhereTheme(darkTheme = true) {
+    val questionFocus = remember { FocusRequester() }
+    val state = previewState(ActiveOverlay.DESK).copy(
+      keeperPostcard = KeeperPostcard(
+        topic = "Tokyo",
+        fact = "Shibuya\u2019s late-night listening bars spin whole vinyl sides beside small wooden counters.",
+        kind = "place",
+      ),
+      keeperHistory = listOf(
+        KeeperExchange(
+          question = "What plays here late at night?",
+          answer = "Quiet modal jazz, city pop, and ambient tapes drifting out of tiny basement rooms.",
+          fromNotebook = true,
+          stationId = PreviewTokyo.uuid,
+        ),
+      ),
+    )
+    Box(Modifier.fillMaxSize().background(LocalElsewhereColors.current.ink)) {
+      KeeperDeskSheetContent(
+        station = PreviewTokyo,
+        state = state,
+        actions = previewActions(),
+        songArtist = null,
+        questionFocus = questionFocus,
+        onTypedQuestion = {},
+        onJourneyChoice = {},
+        onDismiss = {},
+      )
+    }
+  }
+}
+
+@Preview(name = "ShareTicketSheet S9 360x740", widthDp = 360, heightDp = 740)
+@Composable
+private fun PreviewShareTicketSheetS9() {
+  ElsewhereTheme(darkTheme = true) {
+    Box(Modifier.fillMaxSize().background(LocalElsewhereColors.current.leather)) {
+      com.elsewheremusic.app.ui.night.desk.ShareTicketSheetContent(
+        station = PreviewTokyo,
+        activeTab = com.elsewheremusic.app.ui.night.desk.ShareSheetTab.TICKET,
+      )
+    }
+  }
+}
+
+@Preview(name = "SettingsSheet S9 360x740", widthDp = 360, heightDp = 740)
+@Composable
+private fun PreviewSettingsSheetS9() {
+  ElsewhereTheme(darkTheme = true) {
+    Box(Modifier.fillMaxSize().background(LocalElsewhereColors.current.leather)) {
+      com.elsewheremusic.app.ui.night.passport.SettingsSheetContent(
+        uiState = previewState(),
+        roomState = PreviewRoom,
+        actions = previewActions(),
+        motionReduced = false,
+        onMotionReduced = {},
+        onDismiss = {},
+      )
+    }
   }
 }

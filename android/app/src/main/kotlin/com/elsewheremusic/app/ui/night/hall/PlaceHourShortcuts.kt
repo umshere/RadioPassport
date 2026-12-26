@@ -1,6 +1,11 @@
 package com.elsewheremusic.app.ui.night.hall
 
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.ui.graphics.RectangleShape
+import com.elsewheremusic.app.ui.theme.glideBorderBrush
+import com.elsewheremusic.app.ui.theme.glideFillBrush
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -83,14 +88,23 @@ internal fun PlaceHourShortcuts(
       horizontalArrangement = Arrangement.spacedBy(4.dp),
     ) {
       items(PlaceHour.entries, key = PlaceHour::name) { hour ->
+        val isSelected = hour == selected
         Text(
           text = hour.label,
           style = MaterialTheme.typography.bodyMedium,
-          color = if (hour == selected) colors.bone else colors.dust,
-          modifier = Modifier.heightIn(min = 48.dp)
-            .selectable(selected = hour == selected, role = Role.RadioButton) { onSelect(hour) }
-            .semantics { this.selected = hour == selected }
-            .padding(horizontal = 10.dp, vertical = 14.dp),
+          color = if (isSelected) colors.bone else colors.dust,
+          modifier = Modifier
+            .heightIn(min = 48.dp)
+            .then(
+              if (isSelected) {
+                Modifier.background(colors.glideFillBrush()).border(1.dp, colors.glideBorderBrush(), RectangleShape)
+              } else {
+                Modifier
+              },
+            )
+            .selectable(selected = isSelected, role = Role.RadioButton) { onSelect(hour) }
+            .semantics { this.selected = isSelected }
+            .padding(horizontal = 12.dp, vertical = 14.dp),
         )
       }
     }

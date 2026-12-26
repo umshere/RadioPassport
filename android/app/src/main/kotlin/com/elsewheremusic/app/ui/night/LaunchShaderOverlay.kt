@@ -28,6 +28,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -43,7 +44,6 @@ import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalInspectionMode
-import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
@@ -67,10 +67,15 @@ import com.elsewheremusic.app.ui.theme.NewsreaderFamily
 import kotlin.math.ceil
 import kotlin.math.hypot
 import kotlin.math.sin
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
-internal const val LAUNCH_SHADER_DURATION_MS = 2600
-internal const val LAUNCH_SHADER_REDUCED_DURATION_MS = 900
+internal const val LAUNCH_SHADER_DURATION_MS = 2250
+internal const val LAUNCH_SHADER_REDUCED_DURATION_MS = 800
+
+internal object LaunchShaderSession {
+  @Volatile var hasShownInProcess: Boolean = false
+}
 
 internal fun shouldShowFirstLaunchShader(
   hasSeenLaunchShader: Boolean,
@@ -105,7 +110,7 @@ internal fun launchShaderStateAt(
       ringRadius = 0.42f,
       ringIntensity = 0.55f,
       ignitionAlpha = 0.35f,
-      emblemAlpha = smoothstep(0f, 0.2f, p),
+      emblemAlpha = 1f,
       emblemScale = 1f,
       wordmarkAlpha = smoothstep(0.08f, 0.28f, p),
       wordmarkOffsetDp = 0f,
@@ -113,14 +118,14 @@ internal fun launchShaderStateAt(
       overlayScale = 1f,
     )
   }
-  val wordmarkReveal = smoothstep(0.18f, 0.40f, p)
+  val wordmarkReveal = smoothstep(0.08f, 0.30f, p)
   val fadeOut = smoothstep(0.78f, 1f, p)
   return LaunchShaderState(
-    ringRadius = (p - 0.08f).coerceAtLeast(0f) / 0.88f,
+    ringRadius = (p - 0.06f).coerceAtLeast(0f) / 0.90f,
     ringIntensity = smoothstep(0.06f, 0.22f, p) * (1f - smoothstep(0.76f, 0.98f, p)),
-    ignitionAlpha = smoothstep(0f, 0.14f, p) * (1f - smoothstep(0.28f, 0.52f, p)),
-    emblemAlpha = smoothstep(0f, 0.18f, p),
-    emblemScale = 0.88f + 0.12f * smoothstep(0f, 0.28f, p),
+    ignitionAlpha = smoothstep(0f, 0.14f, p) * (1f - smoothstep(0.30f, 0.54f, p)),
+    emblemAlpha = 1f,
+    emblemScale = 1f,
     wordmarkAlpha = wordmarkReveal,
     wordmarkOffsetDp = 10f * (1f - wordmarkReveal),
     overlayAlpha = 1f - fadeOut,
@@ -189,11 +194,9 @@ fun LaunchShaderOverlay(
   modifier: Modifier = Modifier,
 ) {
   val reducedMotion = rememberSystemReducedMotion()
-  val windowFocused = LocalWindowInfo.current.isWindowFocused
   val progress = remember { Animatable(0f) }
   val scope = rememberCoroutineScope()
   var skipping by remember { mutableStateOf(false) }
-  var started by remember { mutableStateOf(false) }
 
   fun skipNow() {
     if (skipping) return
@@ -210,9 +213,13 @@ fun LaunchShaderOverlay(
     }
   }
 
-  LaunchedEffect(reducedMotion, windowFocused) {
-    if (!windowFocused || started || skipping) return@LaunchedEffect
-    started = true
+  LaunchedEffect(reducedMotion) {
+    if (skipping) return@LaunchedEffect
+    // Let frame 1 settle on older devices before starting the animation clock.
+    withFrameNanos {}
+    withFrameNanos {}
+    delay(120L)
+    if (skipping) return@LaunchedEffect
     val duration = if (reducedMotion) LAUNCH_SHADER_REDUCED_DURATION_MS else LAUNCH_SHADER_DURATION_MS
     progress.animateTo(1f, tween(durationMillis = duration, easing = LinearEasing))
     if (!skipping) onFinished()

@@ -24,6 +24,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.text.font.FontWeight
+import com.elsewheremusic.app.ui.theme.glideBorderBrush
+import com.elsewheremusic.app.ui.theme.glideFillBrush
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.hideFromAccessibility
@@ -192,6 +194,7 @@ private fun AtlasTabRow(selectedPage: Int, travel: NightTravel<Int>, onSelect: (
 @Composable
 private fun TabIndicator(travel: NightTravel<Int>, modifier: Modifier = Modifier) {
   val reduced = LocalReducedMotion.current
+  val colors = LocalElsewhereColors.current
   Box(
     modifier
       .fillMaxWidth(1f / AtlasTabs.size)
@@ -203,6 +206,6 @@ private fun TabIndicator(travel: NightTravel<Int>, modifier: Modifier = Modifier
         }
         translationX = fraction * size.width
       }
-      .background(LocalElsewhereColors.current.foil),
+      .background(colors.glideBorderBrush()),
   )
 }
