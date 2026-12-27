@@ -1,1 +1,1 @@
-Passport saves are more resilient, Listen Together reconnects recover cleanly, and ticket QR codes scan in Day mode. Includes Local Sounds sleeves, station pages, and the Android Auto media discovery fix.
+Listen Together keeps guests on the current station through reconnects. Cast and radio playback recover more reliably, and the app uses less battery while idle.
