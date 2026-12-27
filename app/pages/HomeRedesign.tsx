@@ -133,7 +133,7 @@ export function HomeRedesign() {
   const listening = useListeningMode();
   const storedRoom = useRoomStore((state) => state.room);
   const room = roomForStation(storedRoom, nowPlaying?.uuid);
-  const now = useMinuteClock();
+  const now = useMinuteClock(boardSeed);
   const setEnvHour = useEnvStore((state) => state.setHomeHour);
   const pageRef = useRef<HTMLElement>(null);
   // On an unfolded display the Hall is a Book Spread: the landing band is the
@@ -215,6 +215,7 @@ export function HomeRedesign() {
     catalog,
     query,
     hour,
+    hourAt: hour ? now : null,
     place,
     countryCache,
     listeningMode: listening.listeningMode,
@@ -670,10 +671,10 @@ export function HomeRedesign() {
               sounds={localSounds}
               onSelect={(label) => {
                 cancelRequest();
+                setIntentEcho(null);
                 setHour(null);
                 setPlace(null);
                 setQuery(label);
-                submitIntent(label);
                 scrollToBoard();
               }}
             />

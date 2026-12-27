@@ -127,7 +127,7 @@ describe("homeLocalSounds", () => {
     }
   });
 
-  it("renders HomeLocalSounds with custom sleeve cover images, live ticks, and button type", () => {
+  it("renders HomeLocalSounds with custom sleeve cover images, live ticks, button type, and no misleading board count", () => {
     const src = readFileSync(
       resolve(__dirname, "../../app/components/home/HomeLocalSounds.tsx"),
       "utf8",
@@ -137,5 +137,15 @@ describe("homeLocalSounds", () => {
     expect(src).toContain("ew-sleeve-img");
     expect(src).toContain("localSoundCoverSrc");
     expect(src).toContain("sleeveTicks");
+    expect(src).not.toContain("homeGenreCount");
+
+    const homeSrc = readFileSync(
+      resolve(__dirname, "../../app/pages/HomeRedesign.tsx"),
+      "utf8",
+    );
+    const localBlock = homeSrc.slice(homeSrc.indexOf("<HomeLocalSounds"));
+    const onSelectBody = localBlock.slice(0, localBlock.indexOf("/>"));
+    expect(onSelectBody).toContain("setQuery(label)");
+    expect(onSelectBody).not.toContain("submitIntent");
   });
 });

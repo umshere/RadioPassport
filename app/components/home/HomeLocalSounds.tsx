@@ -31,7 +31,7 @@ export function HomeLocalSounds({
             <button
               type="button"
               className="ew-sleeve ew-local-sleeve"
-              aria-label={VOICE.homeLocalSoundTile(sound.label, sound.country, sound.count)}
+              aria-label={VOICE.homeLocalSoundTile(sound.label, sound.country)}
               onClick={() => onSelect(sound.label)}
             >
               <span className="ew-sleeve-cover" data-sleeve={localSoundSleeve(sound.id)} aria-hidden="true">
@@ -48,7 +48,6 @@ export function HomeLocalSounds({
               </span>
               <span className="ew-sleeve-name">{sound.label}</span>
               <span className="ew-local-sleeve-country">{sound.country}</span>
-              <span className="ew-sleeve-count">{VOICE.homeGenreCount(sound.count)}</span>
             </button>
           </li>
         ))}
