@@ -1,7 +1,9 @@
 package com.elsewheremusic.app.data
 
 import android.content.Context
+import android.util.Log
 import java.io.File
+import java.io.IOException
 import kotlinx.serialization.builtins.ListSerializer
 import kotlinx.serialization.json.Json
 
@@ -25,19 +27,33 @@ class StampStore(context: Context) {
     prefs.edit().putStringSet(KEY_STAMPED, ids).apply()
   }
 
-  fun loadStampedRecords(): List<StampedStationRecord> =
-    runCatching {
-      if (!stampsFile.exists()) return emptyList()
-      val raw = stampsFile.readText(Charsets.UTF_8)
-      if (raw.isBlank()) return emptyList()
+  fun loadStampedRecords(): List<StampedStationRecord> {
+    if (!stampsFile.exists()) return emptyList()
+    val raw = try {
+      stampsFile.readText(Charsets.UTF_8)
+    } catch (error: IOException) {
+      Log.w(TAG, "Could not read passport stamps", error)
+      return emptyList()
+    }
+    return try {
       json.decodeFromString(ListSerializer(StampedStationRecord.serializer()), raw)
-    }.getOrDefault(emptyList())
+    } catch (_: IllegalArgumentException) {
+      Log.w(TAG, "Could not decode passport stamps")
+      val backup = File(stampsFile.parentFile, "${stampsFile.name}.corrupt")
+      try {
+        writeTextAtomically(backup, raw)
+      } catch (backupError: IOException) {
+        Log.w(TAG, "Could not back up unreadable passport stamps", backupError)
+      }
+      emptyList()
+    }
+  }
 
   fun saveStampedRecords(records: List<StampedStationRecord>) {
     runCatching {
       val payload = json.encodeToString(ListSerializer(StampedStationRecord.serializer()), records)
-      stampsFile.writeText(payload, Charsets.UTF_8)
-    }
+      writeTextAtomically(stampsFile, payload)
+    }.onFailure { Log.w(TAG, "Could not save passport stamps", it) }
   }
 
   fun loadCachedCatalog(): CatalogResponse? =
@@ -53,7 +69,7 @@ class StampStore(context: Context) {
     if (catalog.stations.isEmpty()) return
     runCatching {
       val payload = json.encodeToString(CatalogResponse.serializer(), catalog)
-      catalogFile.writeText(payload, Charsets.UTF_8)
+      writeTextAtomically(catalogFile, payload)
     }
   }
 
@@ -104,11 +120,12 @@ class StampStore(context: Context) {
     if (genres.isEmpty()) return
     runCatching {
       val payload = json.encodeToString(ListSerializer(GenreTile.serializer()), genres)
-      genresFile.writeText(payload, Charsets.UTF_8)
+      writeTextAtomically(genresFile, payload)
     }
   }
 
   companion object {
+    private const val TAG = "StampStore"
     private const val PREFS_NAME = "elsewhere_passport"
     private const val KEY_STAMPED = "stamped_station_ids"
     private const val KEY_DARK_ATMOSPHERE = "dark_atmosphere"

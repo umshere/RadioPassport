@@ -246,9 +246,7 @@ class MainActivity : AppCompatActivity() {
       viewModel.playFromVoice(intent.getStringExtra(SearchManager.QUERY).orEmpty())
       return true
     }
-    val uriString = intent?.dataString
-    viewModel.handleDeepLinkUri(uriString)
-    return !uriString.isNullOrBlank()
+    return intent?.action == Intent.ACTION_VIEW && viewModel.handleDeepLinkUri(intent.dataString)
   }
 
   private fun shareStationTicket(station: Station) {

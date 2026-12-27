@@ -10,7 +10,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.test.assertHeightIsAtLeast
 import androidx.compose.ui.test.assertIsDisplayed
-import androidx.compose.ui.test.assertIsFocused
 import androidx.compose.ui.test.assertWidthIsAtLeast
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.junit4.StateRestorationTester
@@ -52,7 +51,7 @@ class KeeperDeskTest {
   private val room = RoomState(station = mango, signal = SignalState.LIVE)
   private val desk = HallUiState(activeOverlay = ActiveOverlay.DESK, arrivalStation = mango, isLoading = false)
 
-  @Test fun delayedTypedTicketSurvivesResizeAndBackRestoresTheField() {
+  @Test fun delayedTypedTicketSurvivesResizeAndClosesAfterTheKeeperSheetUnmounts() {
     val controller = KeeperJourneyController({ listOf(mango) }) { id -> CuratedStations.all.firstOrNull { it.uuid == id } }
     controller.setForeground(true)
     controller.openVisit()
@@ -86,8 +85,10 @@ class KeeperDeskTest {
         }
       }
     }
+    val openKeeper = compose.onNodeWithText("Ask about Kochi or this broadcast…")
+    openKeeper.performScrollTo().performClick()
     val field = compose.onNode(hasSetTextAction())
-    field.performScrollTo().performTextInput("Keep Malayalam outside India")
+    field.performTextInput("Keep Malayalam outside India")
     field.performImeAction()
     compose.waitForIdle()
     compose.runOnIdle {
@@ -106,7 +107,9 @@ class KeeperDeskTest {
     compose.onNodeWithText("Stay in Kochi").assertIsDisplayed()
     Espresso.pressBack()
     compose.onNodeWithText("Stay in Kochi").assertDoesNotExist()
-    field.assertIsFocused()
+    field.assertDoesNotExist()
+    openKeeper.performScrollTo().performClick()
+    field.assertIsDisplayed()
     compose.runOnIdle {
       assertEquals(0, deskCloses)
       assertEquals(0, transportCalls)

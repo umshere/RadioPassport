@@ -168,19 +168,25 @@ fun DeskScreen(
   LaunchedEffect(ticketOpen) {
     if (shouldAutoDismissKeeperSheet(ticketOpen, keeperSheetOpen)) {
       keeperSheetOpen = false
+      if (returnFocus == "question") returnFocus = null
     }
     val closed = wasOpen && !ticketOpen
     wasOpen = ticketOpen
-    if (!closed || journey.detour !is KeeperDetour.Idle || journey.pending) return@LaunchedEffect
+    if (!closed) return@LaunchedEffect
     val which = returnFocus ?: return@LaunchedEffect
     returnFocus = null
+    if (journey.detour !is KeeperDetour.Idle || journey.pending) return@LaunchedEffect
     val requester = when (which) {
-      "language" -> languageFocus
-      "city" -> cityFocus
-      "question" -> questionFocus
-      else -> if (journey.offerVisible) offerFocus else return@LaunchedEffect
+      "language" -> languageFocus.takeIf { journey.enabled }
+      "city" -> cityFocus.takeIf { journey.enabled }
+      "question" -> questionFocus.takeIf { keeperSheetOpen }
+      else -> offerFocus.takeIf { journey.enabled && journey.offerVisible && journey.offer != null }
     }
-    requester.requestFocus()
+    try {
+      requester?.requestFocus()
+    } catch (_: IllegalStateException) {
+      // A station or layout change can remove the target while the ticket closes.
+    }
   }
   val close by rememberUpdatedState(onClose)
   val density = LocalDensity.current

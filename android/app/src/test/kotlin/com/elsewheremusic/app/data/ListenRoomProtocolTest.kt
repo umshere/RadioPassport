@@ -23,6 +23,15 @@ class ListenRoomProtocolTest {
   }
 
   @Test
+  fun `room links require an Elsewhere origin and exact room path`() {
+    assertNull(extractRoomCode("https://elsewheremusic.com:8443/r/seattle-9vp9"))
+    assertNull(extractRoomCode("https://elsewheremusic.com/r/seattle-9vp9/other"))
+    assertNull(extractRoomCode("https://elsewheremusic.com/?next=/r/seattle-9vp9"))
+    assertNull(extractRoomCode("https://wrong host/r/seattle-9vp9"))
+    assertNull(extractRoomCode("custom:/r/seattle-9vp9"))
+  }
+
+  @Test
   fun `station round-trips cleanly through ListenRoomStation`() {
     val station = Station(
       uuid = "11111111-2222-3333-4444-555555555555",
@@ -82,6 +91,24 @@ class ListenRoomProtocolTest {
 
     assertNull(parseListenRoomServerMessage("not-json"))
     assertNull(parseListenRoomServerMessage("""{"type":"unknown"}"""))
+  }
+
+  @Test
+  fun `inbound room stations keep only valid network URLs`() {
+    val station = ListenRoomStation(
+      uuid = "fip",
+      name = "FIP",
+      url = "https://icecast.radiofrance.fr/fip-midfi.mp3",
+      streamUrl = "file:///local.aac",
+      favicon = "not-a-url",
+    )
+    val room = ListenRoomSnapshot(code = "paris-2k4m", station = station)
+    val safe = room.validated()?.station?.toStation()
+    assertEquals(station.url, safe?.playableUrl)
+    assertNull(safe?.streamUrl)
+    assertEquals("", safe?.favicon)
+    assertNull(room.copy(station = station.copy(url = "")).validated())
+    assertNull(room.validated(expectedCode = "tokyo-4k2m"))
   }
 
   @Test

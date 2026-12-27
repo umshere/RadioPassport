@@ -13,7 +13,6 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -68,6 +67,7 @@ import com.elsewheremusic.app.ui.theme.glideBorderBrush
 import com.elsewheremusic.app.ui.theme.glideFillBrush
 import com.google.zxing.qrcode.decoder.ErrorCorrectionLevel
 import com.google.zxing.qrcode.encoder.Encoder
+import kotlin.math.floor
 import kotlinx.coroutines.delay
 
 enum class ShareSheetTab { TICKET, LIVE_ROOM }
@@ -611,26 +611,29 @@ private fun QrStampCard(
   description: String,
 ) {
   val colors = LocalElsewhereColors.current
-  val darkColor = colors.ink
-  val lightColor = colors.bone
+  val darkColor = if (colors.isDark) colors.ink else colors.bone
+  val lightColor = if (colors.isDark) colors.bone else colors.ink
   Box(
     modifier = Modifier
       .size(196.dp)
       .background(lightColor, RectangleShape)
       .border(1.dp, colors.foilLine, RectangleShape)
-      .padding(14.dp)
+      .padding(1.dp)
       .semantics { contentDescription = description },
   ) {
-    Canvas(Modifier.fillMaxSize().aspectRatio(1f)) {
-      val cellW = size.width / matrix.size
-      val cellH = size.height / matrix.size
+    Canvas(Modifier.fillMaxSize()) {
+      val quietZoneModules = 4
+      val cell = floor(minOf(size.width, size.height) / (matrix.size + 2 * quietZoneModules))
+      if (cell < 1f) return@Canvas
+      val left = floor((size.width - matrix.size * cell) / 2f)
+      val top = floor((size.height - matrix.size * cell) / 2f)
       for (y in 0 until matrix.size) {
         for (x in 0 until matrix.size) {
           if (matrix.isDark(x, y)) {
             drawRect(
               color = darkColor,
-              topLeft = Offset(x * cellW, y * cellH),
-              size = Size(cellW + 0.5f, cellH + 0.5f),
+              topLeft = Offset(left + x * cell, top + y * cell),
+              size = Size(cell, cell),
             )
           }
         }

@@ -79,6 +79,7 @@ import com.elsewheremusic.app.data.extractArtistId
 import com.elsewheremusic.app.data.extractGenreSlug
 import com.elsewheremusic.app.data.extractRoomCode
 import com.elsewheremusic.app.data.extractTicketUuid
+import com.elsewheremusic.app.data.normalizeListenRoomCode
 import okhttp3.WebSocket
 import com.elsewheremusic.app.data.keeperRecoveryStation
 import com.elsewheremusic.app.data.languageLabel
@@ -94,6 +95,7 @@ import com.elsewheremusic.app.data.stationSpeaksLanguage
 import com.elsewheremusic.app.data.toggleKeptList
 import com.elsewheremusic.app.data.usesKeeperJourneyFixture
 import java.time.Instant
+import kotlin.random.Random
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -308,6 +310,7 @@ data class HallUiState(
 }
 
 private const val MAX_CAST_AUTO_SKIPS = 3
+private val ROOM_RECONNECT_DELAYS_MS = longArrayOf(1_500L, 3_000L, 6_000L)
 
 class ElsewhereViewModel(application: Application) : AndroidViewModel(application), KeeperJourneyTransport {
   private val api = ElsewhereApi()
@@ -316,6 +319,7 @@ class ElsewhereViewModel(application: Application) : AndroidViewModel(applicatio
   private var activeRoomSocket: WebSocket? = null
   private var roomPollJob: Job? = null
   private var roomReconnectJob: Job? = null
+  private var roomReconnectAttempt = 0
   private var roomSessionGen: Long = 0L
   private var tuningFromRoomHost: Boolean = false
   private val askedArtists = mutableSetOf<String>()
@@ -647,7 +651,7 @@ class ElsewhereViewModel(application: Application) : AndroidViewModel(applicatio
     }
   }
 
-  fun handleDeepLinkUri(uriString: String?) {
+  fun handleDeepLinkUri(uriString: String?): Boolean {
     val roomCode = extractRoomCode(uriString)
     if (roomCode != null) {
       viewModelScope.launch {
@@ -667,21 +671,20 @@ class ElsewhereViewModel(application: Application) : AndroidViewModel(applicatio
             _uiState.update { it.copy(keeperNotice = "That room has closed.") }
           }
       }
-      return
+      return true
     }
     val artistId = extractArtistId(uriString)
     val genreSlug = extractGenreSlug(uriString)
     val uuid = extractTicketUuid(uriString)
-    if (artistId == null && genreSlug == null && uuid == null) return
     if (artistId != null) {
       openArtist(artistId, autoPlay = false)
-      return
+      return true
     }
     if (genreSlug != null) {
       openGenre(genreSlug)
-      return
+      return true
     }
-    if (uuid == null) return
+    if (uuid == null) return false
     viewModelScope.launch {
       val state = _uiState.value
       val localMatch = (state.catalogStations + state.searchResults.orEmpty() + state.recentStations + CuratedStations.all)
@@ -693,6 +696,7 @@ class ElsewhereViewModel(application: Application) : AndroidViewModel(applicatio
         _uiState.update { it.copy(keeperNotice = "That ticket’s station isn’t on the board right now.") }
       }
     }
+    return true
   }
 
   fun openArtist(artistId: String, autoPlay: Boolean = false) {
@@ -1732,7 +1736,7 @@ class ElsewhereViewModel(application: Application) : AndroidViewModel(applicatio
             )
           }
           viewModelScope.launch { api.logUsage("room_open") }
-          connectRoomSocket(created.code, gen, reconnectAttempt = 0)
+          connectRoomSocket(created.code, gen)
         }
         .onFailure { err ->
           if (gen != roomSessionGen) return@onFailure
@@ -1761,8 +1765,7 @@ class ElsewhereViewModel(application: Application) : AndroidViewModel(applicatio
   }
 
   fun joinListenRoom(code: String, initialStation: Station? = null) {
-    val cleanCode = code.trim().lowercase()
-    if (cleanCode.isEmpty()) return
+    val cleanCode = normalizeListenRoomCode(code) ?: return
     tearDownRoomSession()
     val gen = roomSessionGen
     _uiState.update {
@@ -1778,14 +1781,14 @@ class ElsewhereViewModel(application: Application) : AndroidViewModel(applicatio
     }
     if (initialStation != null) {
       tuneFromRoomHost(initialStation)
-      connectRoomSocket(cleanCode, gen, reconnectAttempt = 0)
+      connectRoomSocket(cleanCode, gen)
     } else {
       viewModelScope.launch {
         listenRoomClient.fetchRoom(cleanCode)
           .onSuccess { snapshot ->
             if (gen != roomSessionGen) return@onSuccess
             applyRoomSnapshot(snapshot, gen, isGuest = true)
-            connectRoomSocket(cleanCode, gen, reconnectAttempt = 0)
+            connectRoomSocket(cleanCode, gen)
           }
           .onFailure { err ->
             if (gen != roomSessionGen) return@onFailure
@@ -1816,6 +1819,7 @@ class ElsewhereViewModel(application: Application) : AndroidViewModel(applicatio
     roomPollJob = null
     roomReconnectJob?.cancel()
     roomReconnectJob = null
+    roomReconnectAttempt = 0
     activeRoomHostToken = null
     val socket = activeRoomSocket
     activeRoomSocket = null
@@ -1865,14 +1869,17 @@ class ElsewhereViewModel(application: Application) : AndroidViewModel(applicatio
     }
   }
 
-  private fun connectRoomSocket(code: String, gen: Long, reconnectAttempt: Int) {
+  private fun connectRoomSocket(code: String, gen: Long) {
     if (gen != roomSessionGen) return
-    activeRoomSocket?.let { old -> runCatching { old.cancel() } }
-    val socket = listenRoomClient.connectWebSocket(
+    val previousSocket = activeRoomSocket
+    activeRoomSocket = null
+    previousSocket?.cancel()
+    activeRoomSocket = listenRoomClient.connectWebSocket(
       code = code,
-      onOpen = {
+      onOpen = { socket ->
         viewModelScope.launch {
-          if (gen != roomSessionGen) return@launch
+          if (gen != roomSessionGen || socket !== activeRoomSocket) return@launch
+          roomReconnectAttempt = 0
           roomPollJob?.cancel()
           roomPollJob = null
           _uiState.update { state ->
@@ -1886,12 +1893,13 @@ class ElsewhereViewModel(application: Application) : AndroidViewModel(applicatio
           }
         }
       },
-      onMessage = { message ->
+      onMessage = { socket, message ->
         viewModelScope.launch {
-          if (gen != roomSessionGen) return@launch
+          if (gen != roomSessionGen || socket !== activeRoomSocket) return@launch
           when (message) {
             is ListenRoomServerMessage.Pong -> Unit
             is ListenRoomServerMessage.State -> {
+              if (message.room.code != code) return@launch
               val isGuest = _uiState.value.listenRoom.role == ListenRoomRole.GUEST
               applyRoomSnapshot(message.room, gen, isGuest = isGuest)
             }
@@ -1904,30 +1912,30 @@ class ElsewhereViewModel(application: Application) : AndroidViewModel(applicatio
           }
         }
       },
-      onFailure = {
-        viewModelScope.launch { scheduleRoomReconnect(code, gen, reconnectAttempt) }
-      },
-      onClosed = { _, _ ->
-        viewModelScope.launch { scheduleRoomReconnect(code, gen, reconnectAttempt) }
+      onDisconnected = { socket ->
+        viewModelScope.launch {
+          if (gen != roomSessionGen || socket !== activeRoomSocket) return@launch
+          activeRoomSocket = null
+          scheduleRoomReconnect(code, gen)
+        }
       },
     )
-    activeRoomSocket = socket
   }
 
-  private fun scheduleRoomReconnect(code: String, gen: Long, attempt: Int) {
+  private fun scheduleRoomReconnect(code: String, gen: Long) {
     if (gen != roomSessionGen) return
     if (roomReconnectJob?.isActive == true) return
-    val backoffMs = listOf(1_500L, 3_000L, 6_000L)
-    if (attempt < backoffMs.size) {
+    val backoffMs = ROOM_RECONNECT_DELAYS_MS.getOrNull(roomReconnectAttempt)
+    if (backoffMs != null) {
+      roomReconnectAttempt += 1
       _uiState.update { state ->
         if (state.listenRoom.code != code) return@update state
         state.copy(listenRoom = state.listenRoom.copy(status = ListenRoomStatus.RECONNECTING))
       }
       roomReconnectJob = viewModelScope.launch {
-        delay(backoffMs[attempt])
-        if (gen == roomSessionGen) {
-          connectRoomSocket(code, gen, reconnectAttempt = attempt + 1)
-        }
+        delay(Random.nextLong(backoffMs * 3 / 4, backoffMs * 5 / 4 + 1))
+        roomReconnectJob = null
+        connectRoomSocket(code, gen)
       }
     } else {
       startRoomHttpPolling(code, gen)

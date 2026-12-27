@@ -1,6 +1,5 @@
 package com.elsewheremusic.app.data
 
-import java.net.URI
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.buildJsonObject
@@ -10,6 +9,10 @@ import kotlinx.serialization.json.jsonPrimitive
 import kotlinx.serialization.json.put
 
 val LISTEN_ROOM_CODE_REGEX = Regex("^[a-z0-9][a-z0-9-]{2,22}[a-z0-9]$")
+private val LISTEN_ROOM_PATH_REGEX = Regex("^/r/([a-zA-Z0-9-]+)/?$")
+
+internal fun normalizeListenRoomCode(value: String?): String? =
+  value?.trim()?.lowercase()?.takeIf(LISTEN_ROOM_CODE_REGEX::matches)
 
 @Serializable
 data class ListenRoomStation(
@@ -47,30 +50,15 @@ data class ListenRoomStation(
 fun Station.toListenRoomStation(): ListenRoomStation? {
   val cleanUuid = uuid.trim()
   val cleanName = name.trim()
-  val rawUrl = url.trim().ifBlank { streamUrl?.trim().orEmpty() }
-  if (cleanUuid.isEmpty() || cleanName.isEmpty() || rawUrl.isEmpty()) return null
-  val normalizedUrl = if (rawUrl.startsWith("//")) "https:$rawUrl" else rawUrl
-  if (!normalizedUrl.startsWith("http://", ignoreCase = true) &&
-    !normalizedUrl.startsWith("https://", ignoreCase = true)
-  ) {
-    return null
-  }
-  val normalizedStream = streamUrl?.trim()?.takeIf { it.isNotEmpty() }?.let {
-    if (it.startsWith("//")) "https:$it" else it
-  }?.takeIf {
-    it.startsWith("http://", ignoreCase = true) || it.startsWith("https://", ignoreCase = true)
-  }
-  val normalizedFavicon = favicon.trim().takeIf { it.isNotEmpty() }?.let {
-    if (it.startsWith("//")) "https:$it" else it
-  }?.takeIf {
-    it.startsWith("http://", ignoreCase = true) || it.startsWith("https://", ignoreCase = true)
-  }
+  if (cleanUuid.isEmpty() || cleanName.isEmpty()) return null
+  val normalizedStream = roomHttpUrl(streamUrl)
+  val normalizedUrl = roomHttpUrl(url) ?: normalizedStream ?: return null
   return ListenRoomStation(
     uuid = cleanUuid.take(128),
     name = cleanName.take(160),
-    url = normalizedUrl.take(2048),
-    streamUrl = normalizedStream?.take(2048),
-    favicon = normalizedFavicon?.take(2048),
+    url = normalizedUrl,
+    streamUrl = normalizedStream,
+    favicon = roomHttpUrl(favicon),
     city = city?.trim()?.takeIf { it.isNotEmpty() }?.take(120),
     state = state?.trim()?.takeIf { it.isNotEmpty() }?.take(120),
     country = country.trim().take(120),
@@ -83,6 +71,9 @@ fun Station.toListenRoomStation(): ListenRoomStation? {
   )
 }
 
+private fun roomHttpUrl(value: String?): String? =
+  httpUrlOrNull(value)?.takeIf { it.length <= 2048 }
+
 @Serializable
 data class ListenRoomSnapshot(
   val code: String,
@@ -90,6 +81,18 @@ data class ListenRoomSnapshot(
   val listeners: Int = 1,
   val updatedAt: Long = 0L,
 )
+
+/** Normalize all room input before a guest can hand it to playback or artwork loading. */
+internal fun ListenRoomSnapshot.validated(expectedCode: String? = null): ListenRoomSnapshot? {
+  val normalizedCode = normalizeListenRoomCode(code) ?: return null
+  if (expectedCode != null && normalizedCode != expectedCode) return null
+  val stream = roomHttpUrl(station.streamUrl)
+  val url = roomHttpUrl(station.url) ?: stream ?: return null
+  return copy(
+    code = normalizedCode,
+    station = station.copy(url = url, streamUrl = stream, favicon = roomHttpUrl(station.favicon)),
+  )
+}
 
 @Serializable
 data class ListenRoomCreateResponse(
@@ -153,30 +156,13 @@ sealed interface ListenRoomServerMessage {
 
 /** Extracts a valid Listen Together room code from `/r/<code>` or `?room=<code>`. */
 fun extractRoomCode(uriString: String?): String? {
-  val raw = uriString?.trim().orEmpty()
-  if (raw.isEmpty()) return null
-  val candidate = runCatching {
-    val uri = URI(raw)
-    val host = uri.host?.lowercase().orEmpty()
-    val allowedHost = host.isEmpty() || host == "elsewheremusic.com" || host == "www.elsewheremusic.com"
-    if (!allowedHost) return null
-
-    val path = uri.path.orEmpty()
-    val pathMatch = Regex("^/r/([^/?#]+)").find(path)?.groupValues?.getOrNull(1)
-    if (!pathMatch.isNullOrBlank()) return@runCatching pathMatch
-
-    val query = uri.rawQuery.orEmpty()
-    query.split("&")
-      .mapNotNull { part ->
-        val idx = part.indexOf('=')
-        if (idx <= 0) null else part.substring(0, idx) to part.substring(idx + 1)
-      }
-      .firstOrNull { (k, _) -> k == "room" }
-      ?.second
-  }.getOrNull() ?: Regex("(?i)(?:^|/|\\?|&)r/([a-z0-9-]+)").find(raw)?.groupValues?.getOrNull(1)
-
-  val normalized = candidate?.trim()?.lowercase() ?: return null
-  return normalized.takeIf { LISTEN_ROOM_CODE_REGEX.matches(it) }
+  val uri = elsewhereLinkUri(uriString, allowRelative = true) ?: return null
+  val path = uri.rawPath.orEmpty()
+  if (path != "/" && path.isNotEmpty()) {
+    return normalizeListenRoomCode(LISTEN_ROOM_PATH_REGEX.matchEntire(path)?.groupValues?.get(1))
+  }
+  val roomParam = uri.rawQuery.orEmpty().split('&').firstOrNull { it.startsWith("room=") }
+  return normalizeListenRoomCode(roomParam?.substringAfter('='))
 }
 
 private val protocolJson = Json {
@@ -193,6 +179,7 @@ fun parseListenRoomServerMessage(raw: String): ListenRoomServerMessage? {
       "state" -> {
         val roomElement = obj["room"] ?: return null
         val snapshot = protocolJson.decodeFromJsonElement(ListenRoomSnapshot.serializer(), roomElement)
+          .validated() ?: return null
         ListenRoomServerMessage.State(snapshot)
       }
       "error" -> {

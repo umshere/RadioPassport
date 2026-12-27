@@ -172,27 +172,18 @@ class RadioPlayerController(
     }
 
     override fun onMediaMetadataChanged(mediaMetadata: MediaMetadata) {
-      val activeStationName = _roomState.value.station?.name
-      val title = mediaMetadata.title?.toString()?.trim()?.takeIf { it.isNotBlank() }
+      val room = _roomState.value
+      if (room.castStatus == CastStatus.CONNECTED || !matchesItem(room)) return
+      val title = mediaMetadata.title?.toString()?.trim()?.takeIf { it.isNotBlank() } ?: return
+      val staticTitle = controller?.currentMediaItem?.mediaMetadata?.title?.toString()?.trim()
+      if (title == staticTitle || title == mediaMetadata.station?.toString()?.trim()) return
       val artist = mediaMetadata.artist?.toString()?.trim()?.takeIf { it.isNotBlank() }
-      // Our own station label is not a song title.
-      if (title != null && (title == mediaMetadata.station?.toString() ||
-          title == activeStationName && artist == _roomState.value.station?.placeLabel)) {
-        return
-      }
-      val formatted = when {
-        artist != null && title != null -> "$artist — $title"
-        title != null -> title
-        else -> null
-      }
-      if (formatted != null) {
-        _roomState.update {
-          it.copy(
-            nowPlayingTitle = formatted,
-            nowPlayingArtist = artist,
-            nowPlayingTrackTitle = title,
-          )
-        }
+      _roomState.update {
+        it.copy(
+          nowPlayingTitle = if (artist != null) "$artist — $title" else title,
+          nowPlayingArtist = artist,
+          nowPlayingTrackTitle = title,
+        )
       }
     }
 
@@ -434,7 +425,10 @@ class RadioPlayerController(
 
   fun pauseLocalForCast() {
     reconnectJob?.cancel()
+    audioTransitionJob?.cancel()
+    awaitingFadeInForStationId = null
     pendingStation = null
+    controller?.pause()
     controller?.stop()
     controller?.clearMediaItems()
   }
@@ -451,15 +445,15 @@ class RadioPlayerController(
 
   fun castDisconnected(generation: Long) {
     val room = _roomState.value
-    if (!BuildConfig.KEEPER_JOURNEY || generation != room.playbackGeneration) return
+    if (room.station == null || generation != room.playbackGeneration) return
     journeyClock.reset()
     if (generation == 0L) {
-      if (room.station != null) _roomState.value = room.copy(signal = SignalState.PAUSED, continuousSeconds = 0)
+      _roomState.value = room.copy(signal = SignalState.PAUSED, continuousSeconds = 0)
       return
     }
     // Leaving a healthy speaker isn't evidence that the station is down.
     val signal = if (recordedLiveForCurrentTune) SignalState.PAUSED else SignalState.ERROR
-    _roomState.value = room.copy(signal = signal, listenSeconds = 0)
+    _roomState.value = room.copy(signal = signal, listenSeconds = 0, continuousSeconds = 0)
   }
 
   fun failCastAttempt(generation: Long, message: String? = null) {
@@ -512,18 +506,10 @@ class RadioPlayerController(
       recordedLiveForCurrentTune = false
       healthTracker.recordAttemptStart(station.uuid)
     }
-    val metadata = MediaMetadata.Builder()
-      .setTitle(station.name)
-      .setArtist(station.placeLabel)
-      .setAlbumTitle("Elsewhere")
-      .setStation(station.name)
-      .setArtworkUri(stationArtworkUri(appContext, station.favicon))
-      .build()
-
     val item = MediaItem.Builder()
       .setUri(streamUrl)
       .setMediaId(station.uuid)
-      .setMediaMetadata(metadata)
+      .setMediaMetadata(stationMediaMetadata(appContext, station))
       .setRequestMetadata(
         MediaItem.RequestMetadata.Builder().setMediaUri(Uri.parse(streamUrl)).apply {
           val generation = _roomState.value.playbackGeneration
@@ -552,20 +538,21 @@ class RadioPlayerController(
   }
 
   fun resume() {
-    val current = _roomState.value.station ?: return
+    val room = _roomState.value
+    val station = room.station ?: return
     val activeController = controller ?: return
     audioTransitionJob?.cancel()
     awaitingFadeInForStationId = null
-    if (_roomState.value.signal == SignalState.ERROR) {
-      tune(current)
+    if (activeController.mediaItemCount == 0 || !matchesItem(room)) {
+      // A speaker handoff clears the local item. Recreate the selected stream on explicit Play.
+      tune(station, room.playbackGeneration)
+      return
+    }
+    if (room.signal == SignalState.ERROR) {
+      tune(station)
       return
     }
     if (!activeController.isPlaying) {
-      val room = _roomState.value
-      if (room.playbackGeneration != 0L && !matchesItem(room)) {
-        tune(current, room.playbackGeneration)
-        return
-      }
       activeController.volume = 1f
       activeController.play()
       updateSignalFromPlayer()
@@ -573,27 +560,10 @@ class RadioPlayerController(
   }
 
   fun togglePlayPause() {
-    val current = _roomState.value.station ?: return
-    val activeController = controller ?: return
-    audioTransitionJob?.cancel()
-    awaitingFadeInForStationId = null
-    if (activeController.isPlaying) {
-      reconnectJob?.cancel()
-      activeController.pause()
-      if (BuildConfig.KEEPER_JOURNEY) journeyClock.reset()
-      _roomState.update { it.copy(signal = SignalState.PAUSED, isReconnecting = false) }
-    } else if (_roomState.value.signal == SignalState.ERROR) {
-      tune(current)
+    if (controller?.isPlaying == true && matchesItem(_roomState.value)) {
+      pause()
     } else {
-      val room = _roomState.value
-      if (room.playbackGeneration != 0L && !matchesItem(room)) {
-        // The speaker was detached. Resume the selected item, never the old local source.
-        tune(current, room.playbackGeneration)
-        return
-      }
-      activeController.volume = 1f
-      activeController.play()
-      updateSignalFromPlayer()
+      resume()
     }
   }
 
@@ -794,16 +764,16 @@ class RadioPlayerController(
           language = station.language,
           prev = prevRaw,
         ).getOrNull()
-        val track = if (response?.status == "ok") response.track else null
-        val display = track?.displayText
-        if (!display.isNullOrBlank()) {
-          prevRaw = track?.raw?.takeIf { it.isNotBlank() } ?: display
+        if (response != null && isActive) {
+          val track = response.track?.takeIf { response.status == "ok" && !it.displayText.isNullOrBlank() }
+          val display = track?.displayText
+          prevRaw = track?.raw?.takeIf(String::isNotBlank) ?: display
           _roomState.update { current ->
-            if (current.station?.playableUrl == streamUrl) {
+            if (current.station?.uuid == station.uuid && current.station.playableUrl == streamUrl) {
               current.copy(
                 nowPlayingTitle = display,
-                nowPlayingArtist = track.artist?.takeIf { it.isNotBlank() },
-                nowPlayingTrackTitle = track.title?.takeIf { it.isNotBlank() } ?: track.raw?.takeIf { it.isNotBlank() },
+                nowPlayingArtist = track?.artist?.takeIf(String::isNotBlank),
+                nowPlayingTrackTitle = track?.title?.takeIf(String::isNotBlank) ?: track?.raw?.takeIf(String::isNotBlank),
               )
             } else {
               current

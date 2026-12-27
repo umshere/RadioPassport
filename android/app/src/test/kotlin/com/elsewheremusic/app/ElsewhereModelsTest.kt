@@ -174,9 +174,10 @@ class ElsewhereModelsTest {
       extractTicketUuid("https://elsewheremusic.com/t/9605d563-88de-403e-970f-1a904f878abc?from=app"),
     )
     assertEquals(
-      "abc-1234",
-      extractTicketUuid("https://elsewheremusic.com/t/abc-1234/"),
+      "ew-curated-fip-paris",
+      extractTicketUuid("https://www.elsewheremusic.com/t/ew-curated-fip-paris/"),
     )
+    assertNull(extractTicketUuid("https://elsewheremusic.com/t/abc-1234/"))
     assertNull(extractTicketUuid("https://elsewheremusic.com/listen"))
 
     val station = Station(
@@ -188,6 +189,43 @@ class ElsewhereModelsTest {
     val share = station.ticketShareText()
     assertTrue(share.contains("Paris"))
     assertTrue(share.contains("https://elsewheremusic.com/t/9605d563-88de-403e-970f-1a904f878abc"))
+  }
+
+  @Test
+  fun onlyParsesLinksFromTheSiteWithAnExactPathAndValidId() {
+    assertNull(extractArtistId("https://example.com/artist/beatles"))
+    assertNull(extractArtistId("https://elsewheremusic.com:444/artist/beatles"))
+    assertNull(extractArtistId("https://elsewheremusic.com@elsewheremusic.com/artist/beatles"))
+    assertNull(extractArtistId("https://elsewheremusic.com/x/artist/beatles"))
+    assertNull(extractArtistId("https://elsewheremusic.com/artist/beatles/other"))
+    assertNull(extractArtistId("https://elsewheremusic.com/artist/%2e%2e"))
+    assertNull(extractGenreSlug("https://elsewheremusic.com/genre/.."))
+    assertNull(extractGenreSlug("https://elsewheremusic.com/?next=/genre/jazz"))
+    assertNull(extractGenreSlug("file:///genre/rock"))
+  }
+
+  @Test
+  fun usesOnlyNetworkUrlsForInboundStations() {
+    val station = Station(
+      url = "http://radio.example:8000/live",
+      streamUrl = "file:///private/radio",
+      favicon = "content://not-a-station-logo",
+    ).withNetworkUrls()
+    assertEquals("http://radio.example:8000/live", station.playableUrl)
+    assertEquals("", station.favicon)
+
+    val rawStation = RadioBrowserRawStation(
+      stationuuid = "rb-id",
+      name = "On air",
+      url = "http://radio.example:8000/live",
+      urlResolved = "https:///missing-host",
+      favicon = "//radio.example/favicon.png",
+    ).toStation()
+    assertEquals("http://radio.example:8000/live", rawStation?.playableUrl)
+    assertEquals("https://radio.example/favicon.png", rawStation?.favicon)
+    assertNull(Station(url = "http://user@radio.example/live").playableUrl)
+    val stationHost = "https://station_name.radio.example/live"
+    assertEquals(stationHost, Station(url = stationHost).playableUrl)
   }
 
   @Test

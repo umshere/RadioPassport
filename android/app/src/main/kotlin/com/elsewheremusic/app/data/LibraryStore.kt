@@ -62,6 +62,7 @@ class LibraryStore(context: Context) {
 }
 
 /** Writes beside the file, then renames over it: a failed save leaves the previous list intact. */
+@Synchronized
 internal fun writeTextAtomically(file: File, text: String) {
   val temp = File(file.parentFile, "${file.name}.tmp")
   try {
