@@ -77,20 +77,17 @@ export function JourneyBridge() {
       );
       if (!stamp) return;
       addStamp(stamp);
-      // The stamp files through the one toast channel; when the dispatch
-      // headline lands it refiles with the footnote (latest wins, fresh
-      // timer) instead of growing a second toast.
-      const fileStamp = (footnote?: string) =>
-        usePlayerNoticeStore.getState().setNotice({
-          kind: "info",
-          title: "INKED",
-          message: stamp.city,
-          detail: `${stamp.stationName} · ${stamp.country}`,
-          footnote,
-          action: "passport",
-          durationMs: footnote ? 6500 : 4000,
-        });
-      fileStamp();
+      // The stamp files once through the toast channel; when the dispatch
+      // headline lands it updates that exact notice in place so the card
+      // never remounts or pops back up after dismissal/expiry.
+      const noticeId = usePlayerNoticeStore.getState().setNotice({
+        kind: "info",
+        title: "INKED",
+        message: stamp.city,
+        detail: `${stamp.stationName} · ${stamp.country}`,
+        action: "passport",
+        durationMs: 5500,
+      });
       void fetch("/api/ai/dispatch", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
@@ -99,7 +96,12 @@ export function JourneyBridge() {
         .then(async (response) => (response.ok ? response.json() : null))
         .then((payload: DispatchResponse | null) => {
           const headline = payload?.dispatch?.headline?.trim();
-          if (headline) fileStamp(headline);
+          if (headline) {
+            usePlayerNoticeStore.getState().updateNotice(noticeId, {
+              footnote: headline,
+              durationMs: 5000,
+            });
+          }
         })
         .catch(() => { });
     }, 60_000);
