@@ -1,8 +1,9 @@
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
-import { beforeEach, describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import {
   ROOM_CODE_RE,
+  ROOM_MAX_BYTES,
   constantTimeEqual,
   devResetRooms,
   generateHostToken,
@@ -10,6 +11,7 @@ import {
   isValidRoomCode,
   normalizeRoomStation,
   parseClientRoomMessage,
+  roomClientId,
   sha256Hex,
   type ListenRoomStation,
 } from "~/services/room/listenRoomProtocol";
@@ -104,6 +106,33 @@ describe("listenRoomProtocol", () => {
     expect(normalizeRoomStation({ uuid: STATION_A.uuid, name: "X", url: "ftp://invalid" })).toBeNull();
   });
 
+  it("carries supplied station fields, preserving false and zero, and never fabricates missing coordinates", () => {
+    expect(normalizeRoomStation({ ...STATION_A, latitude: 0, countryCode: " pt ", hls: false }))
+      .toMatchObject({ latitude: 0, countryCode: "PT", hls: false });
+    for (const latitude of [91, -90.01, NaN, Infinity, "38.7", undefined]) {
+      const clean = normalizeRoomStation({ ...STATION_A, latitude, countryCode: "PRT", hls: 1 });
+      expect(clean?.latitude).toBeUndefined();
+      expect(clean?.countryCode).toBeUndefined();
+      expect(clean?.hls).toBeUndefined();
+    }
+    expect(normalizeRoomStation({ ...STATION_A, latitude: null })).toMatchObject({ latitude: null });
+  });
+
+  it("keeps client IDs optional and bounded", () => {
+    const id = crypto.randomUUID();
+    expect(roomClientId(new URL("https://do/ws?clientId=" + id))).toBe(id);
+    for (const value of ["", "x".repeat(65), "bad%20identifier"]) {
+      expect(roomClientId(new URL("https://do/ws?clientId=" + value))).toBeNull();
+    }
+  });
+
+  it("accepts exactly 16 KiB of UTF-8 and rejects the first extra byte", () => {
+    const ping = JSON.stringify({ type: "ping", extra: "界" });
+    const boundary = ping + " ".repeat(ROOM_MAX_BYTES - new TextEncoder().encode(ping).byteLength);
+    expect(parseClientRoomMessage(boundary)).toEqual({ type: "ping" });
+    expect(parseClientRoomMessage(boundary + " ")).toBeNull();
+  });
+
   it("parses client room messages", () => {
     expect(parseClientRoomMessage('{"type":"ping"}')).toEqual({ type: "ping" });
     expect(parseClientRoomMessage({ type: "ping" })).toEqual({ type: "ping" });
@@ -141,6 +170,25 @@ describe("listen room API routes", () => {
   it("rejects GET on /api/listen-room", () => {
     const res = createRoomLoader();
     expect(res.status).toBe(405);
+  });
+
+  it("applies the public byte limit even for streamed requests without Content-Length", async () => {
+    for (const action of [createRoomAction, roomCodeAction]) {
+      const cancel = vi.fn();
+      const body = new ReadableStream({
+        start(controller) {
+          controller.enqueue(new TextEncoder().encode('{"data":"'));
+          controller.enqueue(new TextEncoder().encode("界".repeat(6000)));
+        },
+        cancel,
+      });
+      const request = new Request("https://elsewheremusic.com/api/listen-room", {
+        method: "POST", body, duplex: "half",
+      } as RequestInit);
+      const response = await action({ request, params: { code: "lisbon-4k9a" }, context: {} } as never);
+      expect(response.status).toBe(413);
+      expect(cancel).toHaveBeenCalledOnce();
+    }
   });
 
   it("creates, reads, and tunes a room with hostToken checks", async () => {

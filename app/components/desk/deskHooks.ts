@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { usePlayerStore } from "~/state/playerStore";
 import { useIsomorphicLayoutEffect } from "~/hooks/useIsomorphicLayoutEffect";
 
 /** Start from the server's timestamp, then follow the browser's minute boundaries. */
@@ -25,15 +26,16 @@ export function useMinuteClock(initialMs: number) {
  */
 export function useFloorClearance(ref: React.RefObject<HTMLElement>, active = true) {
   const [box, setBox] = useState({ floor: 0, height: 0 });
+  const hasDock = usePlayerStore((state) => Boolean(state.nowPlaying));
   useIsomorphicLayoutEffect(() => {
-    if (!active) return;
+    const page = ref.current;
+    if (!active || !page) return;
+    const dock = document.querySelector<HTMLElement>(".rp-dock");
+    const band = document.querySelector<HTMLElement>(".ew-band-nav.is-band");
     const update = () => {
-      const page = ref.current;
-      if (!page) return;
       const bottom = page.getBoundingClientRect().bottom;
       let top = bottom;
-      for (const selector of [".rp-dock", ".ew-band-nav.is-band"]) {
-        const node = document.querySelector<HTMLElement>(selector);
+      for (const node of [dock, band]) {
         if (!node) continue;
         const style = window.getComputedStyle(node);
         if (style.display === "none" || style.position !== "fixed") continue;
@@ -48,11 +50,14 @@ export function useFloorClearance(ref: React.RefObject<HTMLElement>, active = tr
     };
     update();
     window.addEventListener("resize", update);
-    const timer = window.setInterval(update, 800);
+    const resize = typeof ResizeObserver === "undefined" ? null : new ResizeObserver(update);
+    resize?.observe(page);
+    if (dock) resize?.observe(dock);
+    if (band) resize?.observe(band);
     return () => {
       window.removeEventListener("resize", update);
-      window.clearInterval(timer);
+      resize?.disconnect();
     };
-  }, [active, ref]);
+  }, [active, hasDock, ref]);
   return box;
 }

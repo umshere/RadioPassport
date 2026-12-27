@@ -1,6 +1,6 @@
 import { json, redirect, type LoaderFunctionArgs } from "@remix-run/node";
 import { BRAND } from "~/constants/brand";
-import { HOME_NO_STORE, loadHomeBoard } from "~/services/home/homeBoard.server";
+import { HOME_NO_STORE, loadAtlasCountries, loadHomeBoard } from "~/services/home/homeBoard.server";
 import { loadCuratedStations } from "~/services/genre/curatedSounds.server";
 import { homeShelfData } from "~/services/home/homeShelves.server";
 import { homeGenreTiles } from "~/services/genre/genrePage.server";
@@ -68,15 +68,23 @@ export function shouldRevalidate({
 }
 
 export async function loader({ request }: LoaderFunctionArgs) {
+  const params = new URL(request.url).searchParams;
   // Old links to the Atlas sheet (/?atlas=1) land on its page.
-  const atlas = new URL(request.url).searchParams.get("atlas");
+  const atlas = params.get("atlas");
   if (atlas !== null && atlas !== "0") throw redirect("/atlas", 301);
-  const passport = new URL(request.url).searchParams.get("passport");
+  const passport = params.get("passport");
   if (passport !== null && passport !== "0") throw redirect("/passport", 301);
   // boardSeed is per request, so the board deals a fresh window on every load
   // while the catalog itself comes from the short server-side cache.
   const boardSeed = Date.now();
-  const [board, curated] = await Promise.all([loadHomeBoard(), loadCuratedStations()]);
+  // Installed Android builds still initialize the Atlas from the Hall data route.
+  const needsAndroidCountries = params.get("_data") === "routes/_index" &&
+    request.headers.get("User-Agent")?.startsWith("ElsewhereAndroid/");
+  const [board, curated, countries] = await Promise.all([
+    loadHomeBoard(),
+    loadCuratedStations(),
+    needsAndroidCountries ? loadAtlasCountries() : undefined,
+  ]);
   // The label shelves join the offline station labels to the live pool here,
   // on the server: no model call per visitor, and the labels never ship whole.
   const { shelves, labels } = homeShelfData(board.stations);
@@ -84,7 +92,10 @@ export async function loader({ request }: LoaderFunctionArgs) {
   const genres = homeGenreTiles(board.stations, curated);
   // Live-backed regional traditions ("Local sounds") right below By sound.
   const localSounds = homeLocalSounds([...board.stations, ...curated], 14);
-  return json({ ...board, boardSeed, shelves, labels, genres, localSounds }, { headers: HOME_NO_STORE });
+  return json({
+    ...board, boardSeed, shelves, labels, genres, localSounds,
+    ...(countries === undefined ? {} : { countries }),
+  }, { headers: HOME_NO_STORE });
 }
 
 export default function IndexRoute() {

@@ -4,6 +4,7 @@ import {
   devTuneRoom,
   isValidRoomCode,
   normalizeRoomStation,
+  readRoomJson,
   roomNamespaceFromContext,
   type ListenRoomSnapshot,
 } from "~/services/room/listenRoomProtocol";
@@ -47,13 +48,11 @@ export async function action({ request, params, context }: ActionFunctionArgs) {
     return json({ error: "room_not_found" }, { status: 404, headers: NO_STORE });
   }
 
-  let body: unknown;
-  try {
-    body = await request.json();
-  } catch {
-    return json({ error: "invalid_json" }, { status: 400, headers: NO_STORE });
+  const input = await readRoomJson(request);
+  if (!input.ok) {
+    return json({ error: input.error }, { status: input.status, headers: NO_STORE });
   }
-
+  const { body } = input;
   const record = body && typeof body === "object" ? (body as Record<string, unknown>) : null;
   const hostToken = typeof record?.hostToken === "string" ? record.hostToken.trim() : "";
   const station = normalizeRoomStation(record?.station);

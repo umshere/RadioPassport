@@ -102,10 +102,26 @@ export default function PlayerDock() {
     };
   }, [nowPlaying]);
 
+  useEffect(() => {
+    if (deckRef.current)
+      deckRef.current.toggleAttribute("inert", !deckOpen);
+  }, [deckOpen ]);
+
+  const city = nowPlaying ? stationLocation(nowPlaying) : "";
+  const dockArt = nowPlaying?.favicon?.trim().replace(/^http:\/\//i, "https://") || DOCK_ART_FALLBACK;
+  const stamped = nowPlaying
+    ? stamps.some((stamp) =>
+        stampMatchesCity(stamp, city, nowPlaying.country || "")
+      )
+    : false;
+
   // Stamp countdown for the deck ring — read from the ink JourneyBridge
   // writes. The deck stays mounted (one object), inert while closed.
   useEffect(() => {
-    if (!nowPlaying) return;
+    if (!nowPlaying || !isPlaying || stamped) {
+      setInk(null);
+      return;
+    }
     const read = () => {
       const raw = getComputedStyle(document.documentElement)
         .getPropertyValue("--stamp-ink")
@@ -120,20 +136,7 @@ export default function PlayerDock() {
     read();
     const timer = window.setInterval(read, 1000);
     return () => window.clearInterval(timer);
-  }, [nowPlaying?.uuid, isPlaying]);
-
-  useEffect(() => {
-    if (deckRef.current)
-      deckRef.current.toggleAttribute("inert", !deckOpen);
-  }, [deckOpen ]);
-
-  const city = nowPlaying ? stationLocation(nowPlaying) : "";
-  const dockArt = nowPlaying?.favicon?.trim().replace(/^http:\/\//i, "https://") || DOCK_ART_FALLBACK;
-  const stamped = nowPlaying
-    ? stamps.some((stamp) =>
-        stampMatchesCity(stamp, city, nowPlaying.country || "")
-      )
-    : false;
+  }, [nowPlaying?.uuid, isPlaying, stamped]);
 
   // Fresh-stamp slam: celebrate only a stamp id that actually appeared while
   // this city is on the dial. A station switch onto an old stamp adds no id,

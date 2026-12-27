@@ -1,6 +1,8 @@
+import { readBoundedBody } from "~/server/http/boundedBody";
 import { isStationUuid } from "~/services/station/lookup.server";
 
 export const ROOM_CODE_RE = /^[a-z0-9][a-z0-9-]{2,22}[a-z0-9]$/;
+export const ROOM_MAX_BYTES = 16 * 1024;
 export const ROOM_TTL_MS = 12 * 60 * 60 * 1000;
 
 const CODE_CHARSET = "abcdefghjkmnpqrstuvwxyz23456789";
@@ -15,7 +17,10 @@ export type ListenRoomStation = {
   city?: string | null;
   state?: string | null;
   country: string;
+  countryCode?: string | null;
+  latitude?: number | null;
   longitude?: number | null;
+  hls?: boolean;
   language?: string | null;
   bitrate?: number;
   codec?: string | null;
@@ -26,6 +31,7 @@ export type ListenRoomSnapshot = {
   code: string;
   station: ListenRoomStation;
   listeners: number;
+  /** Station revision in milliseconds. Listener changes reuse the current revision. */
   updatedAt: number;
 };
 
@@ -47,6 +53,12 @@ export type ListenRoomBinding = {
 
 export function isValidRoomCode(code: unknown): code is string {
   return typeof code === "string" && ROOM_CODE_RE.test(code);
+}
+
+/** Session-scoped hint for counting listeners only. It never authorizes a tune. */
+export function roomClientId(url: URL): string | null {
+  const id = url.searchParams.get("clientId");
+  return id && /^[a-zA-Z0-9_-]{8,64}$/.test(id) ? id : null;
 }
 
 function randomChars(length: number): string {
@@ -167,6 +179,18 @@ export function normalizeRoomStation(raw: unknown): ListenRoomStation | null {
   if (state !== null) station.state = state;
   else if (record.state === null) station.state = null;
 
+  const countryCode = typeof record.countryCode === "string" ? record.countryCode.trim() : "";
+  if (/^[a-zA-Z]{2}$/.test(countryCode)) station.countryCode = countryCode.toUpperCase();
+  else if (record.countryCode === null) station.countryCode = null;
+
+  if (typeof record.hls === "boolean") station.hls = record.hls;
+
+  if (typeof record.latitude === "number" && Number.isFinite(record.latitude) && Math.abs(record.latitude) <= 90) {
+    station.latitude = record.latitude;
+  } else if (record.latitude === null) {
+    station.latitude = null;
+  }
+
   if (
     typeof record.longitude === "number" &&
     Number.isFinite(record.longitude) &&
@@ -202,10 +226,29 @@ export function normalizeRoomStation(raw: unknown): ListenRoomStation | null {
   return station;
 }
 
+/** Limit both public POSTs and internal DO requests, including chunked bodies. */
+export async function readRoomJson(request: Request): Promise<
+  | { ok: true; body: unknown }
+  | { ok: false; status: 400 | 413; error: string }
+> {
+  try {
+    if (request.body) {
+      const bytes = await readBoundedBody(request, ROOM_MAX_BYTES, (read) => read);
+      if (!bytes) return { ok: false, status: 413, error: "payload_too_large" };
+      return { ok: true, body: JSON.parse(new TextDecoder().decode(bytes)) };
+    }
+  } catch {
+    // A truncated body and malformed JSON are both bad requests.
+  }
+  return { ok: false, status: 400, error: "invalid_json" };
+}
+
 export function parseClientRoomMessage(raw: unknown): ClientRoomMessage | null {
   let value: unknown = raw;
   if (typeof raw === "string") {
-    if (raw.length > 16_384) return null;
+    if (raw.length > ROOM_MAX_BYTES || new TextEncoder().encode(raw).byteLength > ROOM_MAX_BYTES) {
+      return null;
+    }
     try {
       value = JSON.parse(raw);
     } catch {
@@ -305,18 +348,18 @@ export async function devTuneRoom(
   hostToken: string,
   station: ListenRoomStation,
 ): Promise<{ status: 200; room: ListenRoomSnapshot } | { status: 403 | 404; error: string }> {
+  const tokenHash = await sha256Hex(hostToken);
   const record = devRooms.get(code);
   if (!record || record.expiresAt <= Date.now()) {
     if (record) devRooms.delete(code);
     return { status: 404, error: "room_not_found" };
   }
-  const tokenHash = await sha256Hex(hostToken);
   if (!constantTimeEqual(tokenHash, record.hostTokenHash)) {
     return { status: 403, error: "forbidden" };
   }
   const now = Date.now();
   record.station = station;
-  record.updatedAt = now;
+  record.updatedAt = Math.max(now, record.updatedAt + 1);
   record.expiresAt = now + ROOM_TTL_MS;
   return {
     status: 200,

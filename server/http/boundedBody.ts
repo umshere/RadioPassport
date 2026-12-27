@@ -1,5 +1,5 @@
 export async function readBoundedBody(
-  response: Response,
+  response: Pick<Response, "headers" | "body">,
   maxBytes: number,
   wait: <T>(result: Promise<T>) => Promise<T>,
 ): Promise<Uint8Array | null> {
