@@ -47,6 +47,7 @@ import { HomeGates } from "~/components/home/HomeGates";
 import { HomeDepartures } from "~/components/home/HomeDepartures";
 import { HomeArtistChips, artistChips } from "~/components/home/HomeArtistChips";
 import { HomeGenreStrip } from "~/components/home/HomeGenreStrip";
+import { HomeLocalSounds } from "~/components/home/HomeLocalSounds";
 import { KEEPER_ROUTES } from "~/components/home/keeperRoute";
 import {
   arrivalSky,
@@ -114,6 +115,7 @@ export function HomeRedesign() {
     labels = {},
     boardSeed = 0,
     genres = [],
+    localSounds = [],
   } = useLoaderData<typeof loader>();
   const [searchParams] = useSearchParams();
   const location = useLocation();
@@ -663,6 +665,19 @@ export function HomeRedesign() {
             />
           ) : null}
           {browsing ? <HomeGenreStrip genres={genres} /> : null}
+          {browsing ? (
+            <HomeLocalSounds
+              sounds={localSounds}
+              onSelect={(label) => {
+                cancelRequest();
+                setHour(null);
+                setPlace(null);
+                setQuery(label);
+                submitIntent(label);
+                scrollToBoard();
+              }}
+            />
+          ) : null}
           <div className="ew-home-all" {...keeperAnchor(GUIDE_BOARD)}>
             <HomeDepartures
               phase={phase}

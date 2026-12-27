@@ -4,6 +4,7 @@ import { HOME_NO_STORE, loadHomeBoard } from "~/services/home/homeBoard.server";
 import { loadCuratedStations } from "~/services/genre/curatedSounds.server";
 import { homeShelfData } from "~/services/home/homeShelves.server";
 import { homeGenreTiles } from "~/services/genre/genrePage.server";
+import { homeLocalSounds } from "~/data/regionalTraditions";
 import { HomeRedesign } from "~/pages/HomeRedesign";
 
 const LD = {
@@ -81,7 +82,9 @@ export async function loader({ request }: LoaderFunctionArgs) {
   const { shelves, labels } = homeShelfData(board.stations);
   // The sounds live now, for the strip under the artists that opens each sky.
   const genres = homeGenreTiles(board.stations, curated);
-  return json({ ...board, boardSeed, shelves, labels, genres }, { headers: HOME_NO_STORE });
+  // Live-backed regional traditions ("Local sounds") right below By sound.
+  const localSounds = homeLocalSounds([...board.stations, ...curated], 14);
+  return json({ ...board, boardSeed, shelves, labels, genres, localSounds }, { headers: HOME_NO_STORE });
 }
 
 export default function IndexRoute() {

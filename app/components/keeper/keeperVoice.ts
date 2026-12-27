@@ -308,6 +308,10 @@ export const VOICE = {
   shelfArtistsTitle: "Made for one artist",
   shelfArtistsWhy: "One stream given to each artist.",
   homeGenresTitle: "By sound",
+  homeLocalSoundsTitle: "Local sounds",
+  homeLocalSoundsMore: "Atlas →",
+  homeLocalSoundTile: (name: string, country: string, count: number) =>
+    `${name} from ${country}: ${count} live now. Tune the board`,
   homeGenreCount: (count: number) => `${count} live`,
   homeGenreTile: (name: string, count: number) =>
     `${name}: ${count} ${count === 1 ? "station" : "stations"} live now. Open its sky`,

@@ -13,14 +13,18 @@ import { KEEPER_GROUPS, type KeeperRoute } from "./keeperRoute";
  * chips.
  */
 const FAME: readonly string[] = [
-  "beatles", "michael-jackson", "queen", "elvis", "bob-marley", "pink-floyd",
-  "led-zeppelin", "david-bowie", "abba", "prince", "nirvana", "coldplay",
-  "jimi-hendrix", "bob-dylan", "eminem", "bts", "scorpions", "rammstein",
+  "beatles", "taylor-swift", "the-weeknd", "dua-lipa", "queen", "bruno-mars",
+  "adele", "michael-jackson", "lana-del-rey", "rihanna", "lady-gaga",
+  "ariana-grande", "daft-punk", "linkin-park", "coldplay", "bts", "eminem",
+  "imagine-dragons", "green-day", "elvis", "bob-marley", "pink-floyd",
+  "led-zeppelin", "david-bowie", "abba", "prince", "nirvana",
+  "jimi-hendrix", "bob-dylan", "scorpions", "rammstein",
   "roxette", "kraftwerk", "radiohead", "khruangbin",
-  "frank-sinatra", "stevie-wonder", "louis-armstrong", "aretha-franklin",
+  "frank-sinatra", "stevie-wonder", "amy-winehouse", "louis-armstrong", "aretha-franklin",
   "ella-fitzgerald", "johnny-cash", "dolly-parton", "billie-holiday",
   "miles-davis", "andrea-bocelli",
   "shakira", "bad-bunny", "enrique-iglesias", "julio-iglesias",
+  "arijit-singh", "shreya-ghoshal", "ar-rahman",
 ];
 
 function fameRank(id: string): number {

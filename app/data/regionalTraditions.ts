@@ -380,3 +380,92 @@ export function localSoundsForCountry(
   scored.sort((a, b) => b.count - a.count || a.label.localeCompare(b.label));
   return scored.slice(0, limit);
 }
+
+/**
+ * Broad Western top-level genres that already have dedicated sleeves in Home's
+ * "By sound" strip — excluded from the "Local sounds" shelf so it highlights
+ * distinctive regional traditions instead.
+ */
+const GENERIC_BY_SOUND_IDS = new Set<string>([
+  "electronic", "house", "techno", "trance", "ambient", "dubstep", "synthwave",
+  "hip-hop", "rap", "jazz", "blues", "classical", "opera", "baroque",
+  "country", "gospel", "soul", "funk", "indie", "folk", "lofi", "swing",
+  "folklore-argentino",
+]);
+
+function displayCountryLabel(raw?: string): string {
+  const value = (raw ?? "").trim().toLowerCase();
+  if (value === "usa") return "USA";
+  if (value === "uk") return "UK";
+  return value
+    .split(/\s+/)
+    .filter(Boolean)
+    .map((word) => word.charAt(0).toUpperCase() + word.slice(1))
+    .join(" ");
+}
+
+export type HomeLocalSound = {
+  id: string;
+  label: string;
+  country: string;
+  count: number;
+};
+
+/**
+ * Live-backed regional traditions for the Home "Local sounds" shelf.
+ * Deduplicates stations by UUID, excludes broad Western genres already shown
+ * in "By sound", drops 0-count entries, and diversifies countries across the
+ * opening cards so the shelf reads like a world tour.
+ */
+export function homeLocalSounds(
+  stations: readonly Station[],
+  limit = 14,
+): HomeLocalSound[] {
+  if (stations.length === 0 || limit <= 0) return [];
+  const seen = new Set<string>();
+  const unique: Station[] = [];
+  for (const station of stations) {
+    if (!station?.uuid || seen.has(station.uuid)) continue;
+    seen.add(station.uuid);
+    unique.push(station);
+  }
+
+  const hits: HomeLocalSound[] = [];
+  for (const tradition of REGIONAL_TRADITIONS) {
+    if (GENERIC_BY_SOUND_IDS.has(tradition.id)) continue;
+    let count = 0;
+    for (const station of unique) {
+      if (stationMatchesTradition(station, tradition)) count += 1;
+    }
+    if (count > 0) {
+      hits.push({
+        id: tradition.id,
+        label: tradition.label,
+        country: displayCountryLabel(tradition.countries[0]),
+        count,
+      });
+    }
+  }
+
+  hits.sort((a, b) => b.count - a.count || a.label.localeCompare(b.label));
+
+  // First pass picks one top live tradition per country for geographic variety;
+  // second pass fills remaining slots by live station count.
+  const out: HomeLocalSound[] = [];
+  const pickedIds = new Set<string>();
+  const seenCountries = new Set<string>();
+  for (const item of hits) {
+    if (out.length >= limit) break;
+    const cKey = item.country.toLowerCase();
+    if (seenCountries.has(cKey)) continue;
+    seenCountries.add(cKey);
+    pickedIds.add(item.id);
+    out.push(item);
+  }
+  for (const item of hits) {
+    if (out.length >= limit) break;
+    if (pickedIds.has(item.id)) continue;
+    out.push(item);
+  }
+  return out;
+}

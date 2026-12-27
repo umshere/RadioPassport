@@ -493,6 +493,68 @@
 [data-sleeve="aurora"] { background: linear-gradient(180deg, rgb(10 9 22), rgb(28 20 54)); }
 [data-sleeve="aurora"] .ew-sleeve-art { background: radial-gradient(ellipse 70% 38% at 30% 70%, rgb(126 184 180 / .7), transparent 70%), radial-gradient(ellipse 60% 34% at 70% 50%, rgb(167 155 236 / .65), transparent 70%), radial-gradient(ellipse 50% 28% at 45% 30%, rgb(126 184 180 / .4), transparent 70%); }
 
+/* Live-backed regional traditions shelf ("Local sounds") under By sound. */
+.ew-home-locals { display: flex; flex-direction: column; gap: 10px; min-width: 0; padding: 14px var(--desk-pad-r) 6px var(--desk-pad-l); }
+.ew-home-locals-row { display: flex; gap: 10px; min-width: 0; margin: 0; padding: 2px 0 6px; list-style: none; overflow-x: auto; scroll-snap-type: x proximity; scrollbar-width: none; }
+.ew-home-locals-row::-webkit-scrollbar { display: none; }
+.ew-home-locals-row li { flex: none; scroll-snap-align: start; }
+.ew-home-local-card {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 6px;
+  min-width: 148px;
+  min-height: 78px;
+  padding: 10px 12px;
+  border: 1px solid var(--ew-ether-line);
+  border-radius: 0;
+  background: color-mix(in srgb, var(--ew-ether) 7%, var(--ew-ink));
+  color: var(--ew-bone);
+  text-align: left;
+  cursor: pointer;
+  transition: border-color 150ms ease, background-color 150ms ease;
+}
+.ew-home-local-card:hover,
+.ew-home-local-card:focus-visible {
+  border-color: var(--ew-foil);
+  background: color-mix(in srgb, var(--ew-foil) 10%, var(--ew-ink));
+  outline: none;
+}
+.ew-home-local-card:focus-visible {
+  outline: 2px solid var(--ew-foil);
+  outline-offset: 2px;
+}
+.ew-home-local-place {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--ew-dust);
+  font: 500 9.5px/1 "Azeret Mono", ui-monospace, monospace;
+  letter-spacing: .12em;
+  text-transform: uppercase;
+}
+.ew-home-local-place i {
+  display: inline-block;
+  width: 5px;
+  height: 5px;
+  background: var(--ew-ether);
+}
+.ew-home-local-name {
+  font: italic 400 17px/1.15 "Newsreader", "Iowan Old Style", serif;
+  color: var(--ew-bone);
+}
+.ew-home-local-meta {
+  color: var(--ew-ether);
+  font: 500 9.5px/1 "Azeret Mono", ui-monospace, monospace;
+  letter-spacing: .1em;
+  text-transform: uppercase;
+}
+.ew-home-local-card:hover .ew-home-local-meta,
+.ew-home-local-card:focus-visible .ew-home-local-meta {
+  color: var(--ew-foil);
+}
+
 /* ---- Sheets above the Hall (Atlas, a country, the Passport) start under the
    site bar instead of sliding beneath it, so the search field is never cut
    off by the header, and they are opaque ink: a 97% veil let the Hall's
