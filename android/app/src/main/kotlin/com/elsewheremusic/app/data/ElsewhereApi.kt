@@ -1,16 +1,18 @@
 package com.elsewheremusic.app.data
 
 import java.net.HttpURLConnection
+import java.net.SocketTimeoutException
 import java.net.URL
 import java.net.URLEncoder
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.TimeoutCancellationException
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.withContext
-import kotlinx.coroutines.withTimeout
+import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.serialization.builtins.ListSerializer
 import kotlinx.serialization.json.Json
 
@@ -22,6 +24,15 @@ private data class TrailRecordRequest(val from: String, val to: String)
 
 @kotlinx.serialization.Serializable
 private data class UsageBeaconRequest(val event: String, val source: String? = null)
+
+internal inline fun <T> runApiCatching(block: () -> T): Result<T> =
+  try {
+    Result.success(block())
+  } catch (cancelled: CancellationException) {
+    throw cancelled
+  } catch (error: Exception) {
+    Result.failure(error)
+  }
 
 class ElsewhereApi(
   private val baseUrl: String = "https://elsewheremusic.com",
@@ -48,7 +59,7 @@ class ElsewhereApi(
 
   suspend fun fetchCatalog(query: String? = null, limit: Int = 250): Result<CatalogResponse> =
     withContext(Dispatchers.IO) {
-      runCatching {
+      runApiCatching {
         val trimmed = query?.trim().orEmpty()
         val (endpoint, timeoutMs) = if (trimmed.length >= 2) {
           val encoded = encodeQuery(trimmed)
@@ -63,16 +74,16 @@ class ElsewhereApi(
 
   suspend fun fetchCountryStations(country: String, limit: Int = 1000): Result<List<Station>> =
     withContext(Dispatchers.IO) {
-      runCatching {
+      runApiCatching {
         val trimmed = country.trim()
-        if (trimmed.isEmpty()) return@runCatching emptyList()
+        if (trimmed.isEmpty()) return@runApiCatching emptyList()
 
         val cacheKey = "${trimmed.lowercase()}|$limit"
-        countryCache.get(cacheKey)?.let { return@runCatching it }
+        countryCache.get(cacheKey)?.let { return@runApiCatching it }
 
         val encoded = encodePathSegment(trimmed)
         val path = "/json/stations/bycountry/$encoded?limit=$limit&hidebroken=true&order=clickcount&reverse=true"
-        val stations = runCatching { rbFetchStations(path) }
+        val stations = runApiCatching { rbFetchStations(path) }
           .getOrElse {
             val fallback = fetchCatalog(query = trimmed, limit = limit).getOrThrow()
             fallback.stations.filter { it.country.equals(trimmed, ignoreCase = true) }
@@ -90,13 +101,13 @@ class ElsewhereApi(
     limit: Int = 400,
   ): Result<List<Station>> =
     withContext(Dispatchers.IO) {
-      runCatching {
+      runApiCatching {
         val trimmedCountry = country.trim()
         val trimmedLang = language.trim()
-        if (trimmedCountry.isEmpty() || trimmedLang.isEmpty()) return@runCatching emptyList()
+        if (trimmedCountry.isEmpty() || trimmedLang.isEmpty()) return@runApiCatching emptyList()
 
         val cacheKey = "${trimmedCountry.lowercase()}|${trimmedLang.lowercase()}|$limit"
-        countryLanguageCache.get(cacheKey)?.let { return@runCatching it }
+        countryLanguageCache.get(cacheKey)?.let { return@runApiCatching it }
 
         val encCountry = encodeQuery(trimmedCountry)
         val encLang = encodeQuery(trimmedLang.lowercase())
@@ -115,13 +126,13 @@ class ElsewhereApi(
     limit: Int = 400,
   ): Result<List<Station>> =
     withContext(Dispatchers.IO) {
-      runCatching {
+      runApiCatching {
         val trimmedCountry = country.trim()
         val trimmedState = state.trim()
-        if (trimmedState.isEmpty()) return@runCatching emptyList()
+        if (trimmedState.isEmpty()) return@runApiCatching emptyList()
 
         val cacheKey = "${trimmedCountry.lowercase()}|${trimmedState.lowercase()}|$limit"
-        countryStateCache.get(cacheKey)?.let { return@runCatching it }
+        countryStateCache.get(cacheKey)?.let { return@runApiCatching it }
 
         val expandedStates = SearchAliases.expandSearchTerms(trimmedState, maxTerms = 2)
         val encCountry = encodeQuery(trimmedCountry)
@@ -163,17 +174,17 @@ class ElsewhereApi(
           countryStateCache.put(cacheKey, finalStations)
         }
         finalStations
-      }.onFailure { if (it is CancellationException) throw it }
+      }
     }
 
   suspend fun searchStations(query: String, limit: Int = 180): Result<List<Station>> =
     withContext(Dispatchers.IO) {
-      runCatching {
+      runApiCatching {
         val trimmed = query.trim().replace(Regex("\\s+"), " ")
-        if (trimmed.isEmpty()) return@runCatching emptyList()
+        if (trimmed.isEmpty()) return@runApiCatching emptyList()
 
         val cacheKey = "${trimmed.lowercase()}|$limit"
-        searchCache.get(cacheKey)?.let { return@runCatching it }
+        searchCache.get(cacheKey)?.let { return@runApiCatching it }
 
         val terms = SearchAliases.expandSearchTerms(trimmed)
         val primary = terms.first()
@@ -233,7 +244,7 @@ class ElsewhereApi(
           searchCache.put(cacheKey, ranked)
         }
         ranked
-      }.onFailure { if (it is CancellationException) throw it }
+      }
     }
 
   private suspend fun fetchPathsConcurrently(
@@ -243,28 +254,21 @@ class ElsewhereApi(
     paths.map { path ->
       async(Dispatchers.IO) {
         val deadlineMs = System.currentTimeMillis() + timeoutMs
-        try {
-          val stations = withTimeout(timeoutMs) {
+        runApiCatching {
+          withTimeoutOrNull(timeoutMs) {
             rbFetchStations(
               path = path,
               timeoutMs = SEARCH_MIRROR_ATTEMPT_TIMEOUT_MS,
               maxMirrors = SEARCH_MAX_MIRRORS,
               deadlineMs = deadlineMs,
             )
-          }
-          Result.success(stations)
-        } catch (t: TimeoutCancellationException) {
-          Result.failure(t)
-        } catch (ce: CancellationException) {
-          throw ce
-        } catch (t: Throwable) {
-          Result.failure(t)
+          } ?: throw SocketTimeoutException("Station search timed out")
         }
       }
     }.awaitAll()
   }
 
-  private fun rbFetchStations(
+  private suspend fun rbFetchStations(
     path: String,
     timeoutMs: Int = 6_500,
     maxMirrors: Int = RADIO_BROWSER_MIRRORS.size,
@@ -276,8 +280,9 @@ class ElsewhereApi(
       RADIO_BROWSER_MIRRORS.forEach { if (it != preferred) add(it) }
     }.take(maxMirrors.coerceAtLeast(1))
 
-    var lastError: Throwable? = null
+    var lastError: Exception? = null
     for (mirror in orderedMirrors) {
+      currentCoroutineContext().ensureActive()
       val effectiveTimeout = if (deadlineMs != null) {
         val remaining = (deadlineMs - System.currentTimeMillis()).toInt()
         if (remaining < 400) break
@@ -291,8 +296,10 @@ class ElsewhereApi(
         val raw = json.decodeFromString(ListSerializer(RadioBrowserRawStation.serializer()), body)
         cachedRbMirror = mirror
         return mergeStationsDeduped(raw.mapNotNull { it.toStation() })
-      } catch (t: Throwable) {
-        lastError = t
+      } catch (cancelled: CancellationException) {
+        throw cancelled
+      } catch (error: Exception) {
+        lastError = error
       }
     }
     throw lastError ?: IllegalStateException("All Radio Browser mirrors failed for $path")
@@ -334,7 +341,7 @@ class ElsewhereApi(
 
   suspend fun fetchHomeIndex(): Result<HomeIndexResponse> =
     withContext(Dispatchers.IO) {
-      runCatching {
+      runApiCatching {
         val body = httpGet("$baseUrl/?_data=routes%2F_index")
         json.decodeFromString(HomeIndexResponse.serializer(), body)
       }
@@ -342,7 +349,7 @@ class ElsewhereApi(
 
   suspend fun fetchArtistPage(artistId: String): Result<ArtistPageResponse> =
     withContext(Dispatchers.IO) {
-      runCatching {
+      runApiCatching {
         val encoded = URLEncoder.encode(artistId.trim(), "UTF-8")
         val body = httpGet("$baseUrl/artist/$encoded?_data=routes%2Fartist.%24id")
         json.decodeFromString(ArtistPageResponse.serializer(), body)
@@ -351,7 +358,7 @@ class ElsewhereApi(
 
   suspend fun fetchGenrePage(slug: String): Result<GenrePageResponse> =
     withContext(Dispatchers.IO) {
-      runCatching {
+      runApiCatching {
         val encoded = URLEncoder.encode(slug.trim(), "UTF-8")
         val body = httpGet("$baseUrl/genre/$encoded?_data=routes%2Fgenre.%24slug")
         json.decodeFromString(GenrePageResponse.serializer(), body)
@@ -375,15 +382,16 @@ class ElsewhereApi(
 
   suspend fun fetchStationByUuid(uuid: String): Result<Station?> =
     withContext(Dispatchers.IO) {
-      runCatching {
+      runApiCatching {
         val encoded = URLEncoder.encode(uuid.trim(), "UTF-8")
         val body = httpGet("$baseUrl/api/station?uuid=$encoded")
-        val wrapped = runCatching {
+        val wrapped = runApiCatching {
           json.decodeFromString(SingleStationResponse.serializer(), body).station
         }.getOrNull()
-        wrapped ?: runCatching {
+        val station = wrapped ?: runApiCatching {
           json.decodeFromString(Station.serializer(), body).takeIf { it.uuid.isNotBlank() }
         }.getOrNull()
+        station?.withNetworkUrls()
       }
     }
 
@@ -395,7 +403,7 @@ class ElsewhereApi(
     prev: String? = null,
   ): Result<NowPlayingResponse> =
     withContext(Dispatchers.IO) {
-      runCatching {
+      runApiCatching {
         val params = buildList {
           add("url=" + URLEncoder.encode(streamUrl, "UTF-8"))
           stationName?.trim()?.takeIf { it.isNotEmpty() }?.let { add("station=" + URLEncoder.encode(it, "UTF-8")) }
@@ -412,7 +420,7 @@ class ElsewhereApi(
   /** Anonymous collective listener trail: top next station UUIDs after `fromId`. */
   suspend fun fetchTrail(fromId: String): List<String> =
     withContext(Dispatchers.IO) {
-      runCatching {
+      runApiCatching {
         val encoded = URLEncoder.encode(fromId.trim(), "UTF-8")
         val body = httpGet("$baseUrl/api/trail?from=$encoded", timeoutMs = 2_500)
         json.decodeFromString(TrailResponse.serializer(), body).stations
@@ -423,7 +431,7 @@ class ElsewhereApi(
   suspend fun recordTrail(fromId: String, toId: String) {
     if (fromId.isBlank() || toId.isBlank() || fromId == toId) return
     withContext(Dispatchers.IO) {
-      runCatching {
+      runApiCatching {
         val payload = json.encodeToString(TrailRecordRequest.serializer(), TrailRecordRequest(from = fromId, to = toId))
         postForStatus("$baseUrl/api/trail", payload, timeoutMs = 2_500)
       }
@@ -434,7 +442,7 @@ class ElsewhereApi(
   suspend fun logUsage(event: String, source: String? = null) {
     if (event.isBlank()) return
     withContext(Dispatchers.IO) {
-      runCatching {
+      runApiCatching {
         val payload = json.encodeToString(UsageBeaconRequest.serializer(), UsageBeaconRequest(event = event, source = source))
         postForStatus("$baseUrl/api/usage", payload, timeoutMs = 2_500)
       }
@@ -443,7 +451,7 @@ class ElsewhereApi(
 
   suspend fun fetchKeeperFact(kind: String, name: String): Result<KeeperFactResponse> =
     withContext(Dispatchers.IO) {
-      runCatching {
+      runApiCatching {
         val payload = json.encodeToString(KeeperFactRequest.serializer(), KeeperFactRequest(kind = kind, name = name))
         val body = httpPostJson("$baseUrl/api/keeper/fact", payload)
         json.decodeFromString(KeeperFactResponse.serializer(), body)
@@ -453,7 +461,7 @@ class ElsewhereApi(
   /** Is this name a person or a group Wikipedia knows? */
   suspend fun findKeeperSubject(name: String): Result<KeeperSubjectResponse> =
     withContext(Dispatchers.IO) {
-      runCatching {
+      runApiCatching {
         val payload = json.encodeToString(KeeperSubjectRequest.serializer(), KeeperSubjectRequest(name))
         json.decodeFromString(KeeperSubjectResponse.serializer(), httpPostJson("$baseUrl/api/keeper/subject", payload))
       }
@@ -461,7 +469,7 @@ class ElsewhereApi(
 
   suspend fun askKeeper(request: KeeperAskRequest): Result<KeeperAskResponse> =
     withContext(Dispatchers.IO) {
-      runCatching {
+      runApiCatching {
         val payload = json.encodeToString(KeeperAskRequest.serializer(), request)
         val body = httpPostJson("$baseUrl/api/keeper/ask", payload)
         json.decodeFromString(KeeperAskResponse.serializer(), body)
@@ -474,14 +482,14 @@ class ElsewhereApi(
    */
   suspend fun requestKeeperJourney(request: KeeperJourneyRequest): Result<KeeperJourneyResponse> =
     withContext(Dispatchers.IO) {
-      runCatching {
+      runApiCatching {
         val payload = journeyJson.encodeToString(KeeperJourneyRequest.serializer(), request)
         val response = postForStatus("$baseUrl/api/keeper/journey", payload, timeoutMs = 12_000)
         if (!keeperJourneyHttpAccepted(response.code)) error("journey ${response.code}")
         val parsed = journeyJson.decodeFromString(KeeperJourneyResponse.serializer(), response.body)
         if (parsed.v != KEEPER_JOURNEY_VERSION) error("journey version")
         parsed
-      }.onFailure { if (it is CancellationException) throw it }
+      }
     }
 
   private fun httpGet(urlString: String, timeoutMs: Int = 15_000): String {

@@ -1,5 +1,7 @@
 package com.elsewheremusic.app.data
 
+import java.net.URI
+import java.net.URISyntaxException
 import java.time.Instant
 import java.time.ZoneOffset
 import java.time.format.DateTimeFormatter
@@ -10,6 +12,44 @@ import kotlin.math.roundToInt
 import kotlin.math.sin
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
+import kotlinx.serialization.Transient
+import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
+
+private fun parseUri(value: String): URI? = try {
+  URI(value)
+} catch (_: URISyntaxException) {
+  null
+}
+
+private fun URI.isHttpNetworkUri(): Boolean =
+  (scheme.equals("http", ignoreCase = true) || scheme.equals("https", ignoreCase = true)) &&
+    host != null && rawUserInfo == null && (port == -1 || port in 1..65535)
+
+internal fun httpUrlOrNull(value: String?): String? {
+  val url = value?.trim()?.takeIf { it.isNotEmpty() } ?: return null
+  val absoluteUrl = if (url.startsWith("//")) "https:$url" else url
+  val uri = parseUri(absoluteUrl) ?: return null
+  if (uri.isHttpNetworkUri()) return absoluteUrl
+
+  // Some station hosts use DNS labels with underscores, which URI.getHost
+  // rejects. Keep addresses accepted by the HTTP parser with a real authority.
+  val authority = uri.rawAuthority ?: return null
+  if ('@' in authority) return null
+  return absoluteUrl.takeIf { it.toHttpUrlOrNull() != null }
+}
+
+private val ELSEWHERE_LINK_HOSTS = setOf("elsewheremusic.com", "www.elsewheremusic.com")
+
+internal fun elsewhereLinkUri(value: String?, allowRelative: Boolean = false): URI? {
+  val link = value?.trim()?.takeIf { it.isNotEmpty() } ?: return null
+  val uri = parseUri(link) ?: return null
+  if (allowRelative && link.startsWith("/") && !link.startsWith("//") &&
+    uri.scheme == null && uri.rawAuthority == null
+  ) return uri
+  if (!uri.isHttpNetworkUri() || uri.host?.lowercase() !in ELSEWHERE_LINK_HOSTS) return null
+  val defaultPort = if (uri.scheme.equals("https", ignoreCase = true)) 443 else 80
+  return uri.takeIf { it.port == -1 || it.port == defaultPort }
+}
 
 @Serializable
 data class CountryItem(
@@ -52,8 +92,14 @@ data class Station(
   val hls: Boolean? = null,
   val clickCount: Int? = null,
 ) {
-  val playableUrl: String?
-    get() = (streamUrl?.takeIf { it.isNotBlank() } ?: url.takeIf { it.isNotBlank() })
+  @Transient
+  val playableUrl: String? = httpUrlOrNull(streamUrl) ?: httpUrlOrNull(url)
+
+  internal fun withNetworkUrls(): Station = copy(
+    url = httpUrlOrNull(url).orEmpty(),
+    streamUrl = httpUrlOrNull(streamUrl),
+    favicon = httpUrlOrNull(favicon).orEmpty(),
+  )
 
   /** Primary display city/place for the sky flap and passport stamps. */
   val primaryCity: String
@@ -440,13 +486,8 @@ data class RadioBrowserRawStation(
   fun toStation(): Station? {
     val id = stationuuid.trim()
     val stationName = name.trim()
-    val rawUrl = (urlResolved?.takeIf { it.isNotBlank() } ?: url).trim()
     if (id.isBlank() || stationName.isBlank()) return null
-    if (!rawUrl.startsWith("http://", ignoreCase = true) &&
-      !rawUrl.startsWith("https://", ignoreCase = true)
-    ) {
-      return null
-    }
+    val rawUrl = httpUrlOrNull(urlResolved) ?: httpUrlOrNull(url) ?: return null
     if (lastcheckok == 0 || sslError == 1) return null
 
     val hasValidCoords = geoLat != null && geoLong != null && !(geoLat == 0.0 && geoLong == 0.0)
@@ -456,7 +497,7 @@ data class RadioBrowserRawStation(
       name = stationName,
       url = rawUrl,
       streamUrl = rawUrl,
-      favicon = favicon.trim(),
+      favicon = httpUrlOrNull(favicon).orEmpty(),
       country = country.trim(),
       countryCode = countrycode?.trim()?.takeIf { it.isNotBlank() },
       state = state?.trim()?.takeIf { it.isNotBlank() },
@@ -723,20 +764,21 @@ fun artistGroupLabel(group: String): String = when (group) {
   else -> ""
 }
 
-private fun extractPathSegment(uriString: String?, marker: String): String? {
-  if (uriString.isNullOrBlank()) return null
-  val withoutQuery = uriString.substringBefore('?').substringBefore('#').trimEnd('/')
-  val idx = withoutQuery.indexOf(marker)
-  if (idx == -1) return null
-  val candidate = withoutQuery.substring(idx + marker.length).substringBefore('/').trim()
-  return candidate.takeIf { it.isNotBlank() }
+private val STATION_LINK_UUID = Regex("[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}", RegexOption.IGNORE_CASE)
+private val CURATED_LINK_ID = Regex("ew-curated-[a-z0-9-]{1,80}")
+private val COLLECTION_LINK_SLUG = Regex("[a-z0-9]+(?:-[a-z0-9]+)*")
+
+private fun extractPathSegment(uriString: String?, prefix: String): String? {
+  val path = elsewhereLinkUri(uriString)?.rawPath ?: return null
+  if (!path.startsWith(prefix)) return null
+  return path.removePrefix(prefix).removeSuffix("/").takeIf { it.length in 1..128 }
 }
 
 fun extractTicketUuid(uriString: String?): String? =
-  extractPathSegment(uriString, "/t/")?.takeIf { it.length >= 4 }
+  extractPathSegment(uriString, "/t/")?.takeIf { STATION_LINK_UUID.matches(it) || CURATED_LINK_ID.matches(it) }
 
 fun extractArtistId(uriString: String?): String? =
-  extractPathSegment(uriString, "/artist/")
+  extractPathSegment(uriString, "/artist/")?.takeIf(COLLECTION_LINK_SLUG::matches)
 
 fun extractGenreSlug(uriString: String?): String? =
-  extractPathSegment(uriString, "/genre/")
+  extractPathSegment(uriString, "/genre/")?.takeIf(COLLECTION_LINK_SLUG::matches)

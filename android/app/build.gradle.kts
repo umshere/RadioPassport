@@ -25,8 +25,8 @@ android {
     applicationId = "com.elsewheremusic.app"
     minSdk = 26
     targetSdk = 36
-    versionCode = 29
-    versionName = "1.7.12"
+    versionCode = 30
+    versionName = "1.7.13"
     testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     buildConfigField("boolean", "KEEPER_JOURNEY", keeperJourneyEnabled.toString())
   }

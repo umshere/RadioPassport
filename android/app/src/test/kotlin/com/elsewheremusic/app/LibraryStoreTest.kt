@@ -11,6 +11,9 @@ import com.elsewheremusic.app.ui.screens.arrivalResumesPlayer
 import com.elsewheremusic.app.ui.screens.recentlyPlayedStations
 import java.io.File
 import java.nio.file.Files
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.Executors
+import java.util.concurrent.TimeUnit
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -75,6 +78,30 @@ class LibraryStoreTest {
     assertTrue(runCatching { writeTextAtomically(file, "new") }.isFailure)
     assertEquals("previous", file.readText())
     dir.deleteRecursively()
+  }
+
+  @Test
+  fun concurrentAtomicWritesLeaveOneCompletePassport() {
+    val dir = Files.createTempDirectory("passport").toFile()
+    val file = File(dir, "passport_stamps.json")
+    val start = CountDownLatch(1)
+    val executor = Executors.newFixedThreadPool(4)
+    val payloads = (1..12).map { number -> "$number,".repeat(8_192) }
+    try {
+      val saves = payloads.map { payload ->
+        executor.submit {
+          start.await()
+          writeTextAtomically(file, payload)
+        }
+      }
+      start.countDown()
+      saves.forEach { it.get(5, TimeUnit.SECONDS) }
+      assertTrue(file.readText() in payloads)
+      assertEquals(listOf(file.name), dir.list()!!.toList())
+    } finally {
+      executor.shutdownNow()
+      dir.deleteRecursively()
+    }
   }
 
   @Test

@@ -1,1 +1,1 @@
-Local sounds has a shelf in the Hall. Open a sleeve for stations tagged with that tradition, then move between traditions with Other local sounds. Genre pages carry their own sleeve artwork. Improves Android Auto media discovery.
+Passport saves are more resilient, Listen Together reconnects recover cleanly, and ticket QR codes scan in Day mode. Includes Local Sounds sleeves, station pages, and the Android Auto media discovery fix.

@@ -1,7 +1,9 @@
 package com.elsewheremusic.app.ui.night.pages
 
+import android.content.ActivityNotFoundException
 import android.content.Intent
 import android.net.Uri
+import android.widget.Toast
 import androidx.compose.foundation.background
 import androidx.compose.ui.semantics.Role
 import androidx.compose.foundation.clickable
@@ -23,6 +25,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
+import com.elsewheremusic.app.R
 import com.elsewheremusic.app.ui.night.foilText
 import com.elsewheremusic.app.ui.theme.LocalElsewhereColors
 
@@ -68,7 +71,11 @@ fun AboutPage(
         "Terms" to "https://miraiseasonsgroup.com/terms/",
       ).forEach { (label, url) ->
         Box(Modifier.fillMaxWidth().heightIn(min = 48.dp).clickable(role = Role.Button) {
-          context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)))
+          try {
+            context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)))
+          } catch (_: ActivityNotFoundException) {
+            Toast.makeText(context, R.string.about_link_unavailable, Toast.LENGTH_SHORT).show()
+          }
         }, contentAlignment = Alignment.CenterStart) {
           Text("$label ↗", style = MaterialTheme.typography.bodyMedium, color = colors.foilText)
         }
