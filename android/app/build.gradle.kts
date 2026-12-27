@@ -43,6 +43,10 @@ android {
     }
   }
 
+  if (project.hasProperty("preview")) {
+    sourceSets.getByName("debug").res.srcDir("src/preview/res")
+  }
+
   buildTypes {
     debug {
       // ./gradlew installDebug -Ppreview installs next to the Play app (own id, own data).

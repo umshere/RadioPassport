@@ -10,7 +10,6 @@ import androidx.mediarouter.app.MediaRouteControllerDialogFragment
 import androidx.mediarouter.media.MediaControlIntent
 import androidx.mediarouter.media.MediaRouteSelector
 import androidx.mediarouter.media.MediaRouter
-import com.elsewheremusic.app.BuildConfig
 import com.elsewheremusic.app.data.Station
 import com.elsewheremusic.app.data.normalizeStreamKey
 import com.google.android.gms.cast.CastMediaControlIntent
@@ -50,7 +49,7 @@ data class CastStreamPlan(
   val errorMessage: String? = null,
 )
 
-private const val KEEPER_LOAD = "elsewhereKeeperLoad"
+private const val CAST_LOAD_TOKEN = "elsewhereLoadToken"
 private const val FALLBACK_CAST_ARTWORK = "https://elsewheremusic.com/icons/artwork-512.png"
 private const val CAST_LOAD_TIMEOUT_MS = 15_000L
 private val BARE_IPV4 = Regex("^\\d+\\.\\d+\\.\\d+\\.\\d+$")
@@ -176,16 +175,17 @@ internal fun pickCastFallbackStation(
 }
 
 /** A previous load can still be playing while a receiver buffers a replacement. */
-internal fun matchesCastLoad(expected: Long, expectedUrl: String?, received: Long, url: String?): Boolean =
-  expected == received && (expected == 0L || (expectedUrl != null && expectedUrl == url))
+internal fun matchesCastLoad(expected: Long, expectedUrl: String?, received: Long?, url: String?): Boolean =
+  expected == received && expectedUrl != null && expectedUrl == url
 
 /** Receiver status, before the room and the detour can credit an arrival. */
 internal fun castLoadSignal(
-  expected: Long, expectedUrl: String?, received: Long, url: String?, state: Int, idleReason: Int,
+  expected: Long, expectedUrl: String?, received: Long?, url: String?, state: Int, idleReason: Int,
+  finishedIsError: Boolean = true,
 ): SignalState? {
   if (!matchesCastLoad(expected, expectedUrl, received, url)) return null
   if (state == MediaStatus.PLAYER_STATE_IDLE &&
-    (idleReason == MediaStatus.IDLE_REASON_ERROR || (expected != 0L && idleReason == MediaStatus.IDLE_REASON_FINISHED))) {
+    (idleReason == MediaStatus.IDLE_REASON_ERROR || (finishedIsError && idleReason == MediaStatus.IDLE_REASON_FINISHED))) {
     return SignalState.ERROR
   }
   return when (state) {
@@ -207,6 +207,7 @@ class CastController(
   private val mainHandler = Handler(Looper.getMainLooper())
   private var castContext: CastContext? = null
   private var mediaRouter: MediaRouter? = null
+  private var discoveryActive = false
   private var currentSession: CastSession? = null
   private var currentState = CastUiState(status = CastStatus.OFF)
   private var loadGeneration = 0L
@@ -225,29 +226,20 @@ class CastController(
   private val remoteMediaCallback = object : RemoteMediaClient.Callback() {
     override fun onStatusUpdated() {
       val client = currentSession?.remoteMediaClient ?: return
-      val state = client.playerState
-      if (state == MediaStatus.PLAYER_STATE_PLAYING) {
-        cancelLoadTimeout()
-      }
-      if (BuildConfig.KEEPER_JOURNEY) {
-        val info = client.mediaInfo
-        val generation = info?.metadata?.getString(KEEPER_LOAD)?.toLongOrNull() ?: 0L
-        val signal = castLoadSignal(loadGeneration, loadUrl, generation, info?.contentId, state, client.idleReason) ?: return
-        if (signal == SignalState.ERROR) {
+      val info = client.mediaInfo
+      val token = info?.metadata?.getString(CAST_LOAD_TOKEN)?.toLongOrNull()
+      val signal = castLoadSignal(
+        loadSeq, loadUrl, token, info?.contentId, client.playerState, client.idleReason,
+        finishedIsError = loadGeneration != 0L,
+      ) ?: return
+      when (signal) {
+        SignalState.ERROR -> failLoad(timedOut = false)
+        SignalState.LIVE -> {
           cancelLoadTimeout()
-          onLoadFailed(generation, castFailureMessage(timedOut = false))
-        } else {
-          onRemotePlayStateChanged(signal != SignalState.PAUSED, signal == SignalState.LIVE, generation)
+          onRemotePlayStateChanged(true, true, loadGeneration)
         }
-        return
+        else -> onRemotePlayStateChanged(signal == SignalState.BUFFERING, false, loadGeneration)
       }
-      if (state == MediaStatus.PLAYER_STATE_IDLE && client.idleReason == MediaStatus.IDLE_REASON_ERROR && loadUrl != null) {
-        cancelLoadTimeout()
-        onLoadFailed(loadGeneration, castFailureMessage(timedOut = false))
-        return
-      }
-      val active = state == MediaStatus.PLAYER_STATE_PLAYING || state == MediaStatus.PLAYER_STATE_BUFFERING
-      onRemotePlayStateChanged(active, state == MediaStatus.PLAYER_STATE_PLAYING, loadGeneration)
     }
   }
 
@@ -301,7 +293,7 @@ class CastController(
 
       val router = MediaRouter.getInstance(appContext)
       mediaRouter = router
-      router.addCallback(castSelector, mediaRouterCallback, MediaRouter.CALLBACK_FLAG_REQUEST_DISCOVERY)
+      router.addCallback(castSelector, mediaRouterCallback, 0)
 
       val existing = ctx.sessionManager.currentCastSession
       if (existing != null && existing.isConnected) {
@@ -312,6 +304,16 @@ class CastController(
     }.onFailure {
       updateState(CastUiState(status = CastStatus.OFF))
     }
+  }
+
+  fun setDiscoveryActive(active: Boolean) {
+    if (discoveryActive == active) return
+    discoveryActive = active
+    val router = mediaRouter ?: return
+    router.removeCallback(mediaRouterCallback)
+    val flags = if (active) MediaRouter.CALLBACK_FLAG_REQUEST_DISCOVERY else 0
+    router.addCallback(castSelector, mediaRouterCallback, flags)
+    refreshRouteAvailability()
   }
 
   val isConnected: Boolean
@@ -374,6 +376,12 @@ class CastController(
       "${loadTitle ?: "This station"} isn’t reaching the speaker."
   }
 
+  private fun failLoad(timedOut: Boolean) {
+    cancelLoadTimeout()
+    loadUrl = null
+    onLoadFailed(loadGeneration, castFailureMessage(timedOut))
+  }
+
   fun loadStation(station: Station, generation: Long = 0): Result<Unit> {
     val client = currentSession?.remoteMediaClient
       ?: return Result.failure(IllegalStateException("No speaker session connected."))
@@ -389,7 +397,7 @@ class CastController(
     loadTitle = plan.title
 
     val metadata = MediaMetadata(MediaMetadata.MEDIA_TYPE_MUSIC_TRACK).apply {
-      if (generation != 0L) putString(KEEPER_LOAD, generation.toString())
+      putString(CAST_LOAD_TOKEN, seq.toString())
       putString(MediaMetadata.KEY_TITLE, plan.title)
       putString(MediaMetadata.KEY_SUBTITLE, plan.subtitle)
       putString(MediaMetadata.KEY_ARTIST, plan.subtitle)
@@ -409,21 +417,20 @@ class CastController(
 
     loadGeneration = generation
     loadUrl = plan.url
-    val pending = client.load(request)
-    pending.setResultCallback { result ->
-      if (client === currentSession?.remoteMediaClient && seq == loadSeq && !result.status.isSuccess) {
-        cancelLoadTimeout()
-        onLoadFailed(generation, castFailureMessage(timedOut = false))
-      }
-    }
     val timeout = Runnable {
-      if (seq == loadSeq && currentSession?.remoteMediaClient?.playerState != MediaStatus.PLAYER_STATE_PLAYING) {
-        loadTimeoutRunnable = null
-        onLoadFailed(generation, castFailureMessage(timedOut = true))
+      if (seq == loadSeq && client === currentSession?.remoteMediaClient) {
+        failLoad(timedOut = true)
       }
     }
     loadTimeoutRunnable = timeout
     mainHandler.postDelayed(timeout, CAST_LOAD_TIMEOUT_MS)
+    client.load(request).setResultCallback { result ->
+      if (client === currentSession?.remoteMediaClient && seq == loadSeq &&
+        loadTimeoutRunnable != null && !result.status.isSuccess
+      ) {
+        failLoad(timedOut = false)
+      }
+    }
     return Result.success(Unit)
   }
 
@@ -465,6 +472,7 @@ class CastController(
 
   fun stopRemote() {
     cancelLoadTimeout()
+    loadUrl = null
     runCatching { currentSession?.remoteMediaClient?.stop() }
   }
 

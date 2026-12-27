@@ -386,6 +386,14 @@ class ElsewhereModelsTest {
 
   @Test
   fun castLoadSignalReportsReceiverErrorsForOrdinaryAndJourneyTunes() {
+    assertNull(
+      castLoadSignal(0, "https://example.com/new.mp3", 0, "https://example.com/old.mp3",
+        MediaStatus.PLAYER_STATE_PLAYING, 0),
+    )
+    assertNull(
+      castLoadSignal(2, "https://example.com/live.mp3", 1, "https://example.com/live.mp3",
+        MediaStatus.PLAYER_STATE_PLAYING, 0),
+    )
     assertEquals(
       SignalState.ERROR,
       castLoadSignal(
@@ -417,6 +425,7 @@ class ElsewhereModelsTest {
         url = "https://example.com/live.mp3",
         state = MediaStatus.PLAYER_STATE_IDLE,
         idleReason = MediaStatus.IDLE_REASON_FINISHED,
+        finishedIsError = false,
       ),
     )
   }

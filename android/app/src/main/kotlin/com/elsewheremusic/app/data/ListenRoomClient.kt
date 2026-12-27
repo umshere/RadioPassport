@@ -12,6 +12,9 @@ import okhttp3.Response
 import okhttp3.WebSocket
 import okhttp3.WebSocketListener
 
+internal class ListenRoomClosedException : IllegalStateException("That room has closed.")
+internal class ListenRoomHostRejectedException : IllegalStateException("Only the host can tune this room.")
+
 class ListenRoomClient(
   private val baseUrl: String = "https://elsewheremusic.com",
   private val wsBaseUrl: String = "wss://elsewheremusic.com",
@@ -76,7 +79,7 @@ class ListenRoomClient(
           .build()
         httpClient.newCall(request).execute().use { response ->
           val text = response.body?.string().orEmpty()
-          if (response.code == 404) error("That room has closed.")
+          if (response.code == 404) throw ListenRoomClosedException()
           if (!response.isSuccessful) error("HTTP ${response.code} reading room")
           val received = json.decodeFromString(ListenRoomStateResponse.serializer(), text).room
           requireNotNull(received.validated(clean)) { "Invalid room station" }
@@ -101,8 +104,8 @@ class ListenRoomClient(
           .build()
         httpClient.newCall(request).execute().use { response ->
           val text = response.body?.string().orEmpty()
-          if (response.code == 403) error("Only the host can tune this room.")
-          if (response.code == 404) error("That room has closed.")
+          if (response.code == 403) throw ListenRoomHostRejectedException()
+          if (response.code == 404) throw ListenRoomClosedException()
           if (!response.isSuccessful) error("HTTP ${response.code} updating room")
           val received = json.decodeFromString(ListenRoomStateResponse.serializer(), text).room
           requireNotNull(received.validated(clean)) { "Invalid room station" }
@@ -112,13 +115,14 @@ class ListenRoomClient(
 
   fun connectWebSocket(
     code: String,
+    clientId: String,
     onOpen: (WebSocket) -> Unit,
     onMessage: (WebSocket, ListenRoomServerMessage) -> Unit,
-    onDisconnected: (WebSocket) -> Unit,
+    onDisconnected: (WebSocket, Boolean) -> Unit,
   ): WebSocket {
     val clean = requireNotNull(normalizeListenRoomCode(code)) { "Invalid room code" }
     val request = Request.Builder()
-      .url("$wsBaseUrl/api/listen-room/$clean/ws")
+      .url("$wsBaseUrl/api/listen-room/$clean/ws?clientId=$clientId")
       .header("User-Agent", "ElsewhereAndroid/1.0")
       .build()
     return wsClient.newWebSocket(
@@ -134,7 +138,7 @@ class ListenRoomClient(
         }
 
         override fun onFailure(webSocket: WebSocket, t: Throwable, response: Response?) {
-          onDisconnected(webSocket)
+          onDisconnected(webSocket, response?.code == 404)
         }
 
         override fun onClosing(webSocket: WebSocket, code: Int, reason: String) {
@@ -142,16 +146,10 @@ class ListenRoomClient(
         }
 
         override fun onClosed(webSocket: WebSocket, code: Int, reason: String) {
-          onDisconnected(webSocket)
+          onDisconnected(webSocket, code == 4001)
         }
       },
     )
-  }
-
-  fun sendTuneOverSocket(webSocket: WebSocket?, hostToken: String, station: Station): Boolean {
-    val socket = webSocket ?: return false
-    val roomStation = station.toListenRoomStation() ?: return false
-    return socket.send(encodeListenRoomTuneMessage(hostToken, roomStation))
   }
 
   fun shutdown() {

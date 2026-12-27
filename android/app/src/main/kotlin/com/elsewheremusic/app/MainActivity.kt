@@ -208,6 +208,16 @@ class MainActivity : AppCompatActivity() {
     }
   }
 
+  override fun onStart() {
+    super.onStart()
+    viewModel.onAppForeground(true)
+  }
+
+  override fun onStop() {
+    viewModel.onAppForeground(false)
+    super.onStop()
+  }
+
   override fun onResume() {
     super.onResume()
     if (BuildConfig.KEEPER_JOURNEY) viewModel.onKeeperForeground(true)

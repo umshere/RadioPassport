@@ -10,6 +10,7 @@ import android.os.SystemClock
 import androidx.core.content.ContextCompat
 import androidx.media3.common.MediaItem
 import androidx.media3.common.MediaMetadata
+import androidx.media3.common.MimeTypes
 import androidx.media3.common.PlaybackException
 import androidx.media3.common.Player
 import androidx.media3.session.MediaController
@@ -21,10 +22,14 @@ import com.google.common.util.concurrent.ListenableFuture
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
@@ -270,6 +275,7 @@ class RadioPlayerController(
     }
     startStampTicker()
     watchSleepTimer()
+    watchNowPlaying()
   }
 
   fun clearStationFailure(uuid: String) = healthTracker.clearFailure(uuid)
@@ -306,7 +312,6 @@ class RadioPlayerController(
       castStatus = previous.castStatus,
       castDeviceName = previous.castDeviceName,
     )
-    station.playableUrl?.let { url -> startNowPlayingPoll(station, url) }
     onExternalStation(station, automatic)
     updateSignalFromPlayer()
   }
@@ -378,7 +383,6 @@ class RadioPlayerController(
       pendingStation = station
     }
 
-    startNowPlayingPoll(station, streamUrl)
   }
 
   fun tuneForCast(station: Station, playbackGeneration: Long = 0) {
@@ -420,7 +424,6 @@ class RadioPlayerController(
       castStatus = current.castStatus,
       castDeviceName = current.castDeviceName,
     )
-    startNowPlayingPoll(station, streamUrl)
   }
 
   fun pauseLocalForCast() {
@@ -508,6 +511,7 @@ class RadioPlayerController(
     }
     val item = MediaItem.Builder()
       .setUri(streamUrl)
+      .apply { if (station.hls == true) setMimeType(MimeTypes.APPLICATION_M3U8) }
       .setMediaId(station.uuid)
       .setMediaMetadata(stationMediaMetadata(appContext, station))
       .setRequestMetadata(
@@ -616,7 +620,6 @@ class RadioPlayerController(
 
   fun stop() {
     SleepTimer.cancel()
-    nowPlayingPollJob?.cancel()
     reconnectJob?.cancel()
     audioTransitionJob?.cancel()
     awaitingFadeInForStationId = null
@@ -653,31 +656,36 @@ class RadioPlayerController(
   private fun startStampTicker() {
     stampTickerJob?.cancel()
     stampTickerJob = scope.launch {
-      while (isActive) {
-        delay(1_000L)
-        val current = _roomState.value
-        val activeStation = current.station
-        if (activeStation != null && current.signal == SignalState.LIVE) {
-          val continuous = if (BuildConfig.KEEPER_JOURNEY) journeyClock.seconds(SystemClock.elapsedRealtime()) else 0
-          val next = current.liveTick(continuous)
-          _roomState.update {
-            if (it.station?.uuid == activeStation.uuid) {
-              it.copy(listenSeconds = next.listenSeconds, continuousSeconds = continuous)
-            } else it
-          }
-          if (next.listenSeconds >= 60 && autoStampedStationId != activeStation.uuid) {
-            autoStampedStationId = activeStation.uuid
-            onAutoStampReached(activeStation)
-          }
-        }
+      _roomState.map { it.signal == SignalState.LIVE || it.sleepEndsAtMs != null }
+        .distinctUntilChanged()
+        .collectLatest { ticking ->
+          if (!ticking) return@collectLatest
+          while (isActive) {
+            delay(1_000L)
+            val current = _roomState.value
+            val activeStation = current.station
+            if (activeStation != null && current.signal == SignalState.LIVE) {
+              val continuous = if (BuildConfig.KEEPER_JOURNEY) journeyClock.seconds(SystemClock.elapsedRealtime()) else 0
+              val next = current.liveTick(continuous)
+              _roomState.update {
+                if (it.station?.uuid == activeStation.uuid) {
+                  it.copy(listenSeconds = next.listenSeconds, continuousSeconds = continuous)
+                } else it
+              }
+              if (next.listenSeconds >= 60 && autoStampedStationId != activeStation.uuid) {
+                autoStampedStationId = activeStation.uuid
+                onAutoStampReached(activeStation)
+              }
+            }
 
-        SleepTimer.setting.value?.let { setting ->
-          val minutesLeft = setting.minutesLeft(System.currentTimeMillis())
-          if (_roomState.value.sleepMinutesLeft != minutesLeft) {
-            _roomState.update { it.copy(sleepMinutesLeft = minutesLeft) }
+            SleepTimer.setting.value?.let { setting ->
+              val minutesLeft = setting.minutesLeft(System.currentTimeMillis())
+              if (_roomState.value.sleepMinutesLeft != minutesLeft) {
+                _roomState.update { it.copy(sleepMinutesLeft = minutesLeft) }
+              }
+            }
           }
         }
-      }
     }
   }
 
@@ -752,35 +760,39 @@ class RadioPlayerController(
     onStationLive(station)
   }
 
-  private fun startNowPlayingPoll(station: Station, streamUrl: String) {
-    nowPlayingPollJob?.cancel()
+  private fun watchNowPlaying() {
     nowPlayingPollJob = scope.launch {
-      var prevRaw: String? = null
-      while (isActive) {
-        val response = api.fetchNowPlaying(
-          streamUrl = streamUrl,
-          stationName = station.name,
-          country = station.country,
-          language = station.language,
-          prev = prevRaw,
-        ).getOrNull()
-        if (response != null && isActive) {
-          val track = response.track?.takeIf { response.status == "ok" && !it.displayText.isNullOrBlank() }
-          val display = track?.displayText
-          prevRaw = track?.raw?.takeIf(String::isNotBlank) ?: display
-          _roomState.update { current ->
-            if (current.station?.uuid == station.uuid && current.station.playableUrl == streamUrl) {
-              current.copy(
-                nowPlayingTitle = display,
-                nowPlayingArtist = track?.artist?.takeIf(String::isNotBlank),
-                nowPlayingTrackTitle = track?.title?.takeIf(String::isNotBlank) ?: track?.raw?.takeIf(String::isNotBlank),
-              )
-            } else {
-              current
+      _roomState.map { room ->
+        room.station?.takeIf { room.signal == SignalState.LIVE && it.hls != true }
+      }.distinctUntilChanged().collectLatest { station ->
+        val streamUrl = station?.playableUrl ?: return@collectLatest
+        var prevRaw: String? = null
+        while (isActive) {
+          val response = api.fetchNowPlaying(
+            streamUrl = streamUrl,
+            stationName = station.name,
+            country = station.country,
+            language = station.language,
+            prev = prevRaw,
+          ).getOrNull()
+          if (response != null && currentCoroutineContext().isActive) {
+            val track = response.track?.takeIf { response.status == "ok" && !it.displayText.isNullOrBlank() }
+            val display = track?.displayText
+            prevRaw = track?.raw?.takeIf(String::isNotBlank) ?: display
+            _roomState.update { current ->
+              if (current.station?.uuid == station.uuid && current.station.playableUrl == streamUrl) {
+                current.copy(
+                  nowPlayingTitle = display,
+                  nowPlayingArtist = track?.artist?.takeIf(String::isNotBlank),
+                  nowPlayingTrackTitle = track?.title?.takeIf(String::isNotBlank) ?: track?.raw?.takeIf(String::isNotBlank),
+                )
+              } else {
+                current
+              }
             }
           }
+          delay(18_000L)
         }
-        delay(18_000L)
       }
     }
   }

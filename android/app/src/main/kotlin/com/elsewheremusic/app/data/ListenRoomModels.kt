@@ -9,6 +9,7 @@ import kotlinx.serialization.json.jsonPrimitive
 import kotlinx.serialization.json.put
 
 val LISTEN_ROOM_CODE_REGEX = Regex("^[a-z0-9][a-z0-9-]{2,22}[a-z0-9]$")
+private val ROOM_COUNTRY_CODE_REGEX = Regex("^[a-zA-Z]{2}$")
 private val LISTEN_ROOM_PATH_REGEX = Regex("^/r/([a-zA-Z0-9-]+)/?$")
 
 internal fun normalizeListenRoomCode(value: String?): String? =
@@ -29,6 +30,9 @@ data class ListenRoomStation(
   val bitrate: Int? = null,
   val codec: String? = null,
   val tags: String? = null,
+  val latitude: Double? = null,
+  val countryCode: String? = null,
+  val hls: Boolean? = null,
 ) {
   fun toStation(): Station = Station(
     uuid = uuid,
@@ -40,6 +44,9 @@ data class ListenRoomStation(
     state = state,
     city = city,
     longitude = longitude,
+    latitude = latitude,
+    countryCode = countryCode,
+    hls = hls,
     language = language,
     tags = tags,
     bitrate = bitrate ?: 0,
@@ -62,7 +69,10 @@ fun Station.toListenRoomStation(): ListenRoomStation? {
     city = city?.trim()?.takeIf { it.isNotEmpty() }?.take(120),
     state = state?.trim()?.takeIf { it.isNotEmpty() }?.take(120),
     country = country.trim().take(120),
-    longitude = longitude?.takeIf { it.isFinite() && it in -180.0..180.0 },
+    longitude = longitude?.takeIf { it in -180.0..180.0 },
+    latitude = latitude?.takeIf { it in -90.0..90.0 },
+    countryCode = roomCountryCode(countryCode),
+    hls = hls,
     language = language?.trim()?.takeIf { it.isNotEmpty() }?.take(160),
     bitrate = bitrate.takeIf { it in 0..10_000 },
     codec = codec?.trim()?.takeIf { it.isNotEmpty() }?.take(32),
@@ -70,6 +80,9 @@ fun Station.toListenRoomStation(): ListenRoomStation? {
       ?: tagList.takeIf { it.isNotEmpty() }?.joinToString(", ")?.take(320),
   )
 }
+
+private fun roomCountryCode(value: String?): String? =
+  value?.trim()?.takeIf(ROOM_COUNTRY_CODE_REGEX::matches)?.uppercase()
 
 private fun roomHttpUrl(value: String?): String? =
   httpUrlOrNull(value)?.takeIf { it.length <= 2048 }
@@ -90,7 +103,14 @@ internal fun ListenRoomSnapshot.validated(expectedCode: String? = null): ListenR
   val url = roomHttpUrl(station.url) ?: stream ?: return null
   return copy(
     code = normalizedCode,
-    station = station.copy(url = url, streamUrl = stream, favicon = roomHttpUrl(station.favicon)),
+    station = station.copy(
+      url = url,
+      streamUrl = stream,
+      favicon = roomHttpUrl(station.favicon),
+      longitude = station.longitude?.takeIf { it in -180.0..180.0 },
+      latitude = station.latitude?.takeIf { it in -90.0..90.0 },
+      countryCode = roomCountryCode(station.countryCode),
+    ),
   )
 }
 

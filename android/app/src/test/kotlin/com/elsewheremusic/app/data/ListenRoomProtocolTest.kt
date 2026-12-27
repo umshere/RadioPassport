@@ -43,6 +43,9 @@ class ListenRoomProtocolTest {
       state = "Washington",
       city = "Seattle",
       longitude = -122.3321,
+      latitude = 47.6062,
+      countryCode = " us ",
+      hls = false,
       language = "english",
       tagList = listOf("indie", "alternative"),
       bitrate = 160,
@@ -58,6 +61,9 @@ class ListenRoomProtocolTest {
     assertEquals(station.city, back.city)
     assertEquals(station.country, back.country)
     assertEquals(station.longitude, back.longitude)
+    assertEquals(station.latitude, back.latitude)
+    assertEquals("US", back.countryCode)
+    assertEquals(false, back.hls)
     assertEquals("indie, alternative", back.tags)
     assertEquals(160, back.bitrate)
     assertEquals("AAC", back.codec)
@@ -84,6 +90,9 @@ class ListenRoomProtocolTest {
     assertEquals("seattle-9vp9", state!!.room.code)
     assertEquals(3, state.room.listeners)
     assertEquals("KEXP", state.room.station.name)
+    assertNull(state.room.station.latitude)
+    assertNull(state.room.station.countryCode)
+    assertNull(state.room.station.hls)
 
     val err = parseListenRoomServerMessage("""{"type":"error","message":"forbidden"}""") as? ListenRoomServerMessage.Error
     assertNotNull(err)
@@ -109,6 +118,25 @@ class ListenRoomProtocolTest {
     assertEquals("", safe?.favicon)
     assertNull(room.copy(station = station.copy(url = "")).validated())
     assertNull(room.validated(expectedCode = "tokyo-4k2m"))
+  }
+
+  @Test
+  fun `inbound room station normalizes real location and HLS metadata`() {
+    val payload = """
+      {"type":"state","room":{"code":"test-a123","updatedAt":1700000000000,"station":{
+        "uuid":"fixture","name":"Fixture","url":"https://example.com/stream",
+        "latitude":51.5,"longitude":-0.1,"countryCode":" gb ","hls":true}}}
+    """.trimIndent()
+    val state = parseListenRoomServerMessage(payload) as ListenRoomServerMessage.State
+    assertEquals(51.5, state.room.station.latitude)
+    assertEquals(-0.1, state.room.station.longitude)
+    assertEquals("GB", state.room.station.countryCode)
+    assertEquals(true, state.room.station.hls)
+    val outsideRange = payload.replace("51.5", "91").replace("-0.1", "-181").replace(" gb ", "GBR")
+    val invalid = parseListenRoomServerMessage(outsideRange) as ListenRoomServerMessage.State
+    assertNull(invalid.room.station.latitude)
+    assertNull(invalid.room.station.longitude)
+    assertNull(invalid.room.station.countryCode)
   }
 
   @Test

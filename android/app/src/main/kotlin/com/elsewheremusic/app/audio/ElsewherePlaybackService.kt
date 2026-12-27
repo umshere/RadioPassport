@@ -16,10 +16,13 @@ import androidx.media3.common.C
 import androidx.media3.common.ForwardingPlayer
 import androidx.media3.common.MediaItem
 import androidx.media3.common.MediaMetadata
+import androidx.media3.common.MimeTypes
 import androidx.media3.common.Player
 import androidx.media3.common.util.UnstableApi
 import com.google.common.collect.ImmutableList
+import androidx.media3.datasource.DefaultHttpDataSource
 import androidx.media3.exoplayer.ExoPlayer
+import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
 import androidx.media3.session.DefaultMediaNotificationProvider
 import androidx.media3.session.MediaSession
 import androidx.media3.session.MediaLibraryService
@@ -44,6 +47,13 @@ import com.elsewheremusic.app.data.stepInQueue
 import com.google.android.gms.cast.framework.CastContext
 import java.security.MessageDigest
 import java.util.concurrent.Executors
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.isActive
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 
 // Release certificates from Android's UAMP sample and Android Automotive Assistant integration.
@@ -66,7 +76,7 @@ class ElsewherePlaybackService : MediaLibraryService() {
   /** A station hopped to from the notification; it joins history only once it actually plays. */
   private var hopAwaitingLive: Station? = null
 
-  private var sleepTick: Runnable? = null
+  private var sleepWatchJob: Job? = null
 
   @OptIn(UnstableApi::class)
   override fun onCreate() {
@@ -91,6 +101,10 @@ class ElsewherePlaybackService : MediaLibraryService() {
         true,
       )
       .setHandleAudioBecomingNoisy(true)
+      .setWakeMode(C.WAKE_MODE_NETWORK)
+      .setMediaSourceFactory(
+        DefaultMediaSourceFactory(DefaultHttpDataSource.Factory().setAllowCrossProtocolRedirects(true)),
+      )
       .build()
     exoPlayer.addListener(
       object : Player.Listener {
@@ -159,12 +173,15 @@ class ElsewherePlaybackService : MediaLibraryService() {
       PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
     )
 
-    sleepTick = object : Runnable {
-      override fun run() {
-        enforceSleepTimer(exoPlayer)
-        mainHandler.postDelayed(this, 1_000L)
+    sleepWatchJob = CoroutineScope(Dispatchers.Main.immediate).launch {
+      SleepTimer.setting.collectLatest { setting ->
+        if (setting == null) return@collectLatest
+        while (isActive && SleepTimer.setting.value == setting) {
+          enforceSleepTimer(exoPlayer)
+          delay(1_000L)
+        }
       }
-    }.also(mainHandler::post)
+    }
 
     val browserCallback = object : MediaLibrarySession.Callback {
       override fun onConnect(
@@ -301,6 +318,7 @@ class ElsewherePlaybackService : MediaLibraryService() {
   private fun playerItem(station: Station): MediaItem =
     MediaItem.Builder()
       .setUri(station.playableUrl)
+      .apply { if (station.hls == true) setMimeType(MimeTypes.APPLICATION_M3U8) }
       .setMediaId(station.uuid)
       .setMediaMetadata(stationMediaMetadata(this, station))
       .build()
@@ -454,7 +472,7 @@ class ElsewherePlaybackService : MediaLibraryService() {
   }
 
   override fun onDestroy() {
-    sleepTick?.let(mainHandler::removeCallbacks)
+    sleepWatchJob?.cancel()
     browseExecutor.shutdownNow()
     SleepTimer.cancel()
     mediaSession?.run {
