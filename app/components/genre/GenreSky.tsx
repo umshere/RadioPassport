@@ -1,6 +1,6 @@
 import { PlayGlyph } from "~/components/PlayGlyph";
 import { LiveLevelBars } from "~/components/ui/LiveLevelBars";
-import { useEffect, useMemo, useState, type CSSProperties } from "react";
+import { type ReactNode, useEffect, useMemo, useState, type CSSProperties } from "react";
 import { Link, useLoaderData } from "@remix-run/react";
 import type { loader } from "~/routes/genre.$slug";
 import type { Station } from "~/types/radio";
@@ -20,6 +20,7 @@ import { createQueueSession } from "~/utils/playerQueue";
 import {
   clockMinutes,
   countryCount,
+  genreCoverSrc,
   leadingHour,
   SKY_BANDS,
   skyX,
@@ -53,12 +54,43 @@ function stationName(station: Station): string {
  */
 export function GenreSky() {
   const data = useLoaderData<typeof loader>();
-  return <GenreSkyView key={data.genre.slug} data={data} />;
-}
-
-function GenreSkyView({ data }: { data: ReturnType<typeof useLoaderData<typeof loader>> }) {
   const { genre, stations: raw, subgenres, others } = data;
   const stations = raw as unknown as Station[];
+  return (
+    <GenreSkyView
+      key={genre.slug}
+      title={genre.name}
+      family={genre.family}
+      coverSrc={genreCoverSrc(genre.slug)}
+      stations={stations}
+      subgenres={subgenres}
+      hasOthers={others.length > 0}
+      switcherNode={
+        others.length > 0 ? (
+          <HomeGenreStrip genres={others} title={VOICE.genrePageOthers} switcher />
+        ) : null
+      }
+    />
+  );
+}
+
+export function GenreSkyView({
+  title: baseTitle,
+  family,
+  coverSrc,
+  stations,
+  subgenres,
+  hasOthers,
+  switcherNode,
+}: {
+  title: string;
+  family: string;
+  coverSrc?: string;
+  stations: Station[];
+  subgenres: Array<{ name: string; stationIds: string[] }>;
+  hasOthers: boolean;
+  switcherNode: ReactNode;
+}) {
   const hydrated = useHydrated();
   const now = useMinute(hydrated);
   const [hour, setHour] = useState<SolarHour | null>(null);
@@ -69,7 +101,7 @@ function GenreSkyView({ data }: { data: ReturnType<typeof useLoaderData<typeof l
     const ids = new Set(selected.stationIds);
     return stations.filter((station) => ids.has(station.uuid));
   }, [selected, stations]);
-  const title = selected?.name ?? genre.name;
+  const title = selected?.name ?? baseTitle;
 
   const selectSubgenre = (name: string | null) => {
     setSubgenre(name);
@@ -122,17 +154,31 @@ function GenreSkyView({ data }: { data: ReturnType<typeof useLoaderData<typeof l
   const playingUuid = hydrated && isPlaying ? nowPlaying?.uuid ?? null : null;
 
   return (
-    <main className="rp-home ew-genre-page" data-family={genre.family} data-others={others.length > 0 || undefined}>
+    <main className="rp-home ew-genre-page" data-family={family} data-others={hasOthers || undefined}>
       <div className="ew-genre-pane-left">
       <div className="ew-genre-masthead">
         <header className="ew-genre-title">
-          <p className="ew-genre-eyebrow">
-            {VOICE.genrePageEyebrow(filtered.length, countryCount(countries))}
-            {lead && counts && counts[lead] > 0 ? ` · ${VOICE.genrePageMostly(lead)}` : null}
-          </p>
-          <h1 className="ew-genre-name" data-long={genre.name.length > 12 ? "true" : undefined}>
-            {genre.name}
-          </h1>
+          <div className="ew-genre-head-row">
+            {coverSrc ? (
+              <img
+                className="ew-genre-head-sleeve"
+                src={coverSrc}
+                alt=""
+                width={512}
+                height={512}
+                decoding="async"
+              />
+            ) : null}
+            <div className="ew-genre-head-text">
+              <p className="ew-genre-eyebrow">
+                {VOICE.genrePageEyebrow(filtered.length, countryCount(countries))}
+                {lead && counts && counts[lead] > 0 ? ` · ${VOICE.genrePageMostly(lead)}` : null}
+              </p>
+              <h1 className="ew-genre-name" data-long={baseTitle.length > 12 ? "true" : undefined}>
+                {baseTitle}
+              </h1>
+            </div>
+          </div>
         </header>
         <section className="ew-genre-sky" aria-label={VOICE.genrePageSkyLabel(title, filtered.length)}>
           <div className="ew-genre-field">
@@ -228,15 +274,11 @@ function GenreSkyView({ data }: { data: ReturnType<typeof useLoaderData<typeof l
         </div>
       </div>
 
-      {others.length > 0 ? (
-        <div className="ew-genre-others">
-          <HomeGenreStrip genres={others} title={VOICE.genrePageOthers} switcher />
-        </div>
-      ) : null}
+      {switcherNode ? <div className="ew-genre-others">{switcherNode}</div> : null}
       </div>
 
       <div className="ew-genre-pane-right">
-      <div className="ew-genre-content" data-others={others.length > 0 || undefined}>
+      <div className="ew-genre-content" data-others={hasOthers || undefined}>
 
         {stations.length === 0 ? (
           <div className="ew-genre-head">

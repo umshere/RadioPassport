@@ -127,25 +127,33 @@ describe("homeLocalSounds", () => {
     }
   });
 
-  it("renders HomeLocalSounds with custom sleeve cover images, live ticks, button type, and no misleading board count", () => {
+  it("renders HomeLocalSounds as /sound/$id links with custom sleeve covers, switcher support, and no misleading board count", () => {
     const src = readFileSync(
       resolve(__dirname, "../../app/components/home/HomeLocalSounds.tsx"),
       "utf8",
     );
-    expect(src).toContain('type="button"');
+    expect(src).toContain('to={`/sound/${sound.id}`}');
     expect(src).toContain("ew-sleeve-cover");
     expect(src).toContain("ew-sleeve-img");
     expect(src).toContain("localSoundCoverSrc");
     expect(src).toContain("sleeveTicks");
+    expect(src).toContain("data-switcher");
     expect(src).not.toContain("homeGenreCount");
 
-    const homeSrc = readFileSync(
-      resolve(__dirname, "../../app/pages/HomeRedesign.tsx"),
+    const skySrc = readFileSync(
+      resolve(__dirname, "../../app/components/genre/GenreSky.tsx"),
       "utf8",
     );
-    const localBlock = homeSrc.slice(homeSrc.indexOf("<HomeLocalSounds"));
-    const onSelectBody = localBlock.slice(0, localBlock.indexOf("/>"));
-    expect(onSelectBody).toContain("setQuery(label)");
-    expect(onSelectBody).not.toContain("submitIntent");
+    expect(skySrc).toContain("genreCoverSrc");
+    expect(skySrc).toContain("ew-genre-head-sleeve");
+    expect(skySrc).toContain("switcherNode");
+
+    const soundRoute = readFileSync(
+      resolve(__dirname, "../../app/routes/sound.$id.tsx"),
+      "utf8",
+    );
+    expect(soundRoute).toContain("localSoundCoverSrc");
+    expect(soundRoute).toContain("GenreSkyView");
+    expect(soundRoute).toContain("VOICE.soundPageOthers");
   });
 });

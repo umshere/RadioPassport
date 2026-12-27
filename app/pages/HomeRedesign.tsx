@@ -109,7 +109,6 @@ function scrollBehavior(): ScrollBehavior {
  */
 export function HomeRedesign() {
   const {
-    countries,
     stations: initialStations,
     shelves: shelfSpecs = [],
     labels = {},
@@ -666,19 +665,7 @@ export function HomeRedesign() {
             />
           ) : null}
           {browsing ? <HomeGenreStrip genres={genres} /> : null}
-          {browsing ? (
-            <HomeLocalSounds
-              sounds={localSounds}
-              onSelect={(label) => {
-                cancelRequest();
-                setIntentEcho(null);
-                setHour(null);
-                setPlace(null);
-                setQuery(label);
-                scrollToBoard();
-              }}
-            />
-          ) : null}
+          {browsing ? <HomeLocalSounds sounds={localSounds} /> : null}
           <div className="ew-home-all" {...keeperAnchor(GUIDE_BOARD)}>
             <HomeDepartures
               phase={phase}

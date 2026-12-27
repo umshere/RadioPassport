@@ -311,7 +311,8 @@ export const VOICE = {
   homeLocalSoundsTitle: "Local sounds",
   homeLocalSoundsMore: "Atlas →",
   homeLocalSoundTile: (name: string, country: string) =>
-    `${name} from ${country}. Tune the board`,
+    `${name} from ${country}. Open its sky`,
+  soundPageOthers: "Other local sounds",
   homeGenreCount: (count: number) => `${count} live`,
   homeGenreTile: (name: string, count: number) =>
     `${name}: ${count} ${count === 1 ? "station" : "stations"} live now. Open its sky`,

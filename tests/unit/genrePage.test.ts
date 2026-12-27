@@ -293,7 +293,8 @@ describe("sky: a compact masthead and station browser", () => {
 
   it("puts other skies above the subgenre and station lists and keeps the cover art", () => {
     const sky = read("app/components/genre/GenreSky.tsx");
-    const switcher = sky.indexOf("<HomeGenreStrip genres={others} title={VOICE.genrePageOthers} switcher />");
+    expect(sky).toContain("<HomeGenreStrip genres={others} title={VOICE.genrePageOthers} switcher />");
+    const switcher = sky.indexOf('className="ew-genre-others">{switcherNode}');
     expect(switcher).toBeGreaterThan(sky.indexOf('className="ew-genre-sky"'));
     expect(switcher).toBeLessThan(sky.indexOf('className="ew-genre-inside"'));
     expect(switcher).toBeLessThan(sky.indexOf('className="ew-genre-list"'));
