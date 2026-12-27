@@ -373,7 +373,7 @@
   .ew-home .ew-home-sky .ew-sky-ground { display: flex; }
   .ew-home .ew-home-landing .ew-gates { position: sticky; top: 0; z-index: 5; align-self: stretch; flex-direction: column; gap: 10px; padding: 14px 16px; border: 1px solid var(--ew-rule); background: var(--ew-ink); }
   /* Right page: shelves keep their sideways swipe; the page owns vertical. */
-  .ew-home .ew-home-main .ew-artists, .ew-home .ew-home-main .ew-genres { padding-top: 16px; }
+  .ew-home .ew-home-main .ew-artists, .ew-home .ew-home-main .ew-genres, .ew-home .ew-home-main .ew-home-locals { padding-top: 16px; }
   .ew-home .ew-yours, .ew-home .ew-shelf { padding-top: 28px; }
   .ew-home .ew-home-all { padding-top: 8px; }
 }
@@ -495,63 +495,29 @@
 
 /* Live-backed regional traditions shelf ("Local sounds") under By sound. */
 .ew-home-locals { display: flex; flex-direction: column; gap: 10px; min-width: 0; padding: 14px var(--desk-pad-r) 6px var(--desk-pad-l); }
-.ew-home-locals-row { display: flex; gap: 10px; min-width: 0; margin: 0; padding: 2px 0 6px; list-style: none; overflow-x: auto; scroll-snap-type: x proximity; scrollbar-width: none; }
+.ew-home-locals-row { display: flex; gap: 12px; min-width: 0; margin: 0; padding: 2px 0 6px; list-style: none; overflow-x: auto; scroll-snap-type: x proximity; scrollbar-width: none; }
 .ew-home-locals-row::-webkit-scrollbar { display: none; }
 .ew-home-locals-row li { flex: none; scroll-snap-align: start; }
-.ew-home-local-card {
-  display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  justify-content: space-between;
-  gap: 6px;
-  min-width: 148px;
-  min-height: 78px;
-  padding: 10px 12px;
-  border: 1px solid var(--ew-ether-line);
+.ew-local-sleeve {
+  padding: 0;
+  border: 0;
   border-radius: 0;
-  background: color-mix(in srgb, var(--ew-ether) 7%, var(--ew-ink));
-  color: var(--ew-bone);
+  background: transparent;
   text-align: left;
   cursor: pointer;
-  transition: border-color 150ms ease, background-color 150ms ease;
 }
-.ew-home-local-card:hover,
-.ew-home-local-card:focus-visible {
-  border-color: var(--ew-foil);
-  background: color-mix(in srgb, var(--ew-foil) 10%, var(--ew-ink));
-  outline: none;
-}
-.ew-home-local-card:focus-visible {
-  outline: 2px solid var(--ew-foil);
-  outline-offset: 2px;
-}
-.ew-home-local-place {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  color: var(--ew-dust);
-  font: 500 9.5px/1 "Azeret Mono", ui-monospace, monospace;
-  letter-spacing: .12em;
-  text-transform: uppercase;
-}
-.ew-home-local-place i {
-  display: inline-block;
-  width: 5px;
-  height: 5px;
-  background: var(--ew-ether);
-}
-.ew-home-local-name {
-  font: italic 400 17px/1.15 "Newsreader", "Iowan Old Style", serif;
-  color: var(--ew-bone);
-}
-.ew-home-local-meta {
+.ew-local-sleeve-country {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
   color: var(--ew-ether);
-  font: 500 9.5px/1 "Azeret Mono", ui-monospace, monospace;
-  letter-spacing: .1em;
+  font: 500 9.5px/1.15 "Azeret Mono", ui-monospace, monospace;
+  letter-spacing: .09em;
   text-transform: uppercase;
 }
-.ew-home-local-card:hover .ew-home-local-meta,
-.ew-home-local-card:focus-visible .ew-home-local-meta {
+.ew-local-sleeve:hover .ew-local-sleeve-country,
+.ew-local-sleeve:focus-visible .ew-local-sleeve-country {
   color: var(--ew-foil);
 }
 

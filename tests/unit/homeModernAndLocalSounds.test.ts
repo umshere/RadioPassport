@@ -1,10 +1,11 @@
-import { existsSync, statSync } from "node:fs";
+import { existsSync, readFileSync, statSync } from "node:fs";
 import { resolve } from "node:path";
 import { describe, expect, it } from "vitest";
 import { artistChips } from "~/components/home/HomeArtistChips";
 import { ARTIST_PHOTOS } from "~/components/home/artistPhotos";
 import { KEEPER_ROUTES } from "~/components/home/keeperRoute";
-import { homeLocalSounds } from "~/data/regionalTraditions";
+import { LOCAL_SOUND_COVER_IDS, localSoundCoverSrc } from "~/data/localSoundCovers";
+import { REGIONAL_TRADITIONS, homeLocalSounds } from "~/data/regionalTraditions";
 import type { Station } from "~/types/radio";
 
 const NEW_MODERN_IDS = [
@@ -108,5 +109,33 @@ describe("homeLocalSounds", () => {
     expect(sounds.find((s) => s.id === "bluegrass")?.country).toBe("USA");
     // Country diversification: first 4 cards cover 4 different countries.
     expect(new Set(sounds.slice(0, 4).map((s) => s.country)).size).toBe(4);
+  });
+
+  it("ships a valid WebP sleeve for every LOCAL_SOUND_COVER_IDS entry and maps all traditions", () => {
+    for (const id of LOCAL_SOUND_COVER_IDS) {
+      const filePath = resolve(__dirname, "../../public/local-sound-covers", `${id}.webp`);
+      expect(existsSync(filePath), filePath).toBe(true);
+      const size = statSync(filePath).size;
+      expect(size, id).toBeGreaterThanOrEqual(5_000);
+      expect(size, id).toBeLessThanOrEqual(80_000);
+    }
+    for (const tradition of REGIONAL_TRADITIONS) {
+      const src = localSoundCoverSrc(tradition.id);
+      expect(src).toMatch(/^\/local-sound-covers\/[a-z0-9-]+\.webp$/);
+      const filePath = resolve(__dirname, "../../public", src.replace(/^\//, ""));
+      expect(existsSync(filePath), `${tradition.id} -> ${src}`).toBe(true);
+    }
+  });
+
+  it("renders HomeLocalSounds with custom sleeve cover images, live ticks, and button type", () => {
+    const src = readFileSync(
+      resolve(__dirname, "../../app/components/home/HomeLocalSounds.tsx"),
+      "utf8",
+    );
+    expect(src).toContain('type="button"');
+    expect(src).toContain("ew-sleeve-cover");
+    expect(src).toContain("ew-sleeve-img");
+    expect(src).toContain("localSoundCoverSrc");
+    expect(src).toContain("sleeveTicks");
   });
 });

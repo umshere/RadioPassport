@@ -1,12 +1,13 @@
 import { Link } from "@remix-run/react";
 import type { HomeLocalSound } from "~/data/regionalTraditions";
+import { localSoundCoverSrc, localSoundSleeve } from "~/data/localSoundCovers";
+import { sleeveTicks } from "~/components/genre/genrePage";
 import { VOICE } from "~/components/keeper/keeperVoice";
 
 /**
- * Live-backed regional traditions right on Home (under "By sound"), so
- * listeners can jump straight into City Pop, Fado, Kuthu, Amapiano, Dangdut,
- * Bossa Nova, or Ghazal without digging into Atlas. Only traditions with live
- * stations right now are shown.
+ * Live-backed regional traditions right on Home (under "By sound"), styled as
+ * matching square vinyl-sleeve cards with custom cover artwork and live ticks.
+ * Only traditions with live stations right now are shown.
  */
 export function HomeLocalSounds({
   sounds,
@@ -29,18 +30,25 @@ export function HomeLocalSounds({
           <li key={sound.id}>
             <button
               type="button"
-              className="ew-home-local-card"
+              className="ew-sleeve ew-local-sleeve"
               aria-label={VOICE.homeLocalSoundTile(sound.label, sound.country, sound.count)}
               onClick={() => onSelect(sound.label)}
             >
-              <span className="ew-home-local-place">
-                <i aria-hidden="true" />
-                {sound.country}
+              <span className="ew-sleeve-cover" data-sleeve={localSoundSleeve(sound.id)} aria-hidden="true">
+                <img
+                  className="ew-sleeve-img"
+                  src={localSoundCoverSrc(sound.id)}
+                  alt=""
+                  width={512}
+                  height={512}
+                  loading="lazy"
+                  decoding="async"
+                />
+                <span className="ew-sleeve-ticks" style={{ ["--ticks" as string]: sleeveTicks(sound.count) }} />
               </span>
-              <span className="ew-home-local-name">{sound.label}</span>
-              <span className="ew-home-local-meta">
-                {VOICE.homeGenreCount(sound.count)} <span aria-hidden="true">→</span>
-              </span>
+              <span className="ew-sleeve-name">{sound.label}</span>
+              <span className="ew-local-sleeve-country">{sound.country}</span>
+              <span className="ew-sleeve-count">{VOICE.homeGenreCount(sound.count)}</span>
             </button>
           </li>
         ))}
