@@ -49,6 +49,7 @@ export function KeeperSheet({ view }: { view: KeeperView & { facts: KeeperFacts 
   const factLog = useKeeperStore((state) => state.factLog);
   const nowStation = usePlayerStore((state) => state.nowPlaying);
   const stationId = nowStation?.uuid ?? null;
+  const hasDock = Boolean(nowStation);
   const entries = stationId && factLog.stationId === stationId ? factLog.entries : [];
   const sheetRef = useRef<HTMLElement>(null);
   const [floor, setFloor] = useState(0);
@@ -65,11 +66,15 @@ export function KeeperSheet({ view }: { view: KeeperView & { facts: KeeperFacts 
     update();
     window.addEventListener("resize", update);
     window.visualViewport?.addEventListener("resize", update);
+    const dock = document.querySelector(".rp-dock");
+    const resize = dock && typeof ResizeObserver !== "undefined" ? new ResizeObserver(update) : null;
+    if (dock) resize?.observe(dock);
     return () => {
       window.removeEventListener("resize", update);
       window.visualViewport?.removeEventListener("resize", update);
+      resize?.disconnect();
     };
-  }, []);
+  }, [hasDock]);
 
   // Opened with nothing read yet? Read up on the place and the country now,
   // so the topic moves have something to say at once.

@@ -143,6 +143,18 @@ describe("now-playing polling lifecycle", () => {
     resetTriviaRequestState();
   });
 
+  it("waits for the initial request to settle before scheduling the first refresh", async () => {
+    const initial = deferred();
+    const schedule = vi.fn();
+    const poller = createNowPlayingPoller(() => initial.promise, { schedule, firstDelayMs: 8_000 });
+    poller.start();
+    expect(schedule).not.toHaveBeenCalled();
+    initial.resolve();
+    await Promise.resolve();
+    expect(schedule).toHaveBeenCalledWith(expect.any(Function), 8_000);
+    poller.stop();
+  });
+
   it("does not reschedule a deferred periodic request after station cleanup", async () => {
     const scheduled: Array<() => void> = [];
     const schedule = vi.fn((callback: () => void) => {
@@ -154,6 +166,7 @@ describe("now-playing polling lifecycle", () => {
     const run = vi.fn((refreshing: boolean) => refreshing ? periodic.promise : Promise.resolve());
     const oldStation = createNowPlayingPoller(run, { schedule, clear, firstDelayMs: 1, intervalMs: 2 });
     oldStation.start();
+    await vi.waitFor(() => expect(scheduled).toHaveLength(1));
     scheduled[0]!();
     await Promise.resolve();
     oldStation.stop();
@@ -173,6 +186,7 @@ describe("now-playing polling lifecycle", () => {
     const pending = deferred();
     const old = createNowPlayingPoller((refreshing) => refreshing ? pending.promise : Promise.resolve(), { schedule, clear });
     old.start();
+    await vi.waitFor(() => expect(scheduled).toHaveLength(1));
     scheduled[0]!();
     old.stop();
     const replacement = createNowPlayingPoller(() => Promise.resolve(), { schedule, clear });

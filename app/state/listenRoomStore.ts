@@ -31,6 +31,8 @@ const POLL_INTERVAL_MS = 8_000;
 const MAX_WS_RETRIES = 3;
 
 let sessionGen = 0;
+let clientId: string | undefined;
+let latestRevision = 0;
 let activeSocket: WebSocket | null = null;
 let pingTimer: ReturnType<typeof setInterval> | null = null;
 let reconnectTimer: ReturnType<typeof setTimeout> | null = null;
@@ -76,6 +78,9 @@ function toRoomStation(station: Station | ListenRoomStation): ListenRoomStation 
     city: station.city ?? null,
     state: station.state ?? null,
     country: station.country,
+    countryCode: station.countryCode ?? null,
+    latitude: station.latitude ?? null,
+    hls: station.hls,
     longitude: station.longitude ?? null,
     language: station.language ?? null,
     bitrate: station.bitrate,
@@ -87,10 +92,22 @@ function toRoomStation(station: Station | ListenRoomStation): ListenRoomStation 
 function roomWsUrl(code: string): string | null {
   if (typeof window === "undefined") return null;
   const proto = window.location.protocol === "https:" ? "wss:" : "ws:";
-  return `${proto}//${window.location.host}/api/listen-room/${encodeURIComponent(code)}/ws`;
+  const url = new URL(`${proto}//${window.location.host}/api/listen-room/${encodeURIComponent(code)}/ws`);
+  // Per visit, never persisted. Older browsers still work without an ID.
+  clientId ??= window.crypto?.randomUUID?.();
+  if (clientId) url.searchParams.set("clientId", clientId);
+  return url.href;
 }
 
 export const useListenRoomStore = create<ListenRoomState>((set, get) => {
+  const applySnapshot = (room: ListenRoomSnapshot) => {
+    if (room.code !== get().code || room.updatedAt < latestRevision) return;
+    // Joins and exits change the headcount without changing the station.
+    const station = room.updatedAt > latestRevision ? room.station : get().station;
+    latestRevision = room.updatedAt;
+    set({ station, listeners: room.listeners, status: "live", error: null });
+  };
+
   const startPolling = (code: string, gen: number) => {
     if (pollTimer !== null || gen !== sessionGen) return;
     pollTimer = setInterval(() => {
@@ -110,12 +127,7 @@ export const useListenRoomStore = create<ListenRoomState>((set, get) => {
           if (!response.ok) return;
           const payload = (await response.json()) as { room?: ListenRoomSnapshot };
           if (gen !== sessionGen || !payload.room) return;
-          set({
-            station: payload.room.station,
-            listeners: payload.room.listeners,
-            status: "live",
-            error: null,
-          });
+          applySnapshot(payload.room);
         })
         .catch(() => {
           // Keep polling quietly on transient network hiccups.
@@ -144,10 +156,7 @@ export const useListenRoomStore = create<ListenRoomState>((set, get) => {
     let opened = false;
 
     ws.onopen = () => {
-      if (gen !== sessionGen) {
-        closeSocket();
-        return;
-      }
+      if (gen !== sessionGen || activeSocket !== ws) return;
       opened = true;
       attempt = 0;
       if (pollTimer !== null) {
@@ -168,7 +177,7 @@ export const useListenRoomStore = create<ListenRoomState>((set, get) => {
     };
 
     ws.onmessage = (event) => {
-      if (gen !== sessionGen || typeof event.data !== "string") return;
+      if (gen !== sessionGen || activeSocket !== ws || typeof event.data !== "string") return;
       let parsed: ServerRoomMessage | null = null;
       try {
         parsed = JSON.parse(event.data) as ServerRoomMessage;
@@ -177,22 +186,21 @@ export const useListenRoomStore = create<ListenRoomState>((set, get) => {
       }
       if (!parsed || typeof parsed !== "object") return;
       if (parsed.type === "state" && parsed.room) {
-        set({
-          station: parsed.room.station,
-          listeners: parsed.room.listeners,
-          status: "live",
-          error: null,
-        });
+        applySnapshot(parsed.room);
       }
     };
 
-    ws.onclose = () => {
+    ws.onclose = (event) => {
+      if (gen !== sessionGen || activeSocket !== ws) return;
       if (pingTimer !== null) {
         clearInterval(pingTimer);
         pingTimer = null;
       }
-      if (activeSocket === ws) activeSocket = null;
-      if (gen !== sessionGen) return;
+      activeSocket = null;
+      if (event.code === 4001) {
+        set({ status: "ended", error: "This room has closed." });
+        return;
+      }
 
       if (!allowReconnect) {
         return;
@@ -227,6 +235,7 @@ export const useListenRoomStore = create<ListenRoomState>((set, get) => {
 
     async startHostRoom(station) {
       sessionGen += 1;
+      clientId = undefined;
       const gen = sessionGen;
       clearTimers();
       closeSocket();
@@ -263,6 +272,7 @@ export const useListenRoomStore = create<ListenRoomState>((set, get) => {
         };
         if (gen !== sessionGen) return null;
 
+        latestRevision = data.room.updatedAt;
         set({
           code: data.code,
           role: "host",
@@ -288,6 +298,7 @@ export const useListenRoomStore = create<ListenRoomState>((set, get) => {
     async joinRoom(code) {
       const normalizedCode = code.trim().toLowerCase();
       sessionGen += 1;
+      clientId = undefined;
       const gen = sessionGen;
       clearTimers();
       closeSocket();
@@ -310,10 +321,12 @@ export const useListenRoomStore = create<ListenRoomState>((set, get) => {
           return null;
         }
         const data = (await response.json()) as { room?: ListenRoomSnapshot };
-        if (gen !== sessionGen || !data.room) {
+        if (gen !== sessionGen) return null;
+        if (!data.room) {
           set({ status: "ended", error: "This room has closed." });
           return null;
         }
+        latestRevision = data.room.updatedAt;
         set({
           code: data.room.code,
           role: "guest",
@@ -369,10 +382,7 @@ export const useListenRoomStore = create<ListenRoomState>((set, get) => {
         if (gen !== sessionGen || !response.ok) return;
         const data = (await response.json()) as { room?: ListenRoomSnapshot };
         if (gen !== sessionGen || !data.room) return;
-        set({
-          station: data.room.station,
-          listeners: data.room.listeners,
-        });
+        applySnapshot(data.room);
       } catch {
         // Host audio continues uninterrupted even if room sync fails.
       }
@@ -380,6 +390,7 @@ export const useListenRoomStore = create<ListenRoomState>((set, get) => {
 
     leaveRoom() {
       sessionGen += 1;
+      clientId = undefined;
       clearTimers();
       closeSocket();
       set({

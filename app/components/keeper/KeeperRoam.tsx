@@ -212,6 +212,7 @@ export function KeeperRoam({ view, askEnabled }: { view: KeeperView; askEnabled:
   const roamWander = useKeeperStore((state) => state.roamWander);
   const setRoamShown = useKeeperStore((state) => state.setRoamShown);
   const station = usePlayerStore((state) => state.nowPlaying);
+  const hasDock = Boolean(station);
   const { pathname } = useLocation();
   const navigate = useNavigate();
   const [radialOpen, setRadialOpen] = useState(false);
@@ -294,6 +295,8 @@ export function KeeperRoam({ view, askEnabled }: { view: KeeperView; askEnabled:
       // column grows, so watch that too.
       if (watched?.parentElement) resize.observe(watched.parentElement);
       resize.observe(document.documentElement);
+      const dock = document.querySelector(".rp-dock");
+      if (dock) resize.observe(dock);
     };
     // First measure at once (no frame wait), so he is placed on the commit.
     attempt();
@@ -307,7 +310,7 @@ export function KeeperRoam({ view, askEnabled }: { view: KeeperView; askEnabled:
       window.removeEventListener("resize", schedule);
       window.removeEventListener("scroll", schedule, { capture: true });
     };
-  }, [anchor, measure]);
+  }, [anchor, hasDock, measure]);
 
   // The bubble's real height decides whether it can sit above him. The
   // callback ref measures it on mount and the observer catches a longer line,

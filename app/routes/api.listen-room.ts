@@ -3,6 +3,7 @@ import {
   devCreateRoom,
   generateRoomCode,
   normalizeRoomStation,
+  readRoomJson,
   roomNamespaceFromContext,
   type ListenRoomSnapshot,
 } from "~/services/room/listenRoomProtocol";
@@ -19,13 +20,11 @@ export async function action({ request, context }: ActionFunctionArgs) {
     return json({ error: "method_not_allowed" }, { status: 405, headers: NO_STORE });
   }
 
-  let body: unknown;
-  try {
-    body = await request.json();
-  } catch {
-    return json({ error: "invalid_json" }, { status: 400, headers: NO_STORE });
+  const input = await readRoomJson(request);
+  if (!input.ok) {
+    return json({ error: input.error }, { status: input.status, headers: NO_STORE });
   }
-
+  const { body } = input;
   const record = body && typeof body === "object" ? (body as Record<string, unknown>) : null;
   let station = normalizeRoomStation(record?.station);
   if (!station && typeof record?.uuid === "string") {

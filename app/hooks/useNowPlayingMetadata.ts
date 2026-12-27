@@ -97,8 +97,7 @@ export function createNowPlayingPoller(
 
   return {
     start() {
-      void run(false);
-      scheduleNext(firstDelayMs);
+      void run(false).finally(() => scheduleNext(firstDelayMs));
     },
     stop() {
       cancelled = true;
