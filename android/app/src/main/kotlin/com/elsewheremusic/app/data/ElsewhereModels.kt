@@ -304,6 +304,7 @@ data class HomeIndexResponse(
   val countries: List<CountryItem> = emptyList(),
   val stations: List<Station> = emptyList(),
   val genres: List<GenreTile> = emptyList(),
+  val localSounds: List<LocalSoundTile> = emptyList(),
 )
 
 @Serializable

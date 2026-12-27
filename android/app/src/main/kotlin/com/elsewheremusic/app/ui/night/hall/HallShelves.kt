@@ -42,8 +42,10 @@ import androidx.compose.ui.unit.sp
 import coil.compose.AsyncImage
 import com.elsewheremusic.app.data.ARTIST_CHIPS
 import com.elsewheremusic.app.data.GenreTile
+import com.elsewheremusic.app.data.LocalSoundTile
 import com.elsewheremusic.app.data.Station
 import com.elsewheremusic.app.data.genreSleeveKind
+import com.elsewheremusic.app.ui.art.localSoundDrawableRes
 import com.elsewheremusic.app.ui.night.LocalReducedMotion
 import com.elsewheremusic.app.ui.night.SectionLabel
 import com.elsewheremusic.app.ui.night.foilText
@@ -107,7 +109,47 @@ internal fun HallArtists(activeId: String?, onOpenArtist: (String) -> Unit) {
 }
 
 @Composable
-private fun <T> Shelf(title: String, entries: List<T>, key: (T) -> String, tile: @Composable (T) -> Unit) {
+internal fun HomeLocalSounds(
+  sounds: List<LocalSoundTile>,
+  onOpenSound: (LocalSoundTile) -> Unit,
+  title: String = "Local sounds",
+  headerAction: (@Composable () -> Unit)? = null,
+) {
+  if (sounds.isEmpty()) return
+  Shelf(title, sounds, LocalSoundTile::id, headerAction) { sound ->
+    val colors = LocalElsewhereColors.current
+    Column(
+      Modifier.width(132.dp).clickable(role = Role.Button) { onOpenSound(sound) },
+      verticalArrangement = Arrangement.spacedBy(4.dp),
+    ) {
+      LocalSoundArtwork(sound.id, Modifier.size(132.dp).clip(RoundedCornerShape(2.dp)))
+      Text(sound.label, style = MaterialTheme.typography.titleSmall, color = colors.bone,
+        maxLines = 2, overflow = TextOverflow.Ellipsis)
+      if (sound.country.isNotBlank()) {
+        SectionLabel(sound.country, color = colors.dust)
+      }
+    }
+  }
+}
+
+@Composable
+internal fun LocalSoundArtwork(id: String, modifier: Modifier = Modifier) {
+  AsyncImage(
+    model = localSoundDrawableRes(id),
+    contentDescription = null,
+    contentScale = ContentScale.Crop,
+    modifier = modifier,
+  )
+}
+
+@Composable
+private fun <T> Shelf(
+  title: String,
+  entries: List<T>,
+  key: (T) -> String,
+  headerAction: (@Composable () -> Unit)? = null,
+  tile: @Composable (T) -> Unit,
+) {
   val list = rememberLazyListState()
   val scope = rememberCoroutineScope()
   val reducedMotion = LocalReducedMotion.current
@@ -121,6 +163,7 @@ private fun <T> Shelf(title: String, entries: List<T>, key: (T) -> String, tile:
     Row(Modifier.fillMaxWidth().padding(end = 8.dp), verticalAlignment = Alignment.CenterVertically) {
       Text(title, Modifier.weight(1f).padding(start = 16.dp),
         style = MaterialTheme.typography.headlineSmall, color = LocalElsewhereColors.current.bone)
+      headerAction?.invoke()
       if (entries.size > 1) {
         HallArrow("Previous in $title", forward = false, enabled = list.canScrollBackward) { scroll(-1) }
         HallArrow("Next in $title", forward = true, enabled = list.canScrollForward) { scroll(1) }

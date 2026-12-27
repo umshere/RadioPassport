@@ -2,6 +2,7 @@ package com.elsewheremusic.app.ui.night
 
 import com.elsewheremusic.app.data.HourBucket
 import com.elsewheremusic.app.data.KeeperJourneyIntent
+import com.elsewheremusic.app.data.LocalSoundTile
 import com.elsewheremusic.app.data.Station
 import com.elsewheremusic.app.data.ThemePreference
 import com.elsewheremusic.app.ui.ActiveOverlay
@@ -60,6 +61,7 @@ data class NightActions(
   val onDismissIncomingTicket: () -> Unit = {},
   val onOpenArtist: (String) -> Unit = {},
   val onOpenGenre: (String) -> Unit = {},
+  val onOpenLocalSound: (LocalSoundTile) -> Unit = {},
   val onStartTour: () -> Unit = {},
   val onNextTourStep: () -> Unit = {},
   val onPrevTourStep: () -> Unit = {},

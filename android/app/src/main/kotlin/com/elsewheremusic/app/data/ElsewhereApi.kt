@@ -358,6 +358,21 @@ class ElsewhereApi(
       }
     }
 
+  // The web loader performs the Radio Browser tagExact lookup for this tradition.
+  internal suspend fun fetchLocalSound(id: String): Result<LocalSoundResponse> =
+    withContext(Dispatchers.IO) {
+      runCatching {
+        require(isLocalSoundId(id))
+        val body = httpGet("$baseUrl/sound/$id?_data=routes%2Fsound.%24id")
+        val response = json.decodeFromString(LocalSoundResponse.serializer(), body)
+        require(response.tradition.id == id)
+        response.copy(
+          stations = response.exactStations(),
+          others = response.others.validLocalSounds().filterNot { it.id == id },
+        )
+      }
+    }
+
   suspend fun fetchStationByUuid(uuid: String): Result<Station?> =
     withContext(Dispatchers.IO) {
       runCatching {

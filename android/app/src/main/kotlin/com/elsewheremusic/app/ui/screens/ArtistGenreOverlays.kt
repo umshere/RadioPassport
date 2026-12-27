@@ -1170,20 +1170,35 @@ fun GenreSkyOverlay(
     val title = genrePage?.genre?.name?.takeIf { it.isNotBlank() }
       ?: slug.replace('-', ' ').replaceFirstChar { it.uppercase() }
 
-    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-      Text(
-        text = "A SOUND · ${subFiltered.size} STATIONS · $countriesCount COUNTRIES",
-        style = MaterialTheme.typography.labelSmall,
-        color = ew.foil,
+    Row(
+      modifier = Modifier.fillMaxWidth(),
+      verticalAlignment = Alignment.CenterVertically,
+      horizontalArrangement = Arrangement.spacedBy(14.dp),
+    ) {
+      GenreSleeveArtwork(
+        kind = genreSleeveKind(slug),
+        slug = slug,
+        liveCount = subFiltered.size,
+        modifier = Modifier.size(84.dp),
       )
-      Text(
-        text = title,
-        fontFamily = NewsreaderFamily,
-        fontStyle = FontStyle.Italic,
-        fontSize = 34.sp,
-        lineHeight = 36.sp,
-        color = ew.bone,
-      )
+      Column(
+        modifier = Modifier.weight(1f),
+        verticalArrangement = Arrangement.spacedBy(4.dp),
+      ) {
+        Text(
+          text = "A SOUND · ${subFiltered.size} STATIONS · $countriesCount COUNTRIES",
+          style = MaterialTheme.typography.labelSmall,
+          color = ew.foil,
+        )
+        Text(
+          text = title,
+          fontFamily = NewsreaderFamily,
+          fontStyle = FontStyle.Italic,
+          fontSize = 34.sp,
+          lineHeight = 36.sp,
+          color = ew.bone,
+        )
+      }
     }
 
     if (isLoading && genrePage == null) {

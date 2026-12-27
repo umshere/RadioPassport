@@ -235,7 +235,8 @@ fun NightRoot(
   }
   val tab = selectedTab ?: lastTab
   val hasLegacyOverlay = overlay == ActiveOverlay.ABOUT || overlay == ActiveOverlay.KEEPER_SHEET
-  val routeOverlay = overlay == ActiveOverlay.ARTIST || overlay == ActiveOverlay.GENRE
+  val routeOverlay = overlay == ActiveOverlay.ARTIST || overlay == ActiveOverlay.GENRE ||
+    overlay == ActiveOverlay.LOCAL_SOUND
   val coversDesk = hasLegacyOverlay || routeOverlay
   val deskOpen = roomState.station != null &&
     (overlay == ActiveOverlay.DESK || (coversDesk && returnToDesk))
@@ -350,6 +351,12 @@ fun NightRoot(
     onOpenGenre = { slug ->
       pages = pages.push(NightDetail(DetailKind.GENRE, slug))
       actions.onOpenGenre(slug)
+    },
+    onOpenLocalSound = { sound ->
+      val detail = NightDetail(DetailKind.LOCAL_SOUND, sound.id)
+      if (pages.top?.kind == DetailKind.LOCAL_SOUND) pages = pages.pop()
+      pages = pages.push(detail)
+      actions.onOpenLocalSound(sound)
     },
   )
   fun openCountry(name: String) {

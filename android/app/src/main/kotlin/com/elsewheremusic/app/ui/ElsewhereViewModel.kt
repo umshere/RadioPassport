@@ -107,6 +107,9 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import com.elsewheremusic.app.data.LocalSoundTile
+import com.elsewheremusic.app.data.isLocalSoundId
+import com.elsewheremusic.app.data.validLocalSounds
 
 enum class ActiveOverlay {
   NONE,
@@ -115,6 +118,7 @@ enum class ActiveOverlay {
   PASSPORT,
   ARTIST,
   GENRE,
+  LOCAL_SOUND,
   ABOUT,
   KEEPER_SHEET,
 }
@@ -176,6 +180,13 @@ data class StampToast(
   val stationName: String,
 )
 
+data class LocalSoundDetailState(
+  val sound: LocalSoundTile,
+  val stations: List<Station>? = null,
+  val others: List<LocalSoundTile> = emptyList(),
+  val failed: Boolean = false,
+)
+
 data class HallUiState(
   val isLoading: Boolean = true,
   val errorMessage: String? = null,
@@ -200,6 +211,8 @@ data class HallUiState(
   val themePreference: ThemePreference = ThemePreference.NIGHT,
   val activeOverlay: ActiveOverlay = ActiveOverlay.NONE,
   val genres: List<GenreTile> = emptyList(),
+  val localSounds: List<LocalSoundTile> = emptyList(),
+  val localSoundDetail: LocalSoundDetailState? = null,
   val selectedArtistId: String? = null,
   val artistPage: ArtistPageResponse? = null,
   val isLoadingArtist: Boolean = false,
@@ -442,6 +455,7 @@ class ElsewhereViewModel(application: Application) : AndroidViewModel(applicatio
   private var murmurJob: Job? = null
   private var artistJob: Job? = null
   private var genreJob: Job? = null
+  private var localSoundJob: Job? = null
   private var countryJob: Job? = null
   private var languageJob: Job? = null
   private var stateJob: Job? = null
@@ -572,6 +586,7 @@ class ElsewhereViewModel(application: Application) : AndroidViewModel(applicatio
         _uiState.update { it.copy(isLoading = true, errorMessage = null) }
       }
       val indexResult = api.fetchHomeIndex()
+      val fetchedLocalSounds = indexResult.getOrNull()?.localSounds?.validLocalSounds()
       val resolvedCatalog = if (indexResult.isSuccess) {
         val index = indexResult.getOrThrow()
         if (index.genres.isNotEmpty()) {
@@ -605,6 +620,7 @@ class ElsewhereViewModel(application: Application) : AndroidViewModel(applicatio
               catalogStations = if (response.stations.isNotEmpty()) response.stations else state.catalogStations,
               countries = if (sortedCountries.isNotEmpty()) sortedCountries else state.countries,
               genres = if (fetchedGenres.isNotEmpty()) fetchedGenres else state.genres,
+              localSounds = fetchedLocalSounds ?: state.localSounds,
               arrivalStation = state.arrivalStation ?: featured,
               tourStep = if (showTourNow) 0 else state.tourStep,
               errorMessage = if (!hasStations) "Signal lost — no departures on the board." else null,
@@ -741,6 +757,28 @@ class ElsewhereViewModel(application: Application) : AndroidViewModel(applicatio
             }
           }
         }
+    }
+  }
+
+  fun openLocalSound(sound: LocalSoundTile) {
+    if (!isLocalSoundId(sound.id)) return
+    localSoundJob?.cancel()
+    _uiState.update { it.copy(
+      activeOverlay = ActiveOverlay.LOCAL_SOUND,
+      localSoundDetail = LocalSoundDetailState(sound, others = it.localSounds.filterNot { tile -> tile.id == sound.id }),
+    ) }
+    localSoundJob = viewModelScope.launch {
+      val result = api.fetchLocalSound(sound.id)
+      val page = result.getOrNull()
+      _uiState.update { state ->
+        val detail = state.localSoundDetail
+        if (state.activeOverlay != ActiveOverlay.LOCAL_SOUND || detail?.sound?.id != sound.id) return@update state
+        state.copy(localSoundDetail = detail.copy(
+          stations = page?.stations,
+          others = page?.others ?: detail.others,
+          failed = result.isFailure,
+        ))
+      }
     }
   }
 

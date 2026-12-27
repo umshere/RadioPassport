@@ -420,14 +420,11 @@ internal fun CollapsingPageHero(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(6.dp),
       ) {
-        Box(
-          Modifier
-            .size(48.dp)
-            .padding(4.dp)
-            .background(colors.ink.copy(alpha = 0.45f), CircleShape),
-          contentAlignment = Alignment.Center,
-        ) {
-          IconButton(onClick = onClose, modifier = Modifier.size(40.dp)) {
+        IconButton(onClick = onClose, modifier = Modifier.size(48.dp)) {
+          Box(
+            Modifier.size(40.dp).background(colors.ink.copy(alpha = 0.45f), CircleShape),
+            contentAlignment = Alignment.Center,
+          ) {
             Icon(Icons.AutoMirrored.Outlined.ArrowBack, contentDescription = "Close page", tint = colors.bone)
           }
         }

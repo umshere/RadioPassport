@@ -12,8 +12,10 @@ import com.elsewheremusic.app.data.GenrePageResponse
 import com.elsewheremusic.app.data.Station
 import com.elsewheremusic.app.ui.ActiveOverlay
 import com.elsewheremusic.app.ui.HallUiState
+import com.elsewheremusic.app.ui.LocalSoundDetailState
 import com.elsewheremusic.app.ui.components.AuroraBackdrop
 import com.elsewheremusic.app.ui.night.LocalNightClock
+import com.elsewheremusic.app.ui.night.LocalReducedMotion
 import com.elsewheremusic.app.ui.night.NightActions
 import com.elsewheremusic.app.ui.night.atlas.hourBucketFor
 import com.elsewheremusic.app.ui.theme.LocalElsewhereColors
@@ -21,7 +23,7 @@ import java.time.Instant
 import java.time.ZoneId
 import com.elsewheremusic.app.ui.night.atlas.CountryRegister
 
-internal enum class DetailKind { ARTIST, GENRE, COUNTRY }
+internal enum class DetailKind { ARTIST, GENRE, LOCAL_SOUND, COUNTRY }
 
 internal data class NightDetail(val kind: DetailKind, val id: String) {
   val saveKey: String get() = "${kind.name}:$id"
@@ -31,12 +33,14 @@ internal fun HallUiState.overlayDetail(): NightDetail? = when (activeOverlay) {
   ActiveOverlay.ATLAS -> selectedCountry?.let { NightDetail(DetailKind.COUNTRY, it) }
   ActiveOverlay.ARTIST -> (selectedArtistId ?: artistPage?.route?.id)?.let { NightDetail(DetailKind.ARTIST, it) }
   ActiveOverlay.GENRE -> (selectedGenreSlug ?: genrePage?.genre?.slug)?.let { NightDetail(DetailKind.GENRE, it) }
+  ActiveOverlay.LOCAL_SOUND -> localSoundDetail?.sound?.id?.let { NightDetail(DetailKind.LOCAL_SOUND, it) }
   else -> null
 }
 
 internal sealed interface DetailContent {
   data class Artist(val response: ArtistPageResponse?, val loading: Boolean, val error: String?) : DetailContent
   data class Genre(val response: GenrePageResponse?, val loading: Boolean, val error: String?) : DetailContent
+  data class LocalSound(val detail: LocalSoundDetailState) : DetailContent
   data class Country(
     val stations: List<Station>,
     val languages: List<Pair<String, Int>>,
@@ -55,6 +59,7 @@ internal fun HallUiState.detailContent(page: NightDetail): DetailContent? = when
   DetailKind.GENRE -> if (selectedGenreSlug == page.id) {
     DetailContent.Genre(genrePage, isLoadingGenre, genreError)
   } else null
+  DetailKind.LOCAL_SOUND -> localSoundDetail?.takeIf { it.sound.id == page.id }?.let { DetailContent.LocalSound(it) }
   DetailKind.COUNTRY -> if (selectedCountry == page.id) {
     DetailContent.Country(
       countryVisibleStations, availableCountryLanguages, selectedLanguage, availableCountryStates,
@@ -77,7 +82,14 @@ internal fun NightDetailPage(
   val bucket = hourBucketFor(ZoneId.systemDefault(), LocalNightClock.current ?: Instant.now())
   // Sound and artist pages sit on the room's own aurora, like the Hall, not on flat ink.
   Box(Modifier.fillMaxSize().background(colors.ink)) {
-    if (page.kind != DetailKind.COUNTRY) {
+    if (page.kind == DetailKind.LOCAL_SOUND) {
+      AuroraBackdrop(
+        bucket = bucket,
+        isPlaying = roomState.signal == SignalState.LIVE,
+        reducedMotion = LocalReducedMotion.current,
+        modifier = Modifier.fillMaxSize(),
+      )
+    } else if (page.kind != DetailKind.COUNTRY) {
       AuroraBackdrop(bucket = bucket, isPlaying = roomState.station != null, reducedMotion = false, modifier = Modifier.fillMaxSize())
     }
     DetailBody(page, content, uiState, roomState, actions, onClose, onPeek)
@@ -127,6 +139,18 @@ private fun DetailBody(
         onTuneStation = { actions.onTuneFrom(it, genre?.response?.stations.orEmpty()) },
         onOpenGenre = actions.onOpenGenre,
         onPeek = onPeek,
+      )
+    }
+    DetailKind.LOCAL_SOUND -> {
+      val sound = (content as? DetailContent.LocalSound)?.detail ?: return
+      LocalSoundDetailOverlay(
+        detail = sound,
+        keptIds = uiState.keptIds,
+        activeId = roomState.station?.uuid,
+        onClose = onClose,
+        onTune = { actions.onTuneFrom(it, sound.stations.orEmpty()) },
+        onPeek = onPeek,
+        onOpenSound = actions.onOpenLocalSound,
       )
     }
     DetailKind.COUNTRY -> {

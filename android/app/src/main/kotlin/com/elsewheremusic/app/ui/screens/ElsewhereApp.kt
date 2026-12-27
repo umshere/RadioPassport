@@ -1,5 +1,7 @@
 package com.elsewheremusic.app.ui.screens
 
+import com.elsewheremusic.app.data.LocalSoundTile
+
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -146,6 +148,7 @@ fun ElsewhereApp(
   onDismissIncomingTicket: () -> Unit = {},
   onOpenArtist: (String) -> Unit = {},
   onOpenGenre: (String) -> Unit = {},
+  onOpenLocalSound: (LocalSoundTile) -> Unit = {},
   onStartTour: () -> Unit = {},
   onNextTourStep: () -> Unit = {},
   onPrevTourStep: () -> Unit = {},
@@ -202,6 +205,7 @@ fun ElsewhereApp(
       onDismissIncomingTicket = onDismissIncomingTicket,
       onOpenArtist = onOpenArtist,
       onOpenGenre = onOpenGenre,
+      onOpenLocalSound = onOpenLocalSound,
       onStartTour = onStartTour,
       onNextTourStep = onNextTourStep,
       onPrevTourStep = onPrevTourStep,

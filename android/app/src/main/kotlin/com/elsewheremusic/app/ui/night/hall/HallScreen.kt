@@ -224,6 +224,11 @@ fun HallScreen(
       if (uiState.genres.isNotEmpty()) {
         item(key = "genres") { HallGenres(uiState.genres, actions.onOpenGenre) }
       }
+      if (uiState.localSounds.isNotEmpty()) {
+        item(key = "local-sounds", contentType = "sleeve-shelf") {
+          HomeLocalSounds(uiState.localSounds, actions.onOpenLocalSound)
+        }
+      }
       item(key = "artists") { HallArtists(activeId, actions.onOpenArtist) }
       if (uiState.recentStations.isNotEmpty()) {
         item(key = "recent-heading") { ShelfHeading("Recently played") }

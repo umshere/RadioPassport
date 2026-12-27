@@ -164,6 +164,7 @@ class MainActivity : AppCompatActivity() {
             onDismissIncomingTicket = viewModel::dismissIncomingTicket,
             onOpenArtist = { id -> viewModel.openArtist(id, autoPlay = false) },
             onOpenGenre = viewModel::openGenre,
+            onOpenLocalSound = viewModel::openLocalSound,
             onStartTour = viewModel::startTour,
             onNextTourStep = viewModel::nextTourStep,
             onPrevTourStep = viewModel::prevTourStep,
