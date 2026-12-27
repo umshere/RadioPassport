@@ -66,3 +66,53 @@ describe("/admin access", () => {
     expect(page.status).toBe(200);
   });
 });
+
+describe("/admin numbers", () => {
+  afterEach(() => {
+    vi.unstubAllEnvs();
+    vi.unstubAllGlobals();
+  });
+
+  /** A fake counter store: `counts(i)` is the visits on the i-th day asked for, oldest first. */
+  const withStore = (counts: (i: number) => number) => {
+    vi.stubEnv("KV_REST_API_URL", "https://store.test");
+    vi.stubEnv("KV_REST_API_TOKEN", "t");
+    vi.stubGlobal("fetch", async (_url: string, init: RequestInit) => {
+      const commands = JSON.parse(String(init.body)) as unknown[][];
+      return Response.json(
+        commands.map((c, i) => ({ result: c[0] === "HGETALL" && counts(i) ? ["visit", String(counts(i))] : null }))
+      );
+    });
+  };
+  const read = async (query: string) => (await (await call(`http://localhost/admin${query}`)).json()) as {
+    tab: string;
+    storeError: boolean;
+    counters: Array<{ counts: Record<string, number> }>;
+    previous: Array<{ counts: Record<string, number> }> | null;
+  };
+  const visits = (days: Array<{ counts: Record<string, number> }>) =>
+    days.reduce((n, d) => n + (d.counts.visit ?? 0), 0);
+
+  it("splits the range from the period before it", async () => {
+    withStore((i) => (i < 7 ? 1 : 3));
+    const data = await read("?days=7&tab=visitors");
+    expect(data.tab).toBe("visitors");
+    expect(data.counters).toHaveLength(7);
+    expect(visits(data.counters)).toBe(21);
+    expect(visits(data.previous!)).toBe(7);
+  });
+
+  it("does not compare with a period counting only partly covered", async () => {
+    withStore((i) => (i < 5 ? 0 : 3));
+    expect((await read("?days=7")).previous).toBeNull();
+  });
+
+  it("falls back to the overview, and says so when the store fails", async () => {
+    withStore(() => 1);
+    vi.stubGlobal("fetch", async () => new Response("no", { status: 500 }));
+    const data = await read("?tab=nonsense");
+    expect(data.tab).toBe("overview");
+    expect(data.storeError).toBe(true);
+    expect(data.counters).toEqual([]);
+  });
+});

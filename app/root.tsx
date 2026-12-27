@@ -358,10 +358,13 @@ function Shell({ children, title }: { children: ReactNode; title?: string }) {
 
 export default function App() {
   const matches = useMatches();
-  const isEmbed = matches.some(
-    (match) => (match.handle as { embed?: boolean } | undefined)?.embed === true
-  );
-  if (isEmbed) {
+  // The embed and the private /admin console stand alone: no site bar, dock,
+  // Keeper, app banner or phone band.
+  const isBare = matches.some((match) => {
+    const handle = match.handle as { embed?: boolean; admin?: boolean } | undefined;
+    return handle?.embed === true || handle?.admin === true;
+  });
+  if (isBare) {
     return (
       <Document>
         <Outlet />

@@ -7,7 +7,7 @@ import { INSTAGRAM_HANDLE, INSTAGRAM_URL } from "~/utils/social";
 
 const DESCRIPTION =
   "Elsewhere's terms, privacy and credits, in plain words: free radio, no accounts, no ads, nothing sold.";
-const UPDATED = "2 October 2026";
+const UPDATED = "27 December 2026";
 
 export const meta = () => [
   { title: `Terms, privacy, credits · ${BRAND.name}` },
@@ -115,6 +115,13 @@ export default function Legal() {
             We count visits and a few actions (a page type, a ticket shared, the Keeper opened) as anonymous events: just
             the name of the event, and for a visit the country it came from (a two-letter code the host derives from the request; we don’t keep your address or anything finer). No ID, no station, no text you typed. They are written to our server logs and tallied as daily totals.
           </p>
+          <p>
+            We also use Cloudflare Web Analytics to see how many people visit and how fast pages load. It sets no cookies
+            and stores nothing on your device. A small script tells Cloudflare which page you opened (the address can name
+            a station, artist or genre), the site you came from, your browser and type of device, your country and how long
+            the page took to load. We see totals, not people. A content blocker stops it, and Elsewhere works the same
+            without it.
+          </p>
           <h2>What leaves your device</h2>
           <ul>
             <li>
@@ -143,8 +150,8 @@ export default function Legal() {
               It stays on the device.
             </li>
             <li>
-              <b>Hosting.</b> Our host (Vercel) keeps ordinary request logs (IP address, time, page) for security and to run
-              the site. A short-lived counter by IP address limits how many questions the Keeper answers per hour.
+              <b>Hosting.</b> Our host (Cloudflare) handles every request to the site, so it sees your IP address, the time and the
+              page, and uses them for security and to run the site. A short-lived counter by IP address limits how many questions the Keeper answers per hour.
             </li>
             <li>
               <b>Links out.</b> Instagram and other sites you open have their own policies.

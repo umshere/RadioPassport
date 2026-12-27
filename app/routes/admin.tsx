@@ -2,7 +2,7 @@ import { execSync } from "node:child_process";
 import { createHash, timingSafeEqual } from "node:crypto";
 import type { ActionFunctionArgs, LoaderFunctionArgs } from "@remix-run/node";
 import { json, redirect } from "@remix-run/node";
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import { Form, useActionData, useLoaderData } from "@remix-run/react";
 import { ruleClassify } from "~/components/keeper/keeperIntent";
 import { trimEnv } from "~/services/ai/completeFallback";
@@ -14,7 +14,7 @@ import { readStreamHealthReport, runStreamHealthTriage } from "~/services/health
 
 /**
  * /admin: a private console. It answers 404 to everyone except
- *  - a developer machine (localhost, not a Vercel deploy), and
+ *  - a developer machine (localhost), and
  *  - a browser that opened /admin?key=<ADMIN_KEY> once; that sets a 30-day
  *    httpOnly cookie scoped to /admin and redirects to a clean URL.
  * With no ADMIN_KEY set on the server, the live site answers 404 always.
@@ -101,16 +101,26 @@ export async function loader({ request }: LoaderFunctionArgs) {
   }
   const asked = Number(new URL(request.url).searchParams.get("days"));
   const rangeDays = RANGES.some((r) => r.days === asked) ? asked : 30;
-  const [counters, trails, streamHealth] = await Promise.all([
-    readCounters(rangeDays),
+  const tab = tabFrom(new URL(request.url).searchParams.get("tab"));
+  // Twice the range, so each total can be set against the period before it.
+  const compare = rangeDays <= 90;
+  let storeError = false;
+  const [allDays, trails, streamHealth] = await Promise.all([
+    readCounters(compare ? rangeDays * 2 : rangeDays).catch(() => {
+      storeError = true;
+      return [] as Awaited<ReturnType<typeof readCounters>>;
+    }),
     readTrailSummary(8),
     readStreamHealthReport(),
   ]);
   const flag = (name: string) => Boolean(trimEnv(process.env[name]));
   return json({
     store: counterStoreKind(),
+    storeError,
+    tab,
     rangeDays,
-    counters,
+    counters: allDays.slice(-rangeDays),
+    previous: compare ? previousPeriod(allDays.slice(0, -rangeDays)) : null,
     trails,
     streamHealth,
     system: {
@@ -169,6 +179,12 @@ export async function action({ request }: ActionFunctionArgs) {
   recent.unshift({ at: new Date().toISOString(), question, ms, routed, rules: ruleClassify(question), jev });
   recent.length = Math.min(recent.length, 20);
   return json({ ok: true });
+}
+
+/** The period before, or null when counting had not started by then (an unfair comparison). */
+function previousPeriod(days: Array<{ day: string; counts: Record<string, number> }>) {
+  const started = days.findIndex((d) => Object.keys(d.counts).length > 0);
+  return started >= 0 && started <= 2 ? days : null;
 }
 
 const RANGES = [
@@ -281,15 +297,46 @@ function Bar({ value, max, tone = "foil" }: { value: number; max: number; tone?:
   );
 }
 
-type AdminTab = "traffic" | "journey" | "health" | "capture" | "tools";
+type AdminTab = "overview" | "visitors" | "journey" | "streams" | "system";
 
 const TABS: Array<{ id: AdminTab; label: string }> = [
-  { id: "traffic", label: "Traffic & Sources" },
-  { id: "journey", label: "Journey & Trails" },
-  { id: "health", label: "Stream Health" },
-  { id: "capture", label: "What We Capture" },
-  { id: "tools", label: "Tools & System" },
+  { id: "overview", label: "Overview" },
+  { id: "visitors", label: "Visitors" },
+  { id: "journey", label: "Journey" },
+  { id: "streams", label: "Streams" },
+  { id: "system", label: "System" },
 ];
+
+function tabFrom(value: string | null): AdminTab {
+  return TABS.find((t) => t.id === value)?.id ?? "overview";
+}
+
+const CF_ACCOUNT = "https://dash.cloudflare.com/85a769bf4c63f8b044252ba1c4278682";
+
+/** "2026-12-26" → "Sat 26 Dec" (days are UTC). */
+function dayLabel(day: string) {
+  return new Date(`${day}T00:00:00Z`).toLocaleDateString("en-GB", {
+    weekday: "short",
+    day: "numeric",
+    month: "short",
+    timeZone: "UTC",
+  });
+}
+
+function Tile({ label, now, before, children }: { label: string; now: number; before: number | null; children: ReactNode }) {
+  return (
+    <div>
+      <span>{label}</span>
+      <b>{now}</b>
+      <small>{children}</small>
+      {before !== null ? (
+        <small className="adm-delta" data-up={now > before || undefined}>
+          {now === before ? "Same as" : now > before ? `▲ ${now - before} on` : `▼ ${before - now} on`} the period before ({before})
+        </small>
+      ) : null}
+    </div>
+  );
+}
 
 const CAPTURED_GROUPS: Array<{ title: string; items: Array<[string, string]> }> = [
   {
@@ -369,7 +416,7 @@ function buildInsights(input: {
   if (peak && peak.n > 0) {
     facts.push({
       tag: "Peak day",
-      text: `Busiest day in this window was ${peak.day} with ${peak.n} ${peak.n === 1 ? "visit" : "visits"}.`,
+      text: `Busiest day in this range was ${dayLabel(peak.day)} with ${peak.n} ${peak.n === 1 ? "visit" : "visits"}.`,
     });
   }
   if (input.keeperOpens > 0) {
@@ -397,7 +444,8 @@ function buildInsights(input: {
 export default function Admin() {
   const data = useLoaderData<typeof loader>();
   const result = useActionData<typeof action>();
-  const [tab, setTab] = useState<AdminTab>("traffic");
+  const [tab, setTab] = useState<AdminTab>("tab" in data ? data.tab : "overview");
+  const [picked, setPicked] = useState<string | null>(null);
   if ("locked" in data) return <Gate error={result && "gateError" in result ? result.gateError : null} />;
   const days = data.counters;
   const s = data.system;
@@ -417,7 +465,16 @@ export default function Admin() {
   const maxDay = Math.max(1, ...days.map((d) => d.counts.visit ?? 0));
   const pages = Object.keys(PAGE_NAMES).map((k) => ({ k, n: sum(days, `pageview:${k}`) }));
   const maxPage = Math.max(1, ...pages.map((p) => p.n));
-  const first = days.find((d) => Object.keys(d.counts).length > 0)?.day;
+  const before = (field: string) => (data.previous ? sum(data.previous, field) : null);
+  const shown = days.find((d) => d.day === picked) ?? days[days.length - 1];
+  const chooseTab = (next: AdminTab) => {
+    setTab(next);
+    // Keep the tab in the address, so a reload or a new range stays on it.
+    const url = new URL(window.location.href);
+    url.searchParams.set("tab", next);
+    window.history.replaceState(window.history.state, "", url);
+    window.scrollTo(0, 0);
+  };
   const rangeLabel = RANGES.find((r) => r.days === data.rangeDays)?.label ?? `${data.rangeDays} days`;
   const joined = sum(days, "tune_join");
   const eligibleRecommendations = sum(days, "desk_rec_eligible");
@@ -440,46 +497,55 @@ export default function Admin() {
 
   return (
     <main className="adm">
-      <style>{CSS}</style>
+      <style dangerouslySetInnerHTML={{ __html: CSS }} />
       <header className="adm-head">
         <div>
           <h1>How Elsewhere is doing</h1>
           <p className="adm-sub">
-            {rangeLabel} · {data.store === "redis" ? "Upstash Redis live" : data.store === "file" ? "Local file store" : "No store"} ·{" "}
-            {s.commit || "dev"} · Counting began {first ?? "when connected"}
+            {tab === "streams" ? "Station streams" : tab === "system" ? `Build ${s.commit || "dev"}` : `${rangeLabel} · days are UTC`}
           </p>
         </div>
         <nav>
           <a href="https://elsewheremusic.com" target="_blank" rel="noreferrer">Live site ↗</a>
-          <a href="https://dash.cloudflare.com/85a769bf4c63f8b044252ba1c4278682/workers/services/view/elsewhere-radio-test" target="_blank" rel="noreferrer">Cloudflare ↗</a>
+          <a href={`${CF_ACCOUNT}/web-analytics`} target="_blank" rel="noreferrer">Cloudflare visits ↗</a>
         </nav>
       </header>
 
-      <div className="adm-toolbar">
+      <nav className="adm-tabs" aria-label="Dashboard sections">
+        {TABS.map((t) => (
+          <button
+            key={t.id}
+            type="button"
+            aria-current={tab === t.id ? "page" : undefined}
+            data-on={tab === t.id || undefined}
+            onClick={() => chooseTab(t.id)}
+          >
+            {t.label}
+          </button>
+        ))}
+      </nav>
+
+      {tab === "overview" || tab === "visitors" || tab === "journey" ? (
         <Form method="get" reloadDocument className="adm-range" aria-label="Time range">
+          <input type="hidden" name="tab" value={tab} />
           {RANGES.map((r) => (
-            <button type="submit" key={r.days} name="days" value={r.days} data-on={r.days === data.rangeDays || undefined}>
+            <button
+              type="submit"
+              key={r.days}
+              name="days"
+              value={r.days}
+              aria-pressed={r.days === data.rangeDays}
+              data-on={r.days === data.rangeDays || undefined}
+            >
               {r.label}
             </button>
           ))}
         </Form>
-        <div className="adm-tabs" role="tablist" aria-label="Dashboard sections">
-          {TABS.map((t) => (
-            <button
-              key={t.id}
-              type="button"
-              role="tab"
-              aria-selected={tab === t.id}
-              data-on={tab === t.id || undefined}
-              onClick={() => setTab(t.id)}
-            >
-              {t.label}
-            </button>
-          ))}
-        </div>
-      </div>
+      ) : null}
 
-      {data.store !== "redis" ? (
+      {data.storeError ? (
+        <p className="note" role="alert">The counter store did not answer, so these numbers are missing, not zero. Reload in a minute.</p>
+      ) : data.store !== "redis" ? (
         <p className="note">
           {data.store === "file"
             ? "These counts are from this machine only. The live site's visitors are on the live /admin."
@@ -487,64 +553,69 @@ export default function Admin() {
         </p>
       ) : null}
 
-      <section className="adm-tiles" aria-label="Summary">
-        <div>
-          <span>Visits</span>
-          <b>{visits}</b>
-          <small>{countries.length ? `${countries.length} ${countries.length === 1 ? "country" : "countries"}` : "No countries yet"}</small>
-        </div>
-        <div>
-          <span>Stations started</span>
-          <b>{lands}</b>
-          <small>{visits > 0 ? `${(lands / visits).toFixed(1)} per visit` : "Waiting for plays"}</small>
-        </div>
-        <div>
-          <span>Passport stamps</span>
-          <b>{stamps}</b>
-          <small>{visits > 0 ? `${Math.round((stamps / visits) * 100)}% of visits` : "Stayed ≥ 1 min"}</small>
-        </div>
-        <div>
-          <span>Keeper & tickets</span>
-          <b>{keeperAsks + ticketsShared}</b>
-          <small>{keeperAsks} asks · {ticketsShared} tickets · {joined} joined</small>
-        </div>
-      </section>
-
-      {insights.length > 0 ? (
-        <section className="adm-insights" aria-label="Interesting facts">
-          {insights.map((fact) => (
-            <article key={fact.tag} className="adm-insight">
-              <span>{fact.tag}</span>
-              <p>{fact.text}</p>
-            </article>
-          ))}
-        </section>
-      ) : null}
-
-      {tab === "traffic" ? (
-        <div className="adm-grid">
-          <section className="adm-card">
-            <h2>Visits by day</h2>
-            <div className="adm-days" role="img" aria-label={`Visits per day, ${rangeLabel}`}>
-              {days.map((d) => (
-                <i key={d.day} title={`${d.day}: ${d.counts.visit ?? 0}`} style={{ height: `${Math.max(2, ((d.counts.visit ?? 0) / maxDay) * 100)}%` }} />
-              ))}
-            </div>
-            <p className="note">
-              {days[0]?.day} to {days[days.length - 1]?.day}, UTC. Busiest day: {maxDay} {maxDay === 1 ? "visit" : "visits"}.
-            </p>
-            <h3>Pages viewed</h3>
-            <ul className="adm-countries is-pages">
-              {pages.map((p) => (
-                <li key={p.k}>
-                  <span className="adm-country">{PAGE_NAMES[p.k]}</span>
-                  <Bar value={p.n} max={maxPage} tone="dust" />
-                  <b>{p.n}</b>
-                </li>
-              ))}
-            </ul>
+      {tab === "overview" ? (
+        <>
+          <section className="adm-tiles" aria-label="Summary">
+            <Tile label="Visits" now={visits} before={before("visit")}>
+              {countries.length ? `${countries.length} ${countries.length === 1 ? "country" : "countries"}` : "No countries yet"}
+            </Tile>
+            <Tile label="Stations started" now={lands} before={before("land")}>
+              {visits > 0 ? `${(lands / visits).toFixed(1)} per visit` : "Waiting for plays"}
+            </Tile>
+            <Tile label="Passport stamps" now={stamps} before={before("stamp")}>
+              {visits > 0 ? `${Math.round((stamps / visits) * 100)} per 100 visits` : "Stayed about a minute"}
+            </Tile>
+            <Tile label="Tickets sent" now={ticketsShared} before={before("ticket_share")}>
+              {joined} {joined === 1 ? "friend" : "friends"} arrived
+            </Tile>
           </section>
 
+          <section className="adm-card">
+            <h2>Visits by day</h2>
+            {shown ? (
+              <p className="adm-day-read" aria-live="polite">
+                <b>{shown.counts.visit ?? 0}</b> {(shown.counts.visit ?? 0) === 1 ? "visit" : "visits"} on {dayLabel(shown.day)},{" "}
+                {shown.counts.land ?? 0} {(shown.counts.land ?? 0) === 1 ? "station" : "stations"} started
+              </p>
+            ) : null}
+            <div className="adm-days" role="group" aria-label={`Visits per day, ${rangeLabel}. Pick a day to read it.`}>
+              {days.map((d) => (
+                <button
+                  type="button"
+                  key={d.day}
+                  aria-label={`${dayLabel(d.day)}: ${d.counts.visit ?? 0} visits`}
+                  aria-pressed={d.day === shown?.day}
+                  onClick={() => setPicked(d.day)}
+                >
+                  <i style={{ height: `${Math.max(2, ((d.counts.visit ?? 0) / maxDay) * 100)}%` }} />
+                </button>
+              ))}
+            </div>
+            <p className="adm-days-ends" aria-hidden="true">
+              <span>{days[0] ? dayLabel(days[0].day) : ""}</span>
+              <span>Tap a bar to read it</span>
+              <span>Today</span>
+            </p>
+            <p className="note">
+              One visit is one browser on one day. Cloudflare counts differently, so its number will not match.
+            </p>
+          </section>
+
+          {insights.length > 0 ? (
+            <section className="adm-insights" aria-label="Worth knowing">
+              {insights.map((fact) => (
+                <article key={fact.tag} className="adm-insight">
+                  <span>{fact.tag}</span>
+                  <p>{fact.text}</p>
+                </article>
+              ))}
+            </section>
+          ) : null}
+        </>
+      ) : null}
+
+      {tab === "visitors" ? (
+        <div className="adm-grid">
           <div className="adm-stack">
             <section className="adm-card">
               <h2>Where visitors came from</h2>
@@ -585,6 +656,19 @@ export default function Admin() {
               )}
             </section>
           </div>
+
+          <section className="adm-card">
+            <h2>Pages viewed</h2>
+            <ul className="adm-countries is-pages">
+              {pages.map((p) => (
+                <li key={p.k}>
+                  <span className="adm-country">{PAGE_NAMES[p.k]}</span>
+                  <Bar value={p.n} max={maxPage} tone="dust" />
+                  <b>{p.n}</b>
+                </li>
+              ))}
+            </ul>
+          </section>
         </div>
       ) : null}
 
@@ -667,12 +751,12 @@ export default function Admin() {
         </div>
       ) : null}
 
-      {tab === "health" ? (
+      {tab === "streams" ? (
         <div className="adm-grid">
           <section className="adm-card">
-            <h2>Stream health triage</h2>
+            <h2>Stream check</h2>
             <p className="note">
-              Background check of featured and curated stations run every 3 hours via Cloudflare Cron (off the live audio path).
+              Featured and curated stations are checked every 3 hours. Checking never interrupts anyone listening.
             </p>
             <Form method="post" className="adm-form">
               <button type="submit" name="intent" value="health_triage">
@@ -694,13 +778,15 @@ export default function Admin() {
                 </tbody>
               </table>
             ) : (
-              <p className="note">No stream health report recorded yet. Run a check or wait for the next cron cycle.</p>
+              <p className="note">No stream health report recorded yet. Run a check, or wait for the next one.</p>
             )}
           </section>
 
           <section className="adm-card">
             <h2>Flagged stations</h2>
-            {!data.streamHealth || data.streamHealth.flagged.length === 0 ? (
+            {!data.streamHealth ? (
+              <p className="note">Nothing checked yet.</p>
+            ) : data.streamHealth.flagged.length === 0 ? (
               <p className="note">No flagged stations in the latest check.</p>
             ) : (
               <table>
@@ -724,33 +810,7 @@ export default function Admin() {
         </div>
       ) : null}
 
-      {tab === "capture" ? (
-        <div className="adm-grid">
-          {CAPTURED_GROUPS.map((group) => (
-            <section key={group.title} className="adm-card">
-              <h2>{group.title}</h2>
-              <table>
-                <tbody>
-                  {group.items.map(([key, desc]) => (
-                    <tr key={key}><td><code>{key}</code></td><td>{desc}</td></tr>
-                  ))}
-                </tbody>
-              </table>
-            </section>
-          ))}
-          <section className="adm-card">
-            <h2>Never captured & how it helps</h2>
-            <p className="note">
-              Zero IP addresses, zero user IDs, zero raw URLs, zero search queries, and Do Not Track is respected.
-            </p>
-            <p className="note">
-              Community trails already power <b>More like this</b> so listeners land on stations real people stayed on next, while referrer and stamp ratios show which campaigns bring true listeners rather than bounces.
-            </p>
-          </section>
-        </div>
-      ) : null}
-
-      {tab === "tools" ? (
+      {tab === "system" ? (
         <div className="adm-grid">
           <section className="adm-card">
             <h2>Test the Keeper</h2>
@@ -810,6 +870,35 @@ export default function Admin() {
           </div>
         </div>
       ) : null}
+
+      {tab === "system" ? (
+        <details className="adm-more">
+          <summary>What we count, and what we never do</summary>
+          <div className="adm-grid">
+          {CAPTURED_GROUPS.map((group) => (
+            <section key={group.title} className="adm-card">
+              <h2>{group.title}</h2>
+              <table>
+                <tbody>
+                  {group.items.map(([key, desc]) => (
+                    <tr key={key}><td><code>{key}</code></td><td>{desc}</td></tr>
+                  ))}
+                </tbody>
+              </table>
+            </section>
+          ))}
+          <section className="adm-card">
+            <h2>Never captured & how it helps</h2>
+            <p className="note">
+              Zero IP addresses, zero user IDs, zero raw URLs, zero search queries, and Do Not Track is respected.
+            </p>
+            <p className="note">
+              Community trails already power <b>More like this</b> so listeners land on stations real people stayed on next, while referrer and stamp ratios show which campaigns bring true listeners rather than bounces.
+            </p>
+          </section>
+          </div>
+        </details>
+      ) : null}
     </main>
   );
 }
@@ -817,7 +906,7 @@ export default function Admin() {
 function Gate({ error }: { error: string | null }) {
   return (
     <main className="adm adm-gate">
-      <style>{CSS}</style>
+      <style dangerouslySetInnerHTML={{ __html: CSS }} />
       <Form method="post" reloadDocument className="adm-form">
         <input type="hidden" name="intent" value="unlock" />
         <input
@@ -835,21 +924,27 @@ function Gate({ error }: { error: string | null }) {
   );
 }
 
+// Set as raw HTML: React escapes quotes in <style> text on the server, which broke
+// the fonts and made the browser rebuild the page on every load.
 const CSS = `
-.adm-gate{max-width:360px;padding-top:30vh}
+.adm.adm-gate{max-width:360px;padding-top:38vh}
 .adm-sub{margin:4px 0 0;color:var(--ew-dust);font:500 11px/1.4 "Azeret Mono",monospace;letter-spacing:.08em}
-.adm-toolbar{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:12px;margin:18px 0 14px}
-.adm-range,.adm-tabs{display:flex;flex-wrap:wrap;gap:6px;margin:0}
-.adm-range button,.adm-tabs button{min-height:36px;padding:0 12px;border:1px solid var(--ew-foil-line);background:none;color:var(--ew-dust);font:500 11px/1 "Azeret Mono",monospace;letter-spacing:.11em;text-transform:uppercase;cursor:pointer;border-radius:0}
-.adm-range button[data-on],.adm-tabs button[data-on]{border-color:var(--ew-foil);color:var(--ew-foil);background:rgba(255,255,255,.03)}
-.adm-insights{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:10px;margin:0 0 18px}
+.adm-range,.adm-tabs{display:flex;gap:6px;margin:0 0 14px}
+.adm-range button,.adm-tabs button{flex:1;min-height:44px;padding:0 6px;border:1px solid var(--ew-foil-line);background:none;color:var(--ew-dust);font:500 12px/1.1 "Schibsted Grotesk",sans-serif;cursor:pointer;border-radius:0}
+.adm-range button[data-on],.adm-tabs button[data-on]{border-color:var(--ew-foil);color:var(--ew-foil)}
+.adm button:focus-visible,.adm a:focus-visible,.adm input:focus-visible,.adm summary:focus-visible{outline:2px solid var(--ew-foil);outline-offset:2px}
+.adm-delta[data-up]{color:var(--ew-foil)!important}
+.adm-day-read{margin:0;color:var(--ew-bone)}
+.adm-day-read b{font:italic 400 24px/1 "Newsreader",serif}
+.adm-days-ends{display:flex;justify-content:space-between;gap:8px;margin:6px 0 8px;color:var(--ew-dust);font-size:12px}
+.adm-insights{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:10px;margin:14px 0 0}
 .adm-insight{border:1px solid var(--ew-rule);padding:12px 14px;background:rgba(255,255,255,.015)}
 .adm-insight span{display:block;font:500 10px/1.2 "Azeret Mono",monospace;letter-spacing:.14em;text-transform:uppercase;color:var(--ew-foil);margin-bottom:4px}
 .adm-insight p{margin:0;color:var(--ew-bone);font-size:13px;line-height:1.45}
 .adm-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(320px,1fr));gap:14px;align-items:start}
 .adm-stack{display:grid;gap:14px}
-.adm-card{border:1px solid var(--ew-foil-line);padding:16px}
-.adm-card h2{margin:0 0 8px;font:italic 400 22px/1.15 "Newsreader",serif}
+.adm-card{min-width:0;overflow-x:auto;border:1px solid var(--ew-foil-line);padding:16px}
+.adm .adm-card h2{margin:0 0 8px;font:italic 400 22px/1.15 "Newsreader",serif}
 .adm-steps{list-style:none;margin:12px 0 0;padding:0;display:grid;gap:14px}
 .adm-step-top{display:flex;align-items:baseline;gap:10px}
 .adm-step-n{font:500 10px/1 "Azeret Mono",monospace;color:var(--ew-dust);min-width:14px}
@@ -866,28 +961,38 @@ const CSS = `
 .adm-countries.is-refs li{grid-template-columns:minmax(130px,1fr) minmax(60px,2fr) auto auto}
 .adm-countries small{margin:0;min-width:34px;text-align:right}
 .adm-flag{font-size:18px}
-.adm-days{display:flex;align-items:flex-end;gap:2px;height:96px;margin-top:10px;border-bottom:1px solid var(--ew-rule)}
-.adm-days i{flex:1;min-width:1px;background:var(--ew-foil);opacity:.8}
+.adm-days{display:flex;align-items:flex-end;gap:1px;height:120px;margin-top:10px;border-bottom:1px solid var(--ew-rule)}
+.adm-days button{flex:1;min-width:0;height:100%;padding:0;border:0;background:none;display:flex;align-items:flex-end;cursor:pointer}
+.adm-days i{display:block;width:100%;background:var(--ew-foil);opacity:.55}
+.adm-days button[aria-pressed="true"] i{opacity:1;background:var(--ew-bone)}
 .adm details>summary{cursor:pointer;margin-top:24px;font:500 11px/1.3 "Azeret Mono",monospace;letter-spacing:.14em;text-transform:uppercase;color:var(--ew-foil)}
 .adm{max-width:1080px;margin:0 auto;padding:24px 16px 72px;color:var(--ew-bone);font:400 14px/1.5 "Schibsted Grotesk",sans-serif}
 .adm h1{margin:0;font:italic 400 32px/1.1 "Newsreader",serif}
 .adm h1 small,.adm h2 small{font:500 10px/1.3 "Azeret Mono",monospace;letter-spacing:.14em;text-transform:uppercase;color:var(--ew-dust);margin-left:10px}
 .adm h2{margin:32px 0 10px;font:italic 400 24px/1.1 "Newsreader",serif}
 .adm h3{margin:20px 0 6px;font:500 11px/1.3 "Azeret Mono",monospace;letter-spacing:.16em;text-transform:uppercase;color:var(--ew-foil)}
-.adm-head{display:flex;flex-wrap:wrap;align-items:baseline;justify-content:space-between;gap:12px}
+.adm-head{display:flex;flex-wrap:wrap;align-items:baseline;justify-content:space-between;gap:12px;margin-bottom:18px}
 .adm-head nav{display:flex;gap:16px}
 .adm a{color:var(--ew-foil);text-decoration:none;font:500 11px/1 "Azeret Mono",monospace;letter-spacing:.14em;text-transform:uppercase}
 .adm table{width:100%;border-collapse:collapse;margin-top:8px}
 .adm th{text-align:left;font:500 10px/1.3 "Azeret Mono",monospace;letter-spacing:.14em;text-transform:uppercase;color:var(--ew-dust)}
 .adm td,.adm th{padding:7px 8px 7px 0;border-bottom:1px solid var(--ew-rule)}
 .adm td:first-child{color:var(--ew-dust)}
-.adm-tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:10px;margin:0 0 14px}
+.adm-tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin:0 0 14px}
 .adm-tiles div{border:1px solid var(--ew-foil-line);padding:12px 14px}
 .adm-tiles b{display:block;font:italic 400 30px/1.1 "Newsreader",serif;margin:4px 0 2px}
 .adm-tiles span{font:500 10px/1.3 "Azeret Mono",monospace;letter-spacing:.12em;text-transform:uppercase;color:var(--ew-dust)}
 .adm-tiles small{display:block;color:var(--ew-dust);font-size:12px}
-.adm .note{color:var(--ew-dust);max-width:70ch}
+.adm .note{margin:0 0 12px;color:var(--ew-dust);max-width:70ch}
 .adm-form{display:flex;gap:8px;margin:10px 0}
 .adm-form input{flex:1;min-height:44px;padding:0 12px;border:1px solid var(--ew-foil-line);background:none;color:var(--ew-bone);font:inherit;border-radius:0}
 .adm-form button{min-height:44px;padding:0 16px;border:1px solid var(--ew-foil);background:none;color:var(--ew-foil);font:500 11px/1 "Azeret Mono",monospace;letter-spacing:.14em;text-transform:uppercase;cursor:pointer;border-radius:0}
+@media (max-width:720px){
+.adm{padding-bottom:calc(84px + env(safe-area-inset-bottom))}
+.adm h1{font-size:26px}
+.adm-head{margin-bottom:14px}
+.adm-tabs{position:fixed;left:0;right:0;bottom:0;z-index:5;gap:0;margin:0;padding-bottom:env(safe-area-inset-bottom);background:var(--ew-ink);border-top:1px solid var(--ew-foil-line)}
+.adm-tabs button{min-height:56px;border:0;border-top:2px solid transparent}
+.adm-tabs button[data-on]{border-top-color:var(--ew-foil)}
+}
 `;
