@@ -1,5 +1,9 @@
 # Android Auto
 
+**Status (2026-12-27): turned off in the store build.** Google rejected 1.7.10 (27) on 2026-12-26 with "No auto function": the app declared Android Auto but did not show in the Auto launcher. 1.7.11 (28) removes the `com.google.android.gms.car.application` meta-data and `res/xml/automotive_app_desc.xml`, as Google's notice allows. The browse tree below stays in the code; phones, earbuds and Assistant still use it.
+
+To turn Auto back on, restore both, and add `<action android:name="android.media.browse.MediaBrowserService" />` to the `ElsewherePlaybackService` intent filter: Android Auto finds media apps by that action, and the filter only lists the Media3 actions. Then pass the Desktop Head Unit check below before submitting.
+
 Elsewhere exposes a Media3 `MediaLibrarySession` for Android Auto. Its browse tree is built from the on-device kept list and cached station catalog, so it remains available without a network refresh. It contains **Kept**, **Live now** (the place-hour shortcuts), and **Sounds** (the sixteen genres with matching cached stations). No station starts until the driver selects it.
 
 ## Test with the Desktop Head Unit

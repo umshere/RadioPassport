@@ -2,6 +2,11 @@
 
 Newest first. Sections from 2026-08-16 to 2026-09-27 were written afterwards from the commit log; earlier ones were written at the time. The current feature list is [FEATURES.md](./FEATURES.md).
 
+## 2026-12-27 — Android 1.7.11 (28): Android Auto declaration removed
+
+- Google rejected 1.7.10 (27) on 2026-12-26 ("No auto function"). This build drops the Android Auto manifest entry and `automotive_app_desc.xml`; nothing else changes. See [ANDROID_AUTO.md](./ANDROID_AUTO.md) for turning it back on.
+- Not uploaded. Every Play track that holds 27 needs 28 rolled out in its place.
+
 ## 2026-12-08 — Android 1.1.0 (5): Keep, resume, Recently played, shortcuts
 
 - The heart keeps a station; stamps are only earned by listening. Kept signals show in the Passport.
