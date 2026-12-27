@@ -40,6 +40,7 @@ class AutoCatalogLoaderTest {
       val saved = AtomicInteger()
       val started = CountDownLatch(1)
       val releaseFetch = CountDownLatch(1)
+      val requested = CountDownLatch(20)
       val completed = CountDownLatch(1)
       val loader = AutoCatalogLoader(
         executor = executor,
@@ -48,14 +49,23 @@ class AutoCatalogLoaderTest {
         fetch = {
           fetches.incrementAndGet()
           started.countDown()
-          releaseFetch.await(2, TimeUnit.SECONDS)
+          releaseFetch.await()
           Result.success("fresh")
         },
         writeCache = { saved.incrementAndGet() },
       )
 
-      repeat(20) { executor.execute { loader.requestIfNeeded { completed.countDown() } } }
+      repeat(20) {
+        executor.execute {
+          try {
+            loader.requestIfNeeded { completed.countDown() }
+          } finally {
+            requested.countDown()
+          }
+        }
+      }
       assertTrue(started.await(2, TimeUnit.SECONDS))
+      assertTrue(requested.await(2, TimeUnit.SECONDS))
       releaseFetch.countDown()
       assertTrue(completed.await(2, TimeUnit.SECONDS))
       assertEquals(1, fetches.get())

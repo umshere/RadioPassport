@@ -3,9 +3,12 @@ package com.elsewheremusic.app.audio
 import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
+import android.content.pm.PackageManager
 import android.net.Uri
+import android.os.Build
 import android.os.Handler
 import android.os.Looper
+import android.os.Process
 import android.util.Log
 import androidx.annotation.OptIn
 import androidx.media3.common.AudioAttributes
@@ -39,8 +42,17 @@ import com.elsewheremusic.app.data.StampStore
 import com.elsewheremusic.app.data.buildPlayQueue
 import com.elsewheremusic.app.data.stepInQueue
 import com.google.android.gms.cast.framework.CastContext
+import java.security.MessageDigest
 import java.util.concurrent.Executors
 import kotlinx.coroutines.runBlocking
+
+// Release certificates from Android's UAMP sample and Android Automotive Assistant integration.
+private val GOOGLE_MEDIA_SIGNERS = mapOf(
+  "com.google.android.projection.gearhead" to "fdb00c43dbde8b51cb312aa81d3b5fa17713adb94b28f598d77f8eb89daceedf",
+  "com.google.android.wearable.app" to "85cd5973541be6f477d847a0bcc6aa2527684b819cd5968529664cb07157b6fe",
+  "com.google.android.googlequicksearchbox" to "f0fd6c5b410f25cb25c3b53346c8972fae30f8ee7411df910480ad6b2d60db83",
+  "com.google.android.carassistant" to "74b6fbf710e8d90d44d340125889b42306a62c4379d0e5a66220e3a68abf90e2",
+).mapValues { (_, fingerprint) -> fingerprint.chunked(2).map { it.toInt(16).toByte() }.toByteArray() }
 
 class ElsewherePlaybackService : MediaLibraryService() {
   private var mediaSession: MediaLibrarySession? = null
@@ -155,6 +167,14 @@ class ElsewherePlaybackService : MediaLibraryService() {
     }.also(mainHandler::post)
 
     val browserCallback = object : MediaLibrarySession.Callback {
+      override fun onConnect(
+        session: MediaSession,
+        controller: MediaSession.ControllerInfo,
+      ): MediaSession.ConnectionResult {
+        if (!canConnect(controller)) return MediaSession.ConnectionResult.reject()
+        return MediaSession.ConnectionResult.AcceptedResultBuilder(session).build()
+      }
+
       override fun onGetLibraryRoot(
         session: MediaLibrarySession,
         browser: MediaSession.ControllerInfo,
@@ -186,6 +206,9 @@ class ElsewherePlaybackService : MediaLibraryService() {
         controller: MediaSession.ControllerInfo,
         mediaItems: MutableList<MediaItem>,
       ): ListenableFuture<MutableList<MediaItem>> {
+        // Only the in-process player controller can submit a complete item, including its stream
+        // URL and Keeper attempt. Remote callers can select station IDs from our browse tree.
+        if (isOwnController(controller)) return Futures.immediateFuture(mediaItems)
         ensureBrowseCatalog()
         // A spoken request (car or assistant) arrives as words only, with no station id.
         mediaItems.singleOrNull()
@@ -193,31 +216,20 @@ class ElsewherePlaybackService : MediaLibraryService() {
           ?.requestMetadata?.searchQuery
           ?.let { return spokenPick(it) }
         val tree = browseTree()
-        // The app's own items arrive complete; only an outside pick needs resolving and a new queue.
-        val fromOutside = controller.packageName != packageName
-        if (BuildConfig.KEEPER_JOURNEY && !fromOutside && mediaItems.any { it.keeperGeneration != 0L }) {
-          // Preserve the app's complete item and its attempt id through Media3 resolution.
-          return Futures.immediateFuture(mediaItems)
+        val entries = mediaItems.map { item ->
+          findEntry(tree, item.mediaId)?.takeIf(AutoBrowseEntry::isPlayable)
+            ?: return Futures.immediateFailedFuture(IllegalArgumentException("Unknown station"))
         }
-        val carList = if (BuildConfig.KEEPER_JOURNEY && fromOutside && mediaItems.size > 1) {
-          mutableListOf<Station>()
-        } else null
-        val resolved = mediaItems.map { item ->
-          val entry = findEntry(tree, item.mediaId)?.takeIf(AutoBrowseEntry::isPlayable) ?: return@map item
-          if (fromOutside && mediaItems.size == 1) saveCarQueue(tree, entry)
-          entry.station?.let { station ->
-            carList?.add(station)
-            playerItem(station)
-          } ?: item
-        }.toMutableList()
-        if (BuildConfig.KEEPER_JOURNEY && fromOutside && resolved.isNotEmpty()) {
-          if (carList != null && carList.size == mediaItems.size) {
-            LibraryStore(this@ElsewherePlaybackService).saveQueue(carList.distinctBy(Station::uuid))
+        entries.singleOrNull()?.let { saveCarQueue(tree, it) }
+        val stations = entries.mapNotNull(AutoBrowseEntry::station)
+        if (BuildConfig.KEEPER_JOURNEY && stations.isNotEmpty()) {
+          if (stations.size > 1) {
+            LibraryStore(this@ElsewherePlaybackService).saveQueue(stations.distinctBy(Station::uuid))
           }
           // A new folder can select the same UUID and never emit a station change.
           PlaybackHopBridge.onQueueReplaced?.invoke()
         }
-        return Futures.immediateFuture(resolved)
+        return Futures.immediateFuture(stations.map(::playerItem).toMutableList())
       }
 
       override fun onGetItem(
@@ -286,20 +298,12 @@ class ElsewherePlaybackService : MediaLibraryService() {
     else entry.children.firstNotNullOfOrNull { findParent(it, id) }
 
   /** The same shape the app sends: the media id is the station's uuid, everywhere. */
-  private fun playerItem(station: Station): MediaItem {
-    val metadata = MediaMetadata.Builder()
-      .setTitle(station.name)
-      .setArtist(station.placeLabel)
-      .setAlbumTitle("Elsewhere")
-      .setStation(station.name)
-      .setArtworkUri(stationArtworkUri(this, station.favicon))
-      .build()
-    return MediaItem.Builder()
+  private fun playerItem(station: Station): MediaItem =
+    MediaItem.Builder()
       .setUri(station.playableUrl)
       .setMediaId(station.uuid)
-      .setMediaMetadata(metadata)
+      .setMediaMetadata(stationMediaMetadata(this, station))
       .build()
-  }
 
   private fun browseTree(): AutoBrowseEntry {
     // Cheap local reads, as before: the kept list and the cached catalog are always current.
@@ -407,7 +411,40 @@ class ElsewherePlaybackService : MediaLibraryService() {
     enforceSleepTimer(exoPlayer)
   }
 
-  override fun onGetSession(controllerInfo: MediaSession.ControllerInfo): MediaLibrarySession? = mediaSession
+  private fun isOwnController(controller: MediaSession.ControllerInfo): Boolean =
+    controller.uid == Process.myUid() && controller.packageName == packageName
+
+  private fun canConnect(controller: MediaSession.ControllerInfo): Boolean {
+    if (isOwnController(controller) || controller.uid == Process.SYSTEM_UID || controller.isTrusted) return true
+    if (controller.uid < 0) return false
+    val callerPackage = controller.packageName
+    val signer = GOOGLE_MEDIA_SIGNERS[callerPackage] ?: return false
+    return try {
+      packageManager.getPackageUid(callerPackage, 0) == controller.uid &&
+        hasMediaSigningCertificate(callerPackage, signer)
+    } catch (_: PackageManager.NameNotFoundException) {
+      false
+    }
+  }
+
+  @Suppress("DEPRECATION")
+  private fun hasMediaSigningCertificate(callerPackage: String, signer: ByteArray): Boolean =
+    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+      packageManager.hasSigningCertificate(callerPackage, signer, PackageManager.CERT_INPUT_SHA256)
+    } else {
+      val signature = packageManager.getPackageInfo(callerPackage, PackageManager.GET_SIGNATURES)
+        .signatures?.singleOrNull()
+      signature != null && MessageDigest.getInstance("SHA-256").digest(signature.toByteArray()).contentEquals(signer)
+    }
+
+  override fun onGetSession(controllerInfo: MediaSession.ControllerInfo): MediaLibrarySession? {
+    // Media3 opens the legacy browser binder with an anonymous placeholder. Its actual controller
+    // still has to pass onConnect before it receives library commands.
+    val legacyBootstrap = controllerInfo.uid == -1 &&
+      controllerInfo.controllerVersion == MediaSession.ControllerInfo.LEGACY_CONTROLLER_VERSION &&
+      controllerInfo.packageName == MediaSession.ControllerInfo.LEGACY_CONTROLLER_PACKAGE_NAME
+    return mediaSession.takeIf { legacyBootstrap || canConnect(controllerInfo) }
+  }
 
   override fun onTaskRemoved(rootIntent: Intent?) {
     val player = mediaSession?.player
@@ -428,6 +465,15 @@ class ElsewherePlaybackService : MediaLibraryService() {
     super.onDestroy()
   }
 }
+
+internal fun stationMediaMetadata(context: Context, station: Station): MediaMetadata =
+  MediaMetadata.Builder()
+    .setTitle(station.name)
+    .setSubtitle(station.placeLabel)
+    .setAlbumTitle("Elsewhere")
+    .setStation(station.name)
+    .setArtworkUri(stationArtworkUri(context, station.favicon))
+    .build()
 
 internal fun stationArtworkUri(context: Context, favicon: String): Uri {
   return Uri.parse("android.resource://${context.packageName}/${R.drawable.elsewhere_seal}")
