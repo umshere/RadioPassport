@@ -1,0 +1,23 @@
+{
+  "version": 1,
+  "instant": "2026-12-12T15:10:00Z",
+  "origin": "mango",
+  "originalQueue": ["kochi", "mango", "rainbow"],
+  "originalIndex": 1,
+  "stations": {
+    "kochi": {"id":"ew-curated-akashvani-kochi","name":"Akashvani Kochi","city":"Kochi","country":"IN","languages":["ml"],"streamKey":"A"},
+    "mango": {"id":"ew-curated-radio-mango","name":"Radio Mango","city":"Kochi","country":"IN","languages":["ml"],"streamKey":"B"},
+    "rainbow": {"id":"ew-curated-fm-rainbow-kochi","name":"FM Rainbow Kochi","city":"Kochi","country":"IN","languages":["ml","en"],"streamKey":"C"},
+    "suno": {"id":"ew-curated-radio-suno-917","name":"Radio Suno 91.7 FM","city":"Doha","country":"QA","languages":["ml"],"streamKey":"D"},
+    "olive": {"id":"ew-curated-radio-olive-1063","name":"Radio Olive 106.3 FM","city":"Doha","country":"QA","languages":["hi"],"streamKey":"E"}
+  },
+  "requests": [
+    {"source":"mango","question":"Keep Malayalam but take me outside India","intent":"language_abroad","status":"proposal","target":"suno"},
+    {"source":"mango","question":"Same city, less talk","intent":"city_music","status":"no_match"},
+    {"source":"mango","question":"Same city, less talk","override":{"kochi":{"format":"mostly_music","confidence":0.94}},"intent":"city_music","status":"proposal","target":"kochi"},
+    {"source":"mango","question":"Keep Malayalam but take me outside India","exclude":["suno"],"intent":"language_abroad","status":"no_match"},
+    {"source":"suno","question":"Stay in Doha but change the language","intent":"city_language","status":"proposal","target":"olive","phase":"later"}
+  ],
+  "requestExample":{"v":1,"originId":"ew-curated-radio-mango","choice":"language_abroad","language":"ml"},
+  "responseExample":{"v":1,"originId":"ew-curated-radio-mango","status":"proposal","intent":"language_abroad","targetId":"ew-curated-radio-suno-917","reason":"same_language_other_country","language":"ml"}
+}

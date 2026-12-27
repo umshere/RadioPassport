@@ -1,0 +1,1 @@
+Copied unchanged from https://github.com/Meet-Miyani/compose-skill/tree/5841d1e146d205e7fc6ab22bf297cb1b7f4b4c5b/skills/compose-ui on 2026-12-08. Project rules in android/DESIGN.md win over this skill.
