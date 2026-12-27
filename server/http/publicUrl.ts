@@ -37,7 +37,7 @@ function isPrivateIpv4(ip: string): boolean {
 
 function isPrivateIpv6(ip: string): boolean {
   const host = ip.toLowerCase();
-  if (host === "::" || host === "::1") return true;
+  if (host.startsWith("64:ff9b:") || /^::(?:[0-9a-f]{1,4}(?::[0-9a-f]{1,4})?)?$/.test(host)) return true;
   if (host.startsWith("fc") || host.startsWith("fd")) return true; // unique local
   if (/^fe[89ab]/.test(host)) return true; // link-local
   if (host.startsWith("ff")) return true; // multicast
@@ -90,7 +90,8 @@ export function isPublicHttpUrl(input: string | URL): boolean {
 /** Fetch that validates the first URL and every redirect target. */
 export async function fetchPublicUrl(
   input: string,
-  init: RequestInit = {}
+  init: RequestInit = {},
+  respond: (result: Promise<Response>) => Promise<Response> = (result) => result,
 ): Promise<Response> {
   let current = input;
   const rest = { ...init };
@@ -100,11 +101,12 @@ export async function fetchPublicUrl(
     if (!isPublicHttpUrl(current)) {
       throw new Error("Blocked URL: not a public http(s) host.");
     }
-    const response = await fetch(current, { ...rest, redirect: "manual" });
+    const response = await respond(fetch(current, { ...rest, redirect: "manual" }));
     if (!REDIRECT_STATUSES.has(response.status)) return response;
 
     const location = response.headers.get("location");
     if (!location) return response;
+    void response.body?.cancel().catch(() => {});
     current = new URL(location, current).toString();
   }
 

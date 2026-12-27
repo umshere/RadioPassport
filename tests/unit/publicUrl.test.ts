@@ -54,6 +54,8 @@ describe("isPublicHttpUrl", () => {
       "http://[ff02::1]/",
       "http://[::ffff:127.0.0.1]/",
       "http://[::ffff:10.0.0.1]/",
+      "http://[::127.0.0.1]/",
+      "http://[64:ff9b::127.0.0.1]/",
       "http://[2001:db8::1]/",
     ]) {
       expect(isPublicHttpUrl(url), url).toBe(false);

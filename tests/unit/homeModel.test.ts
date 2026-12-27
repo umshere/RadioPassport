@@ -70,12 +70,12 @@ describe("the board", () => {
     expect(canShowMore("arrive", 2, 400)).toBe(false);
     expect(canShowMore("seek", 0, 400)).toBe(false);
   });
-  it("gives each departure its own clock and hour; a missing longitude borrows the country's centre", () => {
+  it("gives clocks and hours to departures with real longitudes", () => {
     const now = new Date(Date.UTC(2026, 8, 29, 20, 5));
-    const [lisbon, india, nowhere, borrowed] = homeDepartures(
+    const [lisbon, india, nowhere, noLongitude] = homeDepartures(
       [
         station(),
-        station({ uuid: "s2", longitude: undefined, countryCode: "IN" }),
+        station({ uuid: "s2", longitude: 76.3, countryCode: "IN" }),
         station({ uuid: "s3", longitude: undefined, countryCode: null }),
         station({ uuid: "s4", longitude: undefined, countryCode: "BR" }),
       ],
@@ -83,11 +83,11 @@ describe("the board", () => {
     );
     expect(lisbon!.clock).toBe("20:05");
     expect(lisbon!.solar).toBe("Dusk");
-    // India keeps one clock, UTC+5:30, coordinates or not.
+    // India keeps one clock, UTC+5:30.
     expect(india!.clock).toBe("01:35");
     expect(india!.solar).toBe("Night");
-    // Brazil spans zones: its centre (near 52W) stands in, a rough three hours behind UTC.
-    expect(borrowed!.clock).toBe("17:05");
+    expect(noLongitude!.clock).toBeNull();
+    expect(noLongitude!.solar).toBeNull();
     // No coordinates and no country: still no clock.
     expect(nowhere!.clock).toBeNull();
     expect(nowhere!.solar).toBeNull();

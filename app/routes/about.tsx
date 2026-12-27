@@ -26,7 +26,7 @@ const STEPS = [
   },
   {
     title: "Listen, and get stamped",
-    body: "It’s a real station on the air in another city. Stay a minute and I’ll stamp the city in your passport. It’s a record of where you listened, not a score. No streaks, nothing to unlock.",
+    body: "It’s a real station on the air in another city. Stay a minute and I’ll stamp the city in your passport. It’s a record of where you listened.",
   },
   {
     title: "Send a ticket",
@@ -44,7 +44,7 @@ const STEPS = [
 
 const WHERE = [
   { name: "Elsewhere", body: "The home. Pick an hour or search, and a board of live stations shows what’s on now." },
-  { name: "Atlas", body: "A map to explore. Open it to wander to a city and hear what’s playing there." },
+  { name: "Atlas", body: "Open the map to pick a city and hear what’s playing there." },
   { name: "Desk", body: "What’s playing right now: the station, the hour there, and my notes. Ask me anything." },
   { name: "Passport", body: "Your stamps: every city you’ve stayed in for a minute." },
 ];

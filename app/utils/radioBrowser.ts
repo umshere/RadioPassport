@@ -1,11 +1,14 @@
 // Minimal Radio Browser client with mirror fallback and simple JSON fetch helper
 // Docs: https://api.radio-browser.info
+import { createDeadline } from "~/server/http/deadline";
+import { readBoundedBody } from "~/server/http/boundedBody";
 
 type Json = unknown;
 
 type RbFetchOptions = {
   softFail?: boolean;
   timeoutMs?: number;
+  maxBytes?: number;
 };
 
 type MirrorFailure = {
@@ -23,11 +26,13 @@ const MIRRORS = [
   "https://fr1.api.radio-browser.info",
   "https://gb1.api.radio-browser.info",
   "https://us1.api.radio-browser.info",
-  "https://all.api.radio-browser.info"
+  "https://all.api.radio-browser.info",
+  "https://api.radio-browser.info",
 ] as const;
 
 const DEFAULT_TIMEOUT_MS = 5000;
 const CACHED_TIMEOUT_MS = 2500;
+const DEFAULT_MAX_JSON_BYTES = 4 * 1024 * 1024;
 
 let cachedBase: string | null = null;
 
@@ -45,38 +50,19 @@ function withHeaders(init?: RequestInit): RequestInit {
   return { ...init, headers };
 }
 
-function buildSignal(init: RequestInit | undefined, timeoutMs: number) {
-  if (!timeoutMs) return { signal: init?.signal, cleanup: () => undefined };
-
-  const controller = new AbortController();
-  const timeoutId = setTimeout(() => controller.abort(), timeoutMs);
-  const timeoutSignal = controller.signal;
-
-  if (init?.signal) {
-    if (typeof AbortSignal !== "undefined" && "any" in AbortSignal) {
-      return {
-        signal: AbortSignal.any([init.signal, timeoutSignal]),
-        cleanup: () => clearTimeout(timeoutId),
-      };
-    }
-    clearTimeout(timeoutId);
-    return { signal: init.signal, cleanup: () => undefined };
-  }
-
-  return { signal: timeoutSignal, cleanup: () => clearTimeout(timeoutId) };
-}
-
 async function tryFetchJson<T extends Json>(
   base: string,
   path: string,
   init: RequestInit | undefined,
-  timeoutMs: number
+  timeoutMs: number,
+  maxBytes: number,
 ): Promise<{ data: T | null; failure?: MirrorFailure }> {
-  const { signal, cleanup } = buildSignal(init, timeoutMs);
+  const deadline = createDeadline(timeoutMs);
   try {
     const url = `${base}${path}`;
-    const res = await fetch(url, withHeaders({ ...init, signal }));
+    const res = await deadline.response(fetch(url, withHeaders(init)));
     if (!res.ok) {
+      void res.body?.cancel().catch(() => {});
       return {
         data: null,
         failure: { base, reason: `HTTP ${res.status} for ${path}` },
@@ -85,12 +71,15 @@ async function tryFetchJson<T extends Json>(
     const ct = res.headers.get("content-type") ?? "";
     // Relaxed check: just ensure it's not HTML error page
     if (ct.includes("text/html")) {
+      void res.body?.cancel().catch(() => {});
       return {
         data: null,
         failure: { base, reason: `Unexpected content-type ${ct || "unknown"}` },
       };
     }
-    return { data: (await res.json()) as T };
+    const bytes = await readBoundedBody(res, maxBytes, deadline.wait);
+    if (!bytes) return { data: null, failure: { base, reason: "Missing or oversized JSON response" } };
+    return { data: JSON.parse(new TextDecoder().decode(bytes)) as T };
   } catch (err) {
     return {
       data: null,
@@ -100,7 +89,7 @@ async function tryFetchJson<T extends Json>(
       },
     };
   } finally {
-    cleanup();
+    deadline.close();
   }
 }
 
@@ -128,7 +117,7 @@ export async function rbFetchJson<T extends Json>(
 export async function rbFetchJson<T extends Json>(
   path: string,
   init: RequestInit | undefined,
-  options: { softFail: true; timeoutMs?: number }
+  options: RbFetchOptions & { softFail: true }
 ): Promise<T | null>;
 export async function rbFetchJson<T extends Json>(
   path: string,
@@ -136,35 +125,24 @@ export async function rbFetchJson<T extends Json>(
   options?: RbFetchOptions
 ): Promise<T | null> {
   const timeoutMs = options?.timeoutMs ?? DEFAULT_TIMEOUT_MS;
+  const maxBytes = options?.maxBytes ?? DEFAULT_MAX_JSON_BYTES;
   const failures: MirrorFailure[] = [];
+  const preferred = cachedBase;
+  const mirrors = preferred ? [preferred, ...MIRRORS.filter((base) => base !== preferred)] : MIRRORS;
+  const stopAt = Date.now() + timeoutMs + 2 * DEFAULT_TIMEOUT_MS;
 
-  // Try cached mirror first for speed.
-  if (cachedBase) {
-    const hit = await tryFetchJson<T>(cachedBase, path, init, CACHED_TIMEOUT_MS);
-    if (hit.data) return hit.data;
-    if (hit.failure) failures.push(hit.failure);
-    cachedBase = null;
-  }
-
-  for (const base of MIRRORS) {
-    if (base === cachedBase) continue; // already tried
-    const result = await tryFetchJson<T>(base, path, init, timeoutMs);
+  for (const base of mirrors) {
+    const remaining = stopAt - Date.now();
+    if (remaining <= 0 || init?.signal?.aborted) break;
+    const attemptMs = base === preferred && timeoutMs === DEFAULT_TIMEOUT_MS ? CACHED_TIMEOUT_MS : timeoutMs;
+    const result = await tryFetchJson<T>(base, path, init, Math.min(attemptMs, remaining), maxBytes);
     if (result.data) {
       cachedBase = base;
       return result.data;
     }
     if (result.failure) failures.push(result.failure);
+    if (base === preferred && cachedBase === preferred) cachedBase = null;
   }
-
-  // As a very last resort, try the generic domain (may be slower/less reliable).
-  const fallback = await tryFetchJson<T>(
-    "https://api.radio-browser.info",
-    path,
-    init,
-    timeoutMs
-  );
-  if (fallback.data) return fallback.data;
-  if (fallback.failure) failures.push(fallback.failure);
 
   if (options?.softFail) return null;
 

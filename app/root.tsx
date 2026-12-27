@@ -14,7 +14,8 @@ import {
   useNavigation,
   useRouteError,
 } from "@remix-run/react";
-import { type ReactNode, useCallback, useEffect, useLayoutEffect, useRef } from "react";
+import { type ReactNode, useCallback, useEffect, useRef } from "react";
+import { useIsomorphicLayoutEffect } from "~/hooks/useIsomorphicLayoutEffect";
 import { usePlayerStore } from "~/state/playerStore";
 import { useRoomStore } from "~/state/roomStore";
 import { mediaSessionFieldsFor } from "~/utils/mediaSessionMetadata";
@@ -212,7 +213,7 @@ function Shell({ children, title }: { children: ReactNode; title?: string }) {
 
   // Parent layout effect runs before PlayerDock can persist a null snapshot.
   // Restores nowPlaying + queue; does not autoplay (isPlaying is not persisted).
-  useLayoutEffect(() => {
+  useIsomorphicLayoutEffect(() => {
     rehydratePersistedStores();
   }, []);
 
@@ -707,10 +708,47 @@ function GlobalAudioBridge() {
     [normalizeStreamUrl]
   );
 
+  // A screen lock can cut the network for minutes. Park this station and
+  // let the visibility handler restart it instead of skipping in silence.
+  const parkForReturn = useCallback((station: Station) => {
+    parkedStationRef.current = station.uuid;
+    clearRetryTimer();
+    setIsBuffering(false);
+    setIsPlaying(false);
+  }, [clearRetryTimer, setIsBuffering, setIsPlaying]);
+
+  const finishPlaybackFailure = useCallback(
+    (station: Station, reason: Parameters<typeof markFailed>[1]) => {
+      if (claimDetourFailure(station.uuid)) return;
+      if (document.hidden && canRetryPlayback(reason)) {
+        parkForReturn(station);
+        return;
+      }
+      setIsBuffering(false);
+      setIsPlaying(false);
+      markFailed(station.uuid, reason);
+      autoSkipToNext(station, reason);
+    },
+    [autoSkipToNext, markFailed, parkForReturn, setIsBuffering, setIsPlaying]
+  );
+
+  const playbackBlocked = useCallback(() => {
+    setIsBuffering(false);
+    setIsPlaying(false);
+    setNotice({
+      kind: "info",
+      message: playbackNoticeCopy("tap-play"),
+      durationMs: 4000,
+    });
+  }, [setIsBuffering, setIsPlaying, setNotice]);
+
   const tryPlaybackRecovery = useCallback(
-    (station: Station, reason: Parameters<typeof markFailed>[1]): boolean => {
-      if (!canRetryPlayback(reason)) return false;
-      if (!audioRef.current) return false;
+    function recover(station: Station, reason: Parameters<typeof markFailed>[1]): boolean {
+      const state = usePlayerStore.getState();
+      const audio = audioRef.current;
+      if (!audio || !state.isPlaying || state.nowPlaying !== station || !canRetryPlayback(reason)) {
+        return false;
+      }
 
       const retryState = retryRef.current;
       if (retryState.stationId !== station.uuid) {
@@ -718,19 +756,21 @@ function GlobalAudioBridge() {
         retryState.stationId = station.uuid;
         retryState.attempts = 0;
       }
+      // A single failure can fire both the element's error and the play
+      // promise rejection. Keep the first scheduled retry and its budget.
+      if (retryState.timer !== null) return true;
+      if (retryState.attempts >= MAX_PLAYBACK_RECOVERY_ATTEMPTS) return false;
 
-      if (retryState.attempts >= MAX_PLAYBACK_RECOVERY_ATTEMPTS) {
-        return false;
-      }
-
-      retryState.attempts += 1;
-      const retryAttempt = retryState.attempts;
+      const retryAttempt = ++retryState.attempts;
       const delay = getRetryDelayMs(retryAttempt);
-      const streamUrl = normalizeStreamUrl(
-        station.streamUrl ?? station.url ?? ""
-      );
-      if (!streamUrl) return false;
-
+      const stillWanted = () => {
+        const current = usePlayerStore.getState();
+        return current.isPlaying &&
+          current.nowPlaying === station &&
+          current.playbackGeneration === state.playbackGeneration &&
+          !isCasting();
+      };
+      setIsBuffering(true);
       setNotice({
         kind: "info",
         message: playbackNoticeCopy("retrying", {
@@ -740,22 +780,28 @@ function GlobalAudioBridge() {
         durationMs: Math.max(2500, delay + 1200),
       });
 
-      clearRetryTimer();
       retryState.timer = window.setTimeout(() => {
-        const current = nowPlayingRef.current;
-        if (!current || current.uuid !== station.uuid) return;
-        const audio = audioRef.current;
-        if (!audio || isCasting()) return;
-
-        if (!restartSource(station, `${Date.now()}-${retryAttempt}`)) return;
-        void audio.play().catch(() => {
-          // Let normal error handlers decide whether to keep retrying or skip.
+        retryState.timer = null;
+        if (!stillWanted()) return;
+        if (!restartSource(station, `${Date.now()}-${retryAttempt}`)) {
+          finishPlaybackFailure(station, reason);
+          return;
+        }
+        if (isHlsPending(audio)) return;
+        const source = audio.src;
+        void audio.play().catch((error: unknown) => {
+          if (!stillWanted() || audio.src !== source) return;
+          const kind = classifyPlayRejection(error);
+          if (kind === "blocked") playbackBlocked();
+          if (kind === "stream" && !hlsFor(audio) && !recover(station, reason)) {
+            finishPlaybackFailure(station, reason);
+          }
         });
       }, delay);
 
       return true;
     },
-    [clearRetryTimer, normalizeStreamUrl, restartSource, setNotice]
+    [clearRetryTimer, finishPlaybackFailure, playbackBlocked, restartSource, setIsBuffering, setNotice]
   );
 
   useEffect(() => {
@@ -810,14 +856,6 @@ function GlobalAudioBridge() {
         }) ?? "timeout"
       );
     };
-    // Behind a locked screen the network can be gone for minutes (Doze,
-    // battery saver). Skipping there would burn through the queue in silence;
-    // stop instead, and start this station again when the listener returns.
-    const parkForReturn = (station: Station) => {
-      parkedStationRef.current = station.uuid;
-      clearRetryTimer();
-      setIsPlaying(false);
-    };
     const maybeShowSilentSwitchHint = () => {
       if (silentHintRef.current || !isIosDevice()) return;
       silentHintRef.current = true;
@@ -840,14 +878,10 @@ function GlobalAudioBridge() {
       if (hlsFor(audio)) return;
       // MEDIA_ERR_ABORTED is our own pause or source swap, not a dead station.
       if (audio.error?.code === 1) return;
-      const failing = nowPlayingRef.current;
-      // The detour listener already recorded this and, on a failed return,
-      // put the destination back. Skipping or clearing intent would undo that.
-      if (failing && claimDetourFailure(failing.uuid)) return;
-      setIsBuffering(false);
-      setIsPlaying(false);
-      const current = nowPlayingRef.current;
-      if (!current) return;
+      const { isPlaying: playbackIntent, nowPlaying: current } = usePlayerStore.getState();
+      if (!playbackIntent || !current || current !== nowPlayingRef.current) return;
+      // A failed detour has its own way back and must never advance the queue.
+      if (claimDetourFailure(current.uuid)) return;
       const url = current.streamUrl ?? current.url ?? "";
       const reason = isMixedContentStream(url, window.location.protocol)
         ? "mixed_content"
@@ -856,17 +890,11 @@ function GlobalAudioBridge() {
             nativeHls: canPlayNativeHls(audio),
           }) ?? "audio_error";
       noteHttpOnlyStream(current);
-      if (tryPlaybackRecovery(current, reason)) {
-        return;
-      }
-      if (document.hidden && canRetryPlayback(reason)) {
-        parkForReturn(current);
-        return;
-      }
-      markFailed(current.uuid, reason);
-      autoSkipToNext(current, reason);
+      if (tryPlaybackRecovery(current, reason)) return;
+      finishPlaybackFailure(current, reason);
     };
     const handlePlaying = () => {
+      if (!usePlayerStore.getState().isPlaying) return;
       setIsBuffering(false);
       expectedSourceChangeRef.current = false;
       playedCurrentSourceRef.current = true;
@@ -890,7 +918,14 @@ function GlobalAudioBridge() {
     let previousPlaybackIntent = usePlayerStore.getState().isPlaying;
     const unsubscribeFromPlaybackIntent = usePlayerStore.subscribe(() => {
       const nextPlaybackIntent = usePlayerStore.getState().isPlaying;
-      if (!previousPlaybackIntent && nextPlaybackIntent) {
+      const wasPlaying = previousPlaybackIntent;
+      previousPlaybackIntent = nextPlaybackIntent;
+      if (wasPlaying && !nextPlaybackIntent) {
+        window.clearTimeout(pauseCheck);
+        clearRetryTimer();
+        setIsBuffering(false);
+      }
+      if (!wasPlaying && nextPlaybackIntent) {
         window.clearTimeout(pauseCheck);
         interruptionConfirmedRef.current = false;
         lastProgressAtRef.current = Date.now();
@@ -906,11 +941,10 @@ function GlobalAudioBridge() {
           restartSource(current, `${Date.now()}-resume`);
         }
       }
-      previousPlaybackIntent = nextPlaybackIntent;
     });
     const handlePause = () => {
       // Emptying the element for a speaker is not the listener pausing.
-      if (audio.ended || isCasting()) return;
+      if (audio.ended || audio.error || retryRef.current.timer !== null || isCasting()) return;
       if (expectedSourceChangeRef.current) {
         expectedSourceChangeRef.current = false;
         return;
@@ -923,6 +957,7 @@ function GlobalAudioBridge() {
       pauseCheck = window.setTimeout(() => {
         const stateNow = usePlayerStore.getState();
         if (
+          audio.paused && !audio.error && retryRef.current.timer === null &&
           shouldStopAfterAudioInterruption({
             playbackIntent: stateNow.isPlaying,
             stationAtPause,
@@ -1006,8 +1041,7 @@ function GlobalAudioBridge() {
       lastProgressAtRef.current = now;
       const reason = stallReason(url);
       if (tryPlaybackRecovery(current, reason)) return;
-      markFailed(current.uuid, reason);
-      autoSkipToNext(current, reason);
+      finishPlaybackFailure(current, reason);
     }, STALL_CHECK_INTERVAL_MS);
 
     // Coming back onto a network: give the station a fresh retry budget.
@@ -1114,11 +1148,11 @@ function GlobalAudioBridge() {
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [
-    autoSkipToNext,
     clearFailure,
     clearRetryTimer,
-    markFailed,
+    finishPlaybackFailure,
     noteHttpOnlyStream,
+    parkForReturn,
     restartSource,
     setNotice,
     setIsPlaying,
@@ -1153,20 +1187,12 @@ function GlobalAudioBridge() {
     // Explicit, not a toggle: while the OS has the element paused but intent
     // still says playing, a lock-screen Pause must not turn into a play.
     safeSetHandler("play", () => {
-      const state = usePlayerStore.getState();
-      if (!state.audioElement || state.audioElement.paused) {
-        playPause();
-        return;
-      }
-      setIsPlaying(true);
+      if (!usePlayerStore.getState().isPlaying) playPause();
     });
     safeSetHandler("pause", () => {
       const state = usePlayerStore.getState();
-      if (state.audioElement && !state.audioElement.paused) {
-        playPause();
-        return;
-      }
-      setIsPlaying(false);
+      if (state.isPlaying) playPause();
+      else state.audioElement?.pause();
     });
     safeSetHandler("stop", () => stop());
     safeSetHandler("previoustrack", () => {
@@ -1193,7 +1219,7 @@ function GlobalAudioBridge() {
       safeSetHandler("previoustrack", null);
       safeSetHandler("nexttrack", null);
     };
-  }, [queue, currentStationIndex, startStation, playPause, setIsPlaying, stop]);
+  }, [queue, currentStationIndex, startStation, playPause, stop]);
 
   useEffect(() => {
     if (typeof navigator === "undefined") return;
@@ -1293,8 +1319,20 @@ function GlobalAudioBridge() {
           const instance = new Hls({ enableWorker: true, lowLatencyMode: false });
           let recoveredNetwork = false;
           let recoveredMedia = false;
+          let bufferedThrough: number | null = null;
           rememberHls(audio, instance);
 
+          const playHls = () => {
+            if (!usePlayerStore.getState().isPlaying) return;
+            void audio.play().catch((error: unknown) => {
+              if (hlsFor(audio) === instance && classifyPlayRejection(error) === "blocked") {
+                playbackBlocked();
+              }
+            });
+          };
+          instance.on(Hls.Events.MEDIA_ATTACHED, () => {
+            if (recoveredMedia && !isHlsPending(audio)) playHls();
+          });
           instance.on(Hls.Events.MANIFEST_PARSED, (_event, data) => {
             if (isVideoOnlyHlsLevels(data.levels)) {
               setHlsPending(audio, false);
@@ -1306,15 +1344,25 @@ function GlobalAudioBridge() {
             }
             setHlsPending(audio, false);
             lastProgressAtRef.current = Date.now();
-            if (usePlayerStore.getState().isPlaying) {
-              void audio.play().catch(() => undefined);
+            playHls();
+          });
+          instance.on(Hls.Events.FRAG_BUFFERED, (_event, { frag }) => {
+            lastProgressAtRef.current = Date.now();
+            if (recoveredNetwork || recoveredMedia) {
+              // One fragment can succeed while a stream is still failing.
+              // Give it another recovery only after two advancing fragments.
+              if (frag.duration <= 0) return;
+              const end = frag.start + frag.duration;
+              if (bufferedThrough !== null && end > bufferedThrough) {
+                recoveredNetwork = false;
+                recoveredMedia = false;
+              }
+              bufferedThrough = end;
             }
           });
-          instance.on(Hls.Events.FRAG_BUFFERED, () => {
-            lastProgressAtRef.current = Date.now();
-          });
           instance.on(Hls.Events.ERROR, (_event, data) => {
-            if (!data.fatal) return;
+            if (!data.fatal || hlsFor(audio) !== instance) return;
+            bufferedThrough = null;
             if (
               data.type === Hls.ErrorTypes.NETWORK_ERROR &&
               !recoveredNetwork
@@ -1325,6 +1373,7 @@ function GlobalAudioBridge() {
             }
             if (data.type === Hls.ErrorTypes.MEDIA_ERROR && !recoveredMedia) {
               recoveredMedia = true;
+              expectedSourceChangeRef.current = true;
               instance.recoverMediaError();
               return;
             }
@@ -1421,6 +1470,8 @@ function GlobalAudioBridge() {
     }
 
     if (isPlaying) {
+      let active = true;
+      const generation = usePlayerStore.getState().playbackGeneration;
       setPlaybackAudioSession();
       // hls.js starts playback from MANIFEST_PARSED; calling play() before the
       // MediaSource is attached would reject and count as a station failure.
@@ -1431,18 +1482,18 @@ function GlobalAudioBridge() {
           clearFailure(nowPlaying.uuid);
         })
         .catch((error: unknown) => {
+          const current = usePlayerStore.getState();
+          if (
+            !active || !current.isPlaying || current.nowPlaying !== nowPlaying ||
+            current.playbackGeneration !== generation || isCasting()
+          ) return;
           const kind = classifyPlayRejection(error);
-          // Our own pause/swap, or a browser autoplay policy: not a dead station.
           if (kind === "aborted") return;
-          setIsPlaying(false);
           if (kind === "blocked") {
-            setNotice({
-              kind: "info",
-              message: playbackNoticeCopy("tap-play"),
-              durationMs: 4000,
-            });
+            playbackBlocked();
             return;
           }
+          if (hlsFor(audio) || claimDetourFailure(nowPlaying.uuid)) return;
           const url = nowPlaying.streamUrl ?? nowPlaying.url ?? "";
           const reason = isMixedContentStream(url, window.location.protocol)
             ? "mixed_content"
@@ -1451,25 +1502,20 @@ function GlobalAudioBridge() {
                 nativeHls: canPlayNativeHls(audio),
               }) ?? "play_rejected";
           noteHttpOnlyStream(nowPlaying);
-          if (tryPlaybackRecovery(nowPlaying, reason)) {
-            return;
-          }
-          markFailed(nowPlaying.uuid, reason);
-          autoSkipToNext(nowPlaying, reason);
+          if (tryPlaybackRecovery(nowPlaying, reason)) return;
+          finishPlaybackFailure(nowPlaying, reason);
         });
-    } else {
-      audio.pause();
+      return () => { active = false; };
     }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    audio.pause();
   }, [
-    autoSkipToNext,
     casting,
+    clearFailure,
+    finishPlaybackFailure,
     isPlaying,
-    markFailed,
     noteHttpOnlyStream,
     nowPlaying,
-    setIsPlaying,
-    setIsBuffering,
+    playbackBlocked,
     tryPlaybackRecovery,
   ]);
 

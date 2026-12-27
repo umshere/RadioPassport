@@ -26,17 +26,21 @@ const CACHE_TTL_MS = 5 * 60 * 1000;
 // 5s default kills every mirror before the body lands. Only this heavy call
 // gets a longer leash; countries/languages/tags stay on the global default.
 const HEAVY_STATION_TIMEOUT_MS = 30000;
+const HEAVY_STATION_MAX_BYTES = 16 * 1024 * 1024;
+const MAX_SNAPSHOT_ENTRIES = 6;
 
-let cachedSnapshot: {
+const snapshotsByLimit = new Map<number, {
   expiresAt: number;
   promise: Promise<RadioBrowserCatalogSnapshot>;
-} | null = null;
+}>();
 
 async function fetchStations(limit: number): Promise<Station[]> {
   const raw = await rbFetchJson<unknown>(
     `/json/stations/search?limit=${limit}&hidebroken=true&order=clickcount&reverse=true&has_geo_info=true`,
     undefined,
-    { softFail: true, timeoutMs: HEAVY_STATION_TIMEOUT_MS }
+    limit > 1000
+      ? { softFail: true, timeoutMs: HEAVY_STATION_TIMEOUT_MS, maxBytes: HEAVY_STATION_MAX_BYTES }
+      : { softFail: true }
   );
 
   // softFail turns total mirror failure into null; that is an outage, not an
@@ -94,22 +98,30 @@ export async function fetchRadioBrowserCatalogSnapshot(options?: {
   const forceRefresh = options?.forceRefresh ?? false;
 
   const now = Date.now();
-  if (!forceRefresh && cachedSnapshot && cachedSnapshot.expiresAt > now) {
-    return cachedSnapshot.promise;
+  const cached = snapshotsByLimit.get(stationLimit);
+  if (!forceRefresh && cached && cached.expiresAt > now) {
+    return cached.promise;
+  }
+
+  for (const [limit, entry] of snapshotsByLimit) {
+    if (entry.expiresAt <= now) snapshotsByLimit.delete(limit);
+  }
+  if (!snapshotsByLimit.has(stationLimit) && snapshotsByLimit.size >= MAX_SNAPSHOT_ENTRIES) {
+    const oldest = snapshotsByLimit.keys().next().value;
+    if (oldest !== undefined) snapshotsByLimit.delete(oldest);
   }
 
   const promise = buildSnapshot(stationLimit);
-  cachedSnapshot = {
+  snapshotsByLimit.set(stationLimit, {
     expiresAt: now + CACHE_TTL_MS,
     promise,
-  };
+  });
 
   // A failed build must never be negative-cached: clear the slot so the next
   // caller retries fresh instead of replaying this rejection for the full TTL.
   promise.catch(() => {
-    if (cachedSnapshot?.promise === promise) {
-      cachedSnapshot = null;
-    }
+    if (snapshotsByLimit.get(stationLimit)?.promise !== promise) return;
+    snapshotsByLimit.delete(stationLimit);
   });
 
   return promise;

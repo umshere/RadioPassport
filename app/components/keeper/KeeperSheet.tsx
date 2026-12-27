@@ -1,5 +1,6 @@
 import { Link, useRouteLoaderData } from "@remix-run/react";
-import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { useIsomorphicLayoutEffect } from "~/hooks/useIsomorphicLayoutEffect";
 import { snapRest } from "./sheetSnap";
 import { shortCountry } from "~/components/radio-passport/StationRow";
 import { KeeperQuietGlyph } from "~/components/settings/SettingsIcons";
@@ -59,7 +60,7 @@ export function KeeperSheet({ view }: { view: KeeperView & { facts: KeeperFacts 
   const trackLabel = facts.track?.title || facts.track?.artist || null;
 
   // The sheet stands on the dock, never over it; also track visualViewport for keyboards.
-  useLayoutEffect(() => {
+  useIsomorphicLayoutEffect(() => {
     const update = () => setFloor(dockFloor());
     update();
     window.addEventListener("resize", update);

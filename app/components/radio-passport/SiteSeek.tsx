@@ -1,11 +1,11 @@
 import {
   createContext,
   useContext,
-  useLayoutEffect,
   useRef,
   useSyncExternalStore,
   type ReactNode,
 } from "react";
+import { useIsomorphicLayoutEffect } from "~/hooks/useIsomorphicLayoutEffect";
 
 type SlotStore = {
   get: () => ReactNode;
@@ -58,10 +58,10 @@ export function SiteSeekRail() {
 export function SiteSeekPortal({ children }: { children: ReactNode }) {
   const store = useContext(SiteSeekStore);
   const set = store?.set;
-  useLayoutEffect(() => {
+  useIsomorphicLayoutEffect(() => {
     set?.(children);
   });
-  useLayoutEffect(() => {
+  useIsomorphicLayoutEffect(() => {
     return () => set?.(null);
   }, [set]);
   return null;

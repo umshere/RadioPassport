@@ -1,3 +1,4 @@
+import { createHash, timingSafeEqual } from "node:crypto";
 import { json } from "@remix-run/node";
 import type { LoaderFunctionArgs } from "@remix-run/node";
 import { fetchRadioBrowserCatalogSnapshot } from "~/services/radioBrowser/catalogSnapshot";
@@ -43,6 +44,9 @@ async function searchStationsByQuery(query: string, limit: number) {
   });
 
   const curated = curatedStationsMatchingQuery(terms);
+  if (!curated.length && !settled.some((result) => result.status === "fulfilled" && Array.isArray(result.value))) {
+    return null;
+  }
   const merged = applyLiveCatalog(rankAndMergeStations([remoteStations, curated]));
   return fuzzyRankSearchResults(query, merged).slice(0, searchLimit);
 }
@@ -51,6 +55,10 @@ async function searchStationsByQuery(query: string, limit: number) {
 // responses for 5 minutes so retypes and back-navigation stay fast.
 const QUERY_CACHE_TTL_MS = 5 * 60 * 1000;
 const QUERY_CACHE_MAX = 60;
+const PUBLIC_STATION_LIMIT = 1000;
+const ADMIN_STATION_LIMIT = 8000;
+const SNAPSHOT_SIZES = [100, 250, 500, PUBLIC_STATION_LIMIT, ADMIN_STATION_LIMIT];
+const NO_STORE = { "Cache-Control": "no-store" };
 const queryCache = new Map<string, { at: number; stations: Station[] }>();
 
 function readQueryCache(query: string): Station[] | null {
@@ -73,59 +81,65 @@ function writeQueryCache(query: string, stations: Station[]) {
   queryCache.set(key, { at: Date.now(), stations });
 }
 
+function unavailableCatalog() {
+  return json({
+    error: "snapshot-unavailable",
+    stations: [],
+    fetchedAt: null,
+    countries: [],
+    languages: [],
+    tags: [],
+  }, { status: 503, headers: NO_STORE });
+}
+
 export async function loader({ request }: LoaderFunctionArgs) {
   const url = new URL(request.url);
-  const limitParam = url.searchParams.get("stations");
   const force = url.searchParams.get("refresh") === "true";
+  if (force && !isAdminRefresh(request)) {
+    return json({ error: "forbidden" }, { status: 403, headers: NO_STORE });
+  }
   const query = url.searchParams.get("q")?.trim() ?? "";
-  const isFocusedQuery = query.length >= 2;
-  const stationLimit = limitParam
-    ? Math.min(Math.max(100, Number(limitParam)), isFocusedQuery ? 250 : 8000)
-    : isFocusedQuery
-      ? 100
-      : undefined;
+  if (query.length > 160) {
+    return json({ error: "bad-request" }, { status: 400, headers: NO_STORE });
+  }
+  if (query.length >= 2) {
+    const cached = readQueryCache(query);
+    const stations = cached ?? await searchStationsByQuery(query, 200);
+    if (!stations) return unavailableCatalog();
+    if (!cached) writeQueryCache(query, stations);
+    return json({ fetchedAt: new Date().toISOString(), stations, countries: [], languages: [], tags: [] }, {
+      headers: NO_STORE,
+    });
+  }
+
+  const limit = Number(url.searchParams.get("stations") ?? PUBLIC_STATION_LIMIT);
+  const maxLimit = force ? ADMIN_STATION_LIMIT : PUBLIC_STATION_LIMIT;
+  const stationLimit = Number.isSafeInteger(limit) ? Math.min(Math.max(100, limit), maxLimit) : PUBLIC_STATION_LIMIT;
+  // Use a few upstream sizes so changing the exact result count cannot force
+  // a new mirror request for every distinct query parameter value.
+  const snapshotLimit = SNAPSHOT_SIZES.find((size) => size >= stationLimit) ?? maxLimit;
 
   let snapshot: Awaited<ReturnType<typeof fetchRadioBrowserCatalogSnapshot>>;
   try {
     snapshot = await fetchRadioBrowserCatalogSnapshot({
-      stationLimit,
+      stationLimit: snapshotLimit,
       forceRefresh: force,
     });
   } catch {
     // An outage is not an empty catalog. Name it so the cover can say
     // "Signal lost" instead of lying "No signal".
-    return json(
-      {
-        error: "snapshot-unavailable",
-        stations: [],
-        fetchedAt: null,
-        countries: [],
-        languages: [],
-        tags: [],
-      },
-      { status: 503, headers: { "Cache-Control": "no-store" } }
-    );
+    return unavailableCatalog();
   }
 
-  if (!query || query.length < 2) {
-    return json(snapshot, {
-      headers: {
-        "Cache-Control": "no-store",
-      },
-    });
-  }
-
-  const searchedStations =
-    readQueryCache(query) ?? (await searchStationsByQuery(query, 200));
-  writeQueryCache(query, searchedStations);
-
-  // A focused query already returns bounded, relevant candidates — do not
-  // re-attach the full multi-thousand-station snapshot to the response.
-  return json({ ...snapshot, stations: searchedStations }, {
-    headers: {
-      "Cache-Control": "no-store",
-    },
+  return json({ ...snapshot, stations: snapshot.stations.slice(0, stationLimit) }, {
+    headers: NO_STORE,
   });
 }
 
-export const action = loader;
+function isAdminRefresh(request: Request): boolean {
+  const key = process.env.ADMIN_KEY?.trim();
+  const match = request.headers.get("authorization")?.match(/^Bearer (.+)$/i);
+  if (!key || !match?.[1]) return false;
+  const digest = (value: string) => createHash("sha256").update(value).digest();
+  return timingSafeEqual(digest(key), digest(match[1]));
+}

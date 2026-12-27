@@ -1,18 +1,18 @@
-import { useEffect, useLayoutEffect, useState } from "react";
+import { useEffect, useState } from "react";
+import { useIsomorphicLayoutEffect } from "~/hooks/useIsomorphicLayoutEffect";
 
-/** The clock, re-read on each minute boundary so the flaps turn on time. */
-export function useMinuteClock() {
-  const [now, setNow] = useState(() => new Date());
+/** Start from the server's timestamp, then follow the browser's minute boundaries. */
+export function useMinuteClock(initialMs: number) {
+  const [now, setNow] = useState(() => new Date(initialMs));
   useEffect(() => {
-    let interval: number | undefined;
-    const first = window.setTimeout(() => {
-      setNow(new Date());
-      interval = window.setInterval(() => setNow(new Date()), 60_000);
-    }, 60_000 - (Date.now() % 60_000) + 50);
-    return () => {
-      window.clearTimeout(first);
-      if (interval) window.clearInterval(interval);
+    let timer: number;
+    const tick = () => {
+      const current = new Date();
+      setNow(current);
+      timer = window.setTimeout(tick, 60_000 - (current.getTime() % 60_000));
     };
+    tick();
+    return () => window.clearTimeout(timer);
   }, []);
   return now;
 }
@@ -25,7 +25,7 @@ export function useMinuteClock() {
  */
 export function useFloorClearance(ref: React.RefObject<HTMLElement>, active = true) {
   const [box, setBox] = useState({ floor: 0, height: 0 });
-  useLayoutEffect(() => {
+  useIsomorphicLayoutEffect(() => {
     if (!active) return;
     const update = () => {
       const page = ref.current;

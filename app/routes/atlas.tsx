@@ -1,6 +1,6 @@
 import { json, type LoaderFunctionArgs } from "@remix-run/node";
 import { BRAND } from "~/constants/brand";
-import { HOME_NO_STORE, loadHomeBoard } from "~/services/home/homeBoard.server";
+import { HOME_NO_STORE, loadAtlasCountries, loadHomeBoard } from "~/services/home/homeBoard.server";
 import { AtlasPage } from "~/pages/AtlasPage";
 
 export const meta = () => [
@@ -29,7 +29,7 @@ export function shouldRevalidate({
 }
 
 export async function loader(_args: LoaderFunctionArgs) {
-  const { countries, stations } = await loadHomeBoard();
+  const [{ stations }, countries] = await Promise.all([loadHomeBoard(), loadAtlasCountries()]);
   return json({ countries, stations }, { headers: HOME_NO_STORE });
 }
 

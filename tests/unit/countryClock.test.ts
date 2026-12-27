@@ -8,9 +8,9 @@ import type { Station } from "~/types/radio";
 const noon = new Date(Date.UTC(2026, 9, 2, 12, 0)); // 12:00 UTC, 2 Oct 2026
 
 describe("a country that keeps one clock", () => {
-  it("knows India is UTC+5:30 with no coordinates at all", () => {
+  it("knows India is UTC+5:30 but requires a longitude for a station clock", () => {
     expect(formatClock(countryLocalDate("IN", noon)!)).toBe("17:30");
-    expect(formatClock(stationLocalDate({ countryCode: "IN" }, noon)!)).toBe("17:30");
+    expect(stationLocalDate({ countryCode: "IN" }, noon)).toBeNull();
   });
   it("follows daylight saving", () => {
     expect(formatClock(countryLocalDate("DE", noon)!)).toBe("14:00"); // CEST
@@ -25,9 +25,9 @@ describe("a country that keeps one clock", () => {
     expect(formatClock(stationLocalDate({ countryCode: "US", longitude: -118 }, noon)!)).toBe("04:00");
   });
   it("is the clock the sky, the keeper and the ticket all read", () => {
-    const station = { uuid: "x", countryCode: "IN" } as Station;
+    const station = { uuid: "x", longitude: 76.3, countryCode: "IN" } as Station;
     expect(arrivalSky(station, noon)).toMatchObject({ clock: "17:30", solar: "Dusk" });
-    expect(ticketLocalHour({ countryCode: "IN" }, noon)).toEqual({ clock: "17:30", word: "dusk" });
+    expect(ticketLocalHour(station, noon)).toEqual({ clock: "17:30", word: "dusk" });
     expect(ticketLocalHour(72.8, noon)).toEqual({ clock: "17:00", word: "dusk" });
   });
 });

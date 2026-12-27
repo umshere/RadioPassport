@@ -49,7 +49,7 @@ export type TicketHour = { clock: string; word: string };
 
 /**
  * The hour at the station: the country's own clock when it keeps one, else the
- * sun at its longitude (a bare longitude works too). Null when neither is known.
+ * sun at its longitude (a bare longitude works too). Null without longitude.
  */
 export function ticketLocalHour(
   where: number | null | undefined | { longitude?: number | null; countryCode?: string | null },

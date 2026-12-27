@@ -1,5 +1,6 @@
 import { useLocation } from "@remix-run/react";
-import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties } from "react";
+import { useEffect, useRef, useState, type CSSProperties } from "react";
+import { useIsomorphicLayoutEffect } from "~/hooks/useIsomorphicLayoutEffect";
 import { arrivalSky } from "~/components/home/homeModel";
 import { useEnvStore } from "~/state/envStore";
 import { isReducedMotion } from "~/state/motionStore";
@@ -158,7 +159,7 @@ export function EnvLayer() {
   }, [ready, arrived]);
 
   // A new hour turns the light and sends the full gust through it.
-  useLayoutEffect(() => {
+  useIsomorphicLayoutEffect(() => {
     const previous = prevHour.current;
     prevHour.current = shown;
     if (!previous || previous === shown) return;
@@ -170,7 +171,7 @@ export function EnvLayer() {
   const stationId = nowPlaying?.uuid ?? null;
   const moveKey = `${pathname}|${stationId ?? ""}`;
   const prevMove = useRef<string | null>(null);
-  useLayoutEffect(() => {
+  useIsomorphicLayoutEffect(() => {
     const previous = prevMove.current;
     prevMove.current = moveKey;
     if (previous === null || previous === moveKey) return;

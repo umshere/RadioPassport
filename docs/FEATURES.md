@@ -43,7 +43,7 @@ One scrolling column: a compact landing band (the arrival card beside the gates)
 The field takes a short query (catalog search), a sentence (`/api/ai/interpret`, may fire a world mix), or the Surprise button (AI world mix, `IntentBar.tsx`). Two or more letters count as a seek (`SEEK_MIN` in `homeModel.ts`).
 
 **The departures board** (`HomeDepartures.tsx`). Station rows, each with its local time on flaps, tinted by its hour, a heart to keep it, and the station art or the Elsewhere mark. Tap a row to board it. Shows 8, then 16, then 32 rows ("More departures"); a seek answer shows up to 32. "Fresh board" reshuffles. Phases: arrive, seek, hour, aboard, empty (`homePhase()` in `homeModel.ts`); each has its own Keeper line (`homeKeeperLine`).
-- Rows with no coordinates show a rough clock from the country's centre (`estimatedLongitude` in `app/utils/countryCentroids.ts`). It is labelled by the row only as a time; it is an estimate.
+- Rows show local time when the station has a real longitude.
 - The board is the top 240 stations with geo from Radio Browser, cached 5 minutes on the server. An outage serves the last good board (`homeBoard.server.ts`). The document itself is `no-store`.
 
 **The landing band.** From 700px the arrival card (`HomeSky`) sits beside the gates (search, Surprise, the four hour buttons, Atlas); under 700px they stack and the gates stay sticky. From 960px the roaming Keeper replaces the figure drawn in the card.

@@ -9,7 +9,6 @@ import { KeeperRadialMenu } from "~/components/keeper/KeeperRadialMenu";
 import { KeeperQuietGlyph } from "~/components/settings/SettingsIcons";
 import { shareStation } from "~/components/share/shareStation";
 import { useKeeperStore } from "~/state/keeperStore";
-import { formatClock, localDateAtLongitude } from "~/utils/localTime";
 import { keeperAnchor } from "~/components/keeper/keeperRoamModel";
 import { KeeperAskField, KeeperMoves } from "~/components/keeper/KeeperCounter";
 import { hourWord, VOICE } from "~/components/keeper/keeperVoice";
@@ -86,10 +85,6 @@ export function HomeSky({
   // A typed question folds the sky, and it stays folded if the answer is
   // empty: no jump back to the full sky while the board says "no departures".
   const seeking = phase === "seek" || (phase === "empty" && isSeekQuery(query));
-  const clock =
-    station && typeof station.longitude === "number"
-      ? formatClock(localDateAtLongitude(station.longitude))
-      : null;
 
   useEffect(() => {
     triggerRef.current = keeperHostRef.current?.querySelector<HTMLButtonElement>(".ew-keeper-button") ?? null;
@@ -276,7 +271,7 @@ export function HomeSky({
             }}
             onTicket={() => {
               setRadialOpen(false);
-              if (station) void shareStation(station, clock);
+              if (station) void shareStation(station, sky.clock);
             }}
             onDesk={() => {
               setRadialOpen(false);

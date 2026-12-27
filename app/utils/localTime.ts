@@ -35,19 +35,18 @@ export function solarHourFromLocal(local: Date): SolarHour {
 
 /**
  * The wall clock at a station, as a Date whose UTC fields read the local time.
- * A country with one clock (India, Germany, Japan…) gives its real time, half
- * hours and daylight saving included; otherwise the sun at the station's
- * longitude; with neither, null: no guess.
+ * With a real station longitude, use the official time in single-zone
+ * countries (India, Germany, Japan…) or the local solar time elsewhere.
  */
 export function stationLocalDate(
   station: { longitude?: number | null; countryCode?: string | null },
   now = new Date(),
 ): Date | null {
-  const official = countryLocalDate(station.countryCode, now);
-  if (official) return official;
-  return typeof station.longitude === "number" && Number.isFinite(station.longitude)
-    ? localDateAtLongitude(station.longitude, now)
-    : null;
+  const { longitude } = station;
+  if (typeof longitude !== "number" || !Number.isFinite(longitude) || Math.abs(longitude) > 180) {
+    return null;
+  }
+  return countryLocalDate(station.countryCode, now) ?? localDateAtLongitude(longitude, now);
 }
 
 export function formatClock(date: Date) {

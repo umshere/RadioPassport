@@ -1,11 +1,9 @@
-import { estimatedLongitude } from "~/utils/countryCentroids";
 import type { Station } from "~/types/radio";
 import { extractTopic } from "~/components/keeper/keeperTopic";
 import { hourWord, VOICE } from "~/components/keeper/keeperVoice";
 import { isDeepNight, type KeeperState } from "~/components/keeper/keeperState";
 import {
   formatClock,
-  localDateAtLongitude,
   solarHourAtLongitude,
   solarHourFromLocal,
   stationLocalDate,
@@ -86,9 +84,7 @@ function longitudeOf(station: Station): number | null {
 /** Stations as departures: the clock and the hour there, never a guess. */
 export function homeDepartures(stations: Station[], now = new Date()): HomeDeparture[] {
   return stations.map((station) => {
-    // No coordinates: use the country's centre, so the row still shows a rough hour.
-    const estimated = estimatedLongitude(station);
-    const local = stationLocalDate(station, now) ?? (estimated === null ? null : localDateAtLongitude(estimated, now));
+    const local = stationLocalDate(station, now);
     return {
       station,
       clock: local ? formatClock(local) : null,

@@ -40,9 +40,24 @@ function cloudflareEntrySwap(): Plugin {
   };
 }
 
+/** hls.js only runs behind browser effects, including in the embedded player. */
+function cloudflareHlsShim(): Plugin {
+  const shim = "\0cloudflare-hls-shim";
+  return {
+    name: "cloudflare-hls-shim",
+    enforce: "pre",
+    resolveId(source, _importer, options) {
+      if (source === "hls.js" && options?.ssr) return shim;
+    },
+    load(id) {
+      if (id === shim) return "export default { isSupported: () => false };";
+    },
+  };
+}
+
 export default defineConfig({
   plugins: [
-    ...(isCloudflareBuild ? [cloudflareEntrySwap()] : []),
+    ...(isCloudflareBuild ? [cloudflareEntrySwap(), cloudflareHlsShim()] : []),
     remix({
       presets: isCloudflareBuild ? [] : [vercelPreset()],
       // Future flags for React Router v7 compatibility

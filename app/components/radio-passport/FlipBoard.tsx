@@ -1,4 +1,5 @@
-import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { useIsomorphicLayoutEffect } from "~/hooks/useIsomorphicLayoutEffect";
 import { isReducedMotion } from "~/state/motionStore";
 
 /**
@@ -146,7 +147,7 @@ export function FlipBoard({
   const [to, setTo] = useState(text);
   const [nowMs, setNowMs] = useState(0);
 
-  useLayoutEffect(() => {
+  useIsomorphicLayoutEffect(() => {
     const reduce =
       typeof window !== "undefined" &&
       isReducedMotion();

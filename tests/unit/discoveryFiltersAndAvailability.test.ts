@@ -326,6 +326,7 @@ describe("catalog search payload", () => {
     expect(body.stations.length).toBeLessThan(200);
     expect(body.stations.some((entry) => entry.uuid === "malayalam-hit")).toBe(true);
     expect(body.stations.some((entry) => entry.uuid.startsWith("snapshot-"))).toBe(false);
+    expect(mockedSnapshot).not.toHaveBeenCalled();
   });
 
   it("answers a repeated query from the short cache instead of refetching mirrors", async () => {

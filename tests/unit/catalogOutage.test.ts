@@ -230,4 +230,44 @@ describe("radio catalog route during an outage", () => {
     expect(body.fetchedAt).toBeTruthy();
     expect(body.stations.map((station) => station.uuid)).toContain("in-1");
   });
+
+  it("denies anonymous refresh before touching a mirror", async () => {
+    const { loader } = await import("~/routes/api.radio-catalog");
+    const request = new Request("https://radio.example/api/radio-catalog?refresh=true");
+    expect((await loader({ request } as never)).status).toBe(403);
+    expect(mockedRbFetchJson).not.toHaveBeenCalled();
+  });
+
+  it("allows a catalog refresh with the configured admin bearer credential", async () => {
+    vi.stubEnv("ADMIN_KEY", "fixture-admin-key");
+    try {
+      stubCatalogMirrors();
+      const { loader } = await import("~/routes/api.radio-catalog");
+      const request = new Request("https://radio.example/api/radio-catalog?refresh=true&stations=8000", {
+        headers: { Authorization: "Bearer fixture-admin-key" },
+      });
+      expect((await loader({ request } as never)).status).toBe(200);
+      expect(mockedRbFetchJson).toHaveBeenCalledWith(
+        expect.stringContaining("/json/stations/search?limit=8000&"),
+        undefined,
+        expect.anything(),
+      );
+    } finally {
+      vi.unstubAllEnvs();
+    }
+  });
+
+  it("caps public snapshot sizes and does not share cached results across upstream limits", async () => {
+    stubCatalogMirrors();
+    const { loader } = await import("~/routes/api.radio-catalog");
+    for (const stations of [100, 8000, 101, 120, 100]) {
+      const request = new Request(`https://radio.example/api/radio-catalog?stations=${stations}`);
+      expect((await loader({ request } as never)).status).toBe(200);
+    }
+    const calls = mockedRbFetchJson.mock.calls
+      .map(([path]) => String(path))
+      .filter((path) => path.startsWith("/json/stations/search"));
+    expect(calls.map((path) => new URL(path, "https://radio.example").searchParams.get("limit")))
+      .toEqual(["100", "1000", "250"]);
+  });
 });

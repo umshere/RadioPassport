@@ -9,7 +9,7 @@ import { useSleepTimer } from "~/hooks/useSleepTimer";
 import { shareStation } from "~/components/share/shareStation";
 import { TicketSheet } from "~/components/share/TicketSheet";
 import { TICKET_VOICE } from "~/components/share/ticketVoice";
-import { formatClock, localDateAtLongitude } from "~/utils/localTime";
+import { ticketLocalHour } from "~/components/share/ticketModel";
 import { PaperPlaneGlyph, useSendPulse } from "~/components/ui/PaperPlaneGlyph";
 import {
   CompassRouteGlyph,
@@ -80,7 +80,6 @@ export function SettingsSheet({ open, onClose }: { open: boolean; onClose: () =>
     return () => { document.removeEventListener("keydown", onKeyDown); document.body.classList.remove("ew-settings-open"); previous?.focus(); };
   }, [open, onClose]);
 
-  const clock = station && typeof station.longitude === "number" ? formatClock(localDateAtLongitude(station.longitude)) : null;
   const androidLabel = TICKET_VOICE.androidAppCta.replace(/\s*↗︎?$/, "");
 
   return <>
@@ -186,7 +185,7 @@ export function SettingsSheet({ open, onClose }: { open: boolean; onClose: () =>
                 type="button"
                 className="ew-send-moment"
                 data-sent={ticketLaunched ? "true" : undefined}
-                onClick={() => { launchTicketThen(() => { onClose(); void shareStation(station, clock); }); }}
+                onClick={() => { launchTicketThen(() => { onClose(); void shareStation(station, ticketLocalHour(station)?.clock); }); }}
               >
                 <span className="ew-settings-link-main">
                   <span className="ew-settings-icon" aria-hidden="true"><TicketStubGlyph size={16} /></span>

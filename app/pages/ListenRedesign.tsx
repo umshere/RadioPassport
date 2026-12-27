@@ -62,7 +62,7 @@ import { bindPilotOffer, notePilotTune, pinDeskVisit, setPilotEnabled, unpinDesk
  * never filled in.
  */
 export function ListenRedesign({ transport, carSurface }: { transport?: TicketTransport; carSurface?: boolean } = {}) {
-  const { shelfLabels, keeperJourneyUIEnabled } = useLoaderData<typeof loader>();
+  const { renderedAt, shelfLabels, keeperJourneyUIEnabled } = useLoaderData<typeof loader>();
   const hydrated = useHydrated();
   const storedNowPlaying = usePlayerStore((state) => state.nowPlaying);
   const storedIsPlaying = usePlayerStore((state) => state.isPlaying);
@@ -83,7 +83,7 @@ export function ListenRedesign({ transport, carSurface }: { transport?: TicketTr
   const liveView = useKeeperView();
   const previousPlate = useRef<string | null>(null);
   if (!holding) previousPlate.current = liveView.plate;
-  const now = useMinuteClock();
+  const now = useMinuteClock(renderedAt);
   const view = holding && nowPlaying
     ? { ...liveView, facts: buildKeeperFacts(nowPlaying, room, now, true), plate: previousPlate.current }
     : liveView;

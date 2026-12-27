@@ -1,4 +1,5 @@
-import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { useIsomorphicLayoutEffect } from "~/hooks/useIsomorphicLayoutEffect";
 import { tidyStationName } from "~/components/keeper/keeperFacts";
 import { VOICE } from "~/components/keeper/keeperVoice";
 import { bindPilotMinute, bindPilotOffer, notePilotTune } from "~/utils/pilotMeasure";
@@ -74,7 +75,7 @@ export function useDeskTicket(
     setView(null);
   }, []);
 
-  useLayoutEffect(() => {
+  useIsomorphicLayoutEffect(() => {
     cancel();
     return () => { generation.current++; };
   }, [origin?.uuid, quiet, cast, cancel]);
@@ -146,7 +147,7 @@ export function useDeskTicket(
     };
   }, [origin, audio, carSurface, cast, request, cancel]);
 
-  useLayoutEffect(() => {
+  useIsomorphicLayoutEffect(() => {
     if (view?.kind === "offer" && (carSurface || !compatible(view.proposal.target))) cancel();
   }, [view, carSurface, cancel]);
 

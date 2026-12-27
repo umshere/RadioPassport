@@ -165,7 +165,7 @@ describe("cast: one sound at a time", () => {
     expect(root).toContain("<CastBridge />");
     expect(root).toMatch(/if \(casting\) \{\s*playedCurrentSourceRef\.current = false;\s*audio\.pause\(\);\s*audio\.removeAttribute\("src"\);/);
     expect(root).toContain("if (!nowPlaying || casting) {");
-    expect(root).toContain("if (audio.ended || isCasting()) return;");
+    expect(root).toMatch(/const handlePause = \(\) => \{\s*(?:\/\/[^\n]*\n\s*)*if \([^\n]*\bisCasting\(\)[^\n]*\) return;/);
     expect(root).toMatch(/const handleError = \(\) => \{\s*if \(isCasting\(\)\) return;/);
   });
 

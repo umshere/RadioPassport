@@ -1,4 +1,6 @@
 import { shortCountry } from "~/components/radio-passport/StationRow";
+import { readBoundedBody } from "~/server/http/boundedBody";
+import { createDeadline } from "~/server/http/deadline";
 
 /**
  * What goes onto the cast artwork, gathered without the image engine so the
@@ -103,26 +105,22 @@ export function sniffLogoType(bytes: Uint8Array): "image/png" | "image/jpeg" | n
 export async function fetchStationLogo(raw: string | null | undefined, fetcher: typeof fetch = fetch): Promise<string | null> {
   if (!isFetchableLogoUrl(raw)) return null;
   const url = raw!.trim().replace(/^http:\/\//i, "https://");
-  // A slow logo host gives up its place; the seal stands alone (Promise.race, never abort()).
-  let timer: ReturnType<typeof setTimeout> | undefined;
-  const late = new Promise<null>((resolve) => {
-    timer = setTimeout(() => resolve(null), LOGO_TIMEOUT_MS);
-  });
-  const load = (async () => {
+  const deadline = createDeadline(LOGO_TIMEOUT_MS);
+  try {
     // No redirects: a public URL must not bounce the server somewhere private.
-    const res = await fetcher(url, { redirect: "error" });
-    if (!res.ok) return null;
-    const length = Number(res.headers.get("content-length") ?? "0");
-    if (length > LOGO_MAX_BYTES) return null;
-    const bytes = new Uint8Array(await res.arrayBuffer());
-    if (bytes.byteLength > LOGO_MAX_BYTES) return null;
+    const res = await deadline.response(fetcher(url, { redirect: "error" }));
+    if (!res.ok) {
+      void res.body?.cancel().catch(() => {});
+      return null;
+    }
+    const bytes = await readBoundedBody(res, LOGO_MAX_BYTES, deadline.wait);
+    if (!bytes) return null;
     const type = sniffLogoType(bytes);
     if (!type) return null;
     return `data:${type};base64,${Buffer.from(bytes).toString("base64")}`;
-  })().catch(() => null);
-  try {
-    return await Promise.race([load, late]);
+  } catch {
+    return null;
   } finally {
-    clearTimeout(timer);
+    deadline.close();
   }
 }

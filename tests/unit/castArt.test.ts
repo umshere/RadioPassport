@@ -165,4 +165,18 @@ describe("cast art: what goes on it", () => {
     expect(await fetchStationLogo("https://10.0.0.1/logo.png", refused as never)).toBeNull();
     expect(refused).not.toHaveBeenCalled();
   });
+
+  it("discards a logo stream that grows past the byte cap without a length header", async () => {
+    const cancel = vi.fn();
+    const body = new ReadableStream<Uint8Array>({
+      start(controller) {
+        controller.enqueue(new Uint8Array(800_000));
+        controller.enqueue(new Uint8Array(800_000));
+      },
+      cancel,
+    });
+    const image = vi.fn(async () => new Response(body));
+    expect(await fetchStationLogo("https://a.example/logo.png", image as never)).toBeNull();
+    expect(cancel).toHaveBeenCalledOnce();
+  });
 });

@@ -6,7 +6,7 @@ Shipped status updated December 23, 2026. What exists is in [FEATURES.md](./FEAT
 
 ## Done
 
-- Departures Hall home: sky, sticky gates (search, hour rail, Atlas door), departures board with clocks (estimated from the country's centre when a station has no coordinates), recent stamps, first-visit "How Elsewhere works" card. No globe.
+- Departures Hall home: sky, sticky gates (search, hour rail, Atlas door), departures board with clocks for stations with a real longitude, recent stamps, first-visit "How Elsewhere works" card. No globe.
 - The desk (`/listen`): sky, boarding pass, on air (never invents a title), Ask the desk, postcards, station file, departures.
 - The Keeper: one character, one voice file, states, murmurs, questions routed by Jev (`jev-1.16.0`) with a keyword fallback, Gemini Decision 2 fact quality gate, persistent memory, wry arrival voice, knowledge mode from Wikipedia snippets, verified topic chips, stamp blackout lifecycle, honesty labels.
 - Passport and stamps (60 seconds), kept signals, anonymous A → B listener trails (`/api/trail`), no streaks.

@@ -3,7 +3,7 @@ import { RemixServer } from "@remix-run/react";
 import isbot from "isbot";
 import { renderToReadableStream } from "react-dom/server";
 
-const ABORT_DELAY = 5_000;
+const RENDER_DEADLINE_MS = 5_000;
 
 export default async function handleRequest(
   request: Request,
@@ -12,31 +12,25 @@ export default async function handleRequest(
   remixContext: EntryContext,
   _loadContext: AppLoadContext,
 ) {
-  const controller = new AbortController();
-  const timeoutId = setTimeout(() => controller.abort(), ABORT_DELAY);
-
-  try {
-    const body = await renderToReadableStream(
-      <RemixServer context={remixContext} url={request.url} abortDelay={ABORT_DELAY} />,
-      {
-        signal: controller.signal,
-        onError(error: unknown) {
-          responseStatusCode = 500;
-          console.error(error);
-        },
+  const body = await renderToReadableStream(
+    <RemixServer context={remixContext} url={request.url} abortDelay={RENDER_DEADLINE_MS} />,
+    {
+      // Limit React's render, including boundaries that finish after the shell.
+      signal: AbortSignal.timeout(RENDER_DEADLINE_MS),
+      onError(error: unknown) {
+        responseStatusCode = 500;
+        console.error(error);
       },
-    );
+    },
+  );
 
-    if (isbot(request.headers.get("user-agent") || "")) {
-      await body.allReady;
-    }
-
-    responseHeaders.set("Content-Type", "text/html");
-    return new Response(body, {
-      headers: responseHeaders,
-      status: responseStatusCode,
-    });
-  } finally {
-    clearTimeout(timeoutId);
+  if (isbot(request.headers.get("user-agent") || "")) {
+    await body.allReady;
   }
+
+  responseHeaders.set("Content-Type", "text/html");
+  return new Response(body, {
+    headers: responseHeaders,
+    status: responseStatusCode,
+  });
 }

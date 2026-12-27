@@ -1,10 +1,8 @@
 import { SEARCH_VOCABULARY } from "~/components/radio-passport/searchState";
 import { cleanTrack, cleanTrackLine } from "~/services/keeper/cleanTitle";
-import { estimatedLongitude } from "~/utils/countryCentroids";
 import type { Station } from "~/types/radio";
 import {
   formatClock,
-  localDateAtLongitude,
   solarHourFromLocal,
   stationLocalDate,
   type SolarHour,
@@ -163,8 +161,7 @@ export function deskDepartures(
 
 /** One station as a departure from the one on now: its own clock and what it shares. */
 export function departureFor(next: Station, current: Station, now = new Date()): Departure {
-  const estimated = estimatedLongitude(next);
-  const local = stationLocalDate(next, now) ?? (estimated === null ? null : localDateAtLongitude(estimated, now));
+  const local = stationLocalDate(next, now);
   return {
     station: next,
     clock: local ? formatClock(local) : null,

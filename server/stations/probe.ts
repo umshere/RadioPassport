@@ -1,5 +1,6 @@
 import type { Station } from "~/types/radio";
 import { fetchPublicUrl } from "~/server/http/publicUrl";
+import { createDeadline } from "~/server/http/deadline";
 
 export type StationProbeStatus = "ok" | "slow" | "down" | "unknown";
 
@@ -19,15 +20,6 @@ const probeCache = new Map<
   { snapshot: ProbeSnapshot; expiresAt: number }
 >();
 const probeInFlight = new Map<string, Promise<ProbeSnapshot>>();
-
-function withTimeout(timeoutMs: number) {
-  const controller = new AbortController();
-  const timeoutId = setTimeout(() => controller.abort(), timeoutMs);
-  return {
-    signal: controller.signal,
-    cleanup: () => clearTimeout(timeoutId),
-  };
-}
 
 function getProbeUrl(station: Station) {
   const candidate = station.streamUrl ?? station.url ?? "";
@@ -71,7 +63,7 @@ async function probeRequest(
   timeoutMs: number,
 ) {
   const startedAt = Date.now();
-  const { signal, cleanup } = withTimeout(timeoutMs);
+  const deadline = createDeadline(timeoutMs);
   try {
     const response = await fetchPublicUrl(url, {
       method,
@@ -84,18 +76,11 @@ async function probeRequest(
           : {
               "User-Agent": "radio-passport/1.0 (+probe)",
             },
-      signal,
-    });
+    }, deadline.response);
 
     const contentType = response.headers.get("content-type") ?? "";
     const latencyMs = Date.now() - startedAt;
-    if (response.body) {
-      try {
-        await response.body.cancel();
-      } catch {
-        // Ignore body cancellation issues for streaming endpoints.
-      }
-    }
+    void response.body?.cancel().catch(() => {});
 
     if (!response.ok) {
       return {
@@ -129,7 +114,7 @@ async function probeRequest(
       contentType: "",
     };
   } finally {
-    cleanup();
+    deadline.close();
   }
 }
 

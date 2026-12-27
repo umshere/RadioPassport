@@ -135,4 +135,22 @@ describe("playerStore playback intent", () => {
     expect(audio.play).toHaveBeenCalledOnce();
     expect(usePlayerStore.getState().isPlaying).toBe(true);
   });
+
+  it("lets the listener pause while a stream is buffering between retries", () => {
+    const audio = {
+      paused: true,
+      play: vi.fn(),
+      pause: vi.fn(),
+    } as unknown as HTMLAudioElement;
+    const player = usePlayerStore.getState();
+    player.setAudioElement(audio);
+    player.setIsPlaying(true);
+    player.setIsBuffering(true);
+
+    player.togglePlay();
+
+    expect(audio.play).not.toHaveBeenCalled();
+    expect(audio.pause).toHaveBeenCalledOnce();
+    expect(usePlayerStore.getState()).toMatchObject({ isPlaying: false, isBuffering: false });
+  });
 });

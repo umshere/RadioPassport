@@ -5,7 +5,7 @@ import { useKeeperStore } from "~/state/keeperStore";
 import { usePlayerStore } from "~/state/playerStore";
 import { KeeperQuietGlyph } from "~/components/settings/SettingsIcons";
 import { shareStation } from "~/components/share/shareStation";
-import { formatClock, localDateAtLongitude } from "~/utils/localTime";
+import { ticketLocalHour } from "~/components/share/ticketModel";
 import { useSwipeDismiss } from "~/hooks/useSwipeDismiss";
 import { Provenance } from "./KeeperAttachment";
 import { KeeperRadialMenu, type RadialDirection } from "./KeeperRadialMenu";
@@ -398,10 +398,6 @@ export function KeeperRoam({ view, askEnabled }: { view: KeeperView; askEnabled:
     });
   };
 
-  const clock =
-    station && typeof station.longitude === "number"
-      ? formatClock(localDateAtLongitude(station.longitude))
-      : null;
   const radialDirection: RadialDirection = spot.flip
     ? spot.below || spot.bubbleBelow
       ? "left-down"
@@ -484,7 +480,7 @@ export function KeeperRoam({ view, askEnabled }: { view: KeeperView; askEnabled:
         }}
         onTicket={() => {
           setRadialOpen(false);
-          if (station) void shareStation(station, clock);
+          if (station) void shareStation(station, ticketLocalHour(station)?.clock);
         }}
         onDesk={() => {
           setRadialOpen(false);

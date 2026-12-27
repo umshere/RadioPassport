@@ -3,9 +3,19 @@ import { classifyIcyStreamTitle } from "~/services/keeper/icyClassifier.server";
 import { repairMojibake } from "~/utils/repairMojibake";
 import type { NowPlayingResponse } from "~/types/nowPlaying";
 import { fetchPublicUrl, isPublicHttpUrl } from "~/server/http/publicUrl";
+import { createDeadline, DeadlineExceeded } from "~/server/http/deadline";
 
 const REQUEST_TIMEOUT_MS = 8000;
 const MAX_METADATA_BLOCKS = 3;
+const MAX_METAINT = 65_536;
+const MAX_METADATA_BYTES = 255 * 16;
+// Three complete blocks, with room for the last network chunk.
+const MAX_STREAM_BYTES = 256 * 1024;
+const CACHE_HEADERS = { "Cache-Control": "public, max-age=10, s-maxage=15" };
+
+function metadataResponse(body: NowPlayingResponse) {
+  return json(body, { headers: CACHE_HEADERS });
+}
 
 function parseStreamTitle(raw: string) {
   const cleaned = raw.replace(/\s+/g, " ").trim();
@@ -34,13 +44,6 @@ function parseStreamTitle(raw: string) {
   return { title: cleaned, artist: null };
 }
 
-function concatChunks(a: Uint8Array, b: Uint8Array) {
-  const merged = new Uint8Array(a.length + b.length);
-  merged.set(a, 0);
-  merged.set(b, a.length);
-  return merged;
-}
-
 function sanitizeMetadata(raw: string) {
   return raw.replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F]/g, " ").trim();
 }
@@ -53,37 +56,51 @@ function decodeMetadataPayload(payload: Uint8Array) {
   return repairMojibake(sanitizeMetadata(latin1));
 }
 
-async function readIcyMetadata(stream: ReadableStream<Uint8Array>, metaint: number) {
+async function readIcyMetadata(
+  stream: ReadableStream<Uint8Array>,
+  metaint: number,
+  deadline: ReturnType<typeof createDeadline>,
+) {
   const reader = stream.getReader();
-  let buffer = new Uint8Array(0);
+  const metadata = new Uint8Array(MAX_METADATA_BYTES);
+  let chunk: Uint8Array = new Uint8Array(0);
+  let offset = 0;
+  let bytesReceived = 0;
 
-  const readBytes = async (length: number): Promise<Uint8Array | null> => {
-    while (buffer.length < length) {
-      const { value, done } = await reader.read();
-      if (done) return null;
-      if (value) buffer = concatChunks(buffer, value);
+  async function readBytes(length: number, target?: Uint8Array): Promise<boolean> {
+    let copied = 0;
+    while (copied < length) {
+      if (offset === chunk.length) {
+        const { value, done } = await deadline.wait(reader.read());
+        if (done) return false;
+        bytesReceived += value.byteLength;
+        if (bytesReceived > MAX_STREAM_BYTES) return false;
+        chunk = value;
+        offset = 0;
+      }
+      const count = Math.min(length - copied, chunk.length - offset);
+      target?.set(chunk.subarray(offset, offset + count), copied);
+      offset += count;
+      copied += count;
     }
-    const out = buffer.slice(0, length);
-    buffer = buffer.slice(length);
-    return out;
-  };
-
-  for (let block = 0; block < MAX_METADATA_BLOCKS; block += 1) {
-    const skipped = await readBytes(metaint);
-    if (!skipped) return null;
-    const metaLenByte = await readBytes(1);
-    if (!metaLenByte) return null;
-    const metaLenSize = metaLenByte[0];
-    if (metaLenSize === undefined) return null;
-    const metaLen = metaLenSize * 16;
-    if (!metaLen) continue;
-    const metaPayload = await readBytes(metaLen);
-    if (!metaPayload) return null;
-    const raw = decodeMetadataPayload(metaPayload).replace(/\0+$/, "").trim();
-    if (raw) return raw;
+    return true;
   }
 
-  return null;
+  try {
+    for (let block = 0; block < MAX_METADATA_BLOCKS; block += 1) {
+      if (!(await readBytes(metaint)) || !(await readBytes(1, metadata))) return null;
+      const length = (metadata[0] ?? 0) * 16;
+      if (length === 0) continue;
+      if (!(await readBytes(length, metadata))) return null;
+      const raw = decodeMetadataPayload(metadata.subarray(0, length)).replace(/\0+$/, "").trim();
+      if (raw) return raw;
+    }
+    return null;
+  } finally {
+    const canceled = reader.cancel().catch(() => {});
+    reader.releaseLock();
+    await deadline.wait(canceled).catch(() => {});
+  }
 }
 
 export async function loader({ request }: LoaderFunctionArgs) {
@@ -124,8 +141,7 @@ export async function loader({ request }: LoaderFunctionArgs) {
       { status: 400 }
     );
   }
-  const controller = new AbortController();
-  const timeout = setTimeout(() => controller.abort(), REQUEST_TIMEOUT_MS);
+  const deadline = createDeadline(REQUEST_TIMEOUT_MS);
 
   try {
     const response = await fetchPublicUrl(streamUrl, {
@@ -134,21 +150,22 @@ export async function loader({ request }: LoaderFunctionArgs) {
         "Icy-MetaData": "1",
         "User-Agent": "radio-passport/1.0",
       },
-      signal: controller.signal,
-    });
+    }, deadline.response);
 
     const metaintHeader = response.headers.get("icy-metaint");
-    const metaint = metaintHeader ? Number.parseInt(metaintHeader, 10) : 0;
-    if (!response.ok || !response.body || !metaint || Number.isNaN(metaint)) {
-      return json<NowPlayingResponse>({
+    const metaint = metaintHeader && /^\d+$/.test(metaintHeader) ? Number(metaintHeader) : 0;
+    if (!response.ok || !response.body || metaint < 1 || metaint > MAX_METAINT) {
+      void response.body?.cancel().catch(() => {});
+      return metadataResponse({
         status: "empty",
         reason: "No ICY metadata available.",
       });
     }
 
-    const rawMetadata = await readIcyMetadata(response.body, metaint);
+    const rawMetadata = await readIcyMetadata(response.body, metaint, deadline);
+    deadline.close();
     if (!rawMetadata) {
-      return json<NowPlayingResponse>({
+      return metadataResponse({
         status: "empty",
         reason: "No ICY metadata blocks found.",
       });
@@ -157,7 +174,7 @@ export async function loader({ request }: LoaderFunctionArgs) {
     const streamTitleMatch = rawMetadata.match(/StreamTitle='([^']*)'/i);
     const streamTitle = streamTitleMatch?.[1]?.trim() ?? "";
     if (!streamTitle) {
-      return json<NowPlayingResponse>({
+      return metadataResponse({
         status: "empty",
         reason: "Stream metadata is empty.",
       });
@@ -175,13 +192,13 @@ export async function loader({ request }: LoaderFunctionArgs) {
     });
 
     if (!classified.isRealSong) {
-      return json<NowPlayingResponse>({
+      return metadataResponse({
         status: "empty",
         reason: "Station ident or programme line.",
       });
     }
 
-    return json<NowPlayingResponse>({
+    return metadataResponse({
       status: "ok",
       track: {
         raw: streamTitle,
@@ -195,11 +212,11 @@ export async function loader({ request }: LoaderFunctionArgs) {
     });
   } catch (error) {
     const reason =
-      (error as Error).name === "AbortError"
+      error instanceof DeadlineExceeded
         ? "Stream metadata timed out."
         : "Failed to read stream metadata.";
     return json<NowPlayingResponse>({ status: "error", reason }, { status: 500 });
   } finally {
-    clearTimeout(timeout);
+    deadline.close();
   }
 }

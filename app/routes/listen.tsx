@@ -22,6 +22,7 @@ export const meta = () => [
  *  labels file with its confidences stays on the server. */
 export const loader = (_args: LoaderFunctionArgs) =>
   json({
+    renderedAt: Date.now(),
     shelfLabels: allStationShelfLabels(),
     keeperJourneyUIEnabled: /^(1|true|on|yes)$/i.test(process.env.KEEPER_JOURNEY_UI_ENABLED?.trim() ?? ""),
   }, { headers: { "Cache-Control": "private, no-store" } });

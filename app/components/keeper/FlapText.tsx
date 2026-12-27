@@ -1,4 +1,5 @@
-import { Fragment, useLayoutEffect, useMemo, useState } from "react";
+import { Fragment, useMemo, useState } from "react";
+import { useIsomorphicLayoutEffect } from "~/hooks/useIsomorphicLayoutEffect";
 import { flapTextPlan } from "./flapTextPlan";
 import { isReducedMotion } from "~/state/motionStore";
 
@@ -21,7 +22,7 @@ export function FlapText({
   const [rolling, setRolling] = useState(false);
 
   // Layout effect: the new words never paint flat for a frame before rolling.
-  useLayoutEffect(() => {
+  useIsomorphicLayoutEffect(() => {
     const reduce = isReducedMotion();
     if (reduce || !plan.totalMs) {
       setRolling(false);

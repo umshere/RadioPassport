@@ -30,6 +30,7 @@ export function useHomeStations({
   catalog,
   query,
   hour,
+  hourAt,
   place,
   countryCache,
   listeningMode,
@@ -41,6 +42,7 @@ export function useHomeStations({
   catalog: Station[];
   query: string;
   hour: SolarHour | null;
+  hourAt: Date | null;
   place: string | null;
   countryCache: Record<string, CountryDrilldownState>;
   listeningMode: string;
@@ -98,12 +100,12 @@ export function useHomeStations({
           if (!stationMatches(station, query)) return false;
           if (shouldClearBrowsingFilters(query)) return true;
           return (
-            stationMatchesSolarHour(station.longitude, hour) &&
+            (!hourAt || stationMatchesSolarHour(station.longitude, hour, hourAt)) &&
             (!place || stationLocation(station) === place)
           );
         }),
       ).slice(0, MAX_BOARD),
-    [baseStations, hour, place, query],
+    [baseStations, hour, hourAt, place, query],
   );
   const liveFiltered = useShelfProbe(
     filtered,

@@ -454,53 +454,26 @@ export const usePlayerStore = create<PlayerState>(
           }
         }
       },
-      togglePlay: () => {
-        // A speaker has the room: the intent drives it, the page stays silent.
-        if (isCasting()) {
-          set({ isPlaying: !get().isPlaying });
-          return;
-        }
-        const audio = get().audioElement;
-        if (!audio) return;
-
-        if (audio.paused) {
-          // Record the listener's intent before the browser emits `playing`.
-          // GlobalAudioBridge uses this state to distinguish an explicit Play
-          // from an unsolicited media-session resume.
-          set({ isPlaying: true });
-          // hls.js starts playback from MANIFEST_PARSED once the MediaSource
-          // is attached; play() before that would reject and drop the intent.
-          if (isHlsPending(audio)) return;
-          void audio
-            .play()
-            .catch(() => set({ isPlaying: false }));
-        } else {
-          audio.pause();
-          set({ isPlaying: false, isBuffering: false });
-        }
-      },
+      togglePlay: () => get().playPause(),
       playPause: () => {
-        // A speaker has the room: the intent drives it, the page stays silent.
+        const { audioElement: audio, isPlaying } = get();
+        // A speaker has the room: intent drives it while local audio stays silent.
         if (isCasting()) {
-          set({ isPlaying: !get().isPlaying });
+          set({ isPlaying: !isPlaying });
           return;
         }
-        const audio = get().audioElement;
         if (!audio) return;
-
-        if (audio.paused) {
-          // Keep the explicit Play intent synchronous with the user action.
-          set({ isPlaying: true });
-          // hls.js starts playback from MANIFEST_PARSED once the MediaSource
-          // is attached; play() before that would reject and drop the intent.
-          if (isHlsPending(audio)) return;
-          void audio
-            .play()
-            .catch(() => set({ isPlaying: false }));
-        } else {
-          audio.pause();
+        // Pause is available during buffering and scheduled stream recovery.
+        if (isPlaying) {
           set({ isPlaying: false, isBuffering: false });
+          audio.pause();
+          return;
         }
+
+        // Keep the explicit Play and browser gesture synchronous. The audio
+        // bridge handles a failed play without clearing intent before recovery.
+        set({ isPlaying: true });
+        if (!isHlsPending(audio)) void audio.play().catch(() => undefined);
       },
       stop: () => {
         const audio = get().audioElement;
