@@ -31,8 +31,9 @@ Elsewhere (heritage: Radio Passport). Live radio from someone else's now. Remix 
 | Dock, stamps | `app/components/PlayerDock.tsx`, `app/components/radio-passport/JourneyBridge.tsx`, `app/state/journeyStore.ts` |
 | The Room | `app/state/roomStore.ts`, `app/hooks/useRoom.ts` |
 | AI | `app/services/ai/`, `app/api/ai/`, `docs/AI_PIPELINE.md` |
-| Styles | `app/tailwind.css` (ordered imports of `app/styles/01..15-*.css`; order is the cascade), tokens `--ew-*` |
+| Styles | `app/tailwind.css` (ordered imports of `app/styles/01..17-*.css`; order is the cascade), tokens `--ew-*` |
 | Brand | `app/constants/brand.ts` |
+| Android | `android/`, `android/RELEASE.md`, `docs/HANDOFF_ANTIGRAVITY_2026-12-07.md` |
 
 Tests read CSS by path through `readAppCss()` (`tests/unit/appCss.ts`). Move a rule or a file, then fix the test path.
 

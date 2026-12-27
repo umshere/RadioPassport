@@ -1,0 +1,235 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Elsewhere motion plan</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Azeret+Mono:wght@400;600&amp;family=Newsreader:ital,opsz,wght@1,6..72,400;1,6..72,500&amp;family=Schibsted+Grotesk:wght@400;500;600&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+.mp{font-family:'Schibsted Grotesk',system-ui,sans-serif;color:#e8dfd0}
+.mp h1,.mp h2,.mp h3,.mp p{margin:0;font-weight:inherit}
+.mono{font-family:'Azeret Mono',monospace;text-transform:uppercase;letter-spacing:.12em;font-size:12px}
+.serif{font-family:'Newsreader',Georgia,serif;font-style:italic}
+.mt{width:100%;border-collapse:separate;border-spacing:0;overflow:clip;font-size:14px;line-height:1.45}
+.mt th{font-family:'Azeret Mono',monospace;text-transform:uppercase;letter-spacing:.1em;font-size:12px;font-weight:400;color:#c6a56a;text-align:left;vertical-align:bottom;padding:0 14px 12px 0;border-bottom:1px solid rgba(198,165,106,.5)}
+.mt td{vertical-align:top;padding:14px 14px 14px 0;border-bottom:1px solid rgba(232,223,208,.12);color:#e8dfd0}
+.mt tbody tr:last-child td{border-bottom:0}
+.mt th[scope=row]{font-family:'Schibsted Grotesk',system-ui,sans-serif;text-transform:none;letter-spacing:0;font-size:15px;font-weight:600;color:#e8dfd0;vertical-align:top;padding:14px 14px 14px 0;border-bottom:1px solid rgba(232,223,208,.12)}
+.mt code{font-family:'Azeret Mono',monospace;font-size:12px;color:#c6a56a;letter-spacing:0}
+.mt .dim{color:#9a8f80}
+</style>
+</helmet>
+<div class="mp" style="width: 1440px; height: 3400px; box-sizing: border-box; padding: 72px 64px; background: #0c0b09; display: flex; flex-direction: column; gap: 48px">
+
+<header style="display: flex; flex-direction: column; gap: 14px; max-width: 980px">
+<p class="mono" style="color: #c6a56a">Elsewhere for Android · 1.2 to 1.6</p>
+<h1 class="serif" style="font-size: 64px; line-height: 1.05">Motion plan: how each screen becomes the next</h1>
+<p style="font-size: 19px; line-height: 1.5; color: #9a8f80">Every move below is in the prototype to the left. One easing, settle (cubic-bezier .22, 1, .36, 1), one shared element at a time, and a visible button for every gesture. With reduced motion, from the phone or from Settings, each transition cuts to its end state and the living background stands still.</p>
+</header>
+
+<section style="display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 16px">
+<div style="border: 1px solid rgba(198,165,106,.35); border-radius: 2px; padding: 20px; display: flex; flex-direction: column; gap: 8px">
+<p class="mono" style="color: #c6a56a">One easing</p>
+<p style="font-size: 15px; line-height: 1.5">Settle, <span class="mono" style="font-size: 12px; letter-spacing: 0">CubicBezierEasing(.22f, 1f, .36f, 1f)</span>, 340 to 560 ms. Things arrive fast and land softly. Leaving is quicker than arriving.</p>
+</div>
+<div style="border: 1px solid rgba(198,165,106,.35); border-radius: 2px; padding: 20px; display: flex; flex-direction: column; gap: 8px">
+<p class="mono" style="color: #c6a56a">One traveller</p>
+<p style="font-size: 15px; line-height: 1.5">Only one shared element moves per transition: the station art, a flag, or a plate. Everything else fades or rises 18 dp.</p>
+</div>
+<div style="border: 1px solid rgba(198,165,106,.35); border-radius: 2px; padding: 20px; display: flex; flex-direction: column; gap: 8px">
+<p class="mono" style="color: #c6a56a">Every gesture has a button</p>
+<p style="font-size: 15px; line-height: 1.5">Swipe has arrows and dots, hold has the ⋯ button, drag-down has Close and Back. Gestures are shortcuts, never the only way.</p>
+</div>
+<div style="border: 1px solid rgba(198,165,106,.35); border-radius: 2px; padding: 20px; display: flex; flex-direction: column; gap: 8px">
+<p class="mono" style="color: #c6a56a">The room is alive, quietly</p>
+<p style="font-size: 15px; line-height: 1.5">The band breathes behind every screen, tinted by the hour of the place in focus, and quickens a little while a station plays. Audio never starts without a tap.</p>
+</div>
+</section>
+
+<section style="display: flex; flex-direction: column; gap: 18px">
+<h2 class="serif" style="font-size: 36px">Transitions</h2>
+<table class="mt">
+<thead>
+<tr>
+<th scope="col" style="width: 10%">Transition</th>
+<th scope="col" style="width: 14%">Trigger</th>
+<th scope="col" style="width: 20%">What moves</th>
+<th scope="col" style="width: 11%">Time and easing</th>
+<th scope="col" style="width: 21%">Jetpack Compose</th>
+<th scope="col" style="width: 12%">Cost, mid-range phone</th>
+<th scope="col" style="width: 12%">Visible alternative</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<th scope="row">Switch place</th>
+<td>Swipe the place card on the Hall</td>
+<td>Card follows the finger, rubber-bands at the ends, settles on release. Glow, beams and band crossfade to the new place's hour colour. Sky is drawn: sun low, high, setting, or moon.</td>
+<td>460 ms settle; tint 900 ms</td>
+<td><code>HorizontalPager</code> with <code>snapAnimationSpec = tween(460, Settle)</code>; tint from <code>animateColorAsState</code> keyed on <code>currentPage</code>; sky is a <code>Canvas</code></td>
+<td>Low. One pager, one animated colour into <code>ColorFilter.tint</code> on two pre-sized masks</td>
+<td>‹ › buttons and six dots under the card</td>
+</tr>
+<tr>
+<th scope="row">Hour filter</th>
+<td>Tap Dawn, Midday, Dusk or Night; tap again for all</td>
+<td>Underline grows from the centre in the hour colour. Rows leave and re-enter with a 45 ms stagger, rising 10 dp.</td>
+<td>350 ms underline; rows 440 ms, stagger capped at 8</td>
+<td><code>Modifier.animateItem()</code> in <code>LazyColumn</code> with <code>key = station.id</code>; underline <code>animateFloatAsState</code></td>
+<td>Low. Placement animation only</td>
+<td>It is already a tap</td>
+</tr>
+<tr>
+<th scope="row">Hold a station</th>
+<td>Long press 460 ms on a row, shelf card or the hero station</td>
+<td>Row scales to 0.97 while a faint hour tint fills left to right. At 460 ms one light haptic, the slip rises, scrim fades in. Audio keeps playing.</td>
+<td>Fill 460 ms linear; slip 340 ms settle</td>
+<td><code>combinedClickable(onLongClick)</code>, <code>HapticFeedbackType.LongPress</code>, sheet on <code>AnchoredDraggableState</code></td>
+<td>Low</td>
+<td>⋯ on every row; tap the hero station</td>
+</tr>
+<tr>
+<th scope="row">Dismiss a sheet</th>
+<td>Drag the grab bar down, tap the scrim, Close, or Back</td>
+<td>Sheet follows the finger. Past 110 dp it leaves; short of it, it settles back.</td>
+<td>Out 340 ms; back 300 ms</td>
+<td><code>AnchoredDraggableState</code> anchors Open and Hidden; <code>PredictiveBackHandler</code> drives the same offset</td>
+<td>Low</td>
+<td>Close button; system Back</td>
+</tr>
+<tr>
+<th scope="row">Mini player to Desk</th>
+<td>Tap the mini player, its chevron, or the artwork</td>
+<td>Station art grows from 44 to 200 dp and travels up. The panel opens out of the mini player's rectangle. Desk content rises 18 dp after 100 ms. The band grows behind it.</td>
+<td>480 ms settle</td>
+<td><code>SharedTransitionLayout</code>; <code>Modifier.sharedElement(rememberSharedContentState("art-" + id))</code> for the art, <code>sharedBounds</code> for the panel; <code>AnimatedContent(expanded)</code></td>
+<td>Medium. One shared bitmap and one bounds; cache the 200 dp art; no blur</td>
+<td>Chevron on the mini player</td>
+</tr>
+<tr>
+<th scope="row">Desk to mini player</th>
+<td>Drag the Desk down from its top, chevron, or Back</td>
+<td>The same move reversed. While dragging, Desk and art follow the finger; past 110 dp it collapses.</td>
+<td>480 ms; predictive back follows the gesture</td>
+<td>Same <code>SharedTransitionScope</code>; <code>PredictiveBackHandler</code> feeds progress to the transition</td>
+<td>Medium</td>
+<td>Chevron at the top of the Desk</td>
+</tr>
+<tr>
+<th scope="row">Atlas tabs</th>
+<td>Swipe the pane, or tap Places, Sounds, Artists</td>
+<td>Pane follows the finger; the gold indicator moves in proportion.</td>
+<td>420 ms settle</td>
+<td><code>HorizontalPager</code>; indicator offset from <code>currentPage + currentPageOffsetFraction</code></td>
+<td>Low</td>
+<td>Tabs</td>
+</tr>
+<tr>
+<th scope="row">Open a country</th>
+<td>Tap a country in Atlas</td>
+<td>Register slides in from the right over Atlas. The flag travels into the header. City headings carry the clock; one-zone countries show it once.</td>
+<td>400 ms settle; flag 500 ms</td>
+<td><code>sharedElement("flag-" + cc)</code> between row and header; <code>slideInHorizontally</code></td>
+<td>Low to medium. One vector flag</td>
+<td>Back arrow</td>
+</tr>
+<tr>
+<th scope="row">Open a listening file</th>
+<td>Tap a sound tile or a shelf arrow</td>
+<td>File rises 28 dp and fades in. Subgenre chips under Electronic filter in place.</td>
+<td>420 ms settle</td>
+<td><code>AnimatedVisibility(fadeIn() + slideInVertically())</code>; chips are <code>FilterChip</code> restyled square</td>
+<td>Low</td>
+<td>Back arrow</td>
+</tr>
+<tr>
+<th scope="row">Stamp lands</th>
+<td>60 continuous seconds on a station with a place; opening Passport while a stamp is new; Land again</td>
+<td>Impression drops from 1.9× and 14° off to its resting angle with a small overshoot. An ink ring spreads, the page thuds 2 dp, one haptic. A toast says where.</td>
+<td>Stamp 560 ms; ring 700 ms after 300; thud 500 ms after 260</td>
+<td><code>Animatable</code> scale and rotation in <code>graphicsLayer</code>; ring in <code>drawBehind</code>; <code>HapticFeedbackType.Confirm</code></td>
+<td>Low</td>
+<td>Land again button; toast is announced</td>
+</tr>
+<tr>
+<th scope="row">Living background</th>
+<td>Always on screen; quicker while playing</td>
+<td>Beams lean ±1.5° over 5.3 s. Players sway ±0.9° and breathe over 3.6 s, 2.6 s while playing. Tint follows the hour of the place in focus.</td>
+<td>Infinite, reversing</td>
+<td><code>rememberInfiniteTransition</code>; <code>Image</code> with <code>ColorFilter.tint</code> on 1024 px alpha masks; transforms in <code>graphicsLayer</code> only</td>
+<td>Low if kept to <code>graphicsLayer</code>. Pause when hidden or reduced</td>
+<td>Decorative; Settings › Motion › Reduced</td>
+</tr>
+<tr>
+<th scope="row">Signal and stamp ring</th>
+<td>A station is playing</td>
+<td>Three ether bars beside the playing row; the gold ring round the seal fills over the minute.</td>
+<td>Bars 900 ms; ring steps each second</td>
+<td><code>InfiniteTransition</code>; <code>Canvas.drawArc</code></td>
+<td>Very low</td>
+<td>“Playing now” and “Stamp lands in 0:23” in words</td>
+</tr>
+<tr>
+<th scope="row">Toast</th>
+<td>Stamp, ticket, trip, sleep timer</td>
+<td>Drops 16 dp, holds, leaves.</td>
+<td>2.8 s</td>
+<td><code>SnackbarHost</code> restyled, or <code>AnimatedVisibility</code></td>
+<td>Very low</td>
+<td>Read out as a status</td>
+</tr>
+<tr>
+<th scope="row">Day or night</th>
+<td>Settings › Day or night</td>
+<td>Whole palette crossfades; hour colours switch to their darker inks for paper.</td>
+<td>600 ms</td>
+<td><code>animateColorAsState</code> per theme token, or <code>Crossfade</code> at the root</td>
+<td>Low</td>
+<td>It is already a control</td>
+</tr>
+</tbody>
+</table>
+<p style="font-size: 15px; line-height: 1.5; color: #9a8f80">Reduced motion: read <span class="mono" style="font-size: 12px; letter-spacing: 0">Settings.Global.ANIMATOR_DURATION_SCALE</span> and the in-app Motion switch into a <span class="mono" style="font-size: 12px; letter-spacing: 0">LocalReducedMotion</span>; every spec above becomes <span class="mono" style="font-size: 12px; letter-spacing: 0">snap()</span>, infinite transitions stop, haptics stay.</p>
+</section>
+
+<section style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 48px">
+<div style="display: flex; flex-direction: column; gap: 16px">
+<h2 class="serif" style="font-size: 36px">Build order, in small releases</h2>
+<ol style="margin: 0; padding: 0 0 0 22px; display: flex; flex-direction: column; gap: 14px; font-size: 16px; line-height: 1.5">
+<li><b>1.2 The register.</b> Bottom bar Hall, Atlas, Passport. Departures rows with real flags, plates and local clocks. ⋯ opens the station slip. Mini player, and the Desk as a plain sheet.</li>
+<li><b>1.3 Places and hours.</b> The place pager with drawn skies, the hour tint, the hour filter with <span class="mono" style="font-size: 12px; letter-spacing: 0">animateItem</span>, the band as a living background from pre-sized masks.</li>
+<li><b>1.4 Atlas.</b> Places, Sounds, Artists as a pager. Country register grouped by reported city, one clock per zone, “Elsewhere in …” for the rest. Listening files with subgenres.</li>
+<li><b>1.5 Hands.</b> Long press for the slip, drag to dismiss, predictive back, and the shared art from mini player to Desk.</li>
+<li><b>1.6 Passport and settings.</b> Stamp ledger with the landing and haptic, Kept, Trips. One settings sheet: day or night, the Keeper, sleep timer, motion, stream checks.</li>
+</ol>
+<p style="font-size: 15px; line-height: 1.5; color: #9a8f80">Gate each release on a Macrobenchmark scroll and transition run on a mid-range phone, with JankStats on in internal testing. Ship only if frames stay under 16 ms at the 90th percentile.</p>
+</div>
+<div style="display: flex; flex-direction: column; gap: 16px">
+<h2 class="serif" style="font-size: 36px">Where this departs from the register direction</h2>
+<ul style="margin: 0; padding: 0 0 0 22px; display: flex; flex-direction: column; gap: 14px; font-size: 16px; line-height: 1.5">
+<li><b>The band lives behind every screen</b>, not once as a tipped-in print. The owner asked for richness and likes it as a living background. It stays quiet: masked, tinted, low opacity, under a vignette.</li>
+<li><b>A place card leads the Hall</b>, with a drawn sky and a big clock, before the register. The rows below keep the register's flag, city, station and clock order.</li>
+<li><b>Slower, softer timing.</b> 340 to 560 ms on the settle curve rather than 140 to 280 ms. Every move can be interrupted by a touch.</li>
+<li><b>Settings and day or night in one sheet</b>, behind the top-right control. Kept as the direction asked: no tour or guide buttons, the Keeper only at the Desk, no passport counter in the header.</li>
+</ul>
+<p style="font-size: 15px; line-height: 1.5; color: #9a8f80">Data is one instant: 01:42 UTC on Tuesday 8 December. Station names, tags, codecs and country counts come from Radio Browser that day. Nothing invents a title; every station says it hasn't sent one. Akashvani Kozhikode is not in Radio Browser under that name; check its stream before it ships.</p>
+</div>
+</section>
+
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":3400}}'>
+class Component extends DCLogic {
+  renderVals() {
+    return {};
+  }
+}
+</script>
+</body>
+</html>

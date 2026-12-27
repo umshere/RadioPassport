@@ -18,6 +18,10 @@ Shipped status updated December 23, 2026. What exists is in [FEATURES.md](./FEAT
 - Round app icon everywhere: transparent favicon, maskable and any PWA icons, iOS touch icon, lock-screen artwork.
 - Error and 404 pages inside the standard shell; shell scroll guard for iOS.
 - Perf and reliability: parallel shelf probes, 2.2s probe give-up, 5-minute home catalog cache with last-good fallback, probe-ahead skip to a live HTTPS signal, system-pause handling.
+- Artist pages with dedicated streams, compact portraits, related stations and a labelled notebook.
+- Genre skies with available subgenres, Trance and Other skies within reach on phone and desktop.
+- Book Spread for Hall, Atlas and Desk on supported unfolded and touch layouts.
+- Lock-screen track metadata, AirPlay, Cast and a sleep timer.
 - Tabbed `/admin` dashboard with KPI tiles, traffic sources, geography, community trails, and Stream Health triage.
 - Legacy unmounted globe/cover files and obsolete `public/` assets removed.
 - Native Android app (`com.elsewheremusic.app`, Jetpack Compose + Media3 + Cast) shipped to Google Play Production (`1.7.4 (21)`): steady header Share with vector QR ticket sheet & copy-link, Keeper memory, trails, 18s live titles, tactile long-press Card Lift, 2-line station name clamping, and verified App Links (`/t/*`, `/artist/*`, `/genre/*`).

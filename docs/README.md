@@ -1,6 +1,6 @@
 # Documentation index
 
-Elsewhere (repo heritage name: Radio Passport). Live radio from someone else's now. Remix + Vite. Live at https://elsewheremusic.com. Everything below was checked against the code on 2026-10-18.
+Elsewhere (repo heritage name: Radio Passport). Live radio from someone else's now. Remix + Vite. Live at https://elsewheremusic.com. See the changelog for dated releases and the Antigravity handoff for the latest verified baseline.
 
 ## Start here
 
@@ -10,6 +10,10 @@ Elsewhere (repo heritage name: Radio Passport). Live radio from someone else's n
 | [../AGENTS.md](../AGENTS.md) | Agent orientation: rules, stack, conventions, gotchas |
 | [FEATURES.md](./FEATURES.md) | Every feature, where the code is, key constraints, API routes, stores |
 | [ROADMAP.md](./ROADMAP.md) | Done, next, deferred |
+| [Keeper implementation plan](./keeper-plan/README.md) | Proposed web and Android stories, Gherkin, budget and Claude-led parallel work |
+| [IDEAS.md](./IDEAS.md) | Ideas not yet committed: app redesign, plugin and MCP, station data, sharing |
+| [ANTIGRAVITY.md](./ANTIGRAVITY.md) | Open this checkout in Google Antigravity and resume work |
+| [HANDOFF_ANTIGRAVITY_2026-12-07.md](./HANDOFF_ANTIGRAVITY_2026-12-07.md) | Android work handoff, Play Console status, and endpoint contract |
 
 ## The product
 
@@ -21,6 +25,7 @@ Elsewhere (repo heritage name: Radio Passport). Live radio from someone else's n
 | [ENVIRONMENT_LIGHT.md](./ENVIRONMENT_LIGHT.md) | The room's foliage light |
 | [DESIGN_SPECS.md](./DESIGN_SPECS.md) | Tokens, type, shape, CSS file map, design-system artifact |
 | [WEB_SETTINGS.md](./WEB_SETTINGS.md) | Web preference inventory and the Settings sheet |
+| [../android/DESIGN.md](../android/DESIGN.md) | Android design rules and the anti-slop check |
 | [RESPONSIVE_DISPLAY_PLAN.md](./RESPONSIVE_DISPLAY_PLAN.md) | Narrow cover screens, unfolded displays, and resize checks |
 | [BRAND_ASSETS.md](./BRAND_ASSETS.md) | Heritage assets that must not be deleted, OG still drift |
 
@@ -43,6 +48,7 @@ Elsewhere (repo heritage name: Radio Passport). Live radio from someone else's n
 | [CLOUDFLARE_PORT.md](./CLOUDFLARE_PORT.md) | Cloudflare Workers architecture, shims, and custom domains |
 | [DOMAINS.md](./DOMAINS.md) | Hosts, DNS, Cloudflare Registrar & WAF |
 | [TROUBLESHOOTING.md](./TROUBLESHOOTING.md) | Site down, DNS, iOS quirks, CSS, keeper, tickets |
+| [../android/RELEASE.md](../android/RELEASE.md) | Android signing, Play Console status, review timelines, and CLI publishing |
 
 Skills that wrap the runbooks: `.claude/skills/elsewhere-deploy`, `.claude/skills/elsewhere-troubleshoot` (mirrored in `.agents/skills` and `.grok/skills`).
 

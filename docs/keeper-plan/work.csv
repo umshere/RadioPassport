@@ -1,0 +1,27 @@
+task,wave,base,lead,stories,depends_on,exclusive_scope,acceptance
+FREEZE,0,both,Claude,all,,brief and fixtures,record clean refs and one shared contract digest
+DATA,1,web,Grok,K01,FREEZE,offline classification script and isolated data tests,dry-run cache and bad batch leave last good index intact
+MATCH,1,web,Codex,K02 K03,FREEZE,new pure journey matching module and tests,fixture outcomes including negatives and no model dependency
+DESIGN,1,brief,Claude,K05 K06 K09,FREEZE,copy and art specification only,freeze both clients' labels visual states and asset names
+API,2,web,Claude,K02 K03 K04,DATA MATCH,journey route server adapter existing Keeper server integration and budget guard,contract and old Ask regressions pass with providers mocked
+WEB,2,web,Codex,K05 K06 K09,DESIGN,web ticket UI and client adapter plus web CSS and copy,preview and dismiss keep one audio element on fixture
+ANDROID,2,android,Grok,K05 K06 K09,DESIGN,Compose ticket UI and Android API adapter plus localized strings,TalkBack Back resize and quiet cases pass with fixture
+WEBPLAY,3,web,Codex,K07 K08,WEB API,web transport integration and related web UI,restore order and index with stale response and failure coverage
+DROIDPLAY,3,android,Grok,K07 K08,ANDROID API,Android transport integration including service and queue,return Next notification external queue Cast and failure checks
+COUNT,3,web,Claude,K10,API,server event validation aggregation and reporting only,old counters unchanged and pilot dimensions bounded
+WEBMETRIC,4,web,Grok,K10,WEBPLAY COUNT,web measurement adapter hook and tests,eligibility and observed 30 seconds deduplicated
+DROIDMETRIC,4,android,Codex,K10,DROIDPLAY COUNT,Android test sink and measurement adapter,rotation pause and opt-out proven
+REVIEW,5,both,Claude,K01 K02 K03 K04 K05 K06 K07 K08 K09 K10,WEBMETRIC DROIDMETRIC,read-only cross-family review and integration evidence,cold start through return on both clients plus rollback verified
+MEMORY-W,6,web,Codex,K11 K12 K13,REVIEW,web history consent routines and tests,local opt-in erase recall and clocks
+MEMORY-A,6,android,Grok,K11 K12 K13,REVIEW,Android history consent routines and tests,local opt-in erase recall and clocks
+WRITING,6,web,Claude,K17,REVIEW,isolated provider compatibility review and tests,optional bounded copy with fixture fallback
+ROUTES,7,web,Claude,K14,MEMORY-W MEMORY-A WRITING,extend versioned contract matcher and API,freeze three-stop fixture and hard constraints
+ROUTES-W,8,web,Codex,K14 K15 K18,ROUTES,web multi-stop private postcard and first visit,real first play and local incomplete month
+ROUTES-A,8,android,Grok,K14 K15 K18,ROUTES,Android multi-stop private postcard and first visit,real first play and local incomplete month
+SHARE,9,web,Claude,K16,ROUTES-W ROUTES-A,share schema and public link resolver,validate allowlist redaction and old links
+SHARE-W,10,web,Codex,K16,SHARE,web preview and sharing,selected stops only and cancel
+SHARE-A,10,android,Grok,K16,SHARE,Android preview and deep links,selected stops only and cancel
+CONTEXT,11,brief,Claude,K19,SHARE-W SHARE-A,source and privacy feasibility study,record freshness source cost and go or defer
+CONTEXT-API,12,web,Codex,K19,CONTEXT,optional source adapter behind flag,mocked stale sources and no paid fallback
+CONTEXT-W,13,web,Claude,K19,CONTEXT-API,web source labels and fallback,no unsupported live claims
+CONTEXT-A,13,android,Grok,K19,CONTEXT-API,Android source labels and fallback,no unsupported live claims

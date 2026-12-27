@@ -65,3 +65,21 @@ graphify-out/cache/
 
 # label run resume journal
 app/data/*.journal
+
+# Android build artifacts
+android/.gradle/
+android/.idea/
+android/build/
+android/app/build/
+android/local.properties
+android/keystore.properties
+android/*.jks
+android/*.keystore
+
+# Play publishing secrets (never commit)
+android/play-service-account*.json
+*play-service-account*.json
+android/*.p12
+android/*.pem
+# Store listing graphics pulled by bootstrapListing; Play Console is the source for these
+android/app/src/main/play/listings/*/graphics/

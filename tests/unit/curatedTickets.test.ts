@@ -1,12 +1,10 @@
-import { existsSync, readFileSync } from "node:fs";
+import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { isStationUuid, lookupStation } from "~/services/station/lookup.server";
 import { ticketFields } from "~/components/share/ticketModel";
 
-const KOTLIN = "android/app/src/main/kotlin/com/elsewheremusic/app/data/CuratedStations.kt";
-const androidIds = existsSync(KOTLIN)
-  ? [...readFileSync(KOTLIN, "utf8").matchAll(/uuid = "(ew-curated-[^"]+)"/g)].map((m) => m[1]!)
-  : [];
+const kotlin = readFileSync("android/app/src/main/kotlin/com/elsewheremusic/app/data/CuratedStations.kt", "utf8");
+const androidIds = [...kotlin.matchAll(/uuid = "(ew-curated-[^"]+)"/g)].map((m) => m[1]!);
 
 describe("curated station tickets", () => {
   it("accepts curated ids and still rejects junk", () => {
@@ -16,7 +14,7 @@ describe("curated station tickets", () => {
     expect(isStationUuid("not-a-uuid")).toBe(false);
   });
 
-  it.skipIf(androidIds.length === 0)("resolves every Android curated station without the directory (run scripts/gen-curated-stations.py if this fails)", async () => {
+  it("resolves every Android curated station without the directory (run scripts/gen-curated-stations.py if this fails)", async () => {
     expect(androidIds.length).toBeGreaterThan(20);
     for (const id of androidIds) {
       const station = await lookupStation(id);

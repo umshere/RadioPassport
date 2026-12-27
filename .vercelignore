@@ -5,6 +5,7 @@ public/response.json
 public/.DS_Store
 
 # not part of the app build
+android/
 archive/
 docs/archive/
 graphify-out/
