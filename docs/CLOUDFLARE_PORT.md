@@ -25,6 +25,14 @@ All changes live on branch `cloudflare/port` (cut from `origin/main` at `fe45345
 | `package.json` | Added `build:cf` script (`CLOUDFLARE_BUILD=1 remix vite:build`), `@remix-run/cloudflare@2.16.7`, and devDependencies `wrangler`, `@cloudflare/workers-types` |
 | `tsconfig.json` | Excluded `worker.ts` and `app/entry.server.cloudflare.tsx` so `@cloudflare/workers-types` does not alter global `Response.json()` typing in the Node/browser codebase |
 
+### The home is a saved file (Free plan CPU limit)
+
+Workers Free allows 10 ms of CPU per request; rendering the home takes 300-650 ms, so visitors got error 1102 (measured 2026-12-29: 13 of 37 loads). `npm run build:cf` now ends with `scripts/snapshot-home.mjs`, which renders the home into `build/client/_snapshots` (24 UTC hours x 3 deals, plus the `/_root.data` and Android `/?_data=` answers). `server/cloudflare/homeSnapshot.ts` serves them before any other work, with `X-Elsewhere-Snapshot: 1`.
+
+- The station list is as fresh as the last ship. To refresh it: `npm run ship -- --skip-push`.
+- `/?tune=`, `?room=`, `?atlas=` and any other parameter still render live, as do all other pages.
+- The build fails rather than save a home with fewer than 100 stations (directory outage).
+
 ### Node-Only APIs Found in Server Code
 
 - `app/entry.server.tsx`: `node:stream` (`PassThrough`), `renderToPipeableStream`, `@remix-run/node` (`createReadableStreamFromReadable`) — bypassed in `CLOUDFLARE_BUILD=1` via `app/entry.server.cloudflare.tsx`.
