@@ -1,6 +1,7 @@
 #!/usr/bin/env node
 // snapshot-home.mjs — render the home from the Workers build into build/client/_snapshots.
 // Runs at the end of `npm run build:cf`. server/cloudflare/homeSnapshot.ts serves the files.
+import { execFileSync } from "node:child_process";
 import { mkdirSync, rmSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
@@ -74,5 +75,7 @@ for (let back = 1; back <= 24; back += 1) {
     save(`home-${String(new RealDate(at).getUTCHours()).padStart(2, "0")}-${deal}`, html);
   }
 }
+// scripts/refresh-home.sh re-ships only the commit that is already live.
+writeFileSync(path.join(out, "commit.txt"), execFileSync("git", ["rev-parse", "HEAD"], { cwd: root, encoding: "utf8" }).trim());
 console.log(`Saved the home: ${24 * DEALS} pages, ${stations} stations.`);
 process.exit(0);

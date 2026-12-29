@@ -55,6 +55,14 @@ curl -sSI --max-time 20 https://elsewheremusic.com/ticket/does-not-exist.png | r
 
 Expect: apex **200** with `server: cloudflare`, valid `assetlinks.json`, and **302** to `/elsewhere-og.jpg` for ticket PNGs.
 
+## Daily home refresh
+
+The home is a saved file ([CLOUDFLARE_PORT.md](./CLOUDFLARE_PORT.md)), so its stations are as fresh as the last ship. The launchd agent `com.elsewhere.refresh-home` on the owner's Mac runs `scripts/refresh-home.sh` from `~/Code/ElsewhereMusic` every day at 06:15 (or when the Mac next wakes). It re-ships the live commit, the one approved exception to "never twice for the same commit" (owner, 2026-12-29).
+
+- It skips when main is dirty, differs from `origin/main`, has code that is not live, or a ship is running.
+- Log: `~/Library/Logs/elsewhere-refresh-home.log`. Check without deploying: `scripts/refresh-home.sh --dry-run`.
+- Turn it off: `launchctl bootout gui/$(id -u)/com.elsewhere.refresh-home`, then delete `~/Library/LaunchAgents/com.elsewhere.refresh-home.plist`.
+
 ## Do not do this
 
 - Do not `git push` with the active `gh` account if that account is `heuristicsai` — it 403s on this repo.
