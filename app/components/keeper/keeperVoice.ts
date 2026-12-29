@@ -393,6 +393,13 @@ export const VOICE = {
      state only the local time, the place and the station's own labels. ---- */
   guideGreet: (word: string | null) =>
     word ? `It’s ${word} where you are. Land somewhere now, or let me walk you along the shelves.` : "Land somewhere now, or let me walk you along the shelves.",
+  /** The first words of his greeting when somebody lands (keeperWelcome.ts). */
+  guideHello: (welcome: "first" | "back") =>
+    welcome === "first" ? "Hi, welcome to Elsewhere. I’m the Keeper." : "Hi, welcome back to Elsewhere.",
+  skyHello: (welcome: "first" | "back") =>
+    welcome === "first"
+      ? "Hi, welcome to Elsewhere. I’m the Keeper. Ask me things, or I’ll keep quiet."
+      : "Hi, welcome back to Elsewhere. Need me, or shall I keep quiet?",
   guideShowAround: "Show me around",
   guideLand: "Land here",
   guideBoardIt: "Board it",

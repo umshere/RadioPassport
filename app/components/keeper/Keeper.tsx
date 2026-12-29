@@ -24,6 +24,8 @@ type Props = {
   /** id of a hint (e.g. how to move the floating keeper). */
   describedBy?: string;
   className?: string;
+  /** On his feet: the travel sprite, whatever his state. */
+  walking?: boolean;
 };
 
 /**
@@ -50,6 +52,7 @@ export function Keeper({
   label,
   describedBy,
   className,
+  walking = false,
 }: Props) {
   const body = (
     <span
@@ -60,7 +63,7 @@ export function Keeper({
       role={onOpen ? undefined : "img"}
       aria-label={onOpen ? undefined : keeperStateLabel(state)}
     >
-      <KeeperFigure state={state} />
+      <KeeperFigure state={state} walking={walking} />
       <span className="ew-keeper-plate" aria-hidden="true">
         <FlipBoard text={keeperPlate(state)} className="is-meta" />
       </span>
@@ -112,21 +115,21 @@ const SCENE_OVER: KeeperState[] = ["idle", "delight", "sleeping"];
 /** Warm the cache so a state change never shows a blank frame. */
 export function preloadKeeperSprites() {
   if (typeof Image === "undefined") return;
-  for (const name of new Set([...Object.values(SPRITE), "passport", "nextstop"])) {
+  for (const name of new Set([...Object.values(SPRITE), "passport", "nextstop", "travel"])) {
     const img = new Image();
     img.src = `/keeper/${name}.webp`;
   }
 }
 
 /** The sprite. `key` restarts the flap-in each time the state changes. */
-export function KeeperFigure({ state }: { state: KeeperState }) {
+export function KeeperFigure({ state, walking = false }: { state: KeeperState; walking?: boolean }) {
   const sceneNow = useKeeperStore((store) => store.scene);
   const scene = sceneNow && SCENE_OVER.includes(state) ? sceneNow : null;
   return (
     <img
-      key={scene ?? state}
+      key={walking ? "travel" : (scene ?? state)}
       className="ew-keeper-sprite"
-      src={keeperSpriteUrl(state, scene)}
+      src={walking ? "/keeper/travel.webp" : keeperSpriteUrl(state, scene)}
       alt=""
       width={214}
       height={214}

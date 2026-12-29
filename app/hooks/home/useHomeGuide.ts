@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useRef } from "react";
 import { useKeeperStore } from "~/state/keeperStore";
 import { useKeeperRoamStops, findKeeperAnchor } from "~/components/keeper/KeeperRoam";
 import type { RoamAction, RoamBubble, RoamStop } from "~/components/keeper/keeperRoamModel";
+import { takeKeeperWelcome } from "~/components/keeper/keeperWelcome";
 import { VOICE } from "~/components/keeper/keeperVoice";
 import { pickLine, type TourStop } from "~/components/home/homeShelves";
 import type { Station } from "~/types/radio";
@@ -120,7 +121,10 @@ export function useHomeGuide({
           },
         });
       }
-      goTo(GUIDE_LANDING, { pose: "speaking", line: VOICE.guideGreet(word), actions, instant });
+      // The hello leads his first greeting after landing, and only that one.
+      const welcome = takeKeeperWelcome("roam");
+      const line = welcome ? `${VOICE.guideHello(welcome)} ${VOICE.guideGreet(word)}` : VOICE.guideGreet(word);
+      goTo(GUIDE_LANDING, { pose: "speaking", line, actions, instant });
     },
     [goTo, roamSay, visit],
   );

@@ -65,6 +65,13 @@
 .ew-home-sky .ew-keeper[data-size="desk"] { --keeper-size: clamp(104px, 22cqi, 160px); }
 .ew-home-say { max-width: min(30ch, 100%); padding: 10px 12px 11px; }
 .ew-home-say .ew-sky-bubble-text { display: block; }
+/* His hello on landing: use him or quiet him, thumb-sized. */
+.ew-home-hello { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 6px; }
+.ew-home-hello .ew-roam-act { min-height: 44px; }
+/* His walk along the horizon (useSkyKeeper): the line waits until he is back. */
+.ew-home-sky .ew-sky-ground[data-stroll] .ew-sky-say { opacity: 0; pointer-events: none; }
+.ew-home-sky .ew-sky-ground[data-stroll] .ew-sky-keeper-host { transition: transform 1.5s linear; }
+.ew-home-sky .ew-sky-ground[data-stroll="out"] .ew-keeper-sprite { scale: -1 1; }
 /* Seeking: the sky folds to one flap line of the question. */
 .ew-home-sky[data-compact] { min-height: 140px; padding-bottom: 14px; }
 .ew-home-sky-seek { gap: 10px; }
@@ -396,6 +403,8 @@
   .ew-home-fresh-icon { animation: ew-home-spin .48s steps(8, end); }
   .ew-home-live { animation: ew-home-breath 4s steps(8, end) infinite; }
   .ew-home-live::after { animation: ew-home-breath-ring 4s steps(8, end) infinite; }
+  .ew-home-sky .ew-sky-ground[data-stroll] .ew-sky-keeper { animation: ew-roam-walk .32s steps(4, end) infinite; }
+  .ew-home-sky .ew-sky-keeper-host[data-hop] .ew-sky-keeper { animation: ew-roam-hop .55s steps(6, end) 2; }
   .ew-home-say { animation: ew-home-drop .24s steps(3, end) both; }
   .ew-gates .ew-hours::before { transition: transform 420ms var(--ew-spring), opacity 220ms ease; }
   .ew-gates .ew-hour::before { transition: transform 280ms var(--ew-spring), background-color 200ms ease; }

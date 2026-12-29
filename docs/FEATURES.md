@@ -58,6 +58,8 @@ The field takes a short query (catalog search), a sentence (`/api/ai/interpret`,
 - **All departures** stays at the bottom: the board with More departures and Fresh board, plus a + beside each heart.
 - While a question is typed, Your stations and the shelves hide and the board answers.
 
+**The Keeper's hello** (`useSkyKeeper.ts`, `keeperWelcome.ts`). On landing he walks out along the sky's horizon, comes back, hops and says "Hi, welcome to Elsewhere" with **Ask me** and **Quiet, please** (hush). Again only after a 6 hour gap ("welcome back"; `localStorage["elsewhere.keeper.welcomedAt"]`). After that he takes the same walk every 16s or so when nothing is open. Hushed: no hello, no walks. Reduced motion: the hello, no walks. Where he roams (wide screens) the hello opens his roaming greeting instead.
+
 **The Keeper as guide** (`useHomeGuide.ts`, on the roaming Keeper; 960px and wider). He greets on the landing band with **Show me around** and **Land here**. The tour walks shelf by shelf and points at one pick per shelf (`pickForShelf`: a card with a known clock, preferring one with a label and not the playing station; the card is outlined), with **Board it** and **Next shelf**. A hour button sends him to the hour shelf's pick; typing a search sends him to the search box (searching pose); idle, he wanders between picks; poking him reacts. Pick lines (`pickLine`) state only the station, its place, the local clock and the station's own label. Phones keep the edge float.
 
 **Recent stamps.** Under the board, the last three stamps as postcards, only once there are stamps. They open the passport.

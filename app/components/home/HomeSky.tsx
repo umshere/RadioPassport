@@ -17,6 +17,7 @@ import { spokenHour } from "~/components/keeper/keeperFacts";
 import { skyBody, skyHour } from "~/components/desk/deskModel";
 import type { Station } from "~/types/radio";
 import { flapLine, isSeekQuery, type ArrivalSky, type GuideChip, type HomePhase } from "./homeModel";
+import { useSkyKeeper } from "~/hooks/home/useSkyKeeper";
 import { useOpenDesk } from "~/hooks/useOpenDesk";
 import { hallReturnToDesk } from "~/utils/hallReturn";
 
@@ -80,11 +81,22 @@ export function HomeSky({
   const [radialOpen, setRadialOpen] = useState(false);
   const keeperHostRef = useRef<HTMLDivElement>(null);
   const triggerRef = useRef<HTMLButtonElement | null>(null);
+  const groundRef = useRef<HTMLDivElement>(null);
   const tint = skyHour(sky.solar);
   const body = sky.localHour === null ? null : skyBody(sky.localHour, sky.minute);
   // A typed question folds the sky, and it stays folded if the answer is
   // empty: no jump back to the full sky while the board says "no departures".
   const seeking = phase === "seek" || (phase === "empty" && isSeekQuery(query));
+
+  const { stroll, hopping, hello, endHello, heldHeight } = useSkyKeeper({
+    groundRef,
+    figureRef: keeperHostRef,
+    hushed,
+    busy: seeking || radialOpen || sheetOpen || asking,
+    resting: keeperState === "sleeping",
+    line: keeperLine,
+  });
+  const say = hello ? VOICE.skyHello(hello) : keeperLine;
 
   useEffect(() => {
     triggerRef.current = keeperHostRef.current?.querySelector<HTMLButtonElement>(".ew-keeper-button") ?? null;
@@ -225,12 +237,31 @@ export function HomeSky({
         </div>
       )}
 
-      <div className="ew-sky-ground">
+      <div ref={groundRef} className="ew-sky-ground" data-stroll={stroll?.leg} style={heldHeight ? { minHeight: heldHeight } : undefined}>
         <div className="ew-sky-say" aria-live="polite">
           {seeking || radialOpen || hushed ? null : (
-            <p className="ew-sky-bubble ew-home-say" key={keeperLine}>
-              <span className="ew-sky-bubble-text">{keeperLine}</span>
-            </p>
+            <div className="ew-sky-bubble ew-home-say" key={say}>
+              <span className="ew-sky-bubble-text">{say}</span>
+              {hello ? (
+                <span className="ew-home-hello">
+                  <button
+                    type="button"
+                    className="ew-roam-act"
+                    data-primary
+                    onClick={() => {
+                      endHello();
+                      if (onOpenKeeper) onOpenKeeper();
+                      else setAsking(true);
+                    }}
+                  >
+                    {VOICE.roamAskMe}
+                  </button>
+                  <button type="button" className="ew-roam-act" onClick={() => setHushed(true)}>
+                    {VOICE.moveHush}
+                  </button>
+                </span>
+              ) : null}
+            </div>
           )}
         </div>
         <div
@@ -238,9 +269,19 @@ export function HomeSky({
           className="ew-sky-keeper-host"
           data-hushed={hushed || undefined}
           data-radial={radialOpen || undefined}
+          data-hop={hopping || undefined}
+          style={
+            stroll
+              ? {
+                  transform: `translateX(${stroll.leg === "out" ? -stroll.distance : 0}px)`,
+                  transitionDuration: `${stroll.ms}ms`,
+                }
+              : undefined
+          }
         >
           <Keeper
-            state={keeperState}
+            walking={Boolean(stroll)}
+            state={hello ? "speaking" : keeperState}
             mood={keeperMood(sky.solar)}
             size="desk"
             className="ew-sky-keeper"
